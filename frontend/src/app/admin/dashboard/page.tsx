@@ -84,8 +84,53 @@ export default function AdminDashboardPage() {
         <BarChart title="Customer growth" subtitle="New customer registrations · sample counts" values={[18,24,22,30,34,32,41,45,43,52,58,66]}/>
       </div>
       <div className="mt-4 grid gap-4 xl:grid-cols-2">
-        <section className="admin-card p-5"><h3 className="font-semibold text-[#34312E]">Order status distribution</h3><div className="mt-4 space-y-3">{[["Completed",72],["In production",14],["Awaiting quality check",7],["Ready for dispatch",4],["Pending confirmation",3]].map(([name,n])=><div key={name}><div className="mb-1 flex justify-between text-xs"><span className="text-[#77736D]">{name}</span><span className="font-medium text-[#45413D]">{n}%</span></div><div className="h-2 overflow-hidden rounded-full bg-[#EFEBE6]"><div className="h-full rounded-full" style={{width:n+"%",backgroundColor:({Completed:"#83A99A","In production":"#6F91B5","Awaiting quality check":"#D6A56F","Ready for dispatch":"#A58AB8","Pending confirmation":"#D18478"} as Record<string,string>)[String(name)]}}/></div></div>)}</div></section>
-        <section className="admin-card p-5"><h3 className="font-semibold text-[#34312E]">Ambassador performance</h3><p className="mt-1 text-xs text-[#77736D]">Attributed orders · sample data</p><div className="mt-4 space-y-3">{[["Karthik S.",38],["Ananya M.",31],["Rahul P.",24],["Divya R.",19]].map(([name,n])=><div key={name} className="flex items-center gap-3"><span className="grid h-8 w-8 place-items-center rounded-full bg-[#EFEBE6] text-xs font-semibold text-[#756B63]">{String(name).split(" ").map(s=>s[0]).join("")}</span><span className="flex-1 text-sm text-[#45413D]">{name}</span><span className="text-xs text-[#77736D]">{n} orders</span></div><div className="ml-11 h-2 overflow-hidden rounded-full bg-[#F0EEEB]"><div className="h-full rounded-full" style={{width:(Number(n)/38*100)+"%",backgroundColor:chartColors[i]}}/></div></div>)}</div></section>
+        <section className="admin-card p-5">
+          <h3 className="font-semibold text-[#34312E]">Order status distribution</h3>
+          <div className="mt-4 space-y-3">
+            {[
+              { name: "Completed", value: 72, color: "#83A99A" },
+              { name: "In production", value: 14, color: "#6F91B5" },
+              { name: "Awaiting quality check", value: 7, color: "#D6A56F" },
+              { name: "Ready for dispatch", value: 4, color: "#A58AB8" },
+              { name: "Pending confirmation", value: 3, color: "#D18478" },
+            ].map((item) => (
+              <div key={item.name}>
+                <div className="mb-1 flex justify-between text-xs">
+                  <span className="text-[#77736D]">{item.name}</span>
+                  <span className="font-medium text-[#45413D]">{item.value}%</span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-[#EFEBE6]">
+                  <div className="h-full rounded-full" style={{ width: item.value + "%", backgroundColor: item.color }} />
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+        <section className="admin-card p-5">
+          <h3 className="font-semibold text-[#34312E]">Ambassador performance</h3>
+          <p className="mt-1 text-xs text-[#77736D]">Attributed orders · sample data</p>
+          <div className="mt-4 space-y-4">
+            {[
+              { name: "Karthik S.", orders: 38 },
+              { name: "Ananya M.", orders: 31 },
+              { name: "Rahul P.", orders: 24 },
+              { name: "Divya R.", orders: 19 },
+            ].map((item, index) => (
+              <div key={item.name}>
+                <div className="flex items-center gap-3">
+                  <span className="grid h-8 w-8 place-items-center rounded-full bg-[#EFEBE6] text-xs font-semibold text-[#756B63]">
+                    {item.name.split(" ").map((part) => part[0]).join("")}
+                  </span>
+                  <span className="flex-1 text-sm text-[#45413D]">{item.name}</span>
+                  <span className="text-xs text-[#77736D]">{item.orders} orders</span>
+                </div>
+                <div className="ml-11 mt-2 h-2 overflow-hidden rounded-full bg-[#F0EEEB]">
+                  <div className="h-full rounded-full" style={{ width: (item.orders / 38 * 100) + "%", backgroundColor: chartColors[index] }} />
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
       </div>
     </section>
     <section className="admin-card overflow-hidden">
