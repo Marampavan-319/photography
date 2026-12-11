@@ -17,6 +17,16 @@ const products: Row[] = [
   { id:"PRD-005", name:"Calendar", variant:"3-page", price:"₹349", stock:"18", status:"Available", updated:"Dec 10" },
   { id:"PRD-006", name:"Polaroids", variant:"Pack of 10", price:"₹99", stock:"5", status:"Low stock", updated:"Dec 10" },
   { id:"PRD-007", name:"Journey Book", variant:"Standard", price:"Contact", stock:"12", status:"Available", updated:"Dec 9" },
+  { id:"COMBO-001", name:"Family Collection", variant:"Themed Studio Edition", price:"Catalogue price", stock:"—", status:"Catalogue item", updated:"Shared catalogue" },
+  { id:"COMBO-002", name:"Dad's Little Princess", variant:"Themed Studio Edition", price:"Catalogue price", stock:"—", status:"Catalogue item", updated:"Shared catalogue" },
+  { id:"COMBO-003", name:"Mom's Little Prince", variant:"Themed Studio Edition", price:"Catalogue price", stock:"—", status:"Catalogue item", updated:"Shared catalogue" },
+  { id:"COMBO-004", name:"Memory Starter", variant:"Themed Studio Edition", price:"Catalogue price", stock:"—", status:"Catalogue item", updated:"Shared catalogue" },
+  { id:"COMBO-005", name:"Friends Forever", variant:"Themed Studio Edition", price:"Catalogue price", stock:"—", status:"Catalogue item", updated:"Shared catalogue" },
+  { id:"COMBO-006", name:"Teacher's Memories", variant:"Themed Studio Edition", price:"Catalogue price", stock:"—", status:"Catalogue item", updated:"Shared catalogue" },
+  { id:"COMBO-007", name:"Timeless Memories", variant:"Themed Studio Edition", price:"Catalogue price", stock:"—", status:"Catalogue item", updated:"Shared catalogue" },
+  { id:"COMBO-008", name:"Department Chronicles", variant:"Themed Studio Edition", price:"Catalogue price", stock:"—", status:"Catalogue item", updated:"Shared catalogue" },
+  { id:"COMBO-009", name:"Signature Collection", variant:"Themed Studio Edition", price:"Catalogue price", stock:"—", status:"Catalogue item", updated:"Shared catalogue" },
+  { id:"COMBO-010", name:"My Gang", variant:"Themed Studio Edition", price:"Catalogue price", stock:"—", status:"Catalogue item", updated:"Shared catalogue" },
 ];
 const ordersSeed: Row[] = [
   { id:"ORD-2048", customer:"Ananya R.", item:"Family Collection", amount:"₹2,799", payment:"Paid", status:"Order placed", manufacturer:"Studio North", expected:"Dec 16" },
@@ -27,10 +37,10 @@ const ordersSeed: Row[] = [
   { id:"ORD-2043", customer:"Arjun M.", item:"Polaroids · 10 pack", amount:"₹99", payment:"Paid", status:"Dispatched", manufacturer:"Memories Lab", expected:"Dec 12" },
 ];
 const customers: Row[] = [
-  { id:"CUS-1024", name:"Ananya R.", email:"ananya.r@example.com", phone:"+91 98765 43210", joined:"Dec 10, 2026", orders:"8", spent:"₹12,450", status:"Active" },
-  { id:"CUS-1023", name:"Rahul P.", email:"rahul.p@example.com", phone:"+91 98765 43211", joined:"Dec 9, 2026", orders:"5", spent:"₹8,250", status:"Active" },
-  { id:"CUS-1022", name:"Divya K.", email:"divya.k@example.com", phone:"+91 98765 43212", joined:"Dec 7, 2026", orders:"2", spent:"₹1,048", status:"Active" },
-  { id:"CUS-1021", name:"Meera V.", email:"meera.v@example.com", phone:"+91 98765 43213", joined:"Dec 4, 2026", orders:"0", spent:"₹0", status:"Inactive" },
+  { id:"CUS-1024", name:"Ananya R.", email:"ananya.r@example.com", phone:"+91 98765 43210", joined:"Dec 10, 2026", orders:"8", spent:"₹12,450", status:"Active", deliveryAddress:"Salem, Tamil Nadu", paymentHistory:"7 paid · 1 pending", cancelledOrders:"0", refunds:"₹0" },
+  { id:"CUS-1023", name:"Rahul P.", email:"rahul.p@example.com", phone:"+91 98765 43211", joined:"Dec 9, 2026", orders:"5", spent:"₹8,250", status:"Active", deliveryAddress:"Namakkal, Tamil Nadu", paymentHistory:"5 paid", cancelledOrders:"1", refunds:"₹399" },
+  { id:"CUS-1022", name:"Divya K.", email:"divya.k@example.com", phone:"+91 98765 43212", joined:"Dec 7, 2026", orders:"2", spent:"₹1,048", status:"Active", deliveryAddress:"Erode, Tamil Nadu", paymentHistory:"2 paid", cancelledOrders:"0", refunds:"₹0" },
+  { id:"CUS-1021", name:"Meera V.", email:"meera.v@example.com", phone:"+91 98765 43213", joined:"Dec 4, 2026", orders:"0", spent:"₹0", status:"Inactive", deliveryAddress:"Tiruchengode, Tamil Nadu", paymentHistory:"No payments", cancelledOrders:"0", refunds:"₹0" },
 ];
 const ambassadorsSeed: Row[] = [
   { id:"AMB-014", name:"Karthik S.", email:"karthik@example.com", phone:"+91 98765 10001", joined:"Nov 12, 2026", referrals:"38", earnings:"₹7,600", status:"Active" },
@@ -105,7 +115,7 @@ export function AdminModulePage({ module }: { module: ModuleKey }) {
   const [manufacturerRows,setManufacturerRows] = useState(manufacturersSeed);
   const [paymentRows,setPaymentRows] = useState(paymentsSeed);
   const [historyTab,setHistoryTab] = useState("Customers");
-  const [stock,setStock] = useState(products);
+  const stock = products;
   const [selected,setSelected] = useState<Row|null>(null);
   const [notice,setNotice] = useState("");
 
