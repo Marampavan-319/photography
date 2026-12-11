@@ -4,7 +4,7 @@ import { useMemo, useState, type ElementType } from "react";
 import {
   Search, Filter, Eye, X, UserPlus, UserRound, Package,
   ShoppingBag, Users, Store, CreditCard, History, ChevronDown,
-  ShieldCheck, AlertCircle
+  ShieldCheck, AlertCircle, MoreHorizontal
 } from "lucide-react";
 
 type ModuleKey = "products" | "stock" | "orders" | "customers" | "ambassadors" | "manufacturers" | "payments" | "histories";
@@ -106,6 +106,48 @@ function Pill({value}:{value:string}) {
 }
 function Stat({label,value}:{label:string;value:string}) { return <div className="admin-card p-4"><p className="text-xs text-[#77736D]">{label}</p><p className="mt-2 text-2xl font-semibold text-[#34312E]">{value}</p></div>; }
 
+const ORDER_STAGES = ["Order placed","Order confirmed","In production","Production completed","Quality check","Ready for dispatch","Dispatched","Completed"];
+const stageIndexFor = (status: string) => {
+  if (status === "Delayed") return ORDER_STAGES.indexOf("In production");
+  return ORDER_STAGES.indexOf(status);
+};
+
+function OrderStageActions({ row, onChange }: { row: Row; onChange: (stage: string, mode: "advance" | "revert", reason?: string) => void }) {
+  const [open,setOpen] = useState(false);
+  const [mode,setMode] = useState<"advance"|"revert"|null>(null);
+  const [target,setTarget] = useState("");
+  const [reason,setReason] = useState("");
+  const currentIndex = stageIndexFor(row.status);
+  const available = mode === "advance"
+    ? ORDER_STAGES.slice(Math.max(0,currentIndex+1))
+    : mode === "revert"
+      ? ORDER_STAGES.slice(0,Math.max(0,currentIndex))
+      : [];
+  const close = () => { setOpen(false); setMode(null); setTarget(""); setReason(""); };
+  return <div className="relative">
+    <button type="button" aria-label={`Order actions for ${row.id}`} onClick={()=>{setOpen(!open);setMode(null);}} className="grid h-8 w-8 place-items-center rounded-lg border border-[#E6E2DC] text-[#625A53] hover:bg-[#F4F1ED]"><MoreHorizontal size={17}/></button>
+    {open && <div className="absolute right-0 z-30 mt-2 w-56 rounded-xl border border-[#E6E2DC] bg-white p-1.5 shadow-xl">
+      {!mode ? <>
+        <button type="button" onClick={()=>setMode("advance")} className="flex w-full items-center rounded-lg px-3 py-2.5 text-left text-xs font-medium text-[#45413D] hover:bg-[#F7F6F3]">Advance stage <span className="ml-auto text-[#99938B]">›</span></button>
+        <button type="button" onClick={()=>setMode("revert")} className="flex w-full items-center rounded-lg px-3 py-2.5 text-left text-xs font-medium text-[#45413D] hover:bg-[#F7F6F3]">Revert stage <span className="ml-auto text-[#99938B]">›</span></button>
+      </> : <>
+        <div className="flex items-center justify-between border-b border-[#EEEAE5] px-2 pb-2 pt-1"><span className="text-xs font-semibold text-[#45413D]">{mode==="advance"?"Select next stage":"Select completed stage"}</span><button type="button" onClick={()=>setMode(null)} className="text-[11px] text-[#8B8178] hover:underline">Back</button></div>
+        <div className="max-h-56 overflow-y-auto py-1">
+          {available.length ? available.map(stage=><button type="button" key={stage} onClick={()=>{if(mode==="advance"){onChange(stage,"advance");close();}else{setTarget(stage);setMode(null);}}} className="block w-full rounded-lg px-3 py-2 text-left text-xs text-[#625A53] hover:bg-[#F4F1ED]">{stage}</button>) : <p className="px-3 py-3 text-xs leading-5 text-[#99938B]">{mode==="advance"?"This order is already at the final stage.":"There are no completed stages before the current stage."}</p>}
+        </div>
+      </>}
+    </div>}
+    {target && <div className="fixed inset-0 z-[90] grid place-items-center bg-[#292725]/40 p-4" onClick={close}>
+      <div role="dialog" aria-modal="true" className="w-full max-w-md rounded-2xl border border-[#E6E2DC] bg-white p-5 shadow-2xl" onClick={e=>e.stopPropagation()}>
+        <div className="flex items-start justify-between"><div><p className="text-xs uppercase tracking-wider text-[#99938B]">Revert order stage</p><h3 className="mt-1 text-lg font-semibold text-[#34312E]">{row.id}</h3></div><button type="button" onClick={close} className="rounded-lg p-2 text-[#77736D] hover:bg-[#F4F1ED]"><X size={17}/></button></div>
+        <div className="mt-4 rounded-xl bg-[#F7F6F3] p-3 text-xs"><p className="text-[#99938B]">Revert to completed stage</p><p className="mt-1 font-semibold text-[#45413D]">{target}</p></div>
+        <label className="mt-4 block text-xs font-medium text-[#625A53]">Reason for reverting <span className="text-[#8B625B]">*</span><textarea value={reason} onChange={e=>setReason(e.target.value)} rows={3} placeholder="Explain why this order needs to move back..." className="mt-2 w-full resize-none rounded-lg border border-[#E6E2DC] px-3 py-2.5 text-xs outline-none focus:border-[#B9AFA5]"/></label>
+        <div className="mt-4 flex justify-end gap-2"><button type="button" onClick={close} className="rounded-lg border border-[#E6E2DC] px-3 py-2 text-xs text-[#625A53]">Cancel</button><button type="button" disabled={!reason.trim()} onClick={()=>{onChange(target,"revert",reason.trim());close();}} className="rounded-lg bg-[#756B63] px-3 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">Confirm revert</button></div>
+      </div>
+    </div>}
+  </div>;
+}
+
 export function AdminModulePage({ module }: { module: ModuleKey }) {
   const meta = config[module];
   const [query,setQuery] = useState("");
@@ -125,7 +167,7 @@ export function AdminModulePage({ module }: { module: ModuleKey }) {
   const updateStatus = (setter: (rows:Row[])=>void, list:Row[], id:string, status:string) => { setter(list.map(r=>r.id===id?{...r,status}:r)); setNotice(`Demo updated: ${id} is now ${status}. No live account or order was changed.`); };
   const approve = (list:Row[],setter:(rows:Row[])=>void,id:string,decision:"Active"|"Rejected")=>updateStatus(setter,list,id,decision);
   const actionButton = (row:Row) => {
-    if(module==="orders") return <button onClick={()=>{const stages=["Order placed","Order confirmed","In production","Quality check","Ready for dispatch","Dispatched","Completed"];const next=stages[Math.min(stages.indexOf(row.status)+1,stages.length-1)];updateStatus(setOrderRows,orderRows,row.id,next);}} className="rounded-lg border border-[#E6E2DC] px-2.5 py-1.5 text-xs font-medium text-[#625A53] hover:bg-[#F4F1ED]">Advance stage</button>;
+    if(module==="orders") return <OrderStageActions row={row} onChange={(stage,mode,reason)=>{setOrderRows(current=>current.map(order=>order.id===row.id?{...order,status:stage}:order));setNotice(`Demo only: ${row.id} ${mode==="advance"?"advanced":"reverted"} from ${row.status} to ${stage}.${reason?" Reason: "+reason:""} No live order or manufacturer record was changed.`);}}/>;
     if(module==="ambassadors" || module==="manufacturers") {
       const list=module==="ambassadors"?ambassadorRows:manufacturerRows; const setter=module==="ambassadors"?setAmbassadorRows:setManufacturerRows;
       if(row.status==="Pending application") return <div className="flex gap-1"><button onClick={()=>approve(list,setter,row.id,"Active")} className="rounded-lg bg-[#756B63] px-2.5 py-1.5 text-xs font-medium text-white">Approve</button><button onClick={()=>approve(list,setter,row.id,"Rejected")} className="rounded-lg border border-[#E6E2DC] px-2.5 py-1.5 text-xs">Reject</button></div>;
@@ -167,7 +209,7 @@ export function AdminModulePage({ module }: { module: ModuleKey }) {
     </section>
 
     {module==="stock" && <section className="admin-card p-5"><h3 className="font-semibold text-[#34312E]">Recent stock history</h3><div className="mt-3 space-y-3 text-xs">{[{name:"Photo Frame · 12 × 8",change:"+24 units",who:"Studio North",time:"Today · 9:20 AM"},{name:"Photo Album · A3 Premium",change:"−5 units",who:"Print House",time:"Yesterday · 4:15 PM"},{name:"Polaroids · Pack of 10",change:"+10 units",who:"Memories Lab",time:"Dec 9 · 1:05 PM"}].map(x=><div key={x.name} className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EEEAE5] pb-3 last:border-0"><div><p className="font-medium text-[#45413D]">{x.name}</p><p className="mt-1 text-[#99938B]">{x.who} · {x.time}</p></div><span className="font-semibold text-[#756B63]">{x.change}</span></div>)}</div></section>}
-    {module==="orders" && <section className="admin-card p-5"><h3 className="font-semibold text-[#34312E]">Order lifecycle</h3><div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-[#77736D]">{["Order placed","Order confirmed","In production","Production completed","Quality check","Ready for dispatch","Dispatched","Completed"].map((s,i)=><span key={s} className="flex items-center gap-2"><span className="rounded-lg border border-[#E6E2DC] bg-[#FAF9F7] px-2.5 py-2">{s}</span>{i!==7&&<span>→</span>}</span>)}</div><p className="mt-3 text-xs text-[#99938B]">The Advance stage control is a local demo interaction. A live implementation must capture actor, previous stage, new stage and reason for any override or revert.</p></section>}
+    {module==="orders" && <section className="admin-card p-5"><h3 className="font-semibold text-[#34312E]">Order lifecycle</h3><div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-[#77736D]">{["Order placed","Order confirmed","In production","Production completed","Quality check","Ready for dispatch","Dispatched","Completed"].map((s,i)=><span key={s} className="flex items-center gap-2"><span className="rounded-lg border border-[#E6E2DC] bg-[#FAF9F7] px-2.5 py-2">{s}</span>{i!==7&&<span>→</span>}</span>)}</div><p className="mt-3 text-xs text-[#99938B]">Use the three-dot action menu to advance to a later stage or revert to a previously completed stage. Reverts require a reason. This is a local demo interaction; a live implementation must save the selected stage, actor, previous stage, new stage and reason to the shared order history.</p></section>}
     {module==="payments" && <section className="admin-card p-5"><div className="flex items-start gap-2"><AlertCircle size={17} className="mt-0.5 text-[#8B8178]"/><div><h3 className="font-semibold text-[#34312E]">Payment safety</h3><p className="mt-1 text-xs leading-5 text-[#77736D]">A live payout must use a provider-supported transfer flow and verify the provider transaction before recording success. The “Simulate paid” button only changes this page's sample state; it does not transfer funds, verify a real transaction or store a real transaction ID.</p></div></div></section>}
     {module==="histories" && <p className="text-xs text-[#99938B]">History records are immutable in the live system. This demo uses illustrative entries and does not write to a central audit log.</p>}
 
