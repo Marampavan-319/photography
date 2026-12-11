@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { Boxes, ClipboardList, CreditCard, History, LayoutDashboard, LogOut, Menu, Package, Store, UserCircle, UserRoundCog, Users, X } from "lucide-react";
+import { Boxes, ClipboardList, CreditCard, History, LayoutDashboard, LogOut, Menu, Package, Store, UserRound, UserRoundCog, Users, X } from "lucide-react";
 
 const ADMIN_SESSION_KEY = "mindful_admin_authenticated";
 
@@ -133,10 +133,9 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
               aria-haspopup="true"
               aria-expanded={isProfileOpen}
               onClick={() => setIsProfileOpen((open) => !open)}
-              className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+              className="grid h-10 w-10 place-items-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
             >
-              <UserCircle size={19} className="text-blue-700" />
-              <span className="hidden sm:inline">Profile</span>
+              <UserRound size={20} strokeWidth={1.7} />
             </button>
 
             {isProfileOpen && (
@@ -150,7 +149,7 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
                 <div className="absolute right-0 top-full z-50 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-4 shadow-lg">
                   <div className="flex items-center gap-3">
                     <span className="grid h-10 w-10 place-items-center rounded-full bg-blue-50 text-blue-700">
-                      <UserCircle size={23} />
+                      <UserRound size={23} strokeWidth={1.6} />
                     </span>
                     <div>
                       <p className="text-sm font-semibold text-slate-900">Admin</p>
@@ -158,10 +157,17 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
                     </div>
                   </div>
                   <div className="mt-3 border-t border-slate-100 pt-3">
+                    <Link
+                      href="/admin/dashboard/profile"
+                      onClick={() => setIsProfileOpen(false)}
+                      className="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                      View profile
+                    </Link>
                     <button
                       type="button"
                       onClick={handleLogout}
-                      className="w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-red-600 hover:bg-red-50"
+                      className="mt-1 w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-red-600 hover:bg-red-50"
                     >
                       Sign out
                     </button>
