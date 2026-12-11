@@ -19,12 +19,12 @@ export default function AdminDashboardPage() {
         <h1 className="mt-1 text-2xl font-bold tracking-tight">Dashboard</h1>
         <p className="mt-2 text-sm text-slate-500">A central overview of products, accounts, orders and payments.</p>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {metrics.map(({ label, icon: Icon }) => (
-          <section className="admin-card p-5" key={label}>
-            <div className="flex items-center justify-between">
-              <p className="text-sm text-slate-500">{label}</p>
-              <span className="grid h-9 w-9 place-items-center rounded-lg bg-blue-50 text-blue-700"><Icon size={18} /></span>
+          <section className="admin-card min-w-0 p-3 sm:p-5" key={label}>
+            <div className="flex items-center justify-between gap-2">
+              <p className="min-w-0 text-xs text-slate-500 sm:text-sm">{label}</p>
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-700 sm:h-9 sm:w-9"><Icon size={18} /></span>
             </div>
             <p className="mt-5 text-3xl font-semibold text-slate-400">—</p>
             <p className="mt-1 text-xs text-slate-400">Awaiting data connection</p>
