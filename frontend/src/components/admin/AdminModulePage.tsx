@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ElementType } from "react";
+import { useEffect, useMemo, useState, type ElementType } from "react";
 import {
   Search, Filter, Eye, X, UserPlus, UserRound, Package,
   ShoppingBag, Users, Store, CreditCard, History, ChevronDown,
@@ -112,20 +112,20 @@ const stageIndexFor = (status: string) => {
   return ORDER_STAGES.indexOf(status);
 };
 
-function OrderStageActions({ row, onChange }: { row: Row; onChange: (stage: string, mode: "advance" | "revert", reason?: string) => void }) {
-  const [open,setOpen] = useState(false);
+function OrderStageActions({ row, open, onToggle, onClose, onChange }: { row: Row; open: boolean; onToggle: () => void; onClose: () => void; onChange: (stage: string, mode: "advance" | "revert", reason?: string) => void }) {
   const [mode,setMode] = useState<"advance"|"revert"|null>(null);
   const [target,setTarget] = useState("");
   const [reason,setReason] = useState("");
+  useEffect(() => { if (!open) { setMode(null); setTarget(""); setReason(""); } }, [open]);
   const currentIndex = stageIndexFor(row.status);
   const available = mode === "advance"
     ? ORDER_STAGES.slice(Math.max(0,currentIndex+1))
     : mode === "revert"
       ? ORDER_STAGES.slice(0,Math.max(0,currentIndex))
       : [];
-  const close = () => { setOpen(false); setMode(null); setTarget(""); setReason(""); };
-  return <div className="relative">
-    <button type="button" aria-label={`Order actions for ${row.id}`} onClick={()=>{setOpen(!open);setMode(null);}} className="grid h-8 w-8 place-items-center rounded-lg border border-[#E6E2DC] text-[#625A53] hover:bg-[#F4F1ED]"><MoreHorizontal size={17}/></button>
+  const close = () => { onClose(); setMode(null); setTarget(""); setReason(""); };
+  return <div className="relative" data-order-action-menu>
+    <button type="button" aria-label={`Order actions for ${row.id}`} onClick={onToggle} className="grid h-8 w-8 place-items-center rounded-lg border border-[#E6E2DC] text-[#625A53] hover:bg-[#F4F1ED]"><MoreHorizontal size={17}/></button>
     {open && <div className="absolute right-0 z-30 mt-2 w-56 rounded-xl border border-[#E6E2DC] bg-white p-1.5 shadow-xl">
       {!mode ? <>
         <button type="button" onClick={()=>setMode("advance")} className="flex w-full items-center rounded-lg px-3 py-2.5 text-left text-xs font-medium text-[#45413D] hover:bg-[#F7F6F3]">Advance stage <span className="ml-auto text-[#99938B]">›</span></button>
@@ -160,6 +160,19 @@ export function AdminModulePage({ module }: { module: ModuleKey }) {
   const stock = products;
   const [selected,setSelected] = useState<Row|null>(null);
   const [notice,setNotice] = useState("");
+  const [openOrderMenuId,setOpenOrderMenuId] = useState<string|null>(null);
+  useEffect(() => {
+    const handleOutsideClick = (event: PointerEvent) => {
+      if (!(event.target as HTMLElement | null)?.closest("[data-order-action-menu]")) setOpenOrderMenuId(null);
+    };
+    const handleEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setOpenOrderMenuId(null); };
+    document.addEventListener("pointerdown", handleOutsideClick);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("pointerdown", handleOutsideClick);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, []);
 
   const rows = module==="products" ? products : module==="stock" ? stock : module==="orders" ? orderRows : module==="customers" ? customers : module==="ambassadors" ? ambassadorRows : module==="manufacturers" ? manufacturerRows : module==="payments" ? paymentRows : histories[historyTab];
   const filtered = useMemo(()=>rows.filter(row=>Object.values(row).join(" ").toLowerCase().includes(query.toLowerCase()) && (filter==="All" || Object.values(row).includes(filter))),[rows,query,filter]);
@@ -167,7 +180,7 @@ export function AdminModulePage({ module }: { module: ModuleKey }) {
   const updateStatus = (setter: (rows:Row[])=>void, list:Row[], id:string, status:string) => { setter(list.map(r=>r.id===id?{...r,status}:r)); setNotice(`Demo updated: ${id} is now ${status}. No live account or order was changed.`); };
   const approve = (list:Row[],setter:(rows:Row[])=>void,id:string,decision:"Active"|"Rejected")=>updateStatus(setter,list,id,decision);
   const actionButton = (row:Row) => {
-    if(module==="orders") return <OrderStageActions row={row} onChange={(stage,mode,reason)=>{setOrderRows(current=>current.map(order=>order.id===row.id?{...order,status:stage}:order));setNotice(`Demo only: ${row.id} ${mode==="advance"?"advanced":"reverted"} from ${row.status} to ${stage}.${reason?" Reason: "+reason:""} No live order or manufacturer record was changed.`);}}/>;
+    if(module==="orders") return <OrderStageActions row={row} open={openOrderMenuId===row.id} onToggle={()=>setOpenOrderMenuId(current=>current===row.id?null:row.id)} onClose={()=>setOpenOrderMenuId(null)} onChange={(stage,mode,reason)=>{setOrderRows(current=>current.map(order=>order.id===row.id?{...order,status:stage}:order));setNotice(`Demo only: ${row.id} ${mode==="advance"?"advanced":"reverted"} from ${row.status} to ${stage}.${reason?" Reason: "+reason:""} No live order or manufacturer record was changed.`);}}/>;
     if(module==="ambassadors" || module==="manufacturers") {
       const list=module==="ambassadors"?ambassadorRows:manufacturerRows; const setter=module==="ambassadors"?setAmbassadorRows:setManufacturerRows;
       if(row.status==="Pending application") return <div className="flex gap-1"><button onClick={()=>approve(list,setter,row.id,"Active")} className="rounded-lg bg-[#756B63] px-2.5 py-1.5 text-xs font-medium text-white">Approve</button><button onClick={()=>approve(list,setter,row.id,"Rejected")} className="rounded-lg border border-[#E6E2DC] px-2.5 py-1.5 text-xs">Reject</button></div>;
