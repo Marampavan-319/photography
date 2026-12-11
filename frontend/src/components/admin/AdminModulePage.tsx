@@ -1,16 +1,169 @@
-export function AdminModulePage({ title, description, note }: { title: string; description: string; note?: string }) {
-  return (
-    <div>
-      <div className="mb-8">
-        <p className="text-sm font-medium text-blue-700">Administration</p>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight">{title}</h1>
-        <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">{description}</p>
-      </div>
-      <section className="admin-card p-6">
-        <h2 className="font-semibold">Module workspace</h2>
-        <p className="mt-2 text-sm leading-6 text-slate-500">This section is scaffolded. Its detailed workflows, permissions and data operations will be implemented in the next development steps.</p>
-        {note ? <p className="mt-4 rounded-lg bg-blue-50 p-3 text-sm leading-6 text-blue-800">{note}</p> : null}
-      </section>
+"use client";
+
+import { useMemo, useState, type ElementType } from "react";
+import {
+  Search, Filter, Eye, Check, X, UserPlus, UserRound, Package,
+  ShoppingBag, Users, Store, CreditCard, History, ArrowUpRight,
+  ChevronDown, RotateCcw, ShieldCheck, Clock3, AlertCircle, Plus,
+  Minus, ExternalLink
+} from "lucide-react";
+
+type ModuleKey = "products" | "stock" | "orders" | "customers" | "ambassadors" | "manufacturers" | "payments" | "histories";
+type Row = Record<string, string>;
+const products: Row[] = [
+  { id:"PRD-001", name:"Photo Frame", variant:"12 × 8", price:"₹399", stock:"48", status:"Available", updated:"Today, 9:20 AM" },
+  { id:"PRD-002", name:"Photo Frame", variant:"12 × 18", price:"₹599", stock:"7", status:"Low stock", updated:"Today, 8:40 AM" },
+  { id:"PRD-003", name:"Photo Album", variant:"A4 · 100 photos", price:"₹2,399", stock:"32", status:"Available", updated:"Yesterday" },
+  { id:"PRD-004", name:"Photo Album", variant:"A3 Premium · 150 photos", price:"₹3,699", stock:"0", status:"Out of stock", updated:"Yesterday" },
+  { id:"PRD-005", name:"Calendar", variant:"3-page", price:"₹349", stock:"18", status:"Available", updated:"Dec 10" },
+  { id:"PRD-006", name:"Polaroids", variant:"Pack of 10", price:"₹99", stock:"5", status:"Low stock", updated:"Dec 10" },
+  { id:"PRD-007", name:"Journey Book", variant:"Standard", price:"Contact", stock:"12", status:"Available", updated:"Dec 9" },
+];
+const ordersSeed: Row[] = [
+  { id:"ORD-2048", customer:"Ananya R.", item:"Family Collection", amount:"₹2,799", payment:"Paid", status:"Order placed", manufacturer:"Studio North", expected:"Dec 16" },
+  { id:"ORD-2047", customer:"Rahul P.", item:"Photo Album · A4", amount:"₹2,399", payment:"Paid", status:"In production", manufacturer:"Print House", expected:"Dec 14" },
+  { id:"ORD-2046", customer:"Divya K.", item:"Photo Frame · 12×8", amount:"₹399", payment:"Pending", status:"Order confirmed", manufacturer:"Studio North", expected:"Dec 15" },
+  { id:"ORD-2045", customer:"Karthik S.", item:"My Gang Combo", amount:"₹749", payment:"Paid", status:"Quality check", manufacturer:"Memories Lab", expected:"Dec 13" },
+  { id:"ORD-2044", customer:"Meera V.", item:"Calendar · 6-page", amount:"₹649", payment:"Failed", status:"Delayed", manufacturer:"Print House", expected:"Dec 11" },
+  { id:"ORD-2043", customer:"Arjun M.", item:"Polaroids · 10 pack", amount:"₹99", payment:"Paid", status:"Dispatched", manufacturer:"Memories Lab", expected:"Dec 12" },
+];
+const customers: Row[] = [
+  { id:"CUS-1024", name:"Ananya R.", email:"ananya.r@example.com", phone:"+91 98765 43210", joined:"Dec 10, 2026", orders:"8", spent:"₹12,450", status:"Active" },
+  { id:"CUS-1023", name:"Rahul P.", email:"rahul.p@example.com", phone:"+91 98765 43211", joined:"Dec 9, 2026", orders:"5", spent:"₹8,250", status:"Active" },
+  { id:"CUS-1022", name:"Divya K.", email:"divya.k@example.com", phone:"+91 98765 43212", joined:"Dec 7, 2026", orders:"2", spent:"₹1,048", status:"Active" },
+  { id:"CUS-1021", name:"Meera V.", email:"meera.v@example.com", phone:"+91 98765 43213", joined:"Dec 4, 2026", orders:"0", spent:"₹0", status:"Inactive" },
+];
+const ambassadorsSeed: Row[] = [
+  { id:"AMB-014", name:"Karthik S.", email:"karthik@example.com", phone:"+91 98765 10001", joined:"Nov 12, 2026", referrals:"38", earnings:"₹7,600", status:"Active" },
+  { id:"AMB-015", name:"Ananya M.", email:"ananya.m@example.com", phone:"+91 98765 10002", joined:"Nov 18, 2026", referrals:"31", earnings:"₹6,200", status:"Active" },
+  { id:"AMB-016", name:"Rahul D.", email:"rahul.d@example.com", phone:"+91 98765 10003", joined:"Dec 2, 2026", referrals:"0", earnings:"₹0", status:"Pending application" },
+  { id:"AMB-017", name:"Divya R.", email:"divya.r@example.com", phone:"+91 98765 10004", joined:"Dec 5, 2026", referrals:"12", earnings:"₹2,400", status:"Inactive" },
+];
+const manufacturersSeed: Row[] = [
+  { id:"MFR-008", name:"Studio North", email:"north@example.com", phone:"+91 98765 20001", joined:"Oct 12, 2026", activeOrders:"12", completed:"84", status:"Active" },
+  { id:"MFR-009", name:"Print House", email:"print@example.com", phone:"+91 98765 20002", joined:"Oct 20, 2026", activeOrders:"8", completed:"62", status:"Active" },
+  { id:"MFR-010", name:"Memories Lab", email:"memories@example.com", phone:"+91 98765 20003", joined:"Dec 3, 2026", activeOrders:"0", completed:"0", status:"Pending application" },
+  { id:"MFR-011", name:"Pixel Works", email:"pixel@example.com", phone:"+91 98765 20004", joined:"Sep 9, 2026", activeOrders:"3", completed:"47", status:"Inactive" },
+];
+const paymentsSeed: Row[] = [
+  { id:"PAY-089", recipient:"Studio North", type:"Manufacturer payout", amount:"₹18,500", date:"Dec 10, 2026", reference:"TXN-982104", status:"Completed" },
+  { id:"PAY-090", recipient:"Karthik S.", type:"Ambassador commission", amount:"₹2,400", date:"Dec 11, 2026", reference:"—", status:"Pending" },
+  { id:"PAY-091", recipient:"Print House", type:"Manufacturer payout", amount:"₹12,800", date:"Dec 11, 2026", reference:"—", status:"Pending" },
+  { id:"PAY-092", recipient:"Ananya M.", type:"Ambassador commission", amount:"₹1,850", date:"Dec 9, 2026", reference:"TXN-981773", status:"Completed" },
+  { id:"PAY-093", recipient:"Memories Lab", type:"Manufacturer payout", amount:"₹4,200", date:"Dec 8, 2026", reference:"TXN-981520", status:"Failed" },
+];
+const histories: Record<string, Row[]> = {
+  Customers: [
+    { id:"CUS-LOG-021", activity:"Customer registered", actor:"Ananya R.", portal:"Customer", related:"CUS-1024", time:"Dec 10 · 9:20 AM", change:"New account created" },
+    { id:"CUS-LOG-020", activity:"Order placed", actor:"Rahul P.", portal:"Customer", related:"ORD-2047", time:"Dec 9 · 2:15 PM", change:"New order submitted" },
+  ],
+  Ambassadors: [
+    { id:"AMB-LOG-018", activity:"Application submitted", actor:"Rahul D.", portal:"Ambassador", related:"AMB-016", time:"Dec 11 · 10:10 AM", change:"Application received" },
+    { id:"AMB-LOG-017", activity:"Commission earned", actor:"Karthik S.", portal:"Ambassador", related:"PAY-090", time:"Dec 10 · 5:45 PM", change:"₹2,400 commission" },
+  ],
+  Manufacturers: [
+    { id:"MFR-LOG-014", activity:"Production stage updated", actor:"Studio North", portal:"Manufacturer", related:"ORD-2048", time:"Dec 11 · 9:40 AM", change:"Order confirmed → Production" },
+    { id:"MFR-LOG-013", activity:"Stock added", actor:"Print House", portal:"Manufacturer", related:"PRD-001", time:"Dec 10 · 4:20 PM", change:"24 → 48 units" },
+  ],
+  Orders: [
+    { id:"ORD-LOG-032", activity:"Quality check started", actor:"Memories Lab", portal:"Manufacturer", related:"ORD-2045", time:"Dec 11 · 11:05 AM", change:"Production completed → Quality check" },
+    { id:"ORD-LOG-031", activity:"Order created", actor:"Ananya R.", portal:"Customer", related:"ORD-2048", time:"Dec 11 · 8:55 AM", change:"Order placed" },
+  ],
+  Payments: [
+    { id:"PAY-LOG-014", activity:"Payment completed", actor:"Admin", portal:"Admin", related:"PAY-089", time:"Dec 10 · 3:25 PM", change:"₹18,500 · TXN-982104" },
+    { id:"PAY-LOG-013", activity:"Payment failed", actor:"Payment provider", portal:"System", related:"PAY-093", time:"Dec 8 · 1:12 PM", change:"₹4,200 · provider declined" },
+  ],
+  Admin: [
+    { id:"ADM-LOG-006", activity:"Manufacturer deactivated", actor:"Admin", portal:"Admin", related:"MFR-011", time:"Dec 10 · 12:30 PM", change:"Active → Inactive · compliance review" },
+    { id:"ADM-LOG-005", activity:"Ambassador approved", actor:"Admin", portal:"Admin", related:"AMB-015", time:"Dec 8 · 10:00 AM", change:"Pending → Active" },
+  ],
+};
+const config: Record<ModuleKey, { title:string; eyebrow:string; description:string; icon:ElementType }> = {
+  products:{title:"Products & Combos",eyebrow:"Catalogue",description:"A read-only view of the shared catalogue, product variants, official prices and stock visibility.",icon:Package},
+  stock:{title:"Stock Management",eyebrow:"Inventory",description:"Monitor stock quantities and stock history across every product and variant. Admin access is read-only.",icon:Package},
+  orders:{title:"Orders Management",eyebrow:"Fulfilment",description:"Monitor the complete order lifecycle, identify delays and review order history.",icon:ShoppingBag},
+  customers:{title:"Customer Management",eyebrow:"Accounts",description:"View customer profiles, account information, order history and payment history. Customer accounts are not editable here.",icon:Users},
+  ambassadors:{title:"Ambassador Management",eyebrow:"Partners",description:"Review applications, manage ambassador access and inspect referral and commission performance.",icon:UserRound},
+  manufacturers:{title:"Manufacturer Management",eyebrow:"Production partners",description:"Review applications, manage manufacturer access and inspect production activity.",icon:Store},
+  payments:{title:"Payments Management",eyebrow:"Finance",description:"Track manufacturer payouts and ambassador commissions, including payment references and statuses.",icon:CreditCard},
+  histories:{title:"History Management",eyebrow:"Audit trail",description:"Browse separate history sections for customers, ambassadors, manufacturers, orders, payments and Admin actions.",icon:History},
+};
+
+function Pill({value}:{value:string}) {
+  const neutral = ["Active","Available","Completed","Paid","Dispatched","Delivered"].includes(value);
+  const warning = ["Pending","Pending application","Low stock","In production","Order placed","Order confirmed","Quality check","Delayed"].includes(value);
+  const danger = ["Inactive","Failed","Out of stock","Cancelled","Rejected"].includes(value);
+  return <span className={`inline-flex rounded-full border px-2.5 py-1 text-[11px] font-medium ${neutral?"border-[#DCD6CF] bg-[#F4F1ED] text-[#625A53]":warning?"border-[#E8DFD2] bg-[#F8F4ED] text-[#806E55]":danger?"border-[#E9DAD6] bg-[#F8F0EE] text-[#8B625B]":"border-[#E6E2DC] bg-white text-[#77736D]"}`}>{value}</span>;
+}
+function Stat({label,value}:{label:string;value:string}) { return <div className="admin-card p-4"><p className="text-xs text-[#77736D]">{label}</p><p className="mt-2 text-2xl font-semibold text-[#34312E]">{value}</p></div>; }
+
+export function AdminModulePage({ module }: { module: ModuleKey }) {
+  const meta = config[module];
+  const [query,setQuery] = useState("");
+  const [filter,setFilter] = useState("All");
+  const [orderRows,setOrderRows] = useState(ordersSeed);
+  const [ambassadorRows,setAmbassadorRows] = useState(ambassadorsSeed);
+  const [manufacturerRows,setManufacturerRows] = useState(manufacturersSeed);
+  const [paymentRows,setPaymentRows] = useState(paymentsSeed);
+  const [historyTab,setHistoryTab] = useState("Customers");
+  const [stock,setStock] = useState(products);
+  const [selected,setSelected] = useState<Row|null>(null);
+  const [notice,setNotice] = useState("");
+  const [stockDelta,setStockDelta] = useState("1");
+  const [stockAction,setStockAction] = useState<"add"|"remove">("add");
+
+  const rows = module==="products" ? products : module==="stock" ? stock : module==="orders" ? orderRows : module==="customers" ? customers : module==="ambassadors" ? ambassadorRows : module==="manufacturers" ? manufacturerRows : module==="payments" ? paymentRows : histories[historyTab];
+  const filtered = useMemo(()=>rows.filter(row=>Object.values(row).join(" ").toLowerCase().includes(query.toLowerCase()) && (filter==="All" || Object.values(row).includes(filter))),[rows,query,filter]);
+  const columns = rows.length ? Object.keys(rows[0]) : [];
+  const updateStatus = (setter: (rows:Row[])=>void, list:Row[], id:string, status:string) => { setter(list.map(r=>r.id===id?{...r,status}:r)); setNotice(`Demo updated: ${id} is now ${status}. No live account or order was changed.`); };
+  const approve = (list:Row[],setter:(rows:Row[])=>void,id:string,decision:"Active"|"Rejected")=>updateStatus(setter,list,id,decision);
+  const actionButton = (row:Row) => {
+    if(module==="orders") return <button onClick={()=>{const stages=["Order placed","Order confirmed","In production","Quality check","Ready for dispatch","Dispatched","Completed"];const next=stages[Math.min(stages.indexOf(row.status)+1,stages.length-1)];updateStatus(setOrderRows,orderRows,row.id,next);}} className="rounded-lg border border-[#E6E2DC] px-2.5 py-1.5 text-xs font-medium text-[#625A53] hover:bg-[#F4F1ED]">Advance stage</button>;
+    if(module==="ambassadors" || module==="manufacturers") {
+      const list=module==="ambassadors"?ambassadorRows:manufacturerRows; const setter=module==="ambassadors"?setAmbassadorRows:setManufacturerRows;
+      if(row.status==="Pending application") return <div className="flex gap-1"><button onClick={()=>approve(list,setter,row.id,"Active")} className="rounded-lg bg-[#756B63] px-2.5 py-1.5 text-xs font-medium text-white">Approve</button><button onClick={()=>approve(list,setter,row.id,"Rejected")} className="rounded-lg border border-[#E6E2DC] px-2.5 py-1.5 text-xs">Reject</button></div>;
+      return <button onClick={()=>updateStatus(setter,list,row.id,row.status==="Active"?"Inactive":"Active")} className="rounded-lg border border-[#E6E2DC] px-2.5 py-1.5 text-xs">{row.status==="Active"?"Deactivate":"Activate"}</button>;
+    }
+    if(module==="payments" && row.status==="Pending") return <button onClick={()=>{setPaymentRows(paymentRows.map(r=>r.id===row.id?{...r,status:"Demo completed",reference:"DEMO-"+r.id}:r));setNotice("Demo only: payment status was changed locally. No money was transferred or provider transaction verified.");}} className="rounded-lg border border-[#E6E2DC] px-2.5 py-1.5 text-xs">Simulate paid</button>;
+    return <button onClick={()=>setSelected(row)} className="inline-flex items-center gap-1 rounded-lg border border-[#E6E2DC] px-2.5 py-1.5 text-xs hover:bg-[#F4F1ED]"><Eye size={13}/> View</button>;
+  };
+
+  return <div className="space-y-6">
+    <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+      <div className="flex items-start gap-3"><span className="mt-1 grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#EFEBE6] text-[#756B63]"><meta.icon size={20}/></span><div><p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#8B8178]">{meta.eyebrow}</p><h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#34312E]">{meta.title}</h1><p className="mt-1 max-w-3xl text-sm leading-6 text-[#77736D]">{meta.description}</p></div></div>
+      <span className="w-fit rounded-full border border-[#E6E2DC] bg-white px-3 py-1.5 text-xs text-[#77736D]">Demo data</span>
     </div>
-  );
+    {notice && <div className="flex items-start justify-between gap-3 rounded-xl border border-[#DED7CF] bg-[#F5F2EE] p-3 text-xs leading-5 text-[#625A53]"><span>{notice}</span><button onClick={()=>setNotice("")} aria-label="Dismiss"><X size={15}/></button></div>}
+
+    {module==="products" && <><div className="grid gap-3 sm:grid-cols-3"><Stat label="Catalogue products" value="28"/><Stat label="Product categories" value="5"/><Stat label="Themed Studio Editions" value="10"/></div><div className="admin-card p-4"><h2 className="font-semibold text-[#34312E]">Catalogue permissions</h2><p className="mt-1 text-sm text-[#77736D]">Admin can inspect products, variants, official prices and availability. Adding products, editing catalogue details, changing prices or changing availability is not permitted in this view.</p></div></>}
+    {module==="stock" && <><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Stat label="Total stock units" value="122"/><Stat label="Available variants" value="4"/><Stat label="Low-stock variants" value="2"/><Stat label="Out of stock" value="1"/></div><div className="admin-card p-4"><div className="flex items-start gap-2"><ShieldCheck size={18} className="mt-0.5 text-[#756B63]"/><div><h2 className="font-semibold text-[#34312E]">Read-only inventory monitoring</h2><p className="mt-1 text-sm text-[#77736D]">Manufacturers update stock using Add Stock and Remove Stock operations. Admin can inspect quantities and stock history but cannot change inventory. The same low-stock threshold applies to all variants.</p></div></div></div></>}
+    {module==="orders" && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Stat label="Total orders" value="2,048"/><Stat label="Pending" value="36"/><Stat label="In production" value="18"/><Stat label="Need attention" value="4"/></div>}
+    {module==="customers" && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Stat label="Registered customers" value="1,284"/><Stat label="Active" value="1,196"/><Stat label="Inactive" value="88"/><Stat label="New this month" value="96"/></div>}
+    {module==="ambassadors" && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Stat label="Total ambassadors" value="42"/><Stat label="Active" value="31"/><Stat label="Pending applications" value="5"/><Stat label="Rejected applications" value="6"/></div>}
+    {module==="manufacturers" && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Stat label="Total manufacturers" value="12"/><Stat label="Active" value="10"/><Stat label="Pending applications" value="1"/><Stat label="Inactive" value="1"/></div>}
+    {module==="payments" && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Stat label="Total tracked payments" value="₹45,750"/><Stat label="Pending" value="₹19,050"/><Stat label="Completed" value="₹20,350"/><Stat label="Failed" value="₹4,200"/></div>}
+    {module==="histories" && <div className="admin-card p-4"><div className="mb-3 flex items-center gap-2"><History size={17} className="text-[#756B63]"/><h2 className="font-semibold text-[#34312E]">Choose a history section</h2></div><div className="flex flex-wrap gap-2">{Object.keys(histories).map(tab=><button key={tab} onClick={()=>{setHistoryTab(tab);setFilter("All");setQuery("");}} className={`rounded-lg border px-3 py-2 text-xs font-medium ${historyTab===tab?"border-[#B9AFA5] bg-[#EFEBE6] text-[#5E5751]":"border-[#E6E2DC] bg-white text-[#77736D] hover:bg-[#F7F6F3]"}`}>{tab} History</button>)}</div><p className="mt-3 text-xs text-[#77736D]">Each category has its own history. Records are read-only and retain the actor, portal, timestamp, related ID and change details.</p></div>}
+
+    {module==="ambassadors" && <div className="flex flex-wrap gap-2"><button onClick={()=>setNotice("Demo: the Add Ambassador workflow would collect profile details and create an account after secure invitation setup.")} className="inline-flex items-center gap-2 rounded-lg bg-[#756B63] px-3 py-2 text-xs font-semibold text-white"><UserPlus size={14}/> Add ambassador</button><button onClick={()=>setNotice("Demo: account removal defaults to deactivation so referrals, earnings and history remain preserved.")} className="rounded-lg border border-[#E6E2DC] px-3 py-2 text-xs text-[#625A53]">Removal policy</button></div>}
+    {module==="manufacturers" && <div className="flex flex-wrap gap-2"><button onClick={()=>setNotice("Demo: the Add Manufacturer workflow would collect business and contact details, then issue a secure account setup link.")} className="inline-flex items-center gap-2 rounded-lg bg-[#756B63] px-3 py-2 text-xs font-semibold text-white"><UserPlus size={14}/> Add manufacturer</button><button onClick={()=>setNotice("Demo: deactivation blocks sign-in but preserves production, order, payment and activity history.")} className="rounded-lg border border-[#E6E2DC] px-3 py-2 text-xs text-[#625A53]">Removal policy</button></div>}
+
+    <section className="admin-card overflow-hidden">
+      <div className="flex flex-col gap-3 border-b border-[#E6E2DC] p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div><h2 className="font-semibold text-[#34312E]">{module==="histories"?historyTab+" history":module==="products"?"Shared product catalogue":module==="stock"?"Product and variant stock":module==="orders"?"All customer orders":module==="customers"?"Registered customers":module==="ambassadors"?"Ambassador accounts and applications":module==="manufacturers"?"Manufacturer accounts and applications":"Payment records"}</h2><p className="mt-1 text-xs text-[#77736D]">{filtered.length} records shown · sample data</p></div>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <label className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#99938B]"/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search records..." className="w-full rounded-lg border border-[#E6E2DC] bg-white py-2 pl-9 pr-3 text-xs outline-none focus:border-[#B9AFA5] sm:w-56"/></label>
+          <label className="relative"><Filter size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#99938B]"/><select value={filter} onChange={e=>setFilter(e.target.value)} className="w-full appearance-none rounded-lg border border-[#E6E2DC] bg-white py-2 pl-9 pr-8 text-xs text-[#625A53] outline-none focus:border-[#B9AFA5] sm:w-40"><option value="All">All records</option>{Array.from(new Set(rows.flatMap(r=>Object.values(r)))).filter(v=>["Active","Inactive","Pending application","Available","Low stock","Out of stock","Completed","Pending","Failed","Paid","In production","Quality check","Dispatched","Rejected","Customer","Ambassador","Manufacturer","Admin","System"].includes(v)).map(v=><option key={v} value={v}>{v}</option>)}</select><ChevronDown size={13} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#99938B]"/></label>
+        </div>
+      </div>
+      <div className="overflow-x-auto"><table className="w-full min-w-[760px] border-collapse text-left"><thead><tr className="bg-[#FAF9F7]">{columns.map(col=><th key={col} className="px-4 py-3 text-[10px] font-semibold uppercase tracking-wider text-[#99938B]">{col==="id"?"ID":col.replace(/([A-Z])/g," $1")}</th>)}<th className="px-4 py-3 text-[10px] font-semibold uppercase tracking-wider text-[#99938B]">Action</th></tr></thead><tbody className="divide-y divide-[#EEEAE5]">{filtered.map((row,i)=><tr key={row.id||i} className="hover:bg-[#FCFBFA]">{columns.map(col=><td key={col} className="max-w-[230px] px-4 py-3 text-xs text-[#625A53]">{col==="status"||col==="payment"?<Pill value={row[col]}/>:<span className={col==="id"?"font-semibold text-[#45413D]":""}>{row[col]}</span>}</td>)}<td className="px-4 py-3">{module==="histories"||module==="customers"||module==="products"||module==="stock"?<button onClick={()=>setSelected(row)} className="inline-flex items-center gap-1 rounded-lg border border-[#E6E2DC] px-2.5 py-1.5 text-xs hover:bg-[#F4F1ED]"><Eye size={13}/> Details</button>:actionButton(row)}</td></tr>)}{filtered.length===0&&<tr><td colSpan={columns.length+1} className="px-4 py-10 text-center text-sm text-[#99938B]">No matching records found.</td></tr>}</tbody></table></div>
+      <div className="flex items-center justify-between border-t border-[#E6E2DC] px-4 py-3 text-[11px] text-[#99938B]"><span>Showing {filtered.length} of {rows.length} sample records</span><span>Demo workspace</span></div>
+    </section>
+
+    {module==="stock" && <section className="admin-card p-5"><h3 className="font-semibold text-[#34312E]">Recent stock history</h3><div className="mt-3 space-y-3 text-xs">{[{name:"Photo Frame · 12 × 8",change:"+24 units",who:"Studio North",time:"Today · 9:20 AM"},{name:"Photo Album · A3 Premium",change:"−5 units",who:"Print House",time:"Yesterday · 4:15 PM"},{name:"Polaroids · Pack of 10",change:"+10 units",who:"Memories Lab",time:"Dec 9 · 1:05 PM"}].map(x=><div key={x.name} className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EEEAE5] pb-3 last:border-0"><div><p className="font-medium text-[#45413D]">{x.name}</p><p className="mt-1 text-[#99938B]">{x.who} · {x.time}</p></div><span className="font-semibold text-[#756B63]">{x.change}</span></div>)}</div></section>}
+    {module==="orders" && <section className="admin-card p-5"><h3 className="font-semibold text-[#34312E]">Order lifecycle</h3><div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-[#77736D]">{["Order placed","Order confirmed","In production","Production completed","Quality check","Ready for dispatch","Dispatched","Completed"].map((s,i)=><span key={s} className="flex items-center gap-2"><span className="rounded-lg border border-[#E6E2DC] bg-[#FAF9F7] px-2.5 py-2">{s}</span>{i!==7&&<span>→</span>}</span>)}</div><p className="mt-3 text-xs text-[#99938B]">The Advance stage control is a local demo interaction. A live implementation must capture actor, previous stage, new stage and reason for any override or revert.</p></section>}
+    {module==="payments" && <section className="admin-card p-5"><div className="flex items-start gap-2"><AlertCircle size={17} className="mt-0.5 text-[#8B8178]"/><div><h3 className="font-semibold text-[#34312E]">Payment safety</h3><p className="mt-1 text-xs leading-5 text-[#77736D]">A live payout must use a provider-supported transfer flow and verify the provider transaction before recording success. The “Simulate paid” button only changes this page's sample state; it does not transfer funds, verify a real transaction or store a real transaction ID.</p></div></div></section>}
+    {module==="histories" && <p className="text-xs text-[#99938B]">History records are immutable in the live system. This demo uses illustrative entries and does not write to a central audit log.</p>}
+
+    {selected && <div className="fixed inset-0 z-[80] grid place-items-center bg-[#292725]/35 p-4" onClick={()=>setSelected(null)}><div role="dialog" aria-modal="true" className="w-full max-w-lg rounded-2xl border border-[#E6E2DC] bg-white p-5 shadow-xl" onClick={e=>e.stopPropagation()}><div className="flex items-start justify-between"><div><p className="text-xs uppercase tracking-wider text-[#99938B]">Record details</p><h3 className="mt-1 text-lg font-semibold text-[#34312E]">{selected.name||selected.customer||selected.activity||selected.id}</h3></div><button onClick={()=>setSelected(null)} className="rounded-lg p-2 text-[#77736D] hover:bg-[#F4F1ED]"><X size={18}/></button></div><div className="mt-4 divide-y divide-[#EEEAE5]">{Object.entries(selected).map(([k,v])=><div key={k} className="flex justify-between gap-4 py-2.5 text-xs"><span className="capitalize text-[#99938B]">{k.replace(/([A-Z])/g," $1")}</span><span className="max-w-[65%] text-right font-medium text-[#45413D]">{v}</span></div>)}</div><p className="mt-4 rounded-lg bg-[#F7F6F3] p-3 text-[11px] leading-5 text-[#77736D]">Sample record for demonstration only. Live customer, payment and audit records will come from the application's central data.</p></div></div>}
+  </div>;
 }
