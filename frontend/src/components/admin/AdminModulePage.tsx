@@ -28,6 +28,20 @@ const products: Row[] = [
   { id:"COMBO-009", name:"Signature Collection", variant:"Themed Studio Edition", price:"Catalogue price", stock:"—", status:"Catalogue item", updated:"Shared catalogue" },
   { id:"COMBO-010", name:"My Gang", variant:"Themed Studio Edition", price:"Catalogue price", stock:"—", status:"Catalogue item", updated:"Shared catalogue" },
 ];
+const productImageFor = (row: Row) => {
+  const name = row.name.toLowerCase();
+  if (name.includes("frame")) return "https://images.unsplash.com/photo-1513519245088-0e12902e5a38?w=96&h=96&fit=crop";
+  if (name.includes("album")) return "https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=96&h=96&fit=crop";
+  if (name.includes("calendar")) return "https://images.unsplash.com/photo-1506784983877-45594efa4cbe?w=96&h=96&fit=crop";
+  if (name.includes("polaroid")) return "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=96&h=96&fit=crop";
+  if (name.includes("journey")) return "https://images.unsplash.com/photo-1517842645767-c639042777db?w=96&h=96&fit=crop";
+  return "https://images.unsplash.com/photo-1513364776144-60967b0f800f?w=96&h=96&fit=crop";
+};
+
+function ProductThumbnail({ row }: { row: Row }) {
+  return <img src={productImageFor(row)} alt={row.name} loading="lazy" className="h-10 w-10 shrink-0 rounded-lg border border-[#E6E2DC] object-cover bg-[#F7F6F3]" />;
+}
+
 const ordersSeed: Row[] = [
   { id:"ORD-2048", customer:"Ananya R.", item:"Family Collection", amount:"₹2,799", payment:"Paid", status:"Order placed", manufacturer:"Studio North", expected:"Dec 16" },
   { id:"ORD-2047", customer:"Rahul P.", item:"Photo Album · A4", amount:"₹2,399", payment:"Paid", status:"In production", manufacturer:"Print House", expected:"Dec 14" },
@@ -223,7 +237,7 @@ export function AdminModulePage({ module }: { module: ModuleKey }) {
           <label className="relative"><Filter size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#99938B]"/><select value={filter} onChange={e=>setFilter(e.target.value)} className="w-full appearance-none rounded-lg border border-[#E6E2DC] bg-white py-2 pl-9 pr-8 text-xs text-[#625A53] outline-none focus:border-[#B9AFA5] sm:w-40"><option value="All">All records</option>{Array.from(new Set(rows.flatMap(r=>Object.values(r)))).filter(v=>["Active","Inactive","Pending application","Available","Low stock","Out of stock","Completed","Pending","Failed","Paid","In production","Quality check","Dispatched","Rejected","Customer","Ambassador","Manufacturer","Admin","System"].includes(v)).map(v=><option key={v} value={v}>{v}</option>)}</select><ChevronDown size={13} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#99938B]"/></label>
         </div>
       </div>
-      <div className="overflow-x-auto"><table className="w-full min-w-[760px] border-collapse text-left"><thead><tr className="bg-[#FAF9F7]">{columns.map(col=><th key={col} className="px-4 py-3 text-[10px] font-semibold uppercase tracking-wider text-[#99938B]">{col==="id"?"ID":col.replace(/([A-Z])/g," $1")}</th>)}<th className="px-4 py-3 text-[10px] font-semibold uppercase tracking-wider text-[#99938B]">Action</th></tr></thead><tbody className="divide-y divide-[#EEEAE5]">{filtered.map((row,i)=><tr key={row.id||i} className="hover:bg-[#FCFBFA]">{columns.map(col=><td key={col} className="max-w-[230px] px-4 py-3 text-xs text-[#625A53]">{col==="status"||col==="payment"?<Pill value={row[col]}/>:<span className={col==="id"?"font-semibold text-[#45413D]":""}>{row[col]}</span>}</td>)}<td className="px-4 py-3">{module==="histories"||module==="customers"||module==="products"||module==="stock"?<button onClick={()=>setSelected(row)} className="inline-flex items-center gap-1 rounded-lg border border-[#E6E2DC] px-2.5 py-1.5 text-xs hover:bg-[#F4F1ED]"><Eye size={13}/> Details</button>:actionButton(row)}</td></tr>)}{filtered.length===0&&<tr><td colSpan={columns.length+1} className="px-4 py-10 text-center text-sm text-[#99938B]">No matching records found.</td></tr>}</tbody></table></div>
+      <div className="overflow-x-auto"><table className="w-full min-w-[760px] border-collapse text-left"><thead><tr className="bg-[#FAF9F7]">{columns.map(col=><th key={col} className="px-4 py-3 text-[10px] font-semibold uppercase tracking-wider text-[#99938B]">{col==="id"?"ID":col.replace(/([A-Z])/g," $1")}</th>)}<th className="px-4 py-3 text-[10px] font-semibold uppercase tracking-wider text-[#99938B]">Action</th></tr></thead><tbody className="divide-y divide-[#EEEAE5]">{filtered.map((row,i)=><tr key={row.id||i} className="hover:bg-[#FCFBFA]">{columns.map((col,colIndex)=><td key={col} className="max-w-[230px] px-4 py-3 text-xs text-[#625A53]">{col==="status"||col==="payment"?<Pill value={row[col]}/>:col==="id"&&module==="products"?<div className="flex items-center gap-3"><ProductThumbnail row={row}/><span className="font-semibold text-[#45413D]">{row[col]}</span></div>:<span className={col==="id"?"font-semibold text-[#45413D]":""}>{row[col]}</span>}</td>)}<td className="px-4 py-3">{module==="histories"||module==="customers"||module==="products"||module==="stock"?<button onClick={()=>setSelected(row)} className="inline-flex items-center gap-1 rounded-lg border border-[#E6E2DC] px-2.5 py-1.5 text-xs hover:bg-[#F4F1ED]"><Eye size={13}/> Details</button>:actionButton(row)}</td></tr>)}{filtered.length===0&&<tr><td colSpan={columns.length+1} className="px-4 py-10 text-center text-sm text-[#99938B]">No matching records found.</td></tr>}</tbody></table></div>
       <div className="flex items-center justify-between border-t border-[#E6E2DC] px-4 py-3 text-[11px] text-[#99938B]"><span>Showing {filtered.length} of {rows.length} sample records</span><span>Demo workspace</span></div>
     </section>
 
