@@ -1,13 +1,13 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { ShieldCheck } from "lucide-react";
 
-// Temporary demo credentials only. Do not use this approach in production.
+// Temporary demo credentials only. Client-side credentials are not secure for production.
 const ADMIN_EMAIL = "admin@test.com";
 const ADMIN_PASSWORD = "Test@123";
+const ADMIN_SESSION_KEY = "mindful_admin_authenticated";
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -19,8 +19,9 @@ export default function AdminLoginPage() {
     event.preventDefault();
 
     if (email.trim().toLowerCase() === ADMIN_EMAIL && password === ADMIN_PASSWORD) {
+      sessionStorage.setItem(ADMIN_SESSION_KEY, "true");
       setError("");
-      router.push("/admin/dashboard");
+      router.replace("/admin/dashboard");
       return;
     }
 
@@ -30,7 +31,7 @@ export default function AdminLoginPage() {
   return (
     <main className="grid min-h-screen place-items-center px-5 py-12">
       <section className="admin-card w-full max-w-md p-8 shadow-sm">
-        <Link href="/admin" className="mb-8 inline-flex items-center gap-3">
+        <div className="mb-8 inline-flex items-center gap-3">
           <span className="grid h-10 w-10 place-items-center rounded-xl bg-blue-600 text-white">
             <ShieldCheck size={21} />
           </span>
@@ -38,7 +39,7 @@ export default function AdminLoginPage() {
             <span className="block font-semibold">Mindful Photography</span>
             <span className="block text-xs text-slate-500">Admin Portal</span>
           </span>
-        </Link>
+        </div>
 
         <h1 className="text-2xl font-bold">Admin sign in</h1>
         <p className="mt-2 text-sm leading-6 text-slate-500">
@@ -82,10 +83,6 @@ export default function AdminLoginPage() {
             Sign in
           </button>
         </form>
-
-        <Link href="/admin" className="mt-6 inline-block text-sm font-medium text-blue-700 hover:underline">
-          Back to Admin Portal
-        </Link>
       </section>
     </main>
   );
