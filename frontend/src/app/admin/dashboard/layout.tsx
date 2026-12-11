@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { Boxes, ClipboardList, CreditCard, History, LayoutDashboard, LogOut, Package, Store, UserRoundCog, Users } from "lucide-react";
+import { Boxes, ClipboardList, CreditCard, History, LayoutDashboard, LogOut, Menu, Package, Store, UserRoundCog, Users, X } from "lucide-react";
 
 const ADMIN_SESSION_KEY = "mindful_admin_authenticated";
 
@@ -23,6 +23,7 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
   const router = useRouter();
   const pathname = usePathname();
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   useEffect(() => {
     if (sessionStorage.getItem(ADMIN_SESSION_KEY) !== "true") {
@@ -32,9 +33,14 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
     setIsAuthenticated(true);
   }, [router]);
 
+  useEffect(() => {
+    setIsSidebarOpen(false);
+  }, [pathname]);
+
   function handleLogout() {
     sessionStorage.removeItem(ADMIN_SESSION_KEY);
     setIsAuthenticated(false);
+    setIsSidebarOpen(false);
     router.replace("/admin/login");
     router.refresh();
   }
@@ -49,17 +55,46 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
 
   return (
     <div className="admin-shell min-h-screen">
-      <aside className="admin-sidebar fixed left-0 top-0 z-40 hidden h-screen w-64 shrink-0 flex-col overflow-y-auto p-4 md:flex">
-        <Link href="/admin/dashboard" className="mb-8 flex items-center gap-3 px-2 pt-2">
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-blue-600 text-sm font-bold text-white">MP</span>
-          <span><span className="block text-sm font-bold">Mindful Photography</span><span className="block text-xs text-slate-500">Admin workspace</span></span>
-        </Link>
+      {isSidebarOpen && (
+        <button
+          type="button"
+          aria-label="Close navigation menu"
+          className="fixed inset-0 z-40 bg-slate-950/40 md:hidden"
+          onClick={() => setIsSidebarOpen(false)}
+        />
+      )}
+
+      <aside
+        id="admin-sidebar"
+        aria-label="Admin navigation"
+        className={`admin-sidebar fixed left-0 top-0 z-50 flex h-screen w-64 shrink-0 flex-col overflow-y-auto p-4 transition-transform duration-300 ease-in-out md:translate-x-0 ${isSidebarOpen ? "translate-x-0" : "-translate-x-full"}`}
+      >
+        <div className="mb-8 flex items-center justify-between gap-2 px-2 pt-2">
+          <Link href="/admin/dashboard" className="flex min-w-0 items-center gap-3">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-600 text-sm font-bold text-white">MP</span>
+            <span><span className="block text-sm font-bold">Mindful Photography</span><span className="block text-xs text-slate-500">Admin workspace</span></span>
+          </Link>
+          <button
+            type="button"
+            aria-label="Close navigation menu"
+            className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 md:hidden"
+            onClick={() => setIsSidebarOpen(false)}
+          >
+            <X size={20} />
+          </button>
+        </div>
         <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Workspace</p>
         <nav className="flex flex-col gap-1">
           {navigation.map(({ href, label, icon: Icon, exact }) => {
             const active = exact ? pathname === href : pathname.startsWith(href);
             return (
-              <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`admin-nav-link ${active ? "bg-blue-50 text-blue-700" : ""}`}>
+              <Link
+                key={href}
+                href={href}
+                aria-current={active ? "page" : undefined}
+                className={`admin-nav-link ${active ? "bg-blue-50 text-blue-700" : ""}`}
+                onClick={() => setIsSidebarOpen(false)}
+              >
                 <Icon size={17} /><span>{label}</span>
               </Link>
             );
@@ -71,12 +106,25 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
           </button>
         </div>
       </aside>
+
       <div className="min-w-0 md:ml-64">
-        <header className="flex h-16 items-center justify-between border-b border-slate-200 bg-white px-5 md:px-8">
-          <div><p className="text-sm font-semibold">Administration</p><p className="text-xs text-slate-500">Mindful Photography</p></div>
+        <header className="flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 sm:px-5 md:px-8">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              aria-label="Open navigation menu"
+              aria-controls="admin-sidebar"
+              aria-expanded={isSidebarOpen}
+              className="rounded-lg p-2 text-slate-700 hover:bg-slate-100 md:hidden"
+              onClick={() => setIsSidebarOpen(true)}
+            >
+              <Menu size={22} />
+            </button>
+            <div><p className="text-sm font-semibold">Administration</p><p className="text-xs text-slate-500">Mindful Photography</p></div>
+          </div>
           <span className="text-xs text-slate-500">Admin workspace</span>
         </header>
-        <main className="mx-auto max-w-7xl p-5 md:p-8">{children}</main>
+        <main className="mx-auto max-w-7xl p-4 sm:p-5 md:p-8">{children}</main>
       </div>
     </div>
   );
