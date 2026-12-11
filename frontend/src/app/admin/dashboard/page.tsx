@@ -3,8 +3,8 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  Activity, ArrowDownRight, ArrowUpRight, Box, CheckCircle2, Clock3,
-  CreditCard, Package, ShoppingBag, Store, Users, AlertTriangle,
+  Activity, ArrowUpRight, Box, CheckCircle2, Clock3,
+  CreditCard, Package, Store, Users, AlertTriangle,
   UserRoundCheck, ChevronRight, TrendingUp
 } from "lucide-react";
 
