@@ -16,8 +16,8 @@
 html, body {
   min-height: 100%;
   margin: 0;
-  background: var(--admin-bg);
-  color: var(--admin-ink);
+  background: #f8fafc;
+  color: #172033;
   font-family: Arial, Helvetica, sans-serif;
 }
 
