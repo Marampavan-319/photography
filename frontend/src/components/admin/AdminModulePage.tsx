@@ -2,10 +2,9 @@
 
 import { useMemo, useState, type ElementType } from "react";
 import {
-  Search, Filter, Eye, Check, X, UserPlus, UserRound, Package,
-  ShoppingBag, Users, Store, CreditCard, History, ArrowUpRight,
-  ChevronDown, RotateCcw, ShieldCheck, Clock3, AlertCircle, Plus,
-  Minus, ExternalLink
+  Search, Filter, Eye, X, UserPlus, UserRound, Package,
+  ShoppingBag, Users, Store, CreditCard, History, ChevronDown,
+  ShieldCheck, AlertCircle
 } from "lucide-react";
 
 type ModuleKey = "products" | "stock" | "orders" | "customers" | "ambassadors" | "manufacturers" | "payments" | "histories";
@@ -109,8 +108,6 @@ export function AdminModulePage({ module }: { module: ModuleKey }) {
   const [stock,setStock] = useState(products);
   const [selected,setSelected] = useState<Row|null>(null);
   const [notice,setNotice] = useState("");
-  const [stockDelta,setStockDelta] = useState("1");
-  const [stockAction,setStockAction] = useState<"add"|"remove">("add");
 
   const rows = module==="products" ? products : module==="stock" ? stock : module==="orders" ? orderRows : module==="customers" ? customers : module==="ambassadors" ? ambassadorRows : module==="manufacturers" ? manufacturerRows : module==="payments" ? paymentRows : histories[historyTab];
   const filtered = useMemo(()=>rows.filter(row=>Object.values(row).join(" ").toLowerCase().includes(query.toLowerCase()) && (filter==="All" || Object.values(row).includes(filter))),[rows,query,filter]);
