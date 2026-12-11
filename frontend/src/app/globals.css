@@ -2,12 +2,13 @@
 
 :root {
   color-scheme: light;
-  --admin-blue: #2563eb;
-  --admin-blue-dark: #1d4ed8;
-  --admin-ink: #172033;
-  --admin-muted: #64748b;
-  --admin-border: #e2e8f0;
-  --admin-bg: #f8fafc;
+  --admin-accent: #8B8178;
+  --admin-accent-dark: #756B63;
+  --admin-accent-soft: #EFEBE6;
+  --admin-ink: #34312E;
+  --admin-muted: #77736D;
+  --admin-border: #E6E2DC;
+  --admin-bg: #F7F6F3;
 }
 
 * { box-sizing: border-box; }
@@ -23,7 +24,7 @@ html, body {
 a { color: inherit; text-decoration: none; }
 button, input { font: inherit; }
 
-.admin-shell { min-height: 100vh; }
+.admin-shell { min-height: 100vh; background: var(--admin-bg); color: var(--admin-ink); }
 .admin-sidebar {
   width: 250px;
   background: #fff;
@@ -35,12 +36,13 @@ button, input { font: inherit; }
   gap: 10px;
   padding: 10px 12px;
   border-radius: 8px;
-  color: #475569;
+  color: var(--admin-muted);
   font-size: 14px;
+  transition: background-color .16s ease, color .16s ease;
 }
 .admin-nav-link:hover, .admin-nav-link-active {
-  background: #eff6ff;
-  color: var(--admin-blue-dark);
+  background: var(--admin-accent-soft);
+  color: var(--admin-accent-dark);
 }
 .admin-card {
   background: #fff;
@@ -51,22 +53,25 @@ button, input { font: inherit; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  border: 1px solid var(--admin-accent);
   border-radius: 8px;
   padding: 10px 16px;
-  background: var(--admin-blue);
+  background: var(--admin-accent);
   color: #fff;
   font-weight: 600;
+  transition: background-color .16s ease, border-color .16s ease;
 }
-.admin-button:hover { background: var(--admin-blue-dark); }
+.admin-button:hover { background: var(--admin-accent-dark); border-color: var(--admin-accent-dark); }
 .admin-input {
   width: 100%;
-  border: 1px solid #cbd5e1;
+  border: 1px solid #D8D3CC;
   border-radius: 8px;
   padding: 11px 12px;
   background: #fff;
+  color: var(--admin-ink);
   outline: none;
 }
 .admin-input:focus {
-  border-color: var(--admin-blue);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, .12);
+  border-color: var(--admin-accent);
+  box-shadow: 0 0 0 3px rgba(139, 129, 120, .12);
 }
