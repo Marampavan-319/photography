@@ -501,17 +501,35 @@ function CheckoutInner() {
                         <p className="text-xs text-on-surface-variant">
                           Qty: {item.qty} · {item.meta}
                         </p>
-                        {item.uploadedPhoto && (
-                          <div className="mt-1.5 inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-primary-container/60 border border-outline-variant">
-                            <img
-                              src={item.uploadedPhoto.dataUrl}
-                              alt={`Uploaded photo for ${item.name}`}
-                              className="w-7 h-7 rounded object-cover border border-tertiary shrink-0"
-                            />
-                            <span className="text-[11px] font-label font-semibold text-primary truncate max-w-48">
-                              Photo: {item.uploadedPhoto.fileName}
-                            </span>
+                        {item.priceNote && (
+                          <p className="text-[11px] font-medium text-secondary">
+                            {item.priceNote}
+                          </p>
+                        )}
+                        {item.uploadedPhotos && item.uploadedPhotos.length > 0 ? (
+                          <div className="mt-1.5 flex flex-wrap gap-1.5">
+                            {item.uploadedPhotos.map((grp) => (
+                              <span
+                                key={grp.groupId}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-primary-container/60 border border-outline-variant text-[11px] font-label font-semibold text-primary"
+                              >
+                                {grp.groupLabel}: {grp.photos.length}/{grp.requiredCount}
+                              </span>
+                            ))}
                           </div>
+                        ) : (
+                          item.uploadedPhoto && (
+                            <div className="mt-1.5 inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-primary-container/60 border border-outline-variant">
+                              <img
+                                src={item.uploadedPhoto.dataUrl}
+                                alt={`Uploaded photo for ${item.name}`}
+                                className="w-7 h-7 rounded object-cover border border-tertiary shrink-0"
+                              />
+                              <span className="text-[11px] font-label font-semibold text-primary truncate max-w-48">
+                                Photo: {item.uploadedPhoto.fileName}
+                              </span>
+                            </div>
+                          )
                         )}
                       </div>
                     </div>

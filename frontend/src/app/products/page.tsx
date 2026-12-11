@@ -1,13 +1,15 @@
 "use client";
 
-import React, { Suspense } from "react";
+import React, { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { CatalogueBrowser } from "@/components/CatalogueBrowser";
+import { ComboCollectionSection } from "@/components/ComboCollectionSection";
 
 function ProductsContent() {
   const searchParams = useSearchParams();
   const urlCat = searchParams.get("category") || "All";
   const urlQuery = searchParams.get("q") || "";
+  const [selectedCategory, setSelectedCategory] = useState(urlCat);
 
   return (
     <main className="flex-1 bg-surface">
@@ -17,11 +19,10 @@ function ProductsContent() {
             Mindful Photography Studio Collection
           </p>
           <h1 className="font-headline text-3xl md:text-4xl font-semibold text-on-primary mt-1">
-            Archival Prints, Albums, Frames &amp; Calendars
+            Studio Product Catalogue &amp; Combos
           </h1>
           <p className="text-sm md:text-base text-on-primary/85 mt-2 max-w-2xl">
-            Browse our 10 handcrafted studio editions across five curated
-            categories, made to order at our Bengaluru bindery and print lab.
+            Browse all six photography categories, select your preferred sizes, or explore curated combo packages.
           </p>
         </div>
       </section>
@@ -30,9 +31,13 @@ function ProductsContent() {
         key={`${urlCat}-${urlQuery}`}
         initialCategory={urlCat}
         initialQuery={urlQuery}
+        activeCategory={selectedCategory}
+        onCategoryChange={setSelectedCategory}
         title="Studio Product Catalogue"
-        subtitle="Filter by collection, keyword, or price."
+        subtitle="Filter by category, size, photo capacity, or search keyword."
       />
+
+      <ComboCollectionSection />
     </main>
   );
 }

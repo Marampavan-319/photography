@@ -17,378 +17,272 @@ export const CATEGORIES: {
   img: string;
 }[] = [
   {
-    name: "Photo Frames",
-    subtitle: "Walnut & brushed brass",
-    img: "/images/cat_photo_frames.jpg",
+    name: "Albums",
+    subtitle: "A4, A3 & Signature albums",
+    img: "/images/catalogue/album_premium.jpg",
   },
   {
-    name: "Photo Albums",
-    subtitle: "Layflat linen keepsakes",
-    img: "/images/cat_photo_albums.jpg",
+    name: "Frames",
+    subtitle: "12 × 8 & 12 × 18 frames",
+    img: "/images/catalogue/frame_12x8.jpg",
   },
   {
-    name: "Photo Prints",
-    subtitle: "310gsm cotton rag prints",
-    img: "/images/cat_photo_prints.jpg",
+    name: "Calendars",
+    subtitle: "3-Page & 6-Page wall calendars",
+    img: "/images/catalogue/calendar_3p.jpg",
   },
   {
-    name: "Wedding Albums",
-    subtitle: "Mulberry silk & velvet",
-    img: "/images/cat_wedding_albums.jpg",
+    name: "Polaroids",
+    subtitle: "10 Photos Package",
+    img: "/images/catalogue/polaroid_10.jpg",
   },
   {
-    name: "Photo Calendars",
-    subtitle: "Brass easel & wall sets",
-    img: "/images/cat_photo_calendars.jpg",
+    name: "Mini Albums",
+    subtitle: "Mini memory editions",
+    img: "/images/catalogue/dads_love_budget.jpg",
+  },
+  {
+    name: "Journal Books",
+    subtitle: "Journey Book keepsakes",
+    img: "/images/catalogue/journey_book.jpg",
   },
 ];
 
-// ONLY the 10 actual products from the Google Stitch Product Catalogue.
+// Product Catalogue aligned with Mindful Memories Photo Studio Pricing Catalogue.
 export const PRODUCTS: Product[] = [
   {
-    id: "mp-wa-01",
-    name: "Royal Ivory Silk Wedding Album",
-    category: "Wedding Albums",
-    price: 4899,
-    img: "/images/cat_wedding_albums.jpg",
+    id: "mp-albums-01",
+    name: "Studio Photo Album",
+    category: "Albums",
+    price: 2199,
+    img: "/images/catalogue/album_premium.jpg",
     gallery: [
-      "/images/cat_wedding_albums.jpg",
-      "/images/cat_photo_albums.jpg",
-      "/images/cat_photo_prints.jpg",
+      "/images/catalogue/album_premium.jpg",
+      "/images/catalogue/album_signature.jpg",
+      "/images/catalogue/album_hardcover.jpg",
+      "/images/catalogue/addon_suitcase_album.jpg",
     ],
     description:
-      "40 archival layflat spreads bound in raw mulberry silk with a hand-embossed champagne gold spine.",
+      "Turn Your Favourite Moments Into Timeless Memories. Available in A4, A3 Premium, and Signature (Hardcover) formats across 80, 100, 150, and 200 Photos.",
+    includedItems: [
+      "Premium Album (A4 / A3 Premium / Signature)",
+      "Photo Count options: 80, 100, 150, or 200 Photos",
+      "Available Add-Ons: 6-Page Calendar, Mixing Sheets, Suitcase-Type Album",
+    ],
     availability: "In Stock",
     rating: 5.0,
     reviewCount: 42,
     bestseller: true,
     featured: true,
-    dimensionsLabel: "Album Dimensions",
-    materialLabel: "Cover Material",
+    dimensionsLabel: "Available Size",
+    materialLabel: "Photo Capacity",
+    sizeOptions: [
+      { label: "A3", price: 2799 },
+      { label: "A4", price: 2199 },
+      { label: "Signature", price: 3299 },
+    ],
+    photoCountPrices: {
+      A4: {
+        "80 Photos": 2199,
+        "100 Photos": 2399,
+        "150 Photos": 2999,
+        "200 Photos": 3799,
+      },
+      A3: {
+        "80 Photos": 2799,
+        "100 Photos": 2999,
+        "150 Photos": 3699,
+        "200 Photos": 4399,
+      },
+      Signature: {
+        "80 Photos": 3299,
+        "100 Photos": 3499,
+        "150 Photos": 4099,
+        "200 Photos": 4799,
+      },
+    },
     optionGroups: [
       {
-        label: "Album Dimensions",
-        choices: [
-          "10 × 10 in (40 Spreads)",
-          "12 × 12 in (50 Spreads)",
-          "14 × 11 in Landscape",
-        ],
+        label: "Size",
+        choices: ["A3", "A4", "Signature"],
       },
       {
-        label: "Cover Material",
-        choices: [
-          "Ivory Mulberry Silk",
-          "Deep Burgundy Velvet",
-          "Blush Linen",
-        ],
+        label: "Photo Capacity",
+        choices: ["80 Photos", "100 Photos", "150 Photos", "200 Photos"],
       },
     ],
     allowMonogram: true,
-    monogramLabel: "Custom Foil Monogram (Optional)",
-    monogramPlaceholder: "e.g., Meera & Karthik · 14 Dec 2026",
+    monogramLabel: "Album Title / Name (Optional)",
+    monogramPlaceholder: "e.g., Family Memories · 2026",
   },
   {
-    id: "mp-pf-01",
-    name: "Heritage Brass & Walnut Frame",
-    category: "Photo Frames",
-    price: 1499,
-    img: "/images/cat_photo_frames.jpg",
+    id: "mp-frames-01",
+    name: "Studio Photo Frame",
+    category: "Frames",
+    price: 399,
+    img: "/images/catalogue/frame_12x8.jpg",
     gallery: [
-      "/images/cat_photo_frames.jpg",
-      "/images/cat_photo_prints.jpg",
-      "/images/cat_wedding_albums.jpg",
+      "/images/catalogue/frame_12x8.jpg",
+      "/images/catalogue/frame_12x18.jpg",
     ],
     description:
-      "Solid Indian walnut frame inlaid with brushed champagne brass trim and anti-glare museum glass.",
+      "Your Beautiful Memories Deserve a Special Place. Ready-to-hang wall photo frame available in 12 × 8 Frame and 12 × 18 Frame sizes.",
+    includedItems: [
+      "12 × 8 Frame — ₹399",
+      "12 × 18 Frame — ₹599",
+    ],
     availability: "In Stock",
     rating: 4.9,
     reviewCount: 31,
     featured: true,
-    dimensionsLabel: "Frame Size",
-    materialLabel: "Matting Style",
+    dimensionsLabel: "Available Size",
+    materialLabel: "Finish",
+    sizeOptions: [
+      { label: "12 × 8", price: 399 },
+      { label: "12 × 18", price: 599 },
+    ],
     optionGroups: [
       {
-        label: "Frame Size",
-        choices: ["8 × 10 in", "11 × 14 in", "16 × 20 in"],
-      },
-      {
-        label: "Matting Style",
-        choices: [
-          "Archival Ivory Mat",
-          "Full-Bleed Borderless",
-          "Deep Burgundy Velvet Mat",
-        ],
+        label: "Size",
+        choices: ["12 × 8", "12 × 18"],
       },
     ],
-    allowMonogram: true,
-    monogramLabel: "Backplate Brass Engraving (Optional)",
-    monogramPlaceholder: "e.g., Family Portrait · Bengaluru",
+    allowMonogram: false,
   },
   {
-    id: "mp-pp-01",
-    name: "Archival Cotton Matte Print Set",
-    category: "Photo Prints",
-    price: 799,
-    img: "/images/cat_photo_prints.jpg",
+    id: "mp-calendars-01",
+    name: "Wall Calendar",
+    category: "Calendars",
+    price: 349,
+    img: "/images/catalogue/calendar_3p.jpg",
     gallery: [
-      "/images/cat_photo_prints.jpg",
-      "/images/cat_photo_frames.jpg",
-      "/images/cat_photo_albums.jpg",
+      "/images/catalogue/calendar_3p.jpg",
+      "/images/catalogue/calendar_6p.jpg",
     ],
     description:
-      "Set of 24 museum-grade 310gsm cotton rag archival prints tied in a blush silk ribbon.",
-    availability: "In Stock",
-    rating: 4.9,
-    reviewCount: 54,
-    featured: true,
-    dimensionsLabel: "Print Size",
-    materialLabel: "Border Finish",
-    optionGroups: [
-      {
-        label: "Print Size",
-        choices: ["4 × 6 in (24 Prints)", "5 × 7 in (24 Prints)", "6 × 8 in (24 Prints)"],
-      },
-      {
-        label: "Border Finish",
-        choices: [
-          "Soft Deckled Edge",
-          "Classic 5mm Ivory Border",
-          "Borderless Full Bleed",
-        ],
-      },
+      "Your Beautiful Memories Deserve a Special Place. Wall Calendar available in 3-Page Wall Calendar and 6-Page Wall Calendar formats.",
+    includedItems: [
+      "3-Page Wall Calendar — ₹349",
+      "6-Page Wall Calendar — ₹649",
     ],
-    allowMonogram: true,
-    monogramLabel: "Keepsake Ribbon Tag Note (Optional)",
-    monogramPlaceholder: "e.g., Summer in Coorg",
-  },
-  {
-    id: "mp-pa-01",
-    name: "Heirloom Linen Layflat Album",
-    category: "Photo Albums",
-    price: 2899,
-    img: "/images/cat_photo_albums.jpg",
-    gallery: [
-      "/images/cat_photo_albums.jpg",
-      "/images/cat_wedding_albums.jpg",
-      "/images/cat_photo_prints.jpg",
-    ],
-    description:
-      "Seamless 180-degree layflat binding with thick archival pages for family milestones.",
-    availability: "In Stock",
-    rating: 4.9,
-    reviewCount: 28,
-    dimensionsLabel: "Album Format",
-    materialLabel: "Linen Shade",
-    optionGroups: [
-      {
-        label: "Album Format",
-        choices: ["10 × 10 in (30 Spreads)", "12 × 12 in (40 Spreads)"],
-      },
-      {
-        label: "Linen Shade",
-        choices: ["Natural Oat Linen", "Blush Rose Linen", "Deep Plum Linen"],
-      },
-    ],
-    allowMonogram: true,
-    monogramLabel: "Cover Debossing Text (Optional)",
-    monogramPlaceholder: "e.g., Our Beloved · 2026",
-  },
-  {
-    id: "mp-pc-01",
-    name: "Brass Easel Desk Photo Calendar",
-    category: "Photo Calendars",
-    price: 1199,
-    img: "/images/cat_photo_calendars.jpg",
-    gallery: [
-      "/images/cat_photo_calendars.jpg",
-      "/images/cat_photo_prints.jpg",
-      "/images/cat_photo_frames.jpg",
-    ],
-    description:
-      "Twelve monthly 300gsm textured cotton cards paired with a weighted brushed brass desk easel.",
     availability: "In Stock",
     rating: 4.8,
     reviewCount: 19,
-    dimensionsLabel: "Card Format",
-    materialLabel: "Start Month",
+    featured: true,
+    dimensionsLabel: "Available Size",
+    materialLabel: "Format",
+    sizeOptions: [
+      { label: "3 Pages", price: 349 },
+      { label: "6 Pages", price: 649 },
+    ],
     optionGroups: [
       {
-        label: "Card Format",
-        choices: ["5 × 7 in Portrait", "6 × 8 in Portrait"],
-      },
-      {
-        label: "Start Month",
-        choices: ["January 2027", "April 2027", "Custom 12-Month Run"],
-      },
-    ],
-    allowMonogram: true,
-    monogramLabel: "Header Title (Optional)",
-    monogramPlaceholder: "e.g., Moments of Stillness",
-  },
-  {
-    id: "mp-pf-02",
-    name: "Gallery Trio Brass Frame Set",
-    category: "Photo Frames",
-    price: 3499,
-    img: "/images/cat_photo_frames.jpg",
-    gallery: [
-      "/images/cat_photo_frames.jpg",
-      "/images/cat_photo_prints.jpg",
-      "/images/cat_photo_albums.jpg",
-    ],
-    description:
-      "Curated set of three matching slimline champagne brass wall frames with archival ivory mats.",
-    availability: "Limited Stock",
-    rating: 4.9,
-    reviewCount: 17,
-    dimensionsLabel: "Set Dimensions",
-    materialLabel: "Frame Finish",
-    optionGroups: [
-      {
-        label: "Set Dimensions",
-        choices: ["Three 8 × 10 in Frames", "Three 11 × 14 in Frames"],
-      },
-      {
-        label: "Frame Finish",
-        choices: ["Brushed Champagne Brass", "Walnut & Brass Trim"],
+        label: "Size",
+        choices: ["3 Pages", "6 Pages"],
       },
     ],
     allowMonogram: false,
   },
   {
-    id: "mp-wa-02",
-    name: "Velvet Burgundy Bridal Keepsake",
-    category: "Wedding Albums",
-    price: 5499,
-    img: "/images/cat_wedding_albums.jpg",
+    id: "mp-polaroids-01",
+    name: "Polaroid Photos",
+    category: "Polaroids",
+    price: 99,
+    img: "/images/catalogue/polaroid_10.jpg",
+    gallery: ["/images/catalogue/polaroid_10.jpg"],
+    description:
+      "10 Polaroid Photos printed with classic crisp white borders.",
+    includedItems: [
+      "10 Polaroid Photos — ₹99",
+    ],
+    availability: "In Stock",
+    rating: 4.9,
+    reviewCount: 54,
+    dimensionsLabel: "Available Size",
+    materialLabel: "Package",
+    sizeOptions: [{ label: "10 Photos Package", price: 99 }],
+    optionGroups: [
+      {
+        label: "Size",
+        choices: ["10 Photos Package"],
+      },
+    ],
+    allowMonogram: false,
+  },
+  {
+    id: "mp-mini-01",
+    name: "Mini Album Keepsake",
+    category: "Mini Albums",
+    price: 449,
+    img: "/images/catalogue/dads_love_budget.jpg",
     gallery: [
-      "/images/cat_wedding_albums.jpg",
-      "/images/cat_photo_albums.jpg",
-      "/images/cat_photo_prints.jpg",
+      "/images/catalogue/dads_love_budget.jpg",
+      "/images/catalogue/moms_champ_budget.jpg",
+      "/images/catalogue/family_mini_budget.jpg",
     ],
     description:
-      "Plush deep burgundy Italian velvet cover with custom gold-foil couple monogram and 50 spreads.",
+      "Curated budget mini memory packages from the Mindful Memories catalogue.",
+    includedItems: [
+      "Daddy's Love Mini: 1 × 12×8 Framed Father-Daughter Portrait + 5 × Polaroid Photos — ₹449",
+      "Mom's Little Champ Mini: 1 × 12×8 Framed Mother-Son Portrait + 5 × Polaroid Photos — ₹449",
+      "Family Mini: 1 × 12×8 Framed Family Portrait + 1 × Wall-Mounted 3-Page Calendar + 5 × Polaroid Photos — ₹799",
+    ],
+    availability: "In Stock",
+    rating: 4.9,
+    reviewCount: 28,
+    dimensionsLabel: "Available Edition",
+    materialLabel: "Edition",
+    sizeOptions: [
+      { label: "Daddy's Love Mini", price: 449 },
+      { label: "Mom's Little Champ Mini", price: 449 },
+      { label: "Family Mini", price: 799 },
+    ],
+    optionGroups: [
+      {
+        label: "Size",
+        choices: [
+          "Daddy's Love Mini",
+          "Mom's Little Champ Mini",
+          "Family Mini",
+        ],
+      },
+    ],
+    allowMonogram: false,
+  },
+  {
+    id: "mp-journal-01",
+    name: "Journey Book",
+    category: "Journal Books",
+    price: 0,
+    priceOnRequest: true,
+    priceLabel: "Contact for Price",
+    img: "/images/catalogue/journey_book.jpg",
+    gallery: ["/images/catalogue/journey_book.jpg"],
+    description:
+      "Custom Journey Book keepsake from the Mindful Memories catalogue.",
+    includedItems: [
+      "Journey Book (Standard Edition) — Contact for Price",
+    ],
     availability: "Made to Order",
     rating: 5.0,
-    reviewCount: 24,
-    dimensionsLabel: "Album Dimensions",
-    materialLabel: "Presentation Box",
-    optionGroups: [
-      {
-        label: "Album Dimensions",
-        choices: ["12 × 12 in (50 Spreads)", "14 × 11 in Landscape (50 Spreads)"],
-      },
-      {
-        label: "Presentation Box",
-        choices: [
-          "Burgundy Velvet Clamshell Box",
-          "Raw Mulberry Silk Slipcase",
-        ],
-      },
-    ],
-    allowMonogram: true,
-    monogramLabel: "Couple Gold-Foil Monogram",
-    monogramPlaceholder: "e.g., A & R · December 2026",
-  },
-  {
-    id: "mp-pa-02",
-    name: "Blush Linen Studio Memory Book",
-    category: "Photo Albums",
-    price: 2199,
-    img: "/images/cat_photo_albums.jpg",
-    gallery: [
-      "/images/cat_photo_albums.jpg",
-      "/images/cat_wedding_albums.jpg",
-      "/images/cat_photo_prints.jpg",
-    ],
-    description:
-      "Compact hardbound linen album with glassine interleaving sheets and acid-free cream pages.",
-    availability: "In Stock",
-    rating: 4.8,
-    reviewCount: 22,
-    dimensionsLabel: "Album Size",
-    materialLabel: "Page Style",
-    optionGroups: [
-      {
-        label: "Album Size",
-        choices: ["8 × 8 in (25 Spreads)", "10 × 10 in (30 Spreads)"],
-      },
-      {
-        label: "Page Style",
-        choices: [
-          "Cream Cotton with Glassine",
-          "Warm Ivory Heavyweight Matte",
-        ],
-      },
-    ],
-    allowMonogram: true,
-    monogramLabel: "Spine Title (Optional)",
-    monogramPlaceholder: "e.g., First Year Memories",
-  },
-  {
-    id: "mp-pp-02",
-    name: "Panoramic Archival Fine Art Print",
-    category: "Photo Prints",
-    price: 1299,
-    img: "/images/cat_photo_prints.jpg",
-    gallery: [
-      "/images/cat_photo_prints.jpg",
-      "/images/cat_photo_frames.jpg",
-      "/images/cat_photo_calendars.jpg",
-    ],
-    description:
-      "Museum-quality 12-colour pigment ink panoramic print on Hahnemuhle Photo Rag.",
-    availability: "In Stock",
-    rating: 4.9,
     reviewCount: 15,
-    dimensionsLabel: "Panoramic Size",
-    materialLabel: "Paper Stock",
+    dimensionsLabel: "Available Size",
+    materialLabel: "Edition",
+    sizeOptions: [
+      {
+        label: "Standard Edition",
+        price: 0,
+        priceOnRequest: true,
+        priceLabel: "Contact for Price",
+      },
+    ],
     optionGroups: [
       {
-        label: "Panoramic Size",
-        choices: ["12 × 24 in", "16 × 32 in", "20 × 40 in"],
-      },
-      {
-        label: "Paper Stock",
-        choices: [
-          "Hahnemuhle Photo Rag 308gsm",
-          "Museum Cotton Etching 310gsm",
-        ],
+        label: "Size",
+        choices: ["Standard Edition"],
       },
     ],
     allowMonogram: false,
-  },
-  {
-    id: "mp-pc-02",
-    name: "Wall-Mounted Linen Photo Calendar",
-    category: "Photo Calendars",
-    price: 1399,
-    img: "/images/cat_photo_calendars.jpg",
-    gallery: [
-      "/images/cat_photo_calendars.jpg",
-      "/images/cat_photo_prints.jpg",
-      "/images/cat_photo_albums.jpg",
-    ],
-    description:
-      "Large-format monthly tear-off wall calendar bound with a brass hanging bar and cotton paper.",
-    availability: "In Stock",
-    rating: 4.8,
-    reviewCount: 13,
-    dimensionsLabel: "Wall Size",
-    materialLabel: "Binding Bar",
-    optionGroups: [
-      {
-        label: "Wall Size",
-        choices: ["11 × 17 in", "13 × 19 in"],
-      },
-      {
-        label: "Binding Bar",
-        choices: ["Brushed Champagne Brass", "Hand-Rubbed Walnut"],
-      },
-    ],
-    allowMonogram: true,
-    monogramLabel: "Year / Family Name (Optional)",
-    monogramPlaceholder: "e.g., The Nair Family · 2027",
   },
 ];
 
@@ -568,46 +462,44 @@ export const DEFAULT_ADDRESSES: SavedAddress[] = [
   },
 ];
 
-export const DEFAULT_WISHLIST_IDS: string[] = ["mp-wa-01", "mp-pf-01"];
+export const DEFAULT_WISHLIST_IDS: string[] = ["mp-albums-01", "mp-frames-01"];
 
 export const DEFAULT_CART_ITEMS: CartItem[] = [
   {
     cartItemId: "seed-1",
-    productId: "mp-wa-01",
-    name: "Royal Ivory Silk Wedding Album",
-    category: "Wedding Albums" as CategoryName,
-    price: 4899,
+    productId: "mp-albums-01",
+    name: "Studio Photo Album",
+    category: "Albums" as CategoryName,
+    price: 2199,
     qty: 1,
-    img: "/images/cat_wedding_albums.jpg",
-    meta: '12 × 12 in · Ivory Mulberry Silk · Gold Foil Monogram ("M & K")',
+    img: "/images/cat_photo_albums.jpg",
+    meta: "A4 · 80 Photos",
     options: {
-      "Album Dimensions": "12 × 12 in (50 Spreads)",
-      "Cover Material": "Ivory Mulberry Silk",
+      Size: "A4",
+      "Photo Capacity": "80 Photos",
     },
-    monogram: "M & K",
     uploadedPhoto: {
-      dataUrl: "/images/cat_wedding_albums.jpg",
-      fileName: "meera_karthik_wedding_sample.jpg",
+      dataUrl: "/images/cat_photo_albums.jpg",
+      fileName: "family_album_cover_sample.jpg",
       fileSize: 695556,
       mimeType: "image/jpeg",
     },
   },
   {
     cartItemId: "seed-2",
-    productId: "mp-pp-01",
-    name: "Archival Cotton Matte Print Set",
-    category: "Photo Prints" as CategoryName,
-    price: 799,
+    productId: "mp-polaroids-01",
+    name: "Polaroid Photos",
+    category: "Polaroids" as CategoryName,
+    price: 99,
     qty: 2,
     img: "/images/cat_photo_prints.jpg",
-    meta: "5 × 7 in (24 Prints) · Soft Deckled Edge · 310gsm Cotton Rag",
+    meta: "10 Photos Package",
     options: {
-      "Print Size": "5 × 7 in (24 Prints)",
-      "Border Finish": "Soft Deckled Edge",
+      Size: "10 Photos Package",
     },
     uploadedPhoto: {
       dataUrl: "/images/cat_photo_prints.jpg",
-      fileName: "bengaluru_portrait_series.jpg",
+      fileName: "polaroid_series_sample.jpg",
       fileSize: 712942,
       mimeType: "image/jpeg",
     },
@@ -626,24 +518,24 @@ export const DEFAULT_ORDERS: CustomerOrder[] = [
     stageIndex: 4, // 0..7 => Quality Check
     items: [
       {
-        productId: "mp-wa-01",
-        name: "Royal Ivory Silk Wedding Album",
-        category: "Wedding Albums",
-        img: "/images/cat_wedding_albums.jpg",
+        productId: "mp-albums-01",
+        name: "Studio Photo Album",
+        category: "Albums",
+        img: "/images/cat_photo_albums.jpg",
         qty: 1,
-        price: 4899,
-        meta: "12 × 12 in · Raw Mulberry Silk · Gold Foil Monogram",
+        price: 2399,
+        meta: "A4 · 100 Photos",
         uploadedPhoto: {
-          dataUrl: "/images/cat_wedding_albums.jpg",
-          fileName: "wedding_album_cover_photo.jpg",
+          dataUrl: "/images/cat_photo_albums.jpg",
+          fileName: "family_album_cover_photo.jpg",
           fileSize: 695556,
           mimeType: "image/jpeg",
         },
       },
     ],
-    subtotal: 4899,
-    gst: 588,
-    total: 5487,
+    subtotal: 2399,
+    gst: 288,
+    total: 2687,
     paymentMethod: "UPI / QR (GPay)",
     deliveryAddress:
       "Home · Indiranagar — 14, 12th Main Road, HAL 2nd Stage, Bengaluru 560008, Karnataka",
@@ -660,13 +552,13 @@ export const DEFAULT_ORDERS: CustomerOrder[] = [
     stageIndex: 7, // Delivered
     items: [
       {
-        productId: "mp-pf-01",
-        name: "Heritage Brass & Walnut Frame",
-        category: "Photo Frames",
+        productId: "mp-frames-01",
+        name: "Studio Photo Frame",
+        category: "Frames",
         img: "/images/cat_photo_frames.jpg",
         qty: 1,
-        price: 1499,
-        meta: "11 × 14 in · Archival Ivory Mat",
+        price: 599,
+        meta: "12 × 18",
         uploadedPhoto: {
           dataUrl: "/images/cat_photo_frames.jpg",
           fileName: "family_landscape_frame.jpg",
@@ -675,9 +567,9 @@ export const DEFAULT_ORDERS: CustomerOrder[] = [
         },
       },
     ],
-    subtotal: 1499,
-    gst: 180,
-    total: 1679,
+    subtotal: 599,
+    gst: 72,
+    total: 671,
     paymentMethod: "Credit Card (Visa)",
     deliveryAddress:
       "Studio · Koramangala — 88, 4th Block, Koramangala, Bengaluru 560034, Karnataka",
@@ -688,49 +580,49 @@ export const DEFAULT_ORDERS: CustomerOrder[] = [
 export const DEFAULT_REVIEWS: ProductReview[] = [
   {
     id: "rev-1",
-    productId: "mp-wa-01",
-    productName: "Royal Ivory Silk Wedding Album",
+    productId: "mp-albums-01",
+    productName: "Studio Photo Album",
     author: "Meera & Karthik Nair",
     city: "Bengaluru",
     rating: 5,
     comment:
-      "Our wedding album arrived wrapped in linen with the most delicate gold embossing. Every layflat spread feels like a gallery piece.",
+      "Our Signature album arrived beautifully finished and every print spread feels crisp and timeless.",
     date: "02 Dec 2026",
     verified: true,
   },
   {
     id: "rev-2",
-    productId: "mp-pf-01",
-    productName: "Heritage Brass & Walnut Frame",
+    productId: "mp-frames-01",
+    productName: "Studio Photo Frame",
     author: "Priya Kulkarni",
     city: "Mumbai",
     rating: 5,
     comment:
-      "The solid walnut grain and anti-glare museum glass make our family portraits glow without harsh reflections.",
+      "Ordered the 12 × 18 frame for our living room portrait—clean finish and sturdy mounting.",
     date: "27 Nov 2026",
     verified: true,
   },
   {
     id: "rev-3",
-    productId: "mp-pa-01",
-    productName: "Heirloom Linen Layflat Album",
+    productId: "mp-calendars-01",
+    productName: "Wall Calendar",
     author: "Rohan Deshmukh",
     city: "Pune",
     rating: 5,
     comment:
-      "Colour fidelity on the archival pages is spot-on, and the seamless 180-degree binding opens completely flat.",
+      "The 6-Page Wall Calendar print clarity is sharp and made a wonderful gift for grandparents.",
     date: "21 Nov 2026",
     verified: true,
   },
   {
     id: "rev-4",
-    productId: "mp-pp-01",
-    productName: "Archival Cotton Matte Print Set",
+    productId: "mp-polaroids-01",
+    productName: "Polaroid Photos",
     author: "Kavya Menon",
     city: "Kochi",
     rating: 5,
     comment:
-      "The 310gsm cotton rag paper texture and blush silk ribbon presentation turned our travel photos into tangible keepsakes.",
+      "The 10 Photos Package has warm colour tones and crisp borders—looks great on our memory wall.",
     date: "16 Nov 2026",
     verified: true,
   },
@@ -738,6 +630,42 @@ export const DEFAULT_REVIEWS: ProductReview[] = [
 
 export function formatINR(amount: number): string {
   return "₹" + Math.round(amount).toLocaleString("en-IN");
+}
+
+export function resolveProductPrice(
+  product: Product,
+  selectedSize?: string,
+  selectedCapacity?: string
+): { price: number; priceOnRequest: boolean; display: string } {
+  const chosenSize = selectedSize ?? product.sizeOptions[0]?.label;
+  const capacityPrice =
+    chosenSize && selectedCapacity
+      ? product.photoCountPrices?.[chosenSize]?.[selectedCapacity]
+      : undefined;
+
+  if (typeof capacityPrice === "number") {
+    return {
+      price: capacityPrice,
+      priceOnRequest: false,
+      display: formatINR(capacityPrice),
+    };
+  }
+
+  const sizeOpt =
+    product.sizeOptions.find((opt) => opt.label === chosenSize) ??
+    product.sizeOptions[0];
+
+  const isOnRequest = Boolean(sizeOpt?.priceOnRequest ?? product.priceOnRequest);
+  const resolvedPrice = sizeOpt?.price ?? product.price;
+  const display = isOnRequest
+    ? sizeOpt?.priceLabel ?? product.priceLabel ?? "Contact for Price"
+    : formatINR(resolvedPrice);
+
+  return {
+    price: resolvedPrice,
+    priceOnRequest: isOnRequest,
+    display,
+  };
 }
 
 export function getProductById(id: string): Product | undefined {

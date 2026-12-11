@@ -1,7 +1,8 @@
 "use client";
 
-import React, { use, useEffect, useMemo, useState } from "react";
+import React, { Suspense, use, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   Check,
@@ -12,19 +13,40 @@ import {
   ShoppingBag,
   Star,
 } from "lucide-react";
-import { PRODUCTS, formatINR, getProductById } from "@/data/catalogue";
+import { PRODUCTS, getProductById, resolveProductPrice } from "@/data/catalogue";
 import { useStore } from "@/context/StoreContext";
 import { ProductCard } from "@/components/ProductCard";
 import { CustomerPhotoUpload } from "@/components/CustomerPhotoUpload";
 import type { Product, UploadedCustomerPhoto } from "@/types/store";
-import { isProductPaused, isProductOutOfStock, readProductStock } from "@/lib/portal-data";
+import { isProductPaused, readProductStock } from "@/lib/portal-data";
 
 export default function ProductDetailsPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
+  return (
+    <Suspense
+      fallback={
+        <main className="flex-1 grid place-items-center py-16 text-sm text-on-surface-variant">
+          Checking product availability...
+        </main>
+      }
+    >
+      <ProductDetailsResolver params={params} />
+    </Suspense>
+  );
+}
+
+function ProductDetailsResolver({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
   const { id } = use(params);
+  const searchParams = useSearchParams();
+  const collectionLabel = searchParams.get("collection") || "";
+  const initialSizeParam = searchParams.get("size") || "";
   const product = getProductById(id);
   const [paused, setPaused] = useState(false);
   const [outOfStock, setOutOfStock] = useState(false);
@@ -84,10 +106,28 @@ export default function ProductDetailsPage({
     );
   }
 
-  return <ProductDetailsInner key={product.id} product={product} availableStock={availableStock} />;
+  return (
+    <ProductDetailsInner
+      key={product.id}
+      product={product}
+      availableStock={availableStock}
+      activeCollectionLabel={collectionLabel}
+      initialSize={initialSizeParam}
+    />
+  );
 }
 
-function ProductDetailsInner({ product, availableStock }: { product: Product; availableStock: number }) {
+function ProductDetailsInner({
+  product,
+  availableStock,
+  activeCollectionLabel,
+  initialSize,
+}: {
+  product: Product;
+  availableStock: number;
+  activeCollectionLabel: string;
+  initialSize: string;
+}) {
   const { addToCart, toggleWishlist, isWishlisted, reviews, hydrated } =
     useStore();
 
@@ -102,13 +142,26 @@ function ProductDetailsInner({ product, availableStock }: { product: Product; av
   const initialOptions = useMemo(() => {
     const map: Record<string, string> = {};
     product.optionGroups.forEach((grp) => {
-      map[grp.label] = grp.choices[0];
+      if (grp.label === "Size" && initialSize && grp.choices.includes(initialSize)) {
+        map[grp.label] = initialSize;
+      } else {
+        map[grp.label] = grp.choices[0];
+      }
     });
     return map;
-  }, [product]);
+  }, [product, initialSize]);
 
   const [selectedOptions, setSelectedOptions] =
     useState<Record<string, string>>(initialOptions);
+
+  const selectedSize =
+    selectedOptions["Size"] || product.sizeOptions[0]?.label || "";
+
+  const priceInfo = resolveProductPrice(
+    product,
+    selectedSize,
+    selectedOptions["Photo Capacity"]
+  );
 
   const saved = hydrated ? isWishlisted(product.id) : false;
   const activeImage =
@@ -176,34 +229,79 @@ function ProductDetailsInner({ product, availableStock }: { product: Product; av
 
       {/* Main Product Split Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
-        {/* Left Gallery */}
+        {/* Left Gallery & Size Selection Buttons Below Image */}
         <div className="lg:col-span-7 flex flex-col gap-4">
-          <div className="rounded-xl overflow-hidden border border-outline-variant bg-surface-container-lowest shadow-sm">
+          <div className="rounded-xl overflow-hidden border border-outline-variant bg-[#FAF6EE] shadow-sm">
             <img
               src={activeImage}
               alt={product.name}
-              className="w-full h-80 sm:h-96 md:h-[480px] object-cover"
+              className="w-full h-80 sm:h-96 md:h-[480px] object-contain"
             />
           </div>
-          <div className="grid grid-cols-3 gap-4">
-            {product.gallery.map((imgUrl, idx) => (
-              <button
-                key={`${imgUrl}-${idx}`}
-                type="button"
-                onClick={() => setSelectedImageIdx(idx)}
-                className={`rounded-lg overflow-hidden border-2 transition-all cursor-pointer ${
-                  selectedImageIdx === idx
-                    ? "border-primary ring-2 ring-tertiary/60"
-                    : "border-outline-variant hover:border-tertiary"
-                }`}
-              >
-                <img
-                  src={imgUrl}
-                  alt={`${product.name} preview ${idx + 1}`}
-                  className="w-full h-24 object-cover"
-                />
-              </button>
-            ))}
+          {product.gallery.length > 1 && (
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-4">
+              {product.gallery.map((imgUrl, idx) => (
+                <button
+                  key={`${imgUrl}-${idx}`}
+                  type="button"
+                  onClick={() => setSelectedImageIdx(idx)}
+                  className={`rounded-lg overflow-hidden border-2 bg-[#FAF6EE] transition-all cursor-pointer ${
+                    selectedImageIdx === idx
+                      ? "border-primary ring-2 ring-tertiary/60"
+                      : "border-outline-variant hover:border-tertiary"
+                  }`}
+                >
+                  <img
+                    src={imgUrl}
+                    alt={`${product.name} preview ${idx + 1}`}
+                    className="w-full h-24 object-contain"
+                  />
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Available Size Selection Below Product Image */}
+          <div className="rounded-xl border border-outline-variant bg-surface-container-lowest p-5 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <span className="font-label text-xs font-semibold uppercase tracking-wider text-secondary">
+                {product.dimensionsLabel || "Available Sizes"}
+              </span>
+              {activeCollectionLabel && (
+                <span className="px-2.5 py-0.5 rounded-full bg-primary-container text-primary font-label text-xs font-semibold">
+                  {activeCollectionLabel}
+                </span>
+              )}
+            </div>
+            <div
+              className="flex flex-wrap gap-2.5"
+              role="group"
+              aria-label={`Select size for ${product.name}`}
+            >
+              {product.sizeOptions.map((opt) => {
+                const isSelected = selectedSize === opt.label;
+                return (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    onClick={() =>
+                      setSelectedOptions((prev) => ({
+                        ...prev,
+                        Size: opt.label,
+                      }))
+                    }
+                    aria-pressed={isSelected}
+                    className={`px-4 py-2 rounded-lg font-label text-sm font-semibold border transition-all cursor-pointer ${
+                      isSelected
+                        ? "bg-primary text-on-primary border-primary ring-2 ring-tertiary/60 shadow-sm"
+                        : "bg-surface text-primary border-outline-variant hover:border-tertiary hover:bg-primary-container"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
@@ -224,7 +322,7 @@ function ProductDetailsInner({ product, availableStock }: { product: Product; av
 
           <div className="flex items-center justify-between">
             <p className="font-headline text-3xl font-semibold text-primary tabular-nums">
-              {formatINR(product.price)}
+              {priceInfo.display}
             </p>
             <a
               href="#product-reviews"
@@ -244,6 +342,22 @@ function ProductDetailsInner({ product, availableStock }: { product: Product; av
           <p className="text-base text-on-surface-variant leading-relaxed">
             {product.description}
           </p>
+
+          {product.includedItems && product.includedItems.length > 0 && (
+            <div className="rounded-xl border border-outline-variant bg-surface p-3.5">
+              <p className="font-label text-[11px] font-semibold uppercase tracking-wider text-secondary mb-2">
+                Catalogue Details &amp; Included Options
+              </p>
+              <ul className="space-y-1 text-xs text-primary">
+                {product.includedItems.map((line) => (
+                  <li key={line} className="flex items-start gap-2">
+                    <span className="text-tertiary font-bold">•</span>
+                    <span>{line}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {/* Customization Options */}
           <div className="flex flex-col gap-3 pt-2 border-t border-outline-variant">
@@ -333,23 +447,32 @@ function ProductDetailsInner({ product, availableStock }: { product: Product; av
             </div>
             <p className="text-xs text-on-surface-variant">{availableStock} unit(s) currently available</p>
 
-            <button
-              type="button"
-              onClick={handleAddToCart}
-              className="flex-1 inline-flex items-center justify-center gap-2 py-3 px-6 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold shadow-sm hover:opacity-95 transition-opacity cursor-pointer"
-            >
-              {addedJustNow ? (
-                <>
-                  <Check className="w-4 h-4" aria-hidden="true" />
-                  <span>Added to Cart</span>
-                </>
-              ) : (
-                <>
-                  <ShoppingBag className="w-4 h-4" aria-hidden="true" />
-                  <span>Add to Cart</span>
-                </>
-              )}
-            </button>
+            {priceInfo.priceOnRequest ? (
+              <Link
+                href={`/support?product=${encodeURIComponent(product.name)}`}
+                className="flex-1 inline-flex items-center justify-center gap-2 py-3 px-6 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold shadow-sm hover:opacity-95 transition-opacity"
+              >
+                <span>Contact Studio for Price</span>
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={handleAddToCart}
+                className="flex-1 inline-flex items-center justify-center gap-2 py-3 px-6 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold shadow-sm hover:opacity-95 transition-opacity cursor-pointer"
+              >
+                {addedJustNow ? (
+                  <>
+                    <Check className="w-4 h-4" aria-hidden="true" />
+                    <span>Added to Cart</span>
+                  </>
+                ) : (
+                  <>
+                    <ShoppingBag className="w-4 h-4" aria-hidden="true" />
+                    <span>Add to Cart</span>
+                  </>
+                )}
+              </button>
+            )}
           </div>
 
           <div className="flex items-center gap-3">

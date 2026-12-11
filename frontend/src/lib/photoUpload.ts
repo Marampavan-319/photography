@@ -34,17 +34,18 @@ function readFileAsDataUrl(file: File): Promise<string> {
 
 function compressDataUrl(
   rawDataUrl: string,
-  mimeType: string
+  mimeType: string,
+  maxDim = 900,
+  quality = 0.82
 ): Promise<string> {
   return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => {
-      const maxDim = 900;
-      let { width, height } = img;
-      if (width <= maxDim && height <= maxDim && rawDataUrl.length < 280_000) {
+      if (widthCheck(img, maxDim, rawDataUrl.length)) {
         resolve(rawDataUrl);
         return;
       }
+      let { width, height } = img;
       if (width > height && width > maxDim) {
         height = Math.round((height * maxDim) / width);
         width = maxDim;
@@ -62,8 +63,8 @@ function compressDataUrl(
       }
       ctx.drawImage(img, 0, 0, width, height);
       const outType =
-        mimeType === "image/png" ? "image/png" : "image/jpeg";
-      const compressed = canvas.toDataURL(outType, 0.82);
+        mimeType === "image/png" && maxDim >= 800 ? "image/png" : "image/jpeg";
+      const compressed = canvas.toDataURL(outType, quality);
       resolve(compressed.length < rawDataUrl.length ? compressed : rawDataUrl);
     };
     img.onerror = () => resolve(rawDataUrl);
@@ -71,8 +72,13 @@ function compressDataUrl(
   });
 }
 
+function widthCheck(img: HTMLImageElement, maxDim: number, rawLen: number): boolean {
+  return img.width <= maxDim && img.height <= maxDim && rawLen < 180_000;
+}
+
 export async function processCustomerPhotoUpload(
-  file: File
+  file: File,
+  options?: { maxDim?: number; quality?: number }
 ): Promise<{ ok: true; photo: UploadedCustomerPhoto } | { ok: false; error: string }> {
   const lowerName = file.name.toLowerCase();
   const hasValidExt = ALLOWED_IMAGE_EXTENSIONS.some((ext) =>
@@ -98,7 +104,12 @@ export async function processCustomerPhotoUpload(
 
   try {
     const rawDataUrl = await readFileAsDataUrl(file);
-    const dataUrl = await compressDataUrl(rawDataUrl, file.type);
+    const dataUrl = await compressDataUrl(
+      rawDataUrl,
+      file.type,
+      options?.maxDim ?? 900,
+      options?.quality ?? 0.82
+    );
     return {
       ok: true,
       photo: {

@@ -2,10 +2,9 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Heart, Star, ShoppingBag } from "lucide-react";
+import { ShoppingBag } from "lucide-react";
 import type { Product } from "@/types/store";
-import { formatINR } from "@/data/catalogue";
-import { useStore } from "@/context/StoreContext";
+import { resolveProductPrice } from "@/data/catalogue";
 import { PhotoUploadOrderModal } from "@/components/PhotoUploadOrderModal";
 import { isProductOutOfStock } from "@/lib/portal-data";
 
@@ -14,7 +13,9 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ product }: ProductCardProps) {
-  const { isWishlisted, toggleWishlist, hydrated } = useStore();
+  const [selectedSize, setSelectedSize] = useState<string>(
+    product.sizeOptions[0]?.label ?? ""
+  );
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const [outOfStock, setOutOfStock] = useState(false);
 
@@ -28,7 +29,8 @@ export function ProductCard({ product }: ProductCardProps) {
       window.removeEventListener("storage", refreshStock);
     };
   }, [product.id]);
-  const saved = hydrated ? isWishlisted(product.id) : false;
+
+  const priceInfo = resolveProductPrice(product, selectedSize);
 
   return (
     <>
@@ -36,7 +38,7 @@ export function ProductCard({ product }: ProductCardProps) {
         <div>
           <Link
             href={`/products/${product.id}`}
-            className="block overflow-hidden"
+            className="block overflow-hidden bg-surface"
           >
             <img
               src={product.img}
@@ -44,95 +46,77 @@ export function ProductCard({ product }: ProductCardProps) {
               className="w-full h-56 object-cover hover:scale-[1.02] transition-transform duration-300"
             />
           </Link>
-          <div className="p-6 flex flex-col gap-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container font-label text-xs font-semibold">
-                {product.category}
-              </span>
-              <span
-                className={`px-2.5 py-0.5 rounded-full font-label text-xs font-semibold ${
-                  outOfStock
-                    ? "bg-error-container text-error"
-                    : product.availability === "In Stock"
-                    ? "bg-primary/10 text-primary"
-                    : product.availability === "Limited Stock"
-                    ? "bg-tertiary-container text-on-tertiary-container"
-                    : "bg-primary-container text-secondary"
-                }`}
-              >
-                {outOfStock ? "Out of Stock" : product.availability}
-              </span>
-            </div>
 
+          <div className="p-5 flex flex-col gap-3">
             <Link href={`/products/${product.id}`}>
-              <h3 className="font-headline text-xl font-semibold text-primary hover:text-secondary transition-colors mt-1">
+              <h3 className="font-headline text-xl font-semibold text-primary hover:text-secondary transition-colors">
                 {product.name}
               </h3>
             </Link>
 
-            <p className="text-sm text-on-surface-variant leading-relaxed">
-              {product.description}
-            </p>
-
-            <div className="flex items-center justify-between pt-2">
-              <p className="font-title text-xl font-semibold text-primary tabular-nums">
-                {formatINR(product.price)}
-              </p>
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-on-surface-variant">
-                <Star
-                  className="w-3.5 h-3.5 fill-tertiary text-tertiary"
-                  aria-hidden="true"
-                />
-                <span className="tabular-nums">{product.rating.toFixed(1)}</span>
-                <span>({product.reviewCount})</span>
+            <div className="flex flex-col gap-1.5">
+              <span className="font-label text-xs font-medium text-on-surface-variant">
+                Available Size
               </span>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label={`Available sizes for ${product.name}`}>
+                {product.sizeOptions.map((opt) => {
+                  const isActive = selectedSize === opt.label;
+                  return (
+                    <button
+                      key={opt.label}
+                      type="button"
+                      onClick={() => setSelectedSize(opt.label)}
+                      aria-pressed={isActive}
+                      className={`px-3 py-1 rounded-md font-label text-xs font-semibold border transition-colors cursor-pointer ${
+                        isActive
+                          ? "bg-primary text-on-primary border-primary"
+                          : "bg-surface text-primary border-outline-variant hover:border-tertiary hover:bg-primary-container"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
+
+            <p className="font-title text-2xl font-semibold text-primary tabular-nums pt-1">
+              {priceInfo.display}
+            </p>
           </div>
         </div>
 
-        <footer className="px-6 pb-6 pt-3 border-t border-outline-variant flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setUploadModalOpen(true)}
-            disabled={outOfStock}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-full bg-primary text-on-primary font-label text-xs font-semibold hover:bg-secondary transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <ShoppingBag className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{outOfStock ? "Out of Stock" : "Add to Cart"}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => toggleWishlist(product.id)}
-            aria-label={
-              saved
-                ? `Remove ${product.name} from Wishlist`
-                : `Add ${product.name} to Wishlist`
-            }
-            aria-pressed={saved}
-            className={`w-10 h-10 rounded-full border inline-flex items-center justify-center transition-colors cursor-pointer ${
-              saved
-                ? "border-primary bg-primary-container text-primary"
-                : "border-outline-variant text-primary hover:bg-primary-container"
-            }`}
-          >
-            <Heart
-              className={`w-4 h-4 ${saved ? "fill-primary text-primary" : ""}`}
-              aria-hidden="true"
-            />
-          </button>
-
+        <footer className="px-5 pb-5 pt-2 flex flex-col gap-2">
           <Link
-            href={`/products/${product.id}`}
-            className="px-4 py-2.5 rounded-full border border-tertiary text-primary font-label text-xs font-semibold hover:bg-primary-container transition-colors whitespace-nowrap"
+            href={`/products/${product.id}?size=${encodeURIComponent(selectedSize)}`}
+            className="w-full inline-flex items-center justify-center py-2.5 px-4 rounded-full border border-outline-variant bg-surface text-primary font-label text-xs font-semibold hover:bg-primary-container transition-colors"
           >
-            View Details
+            View Product
           </Link>
+          {priceInfo.priceOnRequest ? (
+            <Link
+              href={`/support?product=${encodeURIComponent(product.name)}`}
+              className="w-full inline-flex items-center justify-center py-2.5 px-4 rounded-full bg-primary text-on-primary font-label text-xs font-semibold hover:bg-secondary transition-colors"
+            >
+              Contact for Price
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setUploadModalOpen(true)}
+              disabled={outOfStock}
+              className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-full bg-primary text-on-primary font-label text-xs font-semibold hover:bg-secondary transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ShoppingBag className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{outOfStock ? "Out of Stock" : "Add to Cart"}</span>
+            </button>
+          )}
         </footer>
       </article>
 
       <PhotoUploadOrderModal
         product={uploadModalOpen && !outOfStock ? product : null}
+        initialSize={selectedSize}
         onClose={() => setUploadModalOpen(false)}
       />
     </>

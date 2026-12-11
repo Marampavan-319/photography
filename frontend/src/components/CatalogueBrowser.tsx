@@ -20,8 +20,8 @@ export function CatalogueBrowser({
   initialQuery = "",
   activeCategory,
   onCategoryChange,
-  title = "Product Catalogue",
-  subtitle = "Explore all 10 existing studio products by keyword, category, and price.",
+  title = "Individual Product Catalogue",
+  subtitle = "Explore curated photography products by category, size, and price.",
 }: CatalogueBrowserProps) {
   const [internalCat, setInternalCat] = useState(initialCategory);
   const [searchQuery, setSearchQuery] = useState(initialQuery);
@@ -74,7 +74,7 @@ export function CatalogueBrowser({
         !q ||
         p.name.toLowerCase().includes(q) ||
         p.category.toLowerCase().includes(q) ||
-        p.description.toLowerCase().includes(q);
+        p.sizeOptions.some((s) => s.label.toLowerCase().includes(q));
       return matchCat && matchSearch;
     });
 
@@ -216,8 +216,8 @@ export function CatalogueBrowser({
             No matching studio keepsakes found
           </h3>
           <p className="text-sm text-on-surface-variant max-w-md">
-            Try clearing your filter keyword or switching back to All Categories
-            to browse all 10 Mindful Photography products.
+            Try clearing your filter keyword or resetting category filters
+            to browse all Mindful Photography products.
           </p>
           <button
             type="button"
