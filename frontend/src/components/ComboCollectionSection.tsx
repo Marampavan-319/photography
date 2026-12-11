@@ -1,0 +1,85 @@
+import React from "react";
+import Link from "next/link";
+import { ArrowRight, Layers } from "lucide-react";
+import { COMBO_COLLECTIONS } from "@/data/combos";
+
+export function ComboCollectionSection() {
+  return (
+    <section
+      id="combo-collection"
+      className="bg-surface-container-low border-b border-outline-variant py-14 scroll-mt-20"
+    >
+      <div className="max-w-7xl mx-auto px-4 md:px-8">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-8">
+          <div>
+            <span className="inline-flex items-center gap-1.5 font-label text-xs font-semibold uppercase tracking-widest text-secondary">
+              <Layers className="w-3.5 h-3.5 text-tertiary" aria-hidden="true" />
+              Exclusive Studio Packages
+            </span>
+            <h2 className="font-headline text-3xl md:text-4xl font-semibold text-primary mt-1">
+              COMBO COLLECTION
+            </h2>
+            <p className="text-sm md:text-base text-on-surface-variant mt-1 max-w-2xl">
+              Explore all 10 curated photo studio combo collections from our catalogue. Select a collection to compare options, inspect included keepsakes, upload your photos, and view pricing.
+            </p>
+          </div>
+          <span className="font-label text-xs font-semibold text-secondary px-3 py-1 rounded-full bg-primary-container self-start sm:self-auto">
+            {COMBO_COLLECTIONS.length} Combo Collections
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-7">
+          {COMBO_COLLECTIONS.map((combo) => (
+            <article
+              key={combo.slug}
+              className="group bg-surface-container-lowest rounded-2xl border border-outline-variant overflow-hidden flex flex-col shadow-sm hover:shadow-md hover:border-tertiary transition-all"
+            >
+              <Link
+                href={`/combos/${combo.slug}`}
+                className="relative block aspect-[4/3] w-full overflow-hidden bg-surface-container border-b border-outline-variant"
+              >
+                <img
+                  src={combo.coverImg}
+                  alt={combo.name}
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                />
+              </Link>
+
+              <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+                <div>
+                  <h3 className="font-headline text-xl md:text-2xl font-semibold text-primary">
+                    {combo.name}
+                  </h3>
+                  <p className="text-xs text-on-surface-variant mt-1 line-clamp-2">
+                    {combo.tagline}
+                  </p>
+
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {combo.options.map((opt) => (
+                      <span
+                        key={opt.id}
+                        className="inline-flex items-center px-2.5 py-1 rounded-full bg-primary-container/70 border border-outline-variant font-label text-[11px] font-semibold text-primary"
+                      >
+                        {opt.comboTitle && opt.comboTitle !== opt.tierLabel
+                          ? `${opt.tierLabel} · ${opt.comboTitle}`
+                          : opt.tierLabel}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <Link
+                  href={`/combos/${combo.slug}`}
+                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-primary text-on-primary font-label text-xs font-semibold hover:bg-secondary transition-colors shadow-sm"
+                >
+                  <span>View Product</span>
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </Link>
+              </div>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}

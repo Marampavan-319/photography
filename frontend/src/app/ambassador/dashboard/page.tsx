@@ -78,6 +78,17 @@ export default function AmbassadorDashboardPage() {
 
       setSession(parsed);
       setWorkspace(getAmbassadorWorkspace(parsed.ambassadorId));
+      const urlSection = new URLSearchParams(window.location.search).get("section");
+      if (
+        urlSection === "dashboard" ||
+        urlSection === "customers" ||
+        urlSection === "orders" ||
+        urlSection === "commissions" ||
+        urlSection === "profile" ||
+        urlSection === "notifications"
+      ) {
+        setActiveSection(urlSection);
+      }
       setReady(true);
     }, 0);
     return () => window.clearTimeout(id);

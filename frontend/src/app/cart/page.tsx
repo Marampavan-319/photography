@@ -102,7 +102,13 @@ export default function ShoppingCartPage() {
                     <span className="inline-block px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container font-label text-xs font-semibold mb-1.5">
                       {item.category}
                     </span>
-                    <Link href={`/products/${item.productId}`}>
+                    <Link
+                      href={
+                        item.isCombo && item.comboSlug
+                          ? `/combos/${item.comboSlug}`
+                          : `/products/${item.productId}`
+                      }
+                    >
                       <h2 className="font-headline text-xl font-semibold text-primary hover:text-secondary">
                         {item.name}
                       </h2>
@@ -110,23 +116,66 @@ export default function ShoppingCartPage() {
                     <p className="text-xs text-on-surface-variant mt-0.5">
                       {item.meta}
                     </p>
+                    {item.priceNote && (
+                      <p className="text-[11px] font-medium text-secondary mt-0.5">
+                        {item.priceNote}
+                      </p>
+                    )}
 
-                    {item.uploadedPhoto && (
-                      <div className="mt-2.5 inline-flex items-center gap-2.5 px-3 py-1.5 rounded-lg bg-primary-container/50 border border-outline-variant">
-                        <img
-                          src={item.uploadedPhoto.dataUrl}
-                          alt={`Customer upload: ${item.uploadedPhoto.fileName}`}
-                          className="w-9 h-9 rounded object-cover border border-tertiary shrink-0"
-                        />
-                        <div className="min-w-0">
-                          <span className="block font-label text-[11px] font-semibold text-primary">
-                            Your Uploaded Photo
-                          </span>
-                          <span className="block text-[11px] text-on-surface-variant truncate max-w-52">
-                            {item.uploadedPhoto.fileName}
-                          </span>
-                        </div>
+                    {item.uploadedPhotos && item.uploadedPhotos.length > 0 ? (
+                      <div className="mt-2.5 space-y-2">
+                        {item.uploadedPhotos.map((grp) => (
+                          <div
+                            key={grp.groupId}
+                            className="p-2.5 rounded-lg bg-primary-container/50 border border-outline-variant"
+                          >
+                            <div className="flex items-center justify-between gap-2 mb-1.5">
+                              <span className="font-label text-[11px] font-semibold text-primary">
+                                {grp.groupLabel}
+                              </span>
+                              <span className="font-label text-[11px] font-semibold text-emerald-700">
+                                {grp.minRequiredCount &&
+                                grp.minRequiredCount < grp.requiredCount
+                                  ? `${grp.photos.length} Photo${grp.photos.length === 1 ? "" : "s"} (${grp.requiredCount} Cap.)`
+                                  : `${grp.photos.length}/${grp.requiredCount} Photos`}
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                              {grp.photos.slice(0, 6).map((photo, idx) => (
+                                <img
+                                  key={`${grp.groupId}-${idx}`}
+                                  src={photo.dataUrl}
+                                  alt={`${grp.groupLabel} #${idx + 1}`}
+                                  className="w-8 h-8 rounded object-cover border border-tertiary"
+                                />
+                              ))}
+                              {grp.photos.length > 6 && (
+                                <span className="w-8 h-8 rounded bg-surface-container border border-outline-variant inline-flex items-center justify-center font-label text-[10px] font-semibold text-primary">
+                                  +{grp.photos.length - 6}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        ))}
                       </div>
+                    ) : (
+                      item.uploadedPhoto && (
+                        <div className="mt-2.5 inline-flex items-center gap-2.5 px-3 py-1.5 rounded-lg bg-primary-container/50 border border-outline-variant">
+                          <img
+                            src={item.uploadedPhoto.dataUrl}
+                            alt={`Customer upload: ${item.uploadedPhoto.fileName}`}
+                            className="w-9 h-9 rounded object-cover border border-tertiary shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <span className="block font-label text-[11px] font-semibold text-primary">
+                              Your Uploaded Photo
+                            </span>
+                            <span className="block text-[11px] text-on-surface-variant truncate max-w-52">
+                              {item.uploadedPhoto.fileName}
+                            </span>
+                          </div>
+                        </div>
+                      )
                     )}
 
                     <div className="flex flex-wrap items-center justify-between gap-3 mt-4">

@@ -1,13 +1,21 @@
 export type CategoryName =
-  | "Photo Frames"
-  | "Photo Albums"
-  | "Photo Prints"
-  | "Wedding Albums"
-  | "Photo Calendars";
+  | "Albums"
+  | "Frames"
+  | "Calendars"
+  | "Polaroids"
+  | "Mini Albums"
+  | "Journal Books";
 
 export interface ProductOptionGroup {
   label: string;
   choices: string[];
+}
+
+export interface ProductSizeOption {
+  label: string;
+  price: number;
+  priceOnRequest?: boolean;
+  priceLabel?: string;
 }
 
 export interface Product {
@@ -15,9 +23,13 @@ export interface Product {
   name: string;
   category: CategoryName;
   price: number;
+  priceOnRequest?: boolean;
+  priceLabel?: string;
   img: string;
   gallery: string[];
   description: string;
+  includedItems?: string[];
+  catalogueNote?: string;
   availability: "In Stock" | "Made to Order" | "Limited Stock";
   rating: number;
   reviewCount: number;
@@ -25,6 +37,8 @@ export interface Product {
   featured?: boolean;
   dimensionsLabel: string;
   materialLabel: string;
+  sizeOptions: ProductSizeOption[];
+  photoCountPrices?: Record<string, Record<string, number>>;
   optionGroups: ProductOptionGroup[];
   allowMonogram?: boolean;
   monogramLabel?: string;
@@ -38,11 +52,62 @@ export interface UploadedCustomerPhoto {
   mimeType: string;
 }
 
+export interface UploadedPhotoGroup {
+  groupId: string;
+  groupLabel: string;
+  requiredCount: number;
+  minRequiredCount?: number;
+  photos: UploadedCustomerPhoto[];
+}
+
+export interface ComboPhotoRequirement {
+  id: string;
+  label: string;
+  hint: string;
+  requiredCount: number;
+  minRequiredCount?: number;
+  kind: "frame" | "polaroid" | "calendar" | "album" | "journal";
+}
+
+export interface ComboIncludedItem {
+  qty: string;
+  name: string;
+  size?: string;
+}
+
+export interface ComboUpgradeOption {
+  label: string;
+  extraPrice: number;
+}
+
+export interface ComboOption {
+  id: string;
+  tierLabel: string;
+  comboTitle: string;
+  img: string;
+  includedItems: ComboIncludedItem[];
+  price: number;
+  priceOnRequest?: boolean;
+  priceSubtitle?: string;
+  extraNote?: string;
+  upgradeOption?: ComboUpgradeOption;
+  photoRequirements: ComboPhotoRequirement[];
+  albumNote?: string;
+}
+
+export interface ComboCollection {
+  slug: string;
+  name: string;
+  tagline: string;
+  coverImg: string;
+  options: ComboOption[];
+}
+
 export interface CartItem {
   cartItemId: string;
   productId: string;
   name: string;
-  category: CategoryName;
+  category: CategoryName | "Combo Collection";
   price: number;
   qty: number;
   img: string;
@@ -50,6 +115,11 @@ export interface CartItem {
   options: Record<string, string>;
   monogram?: string;
   uploadedPhoto?: UploadedCustomerPhoto;
+  uploadedPhotos?: UploadedPhotoGroup[];
+  isCombo?: boolean;
+  comboSlug?: string;
+  comboOptionId?: string;
+  priceNote?: string;
 }
 
 export type AccountStatus = "Active" | "Inactive";
@@ -141,12 +211,19 @@ export type OrderStage =
 export interface OrderItemSummary {
   productId: string;
   name: string;
-  category: CategoryName;
+  category: CategoryName | "Combo Collection";
   img: string;
   qty: number;
   price: number;
   meta: string;
+  options?: Record<string, string>;
+  monogram?: string;
+  isCombo?: boolean;
+  comboSlug?: string;
+  comboOptionId?: string;
   uploadedPhoto?: UploadedCustomerPhoto;
+  uploadedPhotos?: UploadedPhotoGroup[];
+  priceNote?: string;
 }
 
 export interface CustomerOrder {
@@ -158,6 +235,7 @@ export interface CustomerOrder {
   date: string;
   status: OrderStage;
   stageIndex: number; // 0 to 7
+  stageHistory?: Record<number, string>;
   items: OrderItemSummary[];
   subtotal: number;
   gst: number;

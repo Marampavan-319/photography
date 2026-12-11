@@ -16,6 +16,7 @@ import {
   DEMO_CUSTOMER_PROFILE,
   ORDER_STAGES,
   getProductById,
+  resolveProductPrice,
 } from "@/data/catalogue";
 import {
   APPROVED_AMBASSADORS_KEY,
@@ -30,6 +31,8 @@ import type {
   AmbassadorProfile,
   ApplicationStatus,
   CartItem,
+  ComboCollection,
+  ComboOption,
   CustomerNotification,
   CustomerOrder,
   CustomerProfile,
@@ -38,6 +41,7 @@ import type {
   SavedAddress,
   SupportTicket,
   UploadedCustomerPhoto,
+  UploadedPhotoGroup,
 } from "@/types/store";
 import {
   DEFAULT_MFG_AUTH_DIGEST,
@@ -242,6 +246,13 @@ interface StoreContextValue {
     monogram?: string,
     uploadedPhoto?: UploadedCustomerPhoto
   ) => { ok: boolean; error?: string };
+  addComboToCart: (params: {
+    combo: ComboCollection;
+    option: ComboOption;
+    upgradeSelected?: boolean;
+    uploadedPhotos: UploadedPhotoGroup[];
+    qty?: number;
+  }) => { ok: boolean; error?: string };
   updateCartQty: (cartItemId: string, delta: number) => void;
   removeFromCart: (cartItemId: string) => void;
   clearCart: () => void;
@@ -1346,6 +1357,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           resolvedOptions[grp.label] = grp.choices[0];
         });
       }
+      const priceInfo = resolveProductPrice(
+        product,
+        resolvedOptions["Size"],
+        resolvedOptions["Photo Capacity"]
+      );
+      if (priceInfo.priceOnRequest) {
+        const error =
+          "This keepsake is priced on request. Please contact our studio for custom pricing.";
+        showToast(error, "info");
+        return { ok: false, error };
+      }
+
       const cleanMonogram = monogram?.trim() || "";
       const metaParts = Object.values(resolvedOptions);
       if (cleanMonogram) {
@@ -1373,7 +1396,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             productId: product.id,
             name: product.name,
             category: product.category,
-            price: product.price,
+            price: priceInfo.price,
             qty,
             img: product.img,
             meta,
@@ -1391,6 +1414,107 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       return { ok: true };
     },
     [accountEmail, cart, showToast]
+  );
+
+  const addComboToCart = useCallback(
+    ({
+      combo,
+      option,
+      upgradeSelected = false,
+      uploadedPhotos,
+      qty = 1,
+    }: {
+      combo: ComboCollection;
+      option: ComboOption;
+      upgradeSelected?: boolean;
+      uploadedPhotos: UploadedPhotoGroup[];
+      qty?: number;
+    }): { ok: boolean; error?: string } => {
+      const comboStockKey = `combo-${combo.slug}`;
+      if (isProductPaused(comboStockKey)) {
+        const error =
+          "This combo is temporarily unavailable. Please choose another collection.";
+        showToast(error, "error");
+        return { ok: false, error };
+      }
+      if ((readProductStock()[comboStockKey] ?? 0) <= 0) {
+        const error = "This combo is currently out of stock.";
+        showToast(error, "error");
+        return { ok: false, error };
+      }
+      if (option.priceOnRequest) {
+        const error =
+          "This combo is priced on request. Please contact our studio for custom pricing.";
+        showToast(error, "info");
+        return { ok: false, error };
+      }
+
+      for (const req of option.photoRequirements) {
+        const group = uploadedPhotos.find((g) => g.groupId === req.id);
+        const count = group?.photos.length ?? 0;
+        const minReq = req.minRequiredCount ?? req.requiredCount;
+        if (count < minReq || count > req.requiredCount) {
+          const error = `Please upload at least ${minReq} photo${
+            minReq > 1 ? "s" : ""
+          } for ${req.label} (${count}/${minReq} uploaded).`;
+          showToast(error, "error");
+          return { ok: false, error };
+        }
+      }
+
+      const extra =
+        upgradeSelected && option.upgradeOption ? option.upgradeOption.extraPrice : 0;
+      const unitPrice = option.price + extra;
+      const includedSummary = option.includedItems
+        .map((item) => `${item.qty} ${item.name}`.trim())
+        .join(" + ");
+      const meta =
+        upgradeSelected && option.upgradeOption
+          ? `${includedSummary} · ${option.upgradeOption.label}`
+          : includedSummary;
+
+      const displayTitle =
+        option.comboTitle && option.comboTitle !== option.tierLabel
+          ? `${combo.name} — ${option.tierLabel} (${option.comboTitle})`
+          : `${combo.name} — ${option.tierLabel}`;
+
+      const firstPhoto = uploadedPhotos.find((g) => g.photos.length > 0)?.photos[0];
+
+      setCart((prev) => {
+        const newItem: CartItem = {
+          cartItemId: `combo-${option.id}-${Date.now()}-${Math.random()
+            .toString(36)
+            .slice(2, 6)}`,
+          productId: option.id,
+          name: displayTitle,
+          category: "Combo Collection",
+          price: unitPrice,
+          qty,
+          img: option.img,
+          meta,
+          options: {
+            Combo: option.tierLabel,
+            Edition: option.comboTitle,
+            ...(upgradeSelected && option.upgradeOption
+              ? { Upgrade: option.upgradeOption.label }
+              : {}),
+          },
+          uploadedPhoto: firstPhoto,
+          uploadedPhotos,
+          isCombo: true,
+          comboSlug: combo.slug,
+          comboOptionId: option.id,
+          priceNote: option.extraNote,
+        };
+        const next = [newItem, ...prev];
+        writeLS(accountStorageKey(STORAGE_KEYS.CART, accountEmail), next);
+        return next;
+      });
+
+      showToast(`Added ${displayTitle} with all required photos to Cart.`);
+      return { ok: true };
+    },
+    [accountEmail, showToast]
   );
 
   const moveWishlistToCart = useCallback(
@@ -1543,6 +1667,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         date: today,
         status: ORDER_STAGES[1], // Order Confirmed
         stageIndex: 1,
+        stageHistory: {
+          0: new Date().toISOString(),
+          1: new Date().toISOString(),
+        },
         items: cart.map((c) => ({
           productId: c.productId,
           name: c.name,
@@ -1551,7 +1679,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           qty: c.qty,
           price: c.price,
           meta: c.meta,
+          options: c.options,
+          monogram: c.monogram,
+          isCombo: c.isCombo,
+          comboSlug: c.comboSlug,
+          comboOptionId: c.comboOptionId,
           uploadedPhoto: c.uploadedPhoto,
+          uploadedPhotos: c.uploadedPhotos,
+          priceNote: c.priceNote,
         })),
         subtotal,
         gst,
@@ -1717,6 +1852,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         removeFromWishlist,
         moveWishlistToCart,
         addToCart,
+        addComboToCart,
         updateCartQty,
         removeFromCart,
         clearCart,

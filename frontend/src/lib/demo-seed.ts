@@ -119,20 +119,20 @@ export function seedDemoDataset() {
 
   const customerOrders: Record<string, CustomerOrder[]> = {
     "aanya.rao@demo.mindfulphoto.in": [
-      order("demo-ord-1001", "MP-DEMO-1001", "07 Dec 2026", "Production", 3, "mp-wa-01", 1, "Aanya Rao · 22, Indiranagar, Bengaluru 560038, Karnataka", "UPI / QR (Demo)", "14 Dec 2026"),
-      order("demo-ord-1002", "MP-DEMO-1002", "28 Nov 2026", "Delivery", 7, "mp-pp-01", 2, "Aanya Rao · 22, Indiranagar, Bengaluru 560038, Karnataka", "Credit Card (Demo)", "Delivered on 04 Dec 2026"),
+      order("demo-ord-1001", "MP-DEMO-1001", "07 Dec 2026", "Production", 3, "mp-albums-01", 1, "Aanya Rao · 22, Indiranagar, Bengaluru 560038, Karnataka", "UPI / QR (Demo)", "14 Dec 2026"),
+      order("demo-ord-1002", "MP-DEMO-1002", "28 Nov 2026", "Delivery", 7, "mp-polaroids-01", 2, "Aanya Rao · 22, Indiranagar, Bengaluru 560038, Karnataka", "Credit Card (Demo)", "Delivered on 04 Dec 2026"),
     ],
     "rohan.iyer@demo.mindfulphoto.in": [
-      order("demo-ord-1003", "MP-DEMO-1003", "06 Dec 2026", "Quality Check", 4, "mp-pf-01", 1, "Rohan Iyer · 8, Adyar, Chennai 600020, Tamil Nadu", "UPI / QR (Demo)", "12 Dec 2026"),
+      order("demo-ord-1003", "MP-DEMO-1003", "06 Dec 2026", "Quality Check", 4, "mp-frames-01", 1, "Rohan Iyer · 8, Adyar, Chennai 600020, Tamil Nadu", "UPI / QR (Demo)", "12 Dec 2026"),
     ],
     "kavya.menon@demo.mindfulphoto.in": [
-      order("demo-ord-1004", "MP-DEMO-1004", "05 Dec 2026", "Order Confirmed", 1, "mp-pa-01", 1, "Kavya Menon · 14, Panampilly Nagar, Kochi 682036, Kerala", "Net Banking (Demo)", "16 Dec 2026"),
+      order("demo-ord-1004", "MP-DEMO-1004", "05 Dec 2026", "Order Confirmed", 1, "mp-mini-01", 1, "Kavya Menon · 14, Panampilly Nagar, Kochi 682036, Kerala", "Net Banking (Demo)", "16 Dec 2026"),
     ],
     "dev.shah@demo.mindfulphoto.in": [
-      order("demo-ord-1005", "MP-DEMO-1005", "02 Dec 2026", "Dispatch", 6, "mp-pc-01", 1, "Dev Shah · 51, Bandra West, Mumbai 400050, Maharashtra", "UPI / QR (Demo)", "10 Dec 2026"),
+      order("demo-ord-1005", "MP-DEMO-1005", "02 Dec 2026", "Dispatch", 6, "mp-calendars-01", 1, "Dev Shah · 51, Bandra West, Mumbai 400050, Maharashtra", "UPI / QR (Demo)", "10 Dec 2026"),
     ],
     "meera.nair@mindfulphoto.in": [
-      order("demo-ord-1006", "MP-DEMO-1006", "08 Dec 2026", "Order Placed", 0, "mp-wa-02", 1, "Meera Nair · 14, Indiranagar, Bengaluru 560038, Karnataka", "UPI / QR (Demo)", "18 Dec 2026"),
+      order("demo-ord-1006", "MP-DEMO-1006", "08 Dec 2026", "Order Placed", 0, "mp-albums-01", 1, "Meera Nair · 14, Indiranagar, Bengaluru 560038, Karnataka", "UPI / QR (Demo)", "18 Dec 2026"),
     ],
   };
 
@@ -140,7 +140,7 @@ export function seedDemoDataset() {
     const emailKey = encodeURIComponent(customer.email.toLowerCase());
     putIfMissing(`${PROFILE_PREFIX}${emailKey}`, customer);
     putIfMissing(`${ORDERS_PREFIX}${emailKey}`, customerOrders[customer.email] ?? []);
-    putIfMissing(`${WISHLIST_PREFIX}${emailKey}`, customer.email.startsWith("aanya.") ? ["mp-pf-01", "mp-pa-01"] : []);
+    putIfMissing(`${WISHLIST_PREFIX}${emailKey}`, customer.email.startsWith("aanya.") ? ["mp-frames-01", "mp-albums-01"] : []);
     putIfMissing(`${ADDRESSES_PREFIX}${emailKey}`, [{
       id: `addr-${customer.id}`,
       label: "Home",
@@ -165,7 +165,7 @@ export function seedDemoDataset() {
   });
 
   const aanyaEmail = encodeURIComponent("aanya.rao@demo.mindfulphoto.in");
-  const frame = PRODUCTS.find((item) => item.id === "mp-pf-01")!;
+  const frame = PRODUCTS.find((item) => item.id === "mp-frames-01")!;
   const cart: CartItem[] = [{
     cartItemId: "demo-cart-1001",
     productId: frame.id,
@@ -174,8 +174,8 @@ export function seedDemoDataset() {
     price: frame.price,
     qty: 1,
     img: frame.img,
-    meta: "11 × 14 in · Archival Ivory Mat",
-    options: { "Frame Size": "11 × 14 in", "Matting Style": "Archival Ivory Mat" },
+    meta: "12 × 8",
+    options: { Size: "12 × 8" },
     uploadedPhoto: samplePhoto("aanya-family-portrait.jpg", frame.img),
   }];
   putIfMissing(`${CART_PREFIX}${aanyaEmail}`, cart);
@@ -253,8 +253,8 @@ export function seedDemoDataset() {
   const reviews: ProductReview[] = [
     {
       id: "demo-review-1001",
-      productId: "mp-wa-01",
-      productName: "Royal Ivory Silk Wedding Album",
+      productId: "mp-albums-01",
+      productName: "Studio Photo Album",
       author: "Aanya Rao",
       city: "Bengaluru",
       rating: 5,
@@ -264,8 +264,8 @@ export function seedDemoDataset() {
     },
     {
       id: "demo-review-1002",
-      productId: "mp-pf-01",
-      productName: "Heritage Brass & Walnut Frame",
+      productId: "mp-frames-01",
+      productName: "Studio Photo Frame",
       author: "Rohan Iyer",
       city: "Chennai",
       rating: 4,

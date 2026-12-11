@@ -2,29 +2,33 @@
 
 import React, { useMemo, useState } from "react";
 import { ShoppingBag, X } from "lucide-react";
+import Link from "next/link";
 import type { Product, UploadedCustomerPhoto } from "@/types/store";
-import { formatINR } from "@/data/catalogue";
+import { resolveProductPrice } from "@/data/catalogue";
 import { CustomerPhotoUpload } from "@/components/CustomerPhotoUpload";
 import { useStore } from "@/context/StoreContext";
 
 interface PhotoUploadOrderModalProps {
   product: Product | null;
   mode?: "add" | "moveFromWishlist";
+  initialSize?: string;
   onClose: () => void;
 }
 
 export function PhotoUploadOrderModal({
   product,
   mode = "add",
+  initialSize,
   onClose,
 }: PhotoUploadOrderModalProps) {
   if (!product) return null;
 
   return (
     <PhotoUploadOrderModalInner
-      key={product.id}
+      key={`${product.id}-${initialSize ?? ""}`}
       product={product}
       mode={mode}
+      initialSize={initialSize}
       onClose={onClose}
     />
   );
@@ -33,10 +37,12 @@ export function PhotoUploadOrderModal({
 function PhotoUploadOrderModalInner({
   product,
   mode,
+  initialSize,
   onClose,
 }: {
   product: Product;
   mode: "add" | "moveFromWishlist";
+  initialSize?: string;
   onClose: () => void;
 }) {
   const { addToCart, moveWishlistToCart } = useStore();
@@ -44,10 +50,18 @@ function PhotoUploadOrderModalInner({
   const initialOptions = useMemo(() => {
     const map: Record<string, string> = {};
     product.optionGroups.forEach((grp) => {
-      map[grp.label] = grp.choices[0];
+      if (
+        grp.label === "Size" &&
+        initialSize &&
+        grp.choices.includes(initialSize)
+      ) {
+        map[grp.label] = initialSize;
+      } else {
+        map[grp.label] = grp.choices[0];
+      }
     });
     return map;
-  }, [product]);
+  }, [product, initialSize]);
 
   const [selectedOptions, setSelectedOptions] =
     useState<Record<string, string>>(initialOptions);
@@ -55,6 +69,12 @@ function PhotoUploadOrderModalInner({
   const [uploadedPhoto, setUploadedPhoto] =
     useState<UploadedCustomerPhoto | null>(null);
   const [validationError, setValidationError] = useState("");
+
+  const priceInfo = resolveProductPrice(
+    product,
+    selectedOptions["Size"],
+    selectedOptions["Photo Capacity"]
+  );
 
   function handleConfirm() {
     if (!uploadedPhoto) {
@@ -106,7 +126,7 @@ function PhotoUploadOrderModalInner({
                 {product.name}
               </h3>
               <p className="font-title text-sm font-semibold text-primary tabular-nums mt-0.5">
-                {formatINR(product.price)}
+                {priceInfo.display}
               </p>
             </div>
           </div>
@@ -181,16 +201,26 @@ function PhotoUploadOrderModalInner({
           >
             Cancel
           </button>
-          <button
-            type="button"
-            onClick={handleConfirm}
-            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-gold-shimmer text-on-tertiary font-label text-xs font-semibold shadow-sm hover:opacity-95 cursor-pointer"
-          >
-            <ShoppingBag className="w-4 h-4" aria-hidden="true" />
-            <span>
-              {mode === "moveFromWishlist" ? "Move to Cart" : "Add to Cart"}
-            </span>
-          </button>
+          {priceInfo.priceOnRequest ? (
+            <Link
+              href={`/support?product=${encodeURIComponent(product.name)}`}
+              onClick={onClose}
+              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-gold-shimmer text-on-tertiary font-label text-xs font-semibold shadow-sm hover:opacity-95"
+            >
+              <span>Contact Studio for Price</span>
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={handleConfirm}
+              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-gold-shimmer text-on-tertiary font-label text-xs font-semibold shadow-sm hover:opacity-95 cursor-pointer"
+            >
+              <ShoppingBag className="w-4 h-4" aria-hidden="true" />
+              <span>
+                {mode === "moveFromWishlist" ? "Move to Cart" : "Add to Cart"}
+              </span>
+            </button>
+          )}
         </div>
       </div>
     </div>

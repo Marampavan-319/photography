@@ -133,31 +133,70 @@ export function listManufacturerOrders(): ManufacturerOrder[] {
   return orders.sort((a, b) => b.id.localeCompare(a.id));
 }
 
-export function advanceManufacturerOrder(order: ManufacturerOrder): CustomerOrder | null {
-  const stages: CustomerOrder["status"][] = [
-    "Order Placed",
-    "Order Confirmed",
-    "Manufacturer Processing",
-    "Production",
-    "Quality Check",
-    "Packaging",
-    "Dispatch",
-    "Delivery",
-  ];
-  const currentIndex = Math.max(0, Math.min(stages.length - 1, order.stageIndex));
-  const nextIndex = Math.min(stages.length - 1, currentIndex + 1);
+export const MANUFACTURER_ORDER_STAGES: CustomerOrder["status"][] = [
+  "Order Placed",
+  "Order Confirmed",
+  "Manufacturer Processing",
+  "Production",
+  "Quality Check",
+  "Packaging",
+  "Dispatch",
+  "Delivery",
+];
+
+export function getManufacturerOrderById(idOrNumber: string): ManufacturerOrder | null {
+  const decoded = decodeURIComponent(idOrNumber);
+  return (
+    listManufacturerOrders().find(
+      (ord) => ord.id === decoded || ord.orderNumber === decoded
+    ) ?? null
+  );
+}
+
+function stepManufacturerOrder(
+  order: ManufacturerOrder,
+  delta: 1 | -1
+): CustomerOrder | null {
+  const currentIndex = Math.max(
+    0,
+    Math.min(MANUFACTURER_ORDER_STAGES.length - 1, order.stageIndex)
+  );
+  const nextIndex = currentIndex + delta;
+  if (nextIndex < 0 || nextIndex >= MANUFACTURER_ORDER_STAGES.length) {
+    return null;
+  }
   const key = `${CUSTOMER_ORDERS_PREFIX}${encodeURIComponent(order.customerEmail)}`;
   const stored = parseArray<CustomerOrder>(window.localStorage.getItem(key));
   let updatedOrder: CustomerOrder | null = null;
+  const nowIso = new Date().toISOString();
   const updated = stored.map((item) => {
     if (item.id !== order.id) return item;
-    updatedOrder = { ...item, stageIndex: nextIndex, status: stages[nextIndex] };
+    const nextHistory: Record<number, string> = { ...(item.stageHistory ?? {}) };
+    if (delta === 1) {
+      nextHistory[nextIndex] = nowIso;
+    } else {
+      delete nextHistory[currentIndex];
+    }
+    updatedOrder = {
+      ...item,
+      stageIndex: nextIndex,
+      status: MANUFACTURER_ORDER_STAGES[nextIndex],
+      stageHistory: nextHistory,
+    };
     return updatedOrder;
   });
   if (!updatedOrder) return null;
   window.localStorage.setItem(key, JSON.stringify(updated));
   window.dispatchEvent(new Event("mp-portal-data-updated"));
   return updatedOrder;
+}
+
+export function advanceManufacturerOrder(order: ManufacturerOrder): CustomerOrder | null {
+  return stepManufacturerOrder(order, 1);
+}
+
+export function revertManufacturerOrder(order: ManufacturerOrder): CustomerOrder | null {
+  return stepManufacturerOrder(order, -1);
 }
 
 export function approveAmbassadorApplication(applicationId: string): {
@@ -246,16 +285,22 @@ export type StockMovement = {
 };
 
 const DEMO_PRODUCT_STOCK: ProductStock = {
-  "mp-wa-01": 14,
-  "mp-pf-01": 32,
-  "mp-pp-01": 60,
-  "mp-pa-01": 24,
-  "mp-pc-01": 18,
-  "mp-pf-02": 12,
-  "mp-wa-02": 8,
-  "mp-pa-02": 20,
-  "mp-pp-02": 40,
-  "mp-pc-02": 15,
+  "mp-albums-01": 24,
+  "mp-frames-01": 40,
+  "mp-calendars-01": 28,
+  "mp-polaroids-01": 60,
+  "mp-mini-01": 22,
+  "mp-journal-01": 15,
+  "combo-family-collection": 18,
+  "combo-dads-little-princess": 18,
+  "combo-moms-little-prince": 18,
+  "combo-memory-starter": 20,
+  "combo-friends-forever": 18,
+  "combo-teachers-memories": 16,
+  "combo-timeless-memories": 14,
+  "combo-department-chronicles": 12,
+  "combo-signature-collection": 10,
+  "combo-my-gang": 18,
 };
 
 export function readProductStock(): ProductStock {
