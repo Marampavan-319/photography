@@ -74,9 +74,7 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
       <div className="min-w-0 flex-1">
         <header className="flex h-16 items-center justify-between border-b border-slate-200 bg-white px-5 md:px-8">
           <div><p className="text-sm font-semibold">Administration</p><p className="text-xs text-slate-500">Mindful Photography</p></div>
-          <button type="button" onClick={handleLogout} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
-            <LogOut size={16} /><span>Logout</span>
-          </button>
+          <span className="text-xs text-slate-500">Admin workspace</span>
         </header>
         <main className="mx-auto max-w-7xl p-5 md:p-8">{children}</main>
       </div>
