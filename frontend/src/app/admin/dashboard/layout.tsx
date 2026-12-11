@@ -81,7 +81,7 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
       <aside
         id="admin-sidebar"
         aria-label="Admin navigation"
-        className={\`admin-sidebar fixed left-0 top-0 z-50 flex h-screen w-64 shrink-0 flex-col overflow-y-auto p-4 transition-transform duration-300 ease-in-out md:translate-x-0 \${isSidebarOpen ? "translate-x-0" : "-translate-x-full"}\`}
+        className={`admin-sidebar fixed left-0 top-0 z-50 flex h-screen w-64 shrink-0 flex-col overflow-y-auto p-4 transition-transform duration-300 ease-in-out md:translate-x-0 ${isSidebarOpen ? "translate-x-0" : "-translate-x-full"}`}
       >
         <div className="mb-8 flex items-center justify-between gap-2 px-2 pt-2">
           <Link href="/admin/dashboard" className="flex min-w-0 items-center gap-3">
@@ -106,7 +106,7 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
                 key={href}
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={\`admin-nav-link \${active ? "bg-blue-50 text-blue-700" : ""}\`}
+                className={`admin-nav-link ${active ? "bg-blue-50 text-blue-700" : ""}`}
                 onClick={() => setIsSidebarOpen(false)}
               >
                 <Icon size={17} /><span>{label}</span>
