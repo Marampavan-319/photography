@@ -1,104 +1,72 @@
 @import "tailwindcss";
 
-@theme inline {
-  /* Exact Brand Palette */
-  --color-deep-burgundy: #541638;
-  --color-plum: #70234F;
-  --color-rose-pink: #D78AA9;
-  --color-blush-pink: #F9E6EC;
-  --color-warm-ivory: #FFF8F5;
-  --color-champagne-gold: #D9A45B;
-  --color-pure-white: #FFFFFF;
-
-  /* Semantic Design System Tokens */
-  --color-primary: #541638;
-  --color-on-primary: #FFFFFF;
-  --color-primary-container: #F9E6EC;
-  --color-on-primary-container: #3C0225;
-
-  --color-secondary: #70234F;
-  --color-on-secondary: #FFFFFF;
-  --color-secondary-container: #FFD8E7;
-  --color-on-secondary-container: #3D0027;
-
-  --color-tertiary: #D9A45B;
-  --color-on-tertiary: #291800;
-  --color-tertiary-container: #FFEEDD;
-  --color-on-tertiary-container: #452B00;
-
-  --color-accent: #D78AA9;
-  --color-on-accent: #3C0225;
-
-  --color-surface: #FFF8F5;
-  --color-surface-container-lowest: #FFFFFF;
-  --color-surface-container-low: #F6EFEC;
-  --color-surface-container: #F9E6EC;
-  --color-surface-container-high: #F3DDE4;
-
-  --color-on-surface: #24181D;
-  --color-on-surface-variant: #524348;
-  --color-outline: #847379;
-  --color-outline-variant: #D6C1C8;
-
-  --color-error: #BA1A1A;
-  --color-on-error: #FFFFFF;
-  --color-error-container: #FFDAD6;
-  --color-on-error-container: #410002;
-
-  --color-warning: #805613;
-  --color-on-warning: #FFFFFF;
-  --color-warning-container: #FFEEDD;
-  --color-on-warning-container: #291800;
-
-  /* Typography */
-  --font-display: var(--font-bodoni), "Bodoni Moda", Georgia, serif;
-  --font-headline: var(--font-bodoni), "Bodoni Moda", Georgia, serif;
-  --font-title: var(--font-raleway), "Raleway", sans-serif;
-  --font-body: var(--font-raleway), "Raleway", sans-serif;
-  --font-label: var(--font-raleway), "Raleway", sans-serif;
-  --font-mono: var(--font-source-code-pro), "Source Code Pro", monospace;
+:root {
+  color-scheme: light;
+  --admin-blue: #2563eb;
+  --admin-blue-dark: #1d4ed8;
+  --admin-ink: #172033;
+  --admin-muted: #64748b;
+  --admin-border: #e2e8f0;
+  --admin-bg: #f8fafc;
 }
 
-html {
-  scroll-behavior: smooth;
-  background-color: #FFF8F5;
-  color: #24181D;
+* { box-sizing: border-box; }
+
+html, body {
+  min-height: 100%;
+  margin: 0;
+  background: var(--admin-bg);
+  color: var(--admin-ink);
+  font-family: Arial, Helvetica, sans-serif;
 }
 
-body {
-  background-color: #FFF8F5;
-  color: #24181D;
-  font-family: var(--font-raleway), "Raleway", sans-serif;
-  line-height: 1.5;
-}
+a { color: inherit; text-decoration: none; }
+button, input { font: inherit; }
 
-/* Application-wide readability and consistent horizontal page gutters */
-html {
-  font-size: 17px;
+.admin-shell { min-height: 100vh; }
+.admin-sidebar {
+  width: 250px;
+  background: #fff;
+  border-right: 1px solid var(--admin-border);
 }
-
-.max-w-7xl.mx-auto {
+.admin-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  color: #475569;
+  font-size: 14px;
+}
+.admin-nav-link:hover, .admin-nav-link-active {
+  background: #eff6ff;
+  color: var(--admin-blue-dark);
+}
+.admin-card {
+  background: #fff;
+  border: 1px solid var(--admin-border);
+  border-radius: 12px;
+}
+.admin-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  padding: 10px 16px;
+  background: var(--admin-blue);
+  color: #fff;
+  font-weight: 600;
+}
+.admin-button:hover { background: var(--admin-blue-dark); }
+.admin-input {
   width: 100%;
-  max-width: 90rem;
-  padding-left: clamp(1.25rem, 4vw, 4rem);
-  padding-right: clamp(1.25rem, 4vw, 4rem);
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 11px 12px;
+  background: #fff;
+  outline: none;
 }
-
-/* Signature Champagne Gold Metallic Shimmer & Borders from Stitch Design */
-.bg-gold-shimmer {
-  background-color: #D9A45B;
-  background-image:
-    radial-gradient(circle at 18% 28%, rgba(255, 250, 224, 0.88) 0 1.4px, transparent 2px),
-    radial-gradient(circle at 46% 72%, rgba(255, 250, 224, 0.78) 0 1.2px, transparent 1.8px),
-    radial-gradient(circle at 74% 32%, rgba(255, 250, 224, 0.92) 0 1.5px, transparent 2.2px),
-    radial-gradient(circle at 88% 68%, rgba(255, 250, 224, 0.72) 0 1px, transparent 1.6px),
-    linear-gradient(135deg, #C38B39 0%, #F5DC9B 28%, #D9A45B 52%, #FFF1C2 74%, #BA8230 100%);
-}
-
-.border-gold-frame {
-  border-color: #D9A45B;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 246, 214, 0.8),
-    inset 0 -1px 0 rgba(164, 110, 32, 0.45),
-    0 6px 18px -4px rgba(217, 164, 91, 0.36);
+.admin-input:focus {
+  border-color: var(--admin-blue);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, .12);
 }
