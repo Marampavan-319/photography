@@ -48,8 +48,8 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
   }
 
   return (
-    <div className="admin-shell flex min-h-screen">
-      <aside className="admin-sidebar hidden shrink-0 flex-col p-4 md:flex">
+    <div className="admin-shell min-h-screen">
+      <aside className="admin-sidebar fixed left-0 top-0 z-40 hidden h-screen w-64 shrink-0 flex-col overflow-y-auto p-4 md:flex">
         <Link href="/admin/dashboard" className="mb-8 flex items-center gap-3 px-2 pt-2">
           <span className="grid h-10 w-10 place-items-center rounded-xl bg-blue-600 text-sm font-bold text-white">MP</span>
           <span><span className="block text-sm font-bold">Mindful Photography</span><span className="block text-xs text-slate-500">Admin workspace</span></span>
@@ -71,7 +71,7 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
           </button>
         </div>
       </aside>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 md:ml-64">
         <header className="flex h-16 items-center justify-between border-b border-slate-200 bg-white px-5 md:px-8">
           <div><p className="text-sm font-semibold">Administration</p><p className="text-xs text-slate-500">Mindful Photography</p></div>
           <span className="text-xs text-slate-500">Admin workspace</span>
