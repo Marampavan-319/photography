@@ -1,2 +1,2 @@
 import { AdminModulePage } from "@/components/admin/AdminModulePage";
-export default function OrdersPage() { return <AdminModulePage title="Orders" description="Review customer orders and monitor their current fulfilment status." />; }
+export default function OrdersPage() { return <AdminModulePage module="orders" />; }
