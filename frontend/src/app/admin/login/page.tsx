@@ -46,13 +46,14 @@ export default function AdminLoginPage() {
           Enter your Admin Portal credentials to continue.
         </p>
 
-        <form onSubmit={handleSubmit} className="mt-7 space-y-4">
+        <form onSubmit={handleSubmit} className="mt-7 space-y-4" autoComplete="off">
           <label className="block text-sm font-medium">
             Email address
             <input
               className="admin-input mt-2"
               type="email"
-              autoComplete="username"
+              name="admin-login-email"
+              autoComplete="off"
               placeholder="Enter your email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
@@ -65,7 +66,8 @@ export default function AdminLoginPage() {
             <input
               className="admin-input mt-2"
               type="password"
-              autoComplete="current-password"
+              name="admin-login-password"
+              autoComplete="new-password"
               placeholder="Enter your password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
