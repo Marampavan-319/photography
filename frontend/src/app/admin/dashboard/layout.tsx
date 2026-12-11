@@ -6,6 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Boxes, ClipboardList, CreditCard, History, LayoutDashboard, LogOut, Menu, Package, Store, UserRound, UserRoundCog, Users, X } from "lucide-react";
 
 const ADMIN_SESSION_KEY = "mindful_admin_authenticated";
+const ADMIN_PROFILE_KEY = "mindful_admin_profile";
 
 const navigation = [
   { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard, exact: true },
@@ -25,6 +26,7 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [profilePhoto, setProfilePhoto] = useState("");
 
   useEffect(() => {
     if (sessionStorage.getItem(ADMIN_SESSION_KEY) !== "true") {
@@ -33,6 +35,15 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
     }
     setIsAuthenticated(true);
   }, [router]);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(ADMIN_PROFILE_KEY);
+      if (saved) setProfilePhoto(JSON.parse(saved).photo || "");
+    } catch {
+      setProfilePhoto("");
+    }
+  }, [pathname]);
 
   useEffect(() => {
     setIsSidebarOpen(false);
@@ -70,7 +81,7 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
       <aside
         id="admin-sidebar"
         aria-label="Admin navigation"
-        className={`admin-sidebar fixed left-0 top-0 z-50 flex h-screen w-64 shrink-0 flex-col overflow-y-auto p-4 transition-transform duration-300 ease-in-out md:translate-x-0 ${isSidebarOpen ? "translate-x-0" : "-translate-x-full"}`}
+        className={\`admin-sidebar fixed left-0 top-0 z-50 flex h-screen w-64 shrink-0 flex-col overflow-y-auto p-4 transition-transform duration-300 ease-in-out md:translate-x-0 \${isSidebarOpen ? "translate-x-0" : "-translate-x-full"}\`}
       >
         <div className="mb-8 flex items-center justify-between gap-2 px-2 pt-2">
           <Link href="/admin/dashboard" className="flex min-w-0 items-center gap-3">
@@ -95,7 +106,7 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
                 key={href}
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`admin-nav-link ${active ? "bg-blue-50 text-blue-700" : ""}`}
+                className={\`admin-nav-link \${active ? "bg-blue-50 text-blue-700" : ""}\`}
                 onClick={() => setIsSidebarOpen(false)}
               >
                 <Icon size={17} /><span>{label}</span>
@@ -133,9 +144,9 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
               aria-haspopup="true"
               aria-expanded={isProfileOpen}
               onClick={() => setIsProfileOpen((open) => !open)}
-              className="grid h-10 w-10 place-items-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
+              className="grid h-10 w-10 place-items-center overflow-hidden rounded-full border border-slate-200 bg-white text-slate-600 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
             >
-              <UserRound size={20} strokeWidth={1.7} />
+              {profilePhoto ? <img src={profilePhoto} alt="Admin profile" className="h-full w-full object-cover" /> : <UserRound size={20} strokeWidth={1.7} />}
             </button>
 
             {isProfileOpen && (
@@ -148,8 +159,8 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
                 />
                 <div className="absolute right-0 top-full z-50 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-4 shadow-lg">
                   <div className="flex items-center gap-3">
-                    <span className="grid h-10 w-10 place-items-center rounded-full bg-blue-50 text-blue-700">
-                      <UserRound size={23} strokeWidth={1.6} />
+                    <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-blue-50 text-blue-700">
+                      {profilePhoto ? <img src={profilePhoto} alt="Admin profile" className="h-full w-full object-cover" /> : <UserRound size={23} strokeWidth={1.6} />}
                     </span>
                     <div>
                       <p className="text-sm font-semibold text-slate-900">Admin</p>
