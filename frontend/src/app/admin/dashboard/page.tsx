@@ -18,6 +18,7 @@ const activity = [
 ];
 
 const bars = [42, 58, 48, 72, 61, 84, 68, 92, 75, 64, 86, 100];
+const chartColors = ["#6F91B5", "#83A99A", "#D6A56F", "#A58AB8", "#D18478", "#6FAFB0", "#B69B68", "#8297C7", "#91A86F", "#C58DA8", "#7D9DAE", "#C49A78"];
 
 function StatCard({ label, value, hint, icon: Icon, trend }: { label: string; value: string; hint: string; icon: React.ElementType; trend?: string }) {
   return <section className="admin-card min-w-0 p-4 sm:p-5">
@@ -38,7 +39,7 @@ function BarChart({ title, subtitle, values = bars, labels = ["Jan","Feb","Mar",
     <div className="mb-5"><h2 className="font-semibold text-[#34312E]">{title}</h2><p className="mt-1 text-xs text-[#77736D]">{subtitle}</p></div>
     <div className="flex h-40 items-end gap-2 border-b border-[#E6E2DC] pb-2">
       {values.map((v, i) => <div key={i} className="group flex h-full flex-1 flex-col justify-end">
-        <div title={String(v)} className="w-full rounded-t-md bg-[#B9AFA5] transition hover:bg-[#8B8178]" style={{ height: (v / Math.max(...values)) * 100 + "%" }} />
+        <div title={`${labels[i] ?? i}: ${v}`} className="w-full rounded-t-md transition hover:brightness-90" style={{ height: (v / Math.max(...values)) * 100 + "%", backgroundColor: chartColors[i % chartColors.length] }} />
       </div>)}
     </div>
     <div className="mt-2 flex justify-between text-[10px] text-[#99938B]">{labels.map((l) => <span key={l}>{l}</span>)}</div>
@@ -83,8 +84,8 @@ export default function AdminDashboardPage() {
         <BarChart title="Customer growth" subtitle="New customer registrations · sample counts" values={[18,24,22,30,34,32,41,45,43,52,58,66]}/>
       </div>
       <div className="mt-4 grid gap-4 xl:grid-cols-2">
-        <section className="admin-card p-5"><h3 className="font-semibold text-[#34312E]">Order status distribution</h3><div className="mt-4 space-y-3">{[["Completed",72],["In production",14],["Awaiting quality check",7],["Ready for dispatch",4],["Pending confirmation",3]].map(([name,n])=><div key={name}><div className="mb-1 flex justify-between text-xs"><span className="text-[#77736D]">{name}</span><span className="font-medium text-[#45413D]">{n}%</span></div><div className="h-2 overflow-hidden rounded-full bg-[#EFEBE6]"><div className="h-full rounded-full bg-[#A99E93]" style={{width:n+"%"}}/></div></div>)}</div></section>
-        <section className="admin-card p-5"><h3 className="font-semibold text-[#34312E]">Ambassador performance</h3><p className="mt-1 text-xs text-[#77736D]">Attributed orders · sample data</p><div className="mt-4 space-y-3">{[["Karthik S.",38],["Ananya M.",31],["Rahul P.",24],["Divya R.",19]].map(([name,n])=><div key={name} className="flex items-center gap-3"><span className="grid h-8 w-8 place-items-center rounded-full bg-[#EFEBE6] text-xs font-semibold text-[#756B63]">{String(name).split(" ").map(s=>s[0]).join("")}</span><span className="flex-1 text-sm text-[#45413D]">{name}</span><span className="text-xs text-[#77736D]">{n} orders</span></div>)}</div></section>
+        <section className="admin-card p-5"><h3 className="font-semibold text-[#34312E]">Order status distribution</h3><div className="mt-4 space-y-3">{[["Completed",72],["In production",14],["Awaiting quality check",7],["Ready for dispatch",4],["Pending confirmation",3]].map(([name,n])=><div key={name}><div className="mb-1 flex justify-between text-xs"><span className="text-[#77736D]">{name}</span><span className="font-medium text-[#45413D]">{n}%</span></div><div className="h-2 overflow-hidden rounded-full bg-[#EFEBE6]"><div className="h-full rounded-full" style={{width:n+"%",backgroundColor:({Completed:"#83A99A","In production":"#6F91B5","Awaiting quality check":"#D6A56F","Ready for dispatch":"#A58AB8","Pending confirmation":"#D18478"} as Record<string,string>)[String(name)]}}/></div></div>)}</div></section>
+        <section className="admin-card p-5"><h3 className="font-semibold text-[#34312E]">Ambassador performance</h3><p className="mt-1 text-xs text-[#77736D]">Attributed orders · sample data</p><div className="mt-4 space-y-3">{[["Karthik S.",38],["Ananya M.",31],["Rahul P.",24],["Divya R.",19]].map(([name,n])=><div key={name} className="flex items-center gap-3"><span className="grid h-8 w-8 place-items-center rounded-full bg-[#EFEBE6] text-xs font-semibold text-[#756B63]">{String(name).split(" ").map(s=>s[0]).join("")}</span><span className="flex-1 text-sm text-[#45413D]">{name}</span><span className="text-xs text-[#77736D]">{n} orders</span></div><div className="ml-11 h-2 overflow-hidden rounded-full bg-[#F0EEEB]"><div className="h-full rounded-full" style={{width:(Number(n)/38*100)+"%",backgroundColor:chartColors[i]}}/></div></div>)}</div></section>
       </div>
     </section>
     <section className="admin-card overflow-hidden">
