@@ -207,26 +207,38 @@ export default function AdminProfilePage() {
       </section>
 
       {isResettingPassword && (
-        <section className="admin-card mt-6 p-5 sm:p-7">
-          <div className="mb-6 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <span className="grid h-11 w-11 place-items-center rounded-xl bg-blue-50 text-blue-700"><KeyRound size={21} /></span>
-              <div><h2 className="font-semibold">Reset password</h2><p className="text-sm text-slate-500">Only you can submit a password change for this Admin account.</p></div>
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) cancelPasswordReset();
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="reset-password-title"
+            className="admin-card max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl sm:p-7"
+          >
+            <div className="mb-6 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="grid h-11 w-11 place-items-center rounded-xl bg-blue-50 text-blue-700"><KeyRound size={21} /></span>
+                <div><h2 id="reset-password-title" className="font-semibold">Reset password</h2><p className="text-sm text-slate-500">Only you can submit a password change for this Admin account.</p></div>
+              </div>
+              <button type="button" onClick={cancelPasswordReset} aria-label="Close password reset" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><X size={18} /></button>
             </div>
-            <button type="button" onClick={cancelPasswordReset} aria-label="Close password reset" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><X size={18} /></button>
-          </div>
-          <form onSubmit={changePassword} className="max-w-xl space-y-4">
-            <label className="block text-sm font-medium text-slate-700">Current password<input className="admin-input mt-2" type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required /></label>
-            <label className="block text-sm font-medium text-slate-700">New password<input className="admin-input mt-2" type="password" autoComplete="new-password" minLength={8} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required /></label>
-            <label className="block text-sm font-medium text-slate-700">Confirm new password<input className="admin-input mt-2" type="password" autoComplete="new-password" minLength={8} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required /></label>
-            {passwordMessage && <p role="status" className="text-sm text-amber-700">{passwordMessage}</p>}
-            <div className="flex flex-wrap gap-3 pt-2">
-              <button className="admin-button inline-flex items-center gap-2" type="submit"><KeyRound size={16} /> Update password</button>
-              <button type="button" onClick={cancelPasswordReset} className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancel</button>
-            </div>
-          </form>
-          <p className="mt-5 text-xs leading-5 text-slate-500">Password updates are not active until secure server-side authentication is connected. Your password is not saved in browser storage.</p>
-        </section>
+            <form onSubmit={changePassword} className="space-y-4">
+              <label className="block text-sm font-medium text-slate-700">Current password<input className="admin-input mt-2" type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required /></label>
+              <label className="block text-sm font-medium text-slate-700">New password<input className="admin-input mt-2" type="password" autoComplete="new-password" minLength={8} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required /></label>
+              <label className="block text-sm font-medium text-slate-700">Confirm new password<input className="admin-input mt-2" type="password" autoComplete="new-password" minLength={8} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required /></label>
+              {passwordMessage && <p role="status" className="text-sm text-amber-700">{passwordMessage}</p>}
+              <div className="flex flex-wrap gap-3 pt-2">
+                <button className="admin-button inline-flex items-center gap-2" type="submit"><KeyRound size={16} /> Update password</button>
+                <button type="button" onClick={cancelPasswordReset} className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancel</button>
+              </div>
+            </form>
+            <p className="mt-5 text-xs leading-5 text-slate-500">Password updates are not active until secure server-side authentication is connected. Your password is not saved in browser storage.</p>
+          </section>
+        </div>
       )}
 
       <p className="mt-5 text-xs leading-5 text-slate-500">Profile details and picture are saved in this browser for the current demo. Password updates require secure server-side authentication; no password is stored in browser storage.</p>
