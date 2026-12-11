@@ -122,19 +122,19 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
       </aside>
 
       <div className="min-w-0 md:ml-64">
-        <header className="fixed left-0 right-0 top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 shadow-sm sm:px-5 md:left-64 md:px-8">
+        <header className="fixed left-0 right-0 top-0 z-30 flex h-16 items-center justify-between border-b border-[#D3D4D8] bg-[#F5F5F5] px-4 text-[#676D6E] shadow-sm sm:px-5 md:left-64 md:px-8">
           <div className="flex items-center gap-3">
             <button
               type="button"
               aria-label="Open navigation menu"
               aria-controls="admin-sidebar"
               aria-expanded={isSidebarOpen}
-              className="rounded-lg p-2 text-slate-700 hover:bg-slate-100 md:hidden"
+              className="rounded-lg p-2 text-[#676D6E] transition hover:bg-[#3FBAC2]/10 hover:text-[#3FBAC2] md:hidden"
               onClick={() => setIsSidebarOpen(true)}
             >
               <Menu size={22} />
             </button>
-            <div><p className="text-sm font-semibold">Administration</p><p className="text-xs text-slate-500">Mindful Photography</p></div>
+            <div><p className="text-sm font-semibold text-[#676D6E]">Administration</p><p className="text-xs text-[#676D6E]/80">Mindful Photography</p></div>
           </div>
 
           <div className="relative">
@@ -144,7 +144,7 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
               aria-haspopup="true"
               aria-expanded={isProfileOpen}
               onClick={() => setIsProfileOpen((open) => !open)}
-              className="grid h-10 w-10 place-items-center overflow-hidden rounded-full border border-slate-200 bg-white text-slate-600 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
+              className="grid h-10 w-10 place-items-center overflow-hidden rounded-full border border-[#D3D4D8] bg-[#F5F5F5] text-[#676D6E] transition hover:border-[#3FBAC2] hover:bg-[#3FBAC2]/10 hover:text-[#3FBAC2]"
             >
               {profilePhoto ? <img src={profilePhoto} alt="Admin profile" className="h-full w-full object-cover" /> : <UserRound size={20} strokeWidth={1.7} />}
             </button>
@@ -157,21 +157,21 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
                   className="fixed inset-0 z-40 cursor-default"
                   onClick={() => setIsProfileOpen(false)}
                 />
-                <div className="absolute right-0 top-full z-50 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-4 shadow-lg">
+                <div className="absolute right-0 top-full z-50 mt-2 w-56 rounded-xl border border-[#D3D4D8] bg-[#F5F5F5] p-4 text-[#676D6E] shadow-lg">
                   <div className="flex items-center gap-3">
-                    <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-blue-50 text-blue-700">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-[#3FBAC2]/10 text-[#3FBAC2]">
                       {profilePhoto ? <img src={profilePhoto} alt="Admin profile" className="h-full w-full object-cover" /> : <UserRound size={23} strokeWidth={1.6} />}
                     </span>
                     <div>
-                      <p className="text-sm font-semibold text-slate-900">Admin</p>
-                      <p className="text-xs text-slate-500">Administrator</p>
+                      <p className="text-sm font-semibold text-[#676D6E]">Admin</p>
+                      <p className="text-xs text-[#676D6E]/80">Administrator</p>
                     </div>
                   </div>
-                  <div className="mt-3 border-t border-slate-100 pt-3">
+                  <div className="mt-3 border-t border-[#D3D4D8] pt-3">
                     <Link
                       href="/admin/dashboard/profile"
                       onClick={() => setIsProfileOpen(false)}
-                      className="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                      className="block rounded-lg px-3 py-2 text-sm font-medium text-[#676D6E] hover:bg-[#3FBAC2]/10 hover:text-[#3FBAC2]"
                     >
                       View profile
                     </Link>
