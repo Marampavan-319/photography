@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { Boxes, ClipboardList, CreditCard, History, LayoutDashboard, LogOut, Menu, Package, Store, UserRoundCog, Users, X } from "lucide-react";
+import { Boxes, ClipboardList, CreditCard, History, LayoutDashboard, LogOut, Menu, Package, Store, UserCircle, UserRoundCog, Users, X } from "lucide-react";
 
 const ADMIN_SESSION_KEY = "mindful_admin_authenticated";
 
@@ -24,6 +24,7 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
   const pathname = usePathname();
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
 
   useEffect(() => {
     if (sessionStorage.getItem(ADMIN_SESSION_KEY) !== "true") {
@@ -35,12 +36,14 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
 
   useEffect(() => {
     setIsSidebarOpen(false);
+    setIsProfileOpen(false);
   }, [pathname]);
 
   function handleLogout() {
     sessionStorage.removeItem(ADMIN_SESSION_KEY);
     setIsAuthenticated(false);
     setIsSidebarOpen(false);
+    setIsProfileOpen(false);
     router.replace("/admin/login");
     router.refresh();
   }
@@ -122,7 +125,51 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
             </button>
             <div><p className="text-sm font-semibold">Administration</p><p className="text-xs text-slate-500">Mindful Photography</p></div>
           </div>
-          <span className="text-xs text-slate-500">Admin workspace</span>
+
+          <div className="relative">
+            <button
+              type="button"
+              aria-label="Open admin profile"
+              aria-haspopup="true"
+              aria-expanded={isProfileOpen}
+              onClick={() => setIsProfileOpen((open) => !open)}
+              className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+            >
+              <UserCircle size={19} className="text-blue-700" />
+              <span className="hidden sm:inline">Profile</span>
+            </button>
+
+            {isProfileOpen && (
+              <>
+                <button
+                  type="button"
+                  aria-label="Close profile menu"
+                  className="fixed inset-0 z-40 cursor-default"
+                  onClick={() => setIsProfileOpen(false)}
+                />
+                <div className="absolute right-0 top-full z-50 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-4 shadow-lg">
+                  <div className="flex items-center gap-3">
+                    <span className="grid h-10 w-10 place-items-center rounded-full bg-blue-50 text-blue-700">
+                      <UserCircle size={23} />
+                    </span>
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">Admin</p>
+                      <p className="text-xs text-slate-500">Administrator</p>
+                    </div>
+                  </div>
+                  <div className="mt-3 border-t border-slate-100 pt-3">
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      className="w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-red-600 hover:bg-red-50"
+                    >
+                      Sign out
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
         </header>
         <main className="mx-auto max-w-7xl p-4 sm:p-5 md:p-8">{children}</main>
       </div>
