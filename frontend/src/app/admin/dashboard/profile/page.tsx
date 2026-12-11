@@ -124,7 +124,7 @@ export default function AdminProfilePage() {
 
   function ProfilePhoto({ photo, size = "h-20 w-20" }: { photo: string; size?: string }) {
     return (
-      <span className={\`grid \${size} shrink-0 place-items-center overflow-hidden rounded-full border border-slate-200 bg-slate-50 text-slate-500\`}>
+      <span className={`grid ${size} shrink-0 place-items-center overflow-hidden rounded-full border border-slate-200 bg-slate-50 text-slate-500`}>
         {photo ? <img src={photo} alt="Admin profile" className="h-full w-full object-cover" /> : <UserRound size={32} strokeWidth={1.6} />}
       </span>
     );
