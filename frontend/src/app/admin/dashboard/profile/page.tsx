@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import { ArrowLeft, KeyRound, Pencil, Save, UserRound, X } from "lucide-react";
+import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { ImagePlus, KeyRound, Pencil, Save, UserRound, X } from "lucide-react";
 
-type Profile = { name: string; email: string; phone: string; address: string };
+type Profile = { name: string; email: string; phone: string; address: string; photo: string };
 const STORAGE_KEY = "mindful_admin_profile";
-const EMPTY_PROFILE: Profile = { name: "Admin", email: "admin@test.com", phone: "", address: "" };
+const EMPTY_PROFILE: Profile = { name: "Admin", email: "admin@test.com", phone: "", address: "", photo: "" };
 
 export default function AdminProfilePage() {
   const [profile, setProfile] = useState<Profile>(EMPTY_PROFILE);
@@ -45,14 +45,42 @@ export default function AdminProfilePage() {
     setMessage("");
   }
 
+  function handlePhotoChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setMessage("Please choose an image file.");
+      event.target.value = "";
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setMessage("Please choose an image smaller than 5 MB.");
+      event.target.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setDraft((current) => ({ ...current, photo: reader.result as string }));
+        setMessage("");
+      }
+    };
+    reader.onerror = () => setMessage("The selected image could not be loaded. Please try another file.");
+    reader.readAsDataURL(file);
+  }
+
   function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const value = { ...draft, name: draft.name.trim(), email: draft.email.trim() };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(value));
-    setProfile(value);
-    setDraft(value);
-    setIsEditing(false);
-    setMessage("Your profile changes have been saved.");
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(value));
+      setProfile(value);
+      setDraft(value);
+      setIsEditing(false);
+      setMessage("Your profile changes have been saved.");
+    } catch {
+      setMessage("Could not save your profile. Try a smaller image (maximum 5 MB).");
+    }
   }
 
   function openPasswordReset() {
@@ -94,6 +122,14 @@ export default function AdminProfilePage() {
     );
   }
 
+  function ProfilePhoto({ photo, size = "h-20 w-20" }: { photo: string; size?: string }) {
+    return (
+      <span className={\`grid \${size} shrink-0 place-items-center overflow-hidden rounded-full border border-slate-200 bg-slate-50 text-slate-500\`}>
+        {photo ? <img src={photo} alt="Admin profile" className="h-full w-full object-cover" /> : <UserRound size={32} strokeWidth={1.6} />}
+      </span>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-4xl">
       <div className="mb-8">
@@ -105,12 +141,10 @@ export default function AdminProfilePage() {
       <section className="admin-card p-5 sm:p-7">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <span className="grid h-14 w-14 place-items-center rounded-full border border-slate-200 bg-slate-50 text-slate-500">
-              <UserRound size={28} strokeWidth={1.6} />
-            </span>
+            <ProfilePhoto photo={profile.photo} size="h-14 w-14" />
             <div>
               <h2 className="font-semibold">Personal information</h2>
-              <p className="text-sm text-slate-500">{isEditing ? "Update the details associated with your Admin account." : "Your account details are displayed below."}</p>
+              <p className="text-sm text-slate-500">{isEditing ? "Update your details and profile picture." : "Your account details are displayed below."}</p>
             </div>
           </div>
           {!isEditing && !isResettingPassword && (
@@ -122,6 +156,10 @@ export default function AdminProfilePage() {
 
         {!isEditing ? (
           <div className="space-y-5">
+            <div className="flex items-center gap-4 rounded-xl border border-slate-100 p-4">
+              <ProfilePhoto photo={profile.photo} />
+              <div><p className="font-semibold text-slate-900">{profile.name || "Admin"}</p><p className="text-sm text-slate-500">Admin profile picture</p></div>
+            </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <Detail label="Full name" value={profile.name} />
               <Detail label="Email address" value={profile.email} />
@@ -139,12 +177,27 @@ export default function AdminProfilePage() {
           </div>
         ) : (
           <form onSubmit={saveProfile} className="space-y-4">
+            <div className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-100 p-4">
+              <ProfilePhoto photo={draft.photo} />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-slate-900">Profile picture</p>
+                <p className="mt-1 text-xs text-slate-500">Choose an image from your device. JPG, PNG, or other image formats up to 5 MB.</p>
+                <div className="mt-3 flex flex-wrap items-center gap-3">
+                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:border-blue-300 hover:bg-blue-50">
+                    <ImagePlus size={16} /> Upload picture
+                    <input className="sr-only" type="file" accept="image/*" onChange={handlePhotoChange} />
+                  </label>
+                  {draft.photo && <button type="button" onClick={() => setDraft({ ...draft, photo: "" })} className="text-sm font-medium text-red-600 hover:text-red-700">Remove picture</button>}
+                </div>
+              </div>
+            </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block text-sm font-medium text-slate-700">Full name<input className="admin-input mt-2" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} required /></label>
               <label className="block text-sm font-medium text-slate-700">Email address<input className="admin-input mt-2" type="email" value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} required /></label>
               <label className="block text-sm font-medium text-slate-700">Phone number<input className="admin-input mt-2" type="tel" value={draft.phone} onChange={(e) => setDraft({ ...draft, phone: e.target.value })} placeholder="Enter phone number" /></label>
             </div>
             <label className="block text-sm font-medium text-slate-700">Address<textarea className="admin-input mt-2 min-h-24 resize-y" value={draft.address} onChange={(e) => setDraft({ ...draft, address: e.target.value })} placeholder="Enter your address" /></label>
+            {message && <p role="status" className="text-sm text-amber-700">{message}</p>}
             <div className="flex flex-wrap gap-3 pt-2">
               <button className="admin-button inline-flex items-center gap-2" type="submit"><Save size={16} /> Save changes</button>
               <button type="button" onClick={cancelEditing} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50"><X size={16} /> Cancel</button>
@@ -176,7 +229,7 @@ export default function AdminProfilePage() {
         </section>
       )}
 
-      <p className="mt-5 text-xs leading-5 text-slate-500">Profile details are saved in this browser for the current demo. Password updates require secure server-side authentication; no password is stored in browser storage.</p>
+      <p className="mt-5 text-xs leading-5 text-slate-500">Profile details and picture are saved in this browser for the current demo. Password updates require secure server-side authentication; no password is stored in browser storage.</p>
     </div>
   );
 }
