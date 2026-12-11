@@ -61,7 +61,7 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
 
   if (!isAuthenticated) {
     return (
-      <div className="grid min-h-screen place-items-center bg-slate-50 text-sm text-slate-500">
+      <div className="grid min-h-screen place-items-center bg-[#F7F6F3] text-sm text-[#77736D]">
         Checking Admin access...
       </div>
     );
@@ -73,7 +73,7 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
         <button
           type="button"
           aria-label="Close navigation menu"
-          className="fixed inset-0 z-40 bg-slate-950/40 md:hidden"
+          className="fixed inset-0 z-40 bg-[#292725]/35 md:hidden"
           onClick={() => setIsSidebarOpen(false)}
         />
       )}
@@ -85,19 +85,19 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
       >
         <div className="mb-8 flex items-center justify-between gap-2 px-2 pt-2">
           <Link href="/admin/dashboard" className="flex min-w-0 items-center gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-600 text-sm font-bold text-white">MP</span>
-            <span><span className="block text-sm font-bold">Mindful Photography</span><span className="block text-xs text-slate-500">Admin workspace</span></span>
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#8B8178] text-sm font-bold text-white">MP</span>
+            <span><span className="block text-sm font-bold">Mindful Photography</span><span className="block text-xs text-[#77736D]">Admin workspace</span></span>
           </Link>
           <button
             type="button"
             aria-label="Close navigation menu"
-            className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 md:hidden"
+            className="rounded-lg p-2 text-[#77736D] hover:bg-[#EFEBE6] md:hidden"
             onClick={() => setIsSidebarOpen(false)}
           >
             <X size={20} />
           </button>
         </div>
-        <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Workspace</p>
+        <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-[#99938B]">Workspace</p>
         <nav className="flex flex-col gap-1">
           {navigation.map(({ href, label, icon: Icon, exact }) => {
             const active = exact ? pathname === href : pathname.startsWith(href);
@@ -106,7 +106,7 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
                 key={href}
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`admin-nav-link ${active ? "bg-blue-50 text-blue-700" : ""}`}
+                className={`admin-nav-link ${active ? "bg-[#EFEBE6] text-[#5E5751]" : ""}`}
                 onClick={() => setIsSidebarOpen(false)}
               >
                 <Icon size={17} /><span>{label}</span>
@@ -114,27 +114,27 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
             );
           })}
         </nav>
-        <div className="mt-auto border-t border-slate-100 pt-4">
-          <button type="button" onClick={handleLogout} className="admin-nav-link w-full text-left text-red-600 hover:bg-red-50">
+        <div className="mt-auto border-t border-[#E6E2DC] pt-4">
+          <button type="button" onClick={handleLogout} className="admin-nav-link w-full text-left text-[#746B68] hover:bg-[#F0ECE9]">
             <LogOut size={17} /><span>Logout</span>
           </button>
         </div>
       </aside>
 
       <div className="min-w-0 md:ml-64">
-        <header className="fixed left-0 right-0 top-0 z-30 flex h-16 items-center justify-between border-b border-[#D3D4D8] bg-[#F5F5F5] px-4 text-[#676D6E] shadow-sm sm:px-5 md:left-64 md:px-8">
+        <header className="fixed left-0 right-0 top-0 z-30 flex h-16 items-center justify-between border-b border-[#E6E2DC] bg-[#F7F6F3] px-4 text-[#45413D] shadow-sm sm:px-5 md:left-64 md:px-8">
           <div className="flex items-center gap-3">
             <button
               type="button"
               aria-label="Open navigation menu"
               aria-controls="admin-sidebar"
               aria-expanded={isSidebarOpen}
-              className="rounded-lg p-2 text-[#676D6E] transition hover:bg-[#3FBAC2]/10 hover:text-[#3FBAC2] md:hidden"
+              className="rounded-lg p-2 text-[#45413D] transition hover:bg-[#EFEBE6] hover:text-[#5E5751] md:hidden"
               onClick={() => setIsSidebarOpen(true)}
             >
               <Menu size={22} />
             </button>
-            <div><p className="text-sm font-semibold text-[#676D6E]">Administration</p><p className="text-xs text-[#676D6E]/80">Mindful Photography</p></div>
+            <div><p className="text-sm font-semibold text-[#45413D]">Administration</p><p className="text-xs text-[#45413D]/80">Mindful Photography</p></div>
           </div>
 
           <div className="relative">
@@ -144,7 +144,7 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
               aria-haspopup="true"
               aria-expanded={isProfileOpen}
               onClick={() => setIsProfileOpen((open) => !open)}
-              className="grid h-10 w-10 place-items-center overflow-hidden rounded-full border border-[#D3D4D8] bg-[#F5F5F5] text-[#676D6E] transition hover:border-[#3FBAC2] hover:bg-[#3FBAC2]/10 hover:text-[#3FBAC2]"
+              className="grid h-10 w-10 place-items-center overflow-hidden rounded-full border border-[#E6E2DC] bg-white text-[#45413D] transition hover:border-[#CFC8BF] hover:bg-[#EFEBE6] hover:text-[#5E5751]"
             >
               {profilePhoto ? <img src={profilePhoto} alt="Admin profile" className="h-full w-full object-cover" /> : <UserRound size={20} strokeWidth={1.7} />}
             </button>
@@ -157,28 +157,28 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
                   className="fixed inset-0 z-40 cursor-default"
                   onClick={() => setIsProfileOpen(false)}
                 />
-                <div className="absolute right-0 top-full z-50 mt-2 w-56 rounded-xl border border-[#D3D4D8] bg-[#F5F5F5] p-4 text-[#676D6E] shadow-lg">
+                <div className="absolute right-0 top-full z-50 mt-2 w-56 rounded-xl border border-[#E6E2DC] bg-white p-4 text-[#45413D] shadow-lg">
                   <div className="flex items-center gap-3">
-                    <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-[#3FBAC2]/10 text-[#3FBAC2]">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-[#EFEBE6] text-[#5E5751]">
                       {profilePhoto ? <img src={profilePhoto} alt="Admin profile" className="h-full w-full object-cover" /> : <UserRound size={23} strokeWidth={1.6} />}
                     </span>
                     <div>
-                      <p className="text-sm font-semibold text-[#676D6E]">Admin</p>
-                      <p className="text-xs text-[#676D6E]/80">Administrator</p>
+                      <p className="text-sm font-semibold text-[#45413D]">Admin</p>
+                      <p className="text-xs text-[#45413D]/80">Administrator</p>
                     </div>
                   </div>
-                  <div className="mt-3 border-t border-[#D3D4D8] pt-3">
+                  <div className="mt-3 border-t border-[#E6E2DC] pt-3">
                     <Link
                       href="/admin/dashboard/profile"
                       onClick={() => setIsProfileOpen(false)}
-                      className="block rounded-lg px-3 py-2 text-sm font-medium text-[#676D6E] hover:bg-[#3FBAC2]/10 hover:text-[#3FBAC2]"
+                      className="block rounded-lg px-3 py-2 text-sm font-medium text-[#45413D] hover:bg-[#EFEBE6] hover:text-[#5E5751]"
                     >
                       View profile
                     </Link>
                     <button
                       type="button"
                       onClick={handleLogout}
-                      className="mt-1 w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-red-600 hover:bg-red-50"
+                      className="mt-1 w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-[#746B68] hover:bg-[#F0ECE9]"
                     >
                       Sign out
                     </button>
