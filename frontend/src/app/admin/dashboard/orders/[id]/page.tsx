@@ -12,6 +12,11 @@ type OrderRecord = {
   deliveryAddress: string;
   orderDate: string;
   item: string;
+  productType: string;
+  productVariant: string;
+  quantity: string;
+  unitPrice: string;
+  productImage: string;
   amount: string;
   subtotal: string;
   tax: string;
@@ -51,7 +56,7 @@ export default function AdminOrderDetailPage() {
 
     <div className="grid gap-4 sm:grid-cols-2">
       <DetailCard title="Customer information" icon={UserRound}><div className="grid gap-4 sm:grid-cols-2"><Field label="Customer name" value={order.customer}/><Field label="Phone number" value={order.customerPhone}/><div className="sm:col-span-2"><Field label="Email address" value={order.customerEmail}/></div></div></DetailCard>
-      <DetailCard title="Order summary" icon={Package}><div className="grid gap-4 sm:grid-cols-2"><div className="sm:col-span-2"><Field label="Ordered item" value={order.item}/></div><Field label="Order ID" value={order.id}/><Field label="Order date" value={order.orderDate}/></div></DetailCard>
+      <DetailCard title="Product ordered" icon={Package}><div className="flex flex-col gap-4 sm:flex-row"><div className="h-40 w-full shrink-0 overflow-hidden rounded-xl border border-[#E6E2DC] bg-[#F7F6F3] sm:w-40"><img src={order.productImage} alt={order.item} className="h-full w-full object-cover" onError={(event) => { event.currentTarget.style.display = "none"; }}/></div><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="text-lg font-semibold text-[#34312E]">{order.item}</h3><Status value={order.productType}/></div><p className="mt-1 text-sm text-[#77736D]">{order.productVariant}</p><div className="mt-4 grid grid-cols-2 gap-4"><Field label="Quantity" value={order.quantity}/><Field label="Unit price" value={order.unitPrice}/><Field label="Line total" value={order.subtotal}/><Field label="Order ID" value={order.id}/></div></div></div><p className="mt-4 border-t border-[#EEEAE5] pt-3 text-xs text-[#99938B]">Product image and item configuration are illustrative sample details. Combo contents/options should be loaded from the saved order line items in the live system.</p></DetailCard>
     </div>
 
     <div className="grid gap-4 sm:grid-cols-2">
