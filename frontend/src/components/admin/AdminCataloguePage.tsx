@@ -175,7 +175,7 @@ export function AdminCataloguePage() {
             <h2 className="text-lg font-semibold text-[#34312E]">Combo variants and pricing</h2>
             <p className="mt-1 text-xs text-[#8B8178]">Each tier displays its own catalogue image, inclusions and requirements.</p>
           </div>
-          <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {selectedCombo.options.map((option) => (
               <article key={option.id} className="admin-card overflow-hidden">
                 <div className="grid gap-4 p-4 md:grid-cols-[180px_1fr]">
