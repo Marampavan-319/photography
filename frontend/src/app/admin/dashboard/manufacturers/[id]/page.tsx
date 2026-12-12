@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, UserRound, Factory, PackageCheck, Boxes, Wallet, History, ClipboardCheck, Truck, ShoppingBag } from "lucide-react";
+import { ArrowLeft, UserRound, Factory, PackageCheck, Boxes, Wallet, History, ClipboardCheck, Truck, ShoppingBag, CreditCard } from "lucide-react";
 
 type Manufacturer={id:string;name:string;email:string;phone:string;joined:string;activeOrders:string;completed:string;status:string};
 const assignedOrders=[
