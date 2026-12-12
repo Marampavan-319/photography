@@ -267,7 +267,7 @@ export default function CustomerAuthPage() {
                       required
                       value={forgotEmail}
                       onChange={(e) => setForgotEmail(e.target.value)}
-                      placeholder="meera.nair@mindfulphoto.in"
+                      placeholder="you@example.com"
                       className="rounded-md border border-outline-variant bg-surface-container-lowest px-3.5 py-3 text-sm text-on-surface"
                     />
                   </label>

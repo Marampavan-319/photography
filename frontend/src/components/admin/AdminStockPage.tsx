@@ -32,7 +32,7 @@ function stockStatus(quantity: number | null): StockStatus {
 }
 
 function Status({ value }: { value: string }) {
-  const style = value === "Available" || value === "Made to Order"
+  const style = value === "Available" || value === "Made to Order" || value === "Not configured"
     ? "border-[#DCD6CF] bg-[#F4F1ED] text-[#625A53]"
     : value === "Low stock"
       ? "border-[#E8DFD2] bg-[#F8F4ED] text-[#806E55]"
