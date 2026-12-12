@@ -31,8 +31,8 @@ export default function CustomerAuthPage() {
 
   const [authView, setAuthView] = useState<AuthView>("login");
 
-  const [loginEmail, setLoginEmail] = useState("meera.nair@mindfulphoto.in");
-  const [loginPass, setLoginPass] = useState("mindful2026");
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPass, setLoginPass] = useState("");
   const [loginError, setLoginError] = useState("");
   const [isSubmittingLogin, setIsSubmittingLogin] = useState(false);
 
@@ -82,7 +82,7 @@ export default function CustomerAuthPage() {
       return;
     }
     setForgotSent(true);
-    showToast(`Password reset instructions sent to ${email}.`, "info");
+    showToast("Password recovery will be available after account services are connected.", "info");
   }
 
   function handleRegister(e: React.FormEvent) {
