@@ -55,6 +55,25 @@ function resolveComboComponentImage(itemName: string, size?: string): string {
   return "/images/catalogue/catalogue_showcase.jpg";
 }
 
+function estimateDispatchDate(orderDate: string): string | null {
+  const match = orderDate.match(/^(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})$/);
+  if (!match) return null;
+  const monthIndex = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].indexOf(match[2]);
+  if (monthIndex < 0) return null;
+
+  const date = new Date(Number(match[3]), monthIndex, Number(match[1]));
+  let businessDays = 0;
+  while (businessDays < 5) {
+    date.setDate(date.getDate() + 1);
+    if (date.getDay() !== 0 && date.getDay() !== 6) businessDays += 1;
+  }
+  return date.toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
 function findComboOption(item: ManufacturerOrder["items"][number]) {
   for (const combo of COMBO_COLLECTIONS) {
     if (item.comboSlug && combo.slug !== item.comboSlug) continue;
@@ -326,6 +345,9 @@ export default function ManufacturerOrderDetailPage() {
               <Mail className="w-3 h-3 shrink-0" aria-hidden="true" />
               {order.customerEmail}
             </p>
+            <p className="text-xs text-on-surface-variant mt-1">
+              Phone: <strong className="text-primary">{order.customerPhone || "Not provided"}</strong>
+            </p>
           </div>
 
           <div className="rounded-xl bg-surface p-3.5 border border-outline-variant">
@@ -347,8 +369,11 @@ export default function ManufacturerOrderDetailPage() {
             <p className="font-headline text-xl font-bold text-primary tabular-nums mt-0.5">
               {formatINR(order.total)}
             </p>
-            <p className="text-xs text-emerald-700 font-semibold mt-0.5">
-              Paid · {order.paymentMethod}
+            <p className="text-xs text-on-surface-variant font-semibold mt-0.5">
+              Method: {order.paymentMethod}
+            </p>
+            <p className="text-[11px] text-on-surface-variant mt-0.5">
+              Payment status: Not recorded in this order record
             </p>
           </div>
 
@@ -361,6 +386,30 @@ export default function ManufacturerOrderDetailPage() {
             </p>
             <p className="text-xs text-on-surface-variant mt-0.5">
               Subtotal: {formatINR(order.subtotal)} · GST: {formatINR(order.gst)}
+            </p>
+          </div>
+          <div className="rounded-xl bg-surface p-3.5 border border-outline-variant">
+            <p className="font-label text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant">
+              Handling Manufacturer
+            </p>
+            <p className="font-semibold text-primary mt-1">
+              Mindful Photography Bindery &amp; Print Lab
+            </p>
+            <p className="text-xs text-on-surface-variant mt-0.5">
+              Manufacturer facility
+            </p>
+          </div>
+
+          <div className="rounded-xl bg-surface p-3.5 border border-outline-variant">
+            <p className="font-label text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant flex items-center gap-1.5">
+              <Truck className="w-3.5 h-3.5 text-secondary" aria-hidden="true" />
+              Expected Dispatch
+            </p>
+            <p className="font-semibold text-primary mt-1">
+              {estimateDispatchDate(order.date) || "To be confirmed"}
+            </p>
+            <p className="text-xs text-on-surface-variant mt-0.5">
+              {order.estimatedDispatch || "Dispatch estimate unavailable"} · Indicative
             </p>
           </div>
         </div>
