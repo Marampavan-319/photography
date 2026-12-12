@@ -1190,7 +1190,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
       <ConfirmDialog
         open={confirmLogoutOpen}
         title="Sign Out of Your Account?"
-        message="You will be signed out of the demo customer session. Your cart, wishlist, and orders remain saved in this browser."
+        message="You will be signed out of your customer account."
         confirmLabel="Logout"
         onConfirm={() => {
           setConfirmLogoutOpen(false);
