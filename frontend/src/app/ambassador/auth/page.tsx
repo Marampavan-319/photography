@@ -27,8 +27,7 @@ export default function AmbassadorAuthPage() {
     event.preventDefault();
     setNotice("");
 
-    // Frontend-only demo authentication. Each approved demo account has
-    // its own identity and isolated workspace until backend auth is added.
+    // Credentials are checked against approved Ambassador records.
     const account = authenticateAmbassador(email, password);
     if (!account) {
       setNotice("Invalid email address or password.");
@@ -143,8 +142,8 @@ export default function AmbassadorAuthPage() {
               </button>
             </form>
             <div className="rounded-xl border border-outline-variant bg-surface p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-secondary">Frontend demo accounts</p>
-              <p className="mt-1 text-xs text-on-surface-variant">Choose an account to fill its sign-in details. Each account opens a separate workspace.</p>
+              <p className="text-xs font-semibold uppercase tracking-wide text-secondary">Approved Ambassador accounts</p>
+              <p className="mt-1 text-xs text-on-surface-variant">Only approved Ambassador accounts can sign in.</p>
               <div className="mt-3 grid gap-2 sm:grid-cols-3">
                 {accounts.map((account) => (
                   <button
@@ -173,11 +172,11 @@ export default function AmbassadorAuthPage() {
               <div className="flex items-center gap-2 text-primary">
                 <KeyRound className="w-4 h-4" aria-hidden="true" />
                 <h3 className="font-headline text-lg font-semibold">
-                  Reset Password (Demo)
+                  Reset Password
                 </h3>
               </div>
               <p className="text-xs text-on-surface-variant">
-                Enter your ambassador email to preview the password recovery flow. Actual recovery will be enabled with backend authentication.
+                Password recovery will be available after account services are connected.
               </p>
 
               {forgotError && (
@@ -196,7 +195,7 @@ export default function AmbassadorAuthPage() {
                     aria-hidden="true"
                   />
                   <span>
-                    The demo recovery request is ready for {forgotEmail}. Actual password reset is not connected yet.
+                    Password recovery will be available after account services are connected.
                   </span>
                 </div>
               ) : (
@@ -239,7 +238,7 @@ export default function AmbassadorAuthPage() {
 
         <div className="mt-6 pt-4 border-t border-outline-variant flex items-center justify-center gap-2 text-xs text-on-surface-variant">
           <ShieldCheck className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-          <span>Demo Ambassador access. This browser-only sign-in will be replaced by secure backend authentication.</span>
+          <span>Frontend-only account flow. Secure authentication and shared data persistence will be connected by the backend.</span>
         </div>
       </section>
       </div>

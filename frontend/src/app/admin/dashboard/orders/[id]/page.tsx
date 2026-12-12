@@ -65,6 +65,6 @@ export default function AdminOrderDetailPage() {
     </div>
 
     <DetailCard title="Delivery address" icon={MapPin}><p className="max-w-2xl text-sm leading-7 text-[#45413D]">{order.deliveryAddress}</p></DetailCard>
-    <p className="rounded-xl bg-[#F7F6F3] p-4 text-xs leading-5 text-[#77736D]">Sample order information for demonstration only. In the live application, customer, payment, manufacturer and delivery details should be loaded from the central order record.</p>
+    <p className="rounded-xl bg-[#F7F6F3] p-4 text-xs leading-5 text-[#77736D]">Order details will be shown when a shared order record is available.</p>
   </div>;
 }

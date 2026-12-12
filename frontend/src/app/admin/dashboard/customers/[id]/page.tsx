@@ -16,12 +16,7 @@ type OrderRecord = {
   expected: string; productType: string; productVariant: string;
 };
 
-const sampleOrders: OrderRecord[] = [
-  {id:"ORD-2048",customer:"Ananya R.",customerEmail:"ananya.r@example.com",item:"Family Collection",amount:"₹2,799",orderDate:"Dec 11, 2026",payment:"Paid",status:"Order placed",expected:"Dec 16, 2026",productType:"Combo",productVariant:"Selected option not recorded"},
-  {id:"ORD-2047",customer:"Rahul P.",customerEmail:"rahul.p@example.com",item:"Photo Album",amount:"₹2,399",orderDate:"Dec 9, 2026",payment:"Paid",status:"In production",expected:"Dec 14, 2026",productType:"Product",productVariant:"A4 · 100 photos"},
-  {id:"ORD-2046",customer:"Divya K.",customerEmail:"divya.k@example.com",item:"Photo Frame",amount:"₹399",orderDate:"Dec 10, 2026",payment:"Pending",status:"Order confirmed",expected:"Dec 15, 2026",productType:"Product",productVariant:"12 × 8"},
-  {id:"ORD-2044",customer:"Meera V.",customerEmail:"meera.v@example.com",item:"Calendar",amount:"₹649",orderDate:"Dec 7, 2026",payment:"Failed",status:"Delayed",expected:"Dec 11, 2026",productType:"Product",productVariant:"6-page"},
-];
+const sampleOrders: OrderRecord[] = [];
 
 function Metric({label,value,description}:{label:string;value:string;description?:string}) {
   return <div className="rounded-2xl border border-[#E6E2DC] bg-white p-4 shadow-sm"><p className="text-xs text-[#89837C]">{label}</p><p className="mt-2 text-2xl font-semibold text-[#34312E]">{value}</p>{description&&<p className="mt-1 text-[11px] text-[#99938B]">{description}</p>}</div>;

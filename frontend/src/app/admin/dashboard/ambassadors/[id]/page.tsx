@@ -9,12 +9,7 @@ type Ambassador = {
   referrals:string; earnings:string; status:string;
 };
 
-const referralActivity = [
-  {id:"REF-5018",customer:"Sanjay K.",email:"sanjay.k@example.com",date:"Dec 11, 2026",source:"Personal referral link",order:"ORD-2045",orderValue:"₹749",commission:"₹150",status:"Commission pending"},
-  {id:"REF-5012",customer:"Meera V.",email:"meera.v@example.com",date:"Dec 9, 2026",source:"Referral code KART-HIK",order:"ORD-2039",orderValue:"₹2,399",commission:"₹480",status:"Commission paid"},
-  {id:"REF-5006",customer:"Arjun M.",email:"arjun.m@example.com",date:"Dec 7, 2026",source:"Personal referral link",order:"ORD-2031",orderValue:"₹399",commission:"₹80",status:"Commission paid"},
-  {id:"REF-4998",customer:"Divya R.",email:"divya.r@example.com",date:"Dec 5, 2026",source:"Referral code KART-HIK",order:"—",orderValue:"—",commission:"—",status:"Registered · no order"},
-];
+const referralActivity: { id: string; customer: string; order: string; amount: string; commission: string; date: string }[] = [];
 
 function Metric({label,value,caption,icon:Icon}:{label:string;value:string;caption?:string;icon:React.ElementType}) {
  return <div className="rounded-2xl border border-[#E6E2DC] bg-white p-4 shadow-sm"><div className="flex items-center justify-between"><p className="text-xs text-[#89837C]">{label}</p><Icon size={17} className="text-[#9B9188]"/></div><p className="mt-2 text-2xl font-semibold text-[#34312E]">{value}</p>{caption&&<p className="mt-1 text-[11px] text-[#99938B]">{caption}</p>}</div>;
