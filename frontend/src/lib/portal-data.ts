@@ -97,7 +97,7 @@ export function listManufacturerCustomers(): ManufacturerCustomer[] {
         totalSpend: orders.reduce((sum, order) => sum + (Number(order.total) || 0), 0),
       });
     } catch {
-      // Ignore malformed browser-demo records.
+      // Ignore malformed legacy records.
     }
   }
 
@@ -267,8 +267,7 @@ export function isProductPaused(productId: string): boolean {
 }
 
 
-// Demo inventory is initialized once per browser. Replace browser storage with a
-// shared inventory service when the application moves to a central backend.
+// Inventory starts empty until real stock records are supplied by the shared data layer.
 export const PRODUCT_STOCK_KEY = "mp_product_stock_v1";
 export const STOCK_MOVEMENTS_KEY = "mp_stock_movements_v1";
 

@@ -5,7 +5,11 @@ import { useSearchParams } from "next/navigation";
 import { ArrowLeft, UserRound, Factory, PackageCheck, Boxes, Wallet, History, ClipboardCheck, Truck, ShoppingBag, CreditCard } from "lucide-react";
 
 type Manufacturer={id:string;name:string;email:string;phone:string;joined:string;activeOrders:string;completed:string;status:string};
-const assignedOrders: { id: string; manufacturer: string; customer: string; product: string; amount: string; status: string; expected: string; stage: string } = [];\nconst stockActivity: { id: string; manufacturer: string; item: string; change: string; previous: string; current: string; date: string; reason: string } = [];\nconst payments: { id: string; manufacturer: string; amount: string; date: string; reference: string; status: string } = [];\nconst audit: { id: string; manufacturer: string; activity: string; related: string; date: string; change: string } = [];\nfunction Metric({label,value,icon:Icon,caption}:{label:string;value:string;icon:React.ElementType;caption?:string}){
+const assignedOrders: { id: string; manufacturer: string; customer: string; product: string; amount: string; status: string; expected: string; stage: string }[] = [];
+const stockActivity: { id: string; manufacturer: string; item: string; change: string; previous: string; current: string; date: string; reason: string }[] = [];
+const payments: { id: string; manufacturer: string; amount: string; date: string; reference: string; status: string }[] = [];
+const audit: { id: string; manufacturer: string; activity: string; related: string; date: string; change: string }[] = [];
+function Metric({label,value,icon:Icon,caption}:{label:string;value:string;icon:React.ElementType;caption?:string}){
  return <div className="rounded-2xl border border-[#E6E2DC] bg-white p-4 shadow-sm"><div className="flex items-center justify-between"><p className="text-xs text-[#89837C]">{label}</p><Icon size={17} className="text-[#9B9188]"/></div><p className="mt-2 text-2xl font-semibold text-[#34312E]">{value}</p>{caption&&<p className="mt-1 text-[11px] text-[#99938B]">{caption}</p>}</div>;
 }
 function Field({label,value}:{label:string;value:string}){

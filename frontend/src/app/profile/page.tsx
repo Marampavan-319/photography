@@ -697,7 +697,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
               {profSaved && (
                 <span className="inline-flex items-center gap-1.5 font-label text-xs font-semibold text-primary">
                   <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                  <span>Profile updated for this session.</span>
+                  <span>Profile updated in LocalStorage.</span>
                 </span>
               )}
             </div>
@@ -1190,7 +1190,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
       <ConfirmDialog
         open={confirmLogoutOpen}
         title="Sign Out of Your Account?"
-        message="You will be signed out of your customer account."
+        message="You will be signed out of the demo customer session. Your cart, wishlist, and orders remain saved in this browser."
         confirmLabel="Logout"
         onConfirm={() => {
           setConfirmLogoutOpen(false);

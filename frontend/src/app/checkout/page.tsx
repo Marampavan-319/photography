@@ -61,9 +61,9 @@ function CheckoutInner() {
   const [payMethod, setPayMethod] = useState<
     "UPI / QR (GPay, PhonePe, BHIM)" | "Credit or Debit Card" | "Net Banking"
   >("UPI / QR (GPay, PhonePe, BHIM)");
-  const [upiId, setUpiId] = useState("ananya@okhdfcbank");
-  const [cardLast4, setCardLast4] = useState("4242");
-  const [bankName, setBankName] = useState("HDFC Bank");
+  const [upiId, setUpiId] = useState("");
+  const [cardLast4, setCardLast4] = useState("");
+  const [bankName, setBankName] = useState("");
   const [isPlacing, setIsPlacing] = useState(false);
 
   const [confirmedOrder, setConfirmedOrder] = useState<CustomerOrder | null>(

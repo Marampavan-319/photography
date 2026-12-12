@@ -389,7 +389,7 @@ export default function AmbassadorDashboardPage() {
                 <span className="flex h-12 w-12 items-center justify-center rounded-full bg-primary-container text-primary"><UserRound className="h-6 w-6" aria-hidden="true" /></span>
                 <div>
                   <h2 className="font-headline text-xl font-semibold text-primary">Personal Details</h2>
-                  <p className="text-base text-on-surface-variant">Your approved Ambassador account.</p>
+                  <p className="text-base text-on-surface-variant">Your individual frontend demo account.</p>
                 </div>
               </div>
               <dl className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -407,7 +407,7 @@ export default function AmbassadorDashboardPage() {
           )}
 
           <p className="mt-6 text-center text-base text-on-surface-variant">
-            Frontend-only preview. Secure authentication and shared account data will be connected by the backend.
+            Frontend-only demo: each Ambassador has a separate browser storage workspace. These records are not shared across devices and this is not secure authentication.
           </p>
         </main>
       </div>

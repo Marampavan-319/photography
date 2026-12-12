@@ -94,7 +94,7 @@ export function getAmbassadorWorkspace(ambassadorId: string): AmbassadorWorkspac
       const parsed = JSON.parse(raw) as AmbassadorWorkspace;
       if (parsed.ambassadorId === ambassadorId) saved = parsed;
     } catch {
-      // Recreate an invalid demo workspace below.
+      // Ignore malformed legacy workspace data.
     }
   }
 

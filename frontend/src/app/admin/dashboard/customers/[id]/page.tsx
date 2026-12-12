@@ -16,7 +16,7 @@ type OrderRecord = {
   expected: string; productType: string; productVariant: string;
 };
 
-const sampleOrders: OrderRecord[] = [];
+const customerOrders: OrderRecord[] = [];
 
 function Metric({label,value,description}:{label:string;value:string;description?:string}) {
   return <div className="rounded-2xl border border-[#E6E2DC] bg-white p-4 shadow-sm"><p className="text-xs text-[#89837C]">{label}</p><p className="mt-2 text-2xl font-semibold text-[#34312E]">{value}</p>{description&&<p className="mt-1 text-[11px] text-[#99938B]">{description}</p>}</div>;
