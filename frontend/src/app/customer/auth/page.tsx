@@ -1,0 +1,364 @@
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  ArrowRight,
+  CheckCircle2,
+  KeyRound,
+  LogOut,
+  ShieldCheck,
+  UserCheck,
+} from "lucide-react";
+import { useStore } from "@/context/StoreContext";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+
+type AuthView = "login" | "register";
+
+export default function CustomerAuthPage() {
+  const router = useRouter();
+  const {
+    hydrated,
+    isLoggedIn,
+    profile,
+    login,
+    loginDemo,
+    registerCustomer,
+    logout,
+    showToast,
+  } = useStore();
+
+  const [authView, setAuthView] = useState<AuthView>("login");
+
+  const [loginEmail, setLoginEmail] = useState("meera.nair@mindfulphoto.in");
+  const [loginPass, setLoginPass] = useState("mindful2026");
+  const [loginError, setLoginError] = useState("");
+  const [isSubmittingLogin, setIsSubmittingLogin] = useState(false);
+
+  const [showForgot, setShowForgot] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotSent, setForgotSent] = useState(false);
+  const [forgotError, setForgotError] = useState("");
+
+  const [regName, setRegName] = useState("");
+  const [regEmail, setRegEmail] = useState("");
+  const [regPhone, setRegPhone] = useState("");
+  const [regPass, setRegPass] = useState("");
+  const [regConfirm, setRegConfirm] = useState("");
+  const [regError, setRegError] = useState("");
+  const [isSubmittingReg, setIsSubmittingReg] = useState(false);
+
+  const [confirmLogout, setConfirmLogout] = useState(false);
+
+  function switchAuthView(view: AuthView) {
+    setAuthView(view);
+    setShowForgot(false);
+    setLoginError("");
+    setRegError("");
+  }
+
+  function handleSignIn(e: React.FormEvent) {
+    e.preventDefault();
+    setLoginError("");
+    setIsSubmittingLogin(true);
+    window.setTimeout(() => {
+      const res = login(loginEmail, loginPass);
+      setIsSubmittingLogin(false);
+      if (!res.ok) {
+        setLoginError(res.error || "Unable to sign in.");
+      } else {
+        router.replace("/");
+      }
+    }, 250);
+  }
+
+  function handleDemoLogin() {
+    loginDemo();
+    router.replace("/");
+  }
+
+  function handleForgotSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setForgotError("");
+    const email = forgotEmail.trim();
+    if (!email || !email.includes("@")) {
+      setForgotError("Please enter a valid registered email address.");
+      return;
+    }
+    setForgotSent(true);
+    showToast(`Password reset instructions sent to ${email}.`, "info");
+  }
+
+  function handleRegister(e: React.FormEvent) {
+    e.preventDefault();
+    setRegError("");
+    if (regPass !== regConfirm) {
+      setRegError("Passwords do not match.");
+      return;
+    }
+    setIsSubmittingReg(true);
+    window.setTimeout(() => {
+      const res = registerCustomer({
+        name: regName,
+        email: regEmail,
+        phone: regPhone,
+        password: regPass,
+      });
+      setIsSubmittingReg(false);
+      if (!res.ok) {
+        setRegError(res.error || "Please review your registration details.");
+      } else {
+        router.replace("/");
+      }
+    }, 250);
+  }
+
+  if (hydrated && isLoggedIn) {
+    return (
+      <main className="flex-1 max-w-3xl mx-auto w-full px-4 py-12">
+        <div className="bg-surface-container-lowest rounded-xl border-4 border-tertiary border-gold-frame p-8 shadow-sm text-center flex flex-col items-center gap-4">
+          <span className="w-14 h-14 rounded-full bg-primary-container text-primary inline-flex items-center justify-center">
+            <UserCheck className="w-7 h-7" aria-hidden="true" />
+          </span>
+          <h1 className="font-headline text-3xl font-semibold text-primary">
+            Signed In as {profile.name}
+          </h1>
+          <p className="text-sm text-on-surface-variant max-w-md">
+            Active demo session for{" "}
+            <strong className="text-primary">{profile.email}</strong>. Your
+            saved addresses, wishlist, shopping cart, and orders are synced in
+            LocalStorage.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <Link
+              href="/profile"
+              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-primary text-on-primary font-label text-sm font-semibold hover:bg-secondary"
+            >
+              <span>Go to My Profile</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </Link>
+            <Link
+              href="/products"
+              className="px-6 py-2.5 rounded-full border border-tertiary text-primary font-label text-sm font-semibold hover:bg-primary-container"
+            >
+              Browse Products
+            </Link>
+            <button
+              type="button"
+              onClick={() => setConfirmLogout(true)}
+              className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-full border border-outline-variant text-error font-label text-sm font-semibold hover:bg-error-container/40 cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" aria-hidden="true" />
+              <span>Logout</span>
+            </button>
+          </div>
+        </div>
+        <ConfirmDialog
+          open={confirmLogout}
+          title="Sign Out of Customer Account?"
+          message="Your wishlist, cart, and order history will remain saved in this browser for your next visit."
+          confirmLabel="Logout"
+          onConfirm={() => {
+            setConfirmLogout(false);
+            logout();
+          }}
+          onCancel={() => setConfirmLogout(false)}
+        />
+      </main>
+    );
+  }
+
+  return (
+    <main className="flex-1 w-full max-w-xl mx-auto px-4 py-12">
+      <div className="mb-7 text-center">
+        <p className="font-label text-xs font-semibold text-secondary uppercase tracking-wider">
+          Customer Access
+        </p>
+        <h1 className="font-headline text-3xl md:text-4xl font-semibold text-primary mt-1">
+          {authView === "login" ? "Welcome Back" : "Create Your Account"}
+        </h1>
+        <p className="text-sm text-on-surface-variant mt-2">
+          {authView === "login"
+            ? "Sign in to access your keepsakes, wishlist and orders."
+            : "Join Mindful Photography and keep your memories close."}
+        </p>
+      </div>
+
+      <section className="bg-surface-container-lowest rounded-xl border border-outline-variant shadow-sm p-6 sm:p-8">
+        {authView === "login" ? (
+          <div className="flex flex-col gap-5">
+            <div>
+              <h2 className="font-headline text-2xl font-semibold text-primary">
+                Customer Sign In
+              </h2>
+              <p className="text-sm text-on-surface-variant mt-1">
+                Access your saved wishlist, delivery addresses, and order tracking.
+              </p>
+            </div>
+
+            {!showForgot ? (
+              <form onSubmit={handleSignIn} className="flex flex-col gap-4">
+                {loginError && (
+                  <div role="alert" className="p-3 rounded-lg bg-error-container text-on-error-container text-xs font-semibold">
+                    {loginError}
+                  </div>
+                )}
+                <label className="flex flex-col gap-1.5">
+                  <span className="font-label text-xs font-semibold text-primary">Email Address</span>
+                  <input
+                    type="email"
+                    required
+                    value={loginEmail}
+                    onChange={(e) => setLoginEmail(e.target.value)}
+                    className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                  />
+                </label>
+                <label className="flex flex-col gap-1.5">
+                  <span className="font-label text-xs font-semibold text-primary">Password</span>
+                  <input
+                    type="password"
+                    required
+                    value={loginPass}
+                    onChange={(e) => setLoginPass(e.target.value)}
+                    className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                  />
+                </label>
+                <div className="flex justify-end -mt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowForgot(true);
+                      setForgotSent(false);
+                      setForgotError("");
+                      setForgotEmail(loginEmail);
+                    }}
+                    className="text-xs font-label font-semibold text-secondary hover:text-primary underline cursor-pointer"
+                  >
+                    Forgot Password?
+                  </button>
+                </div>
+                <button
+                  type="submit"
+                  disabled={isSubmittingLogin}
+                  className="mt-1 py-3 px-6 rounded-full bg-primary text-on-primary font-label text-sm font-semibold hover:bg-secondary transition-colors cursor-pointer disabled:opacity-60"
+                >
+                  {isSubmittingLogin ? "Signing In..." : "Sign In"}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDemoLogin}
+                  className="py-3 px-6 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold hover:opacity-95 transition-opacity cursor-pointer"
+                >
+                  Demo Customer Login (Meera Nair)
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleForgotSubmit} className="flex flex-col gap-4 bg-primary-container/35 p-4 rounded-xl border border-outline-variant">
+                <div className="flex items-center gap-2 text-primary">
+                  <KeyRound className="w-4 h-4" aria-hidden="true" />
+                  <h3 className="font-headline text-lg font-semibold">Reset Password (Demo)</h3>
+                </div>
+                <p className="text-xs text-on-surface-variant">
+                  Enter your customer email and we will simulate sending a recovery link.
+                </p>
+                {forgotError && (
+                  <div role="alert" className="p-2.5 rounded-lg bg-error-container text-on-error-container text-xs font-semibold">
+                    {forgotError}
+                  </div>
+                )}
+                {forgotSent ? (
+                  <div className="p-3 rounded-lg bg-surface-container-lowest border border-tertiary flex items-start gap-2 text-xs text-primary font-semibold">
+                    <CheckCircle2 className="w-4 h-4 text-primary shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>Demo recovery instructions prepared for {forgotEmail}. You can continue using the Demo Customer Login below.</span>
+                  </div>
+                ) : (
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-xs font-semibold text-primary">Registered Email</span>
+                    <input
+                      type="email"
+                      required
+                      value={forgotEmail}
+                      onChange={(e) => setForgotEmail(e.target.value)}
+                      placeholder="meera.nair@mindfulphoto.in"
+                      className="rounded-md border border-outline-variant bg-surface-container-lowest px-3.5 py-3 text-sm text-on-surface"
+                    />
+                  </label>
+                )}
+                <div className="flex items-center gap-2">
+                  {!forgotSent && (
+                    <button type="submit" className="flex-1 py-2.5 px-4 rounded-full bg-primary text-on-primary font-label text-xs font-semibold hover:bg-secondary cursor-pointer">
+                      Send Reset Link
+                    </button>
+                  )}
+                  <button type="button" onClick={() => setShowForgot(false)} className="px-4 py-2.5 rounded-full border border-outline-variant text-primary font-label text-xs font-semibold hover:bg-surface-container-lowest cursor-pointer">
+                    Back to Sign In
+                  </button>
+                </div>
+              </form>
+            )}
+
+            <p className="text-center text-sm text-on-surface-variant pt-1">
+              New to Mindful Photography?{" "}
+              <button type="button" onClick={() => switchAuthView("register")} className="font-semibold text-secondary hover:text-primary underline underline-offset-2 cursor-pointer">
+                Create an account
+              </button>
+            </p>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-5">
+            <div>
+              <h2 className="font-headline text-2xl font-semibold text-primary">Create Account</h2>
+              <p className="text-sm text-on-surface-variant mt-1">
+                Register to preserve your keepsakes and manage your orders.
+              </p>
+            </div>
+            <form onSubmit={handleRegister} className="flex flex-col gap-3.5">
+              {regError && (
+                <div role="alert" className="p-3 rounded-lg bg-error-container text-on-error-container text-xs font-semibold">
+                  {regError}
+                </div>
+              )}
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-xs font-semibold text-primary">Full Name</span>
+                <input type="text" required value={regName} onChange={(e) => setRegName(e.target.value)} placeholder="Aarav Sharma" className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-xs font-semibold text-primary">Email Address</span>
+                <input type="email" required value={regEmail} onChange={(e) => setRegEmail(e.target.value)} placeholder="aarav@example.in" className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-xs font-semibold text-primary">Phone Number</span>
+                <input type="tel" required value={regPhone} onChange={(e) => setRegPhone(e.target.value)} placeholder="+91 98450 00000" className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-xs font-semibold text-primary">Password</span>
+                  <input type="password" required minLength={6} value={regPass} onChange={(e) => setRegPass(e.target.value)} placeholder="Min. 6 characters" className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-xs font-semibold text-primary">Confirm Password</span>
+                  <input type="password" required value={regConfirm} onChange={(e) => setRegConfirm(e.target.value)} placeholder="Re-enter password" className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+                </label>
+              </div>
+              <button type="submit" disabled={isSubmittingReg} className="mt-2 py-3 px-6 rounded-full bg-primary text-on-primary font-label text-sm font-semibold hover:bg-secondary transition-colors cursor-pointer disabled:opacity-60">
+                {isSubmittingReg ? "Creating Account..." : "Create Customer Account"}
+              </button>
+            </form>
+            <p className="text-center text-sm text-on-surface-variant pt-1">
+              Already have an account?{" "}
+              <button type="button" onClick={() => switchAuthView("login")} className="font-semibold text-secondary hover:text-primary underline underline-offset-2 cursor-pointer">
+                Sign in
+              </button>
+            </p>
+          </div>
+        )}
+
+        <div className="mt-6 pt-4 border-t border-outline-variant flex items-center justify-center gap-2 text-xs text-on-surface-variant">
+          <ShieldCheck className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
+          <span>Frontend demonstration authentication stored in LocalStorage.</span>
+        </div>
+      </section>
+    </main>
+  );
+}

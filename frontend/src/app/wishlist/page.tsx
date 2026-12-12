@@ -1,0 +1,124 @@
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import { Heart, ShoppingBag, Trash2 } from "lucide-react";
+import { PRODUCTS, formatINR } from "@/data/catalogue";
+import { useStore } from "@/context/StoreContext";
+import { PhotoUploadOrderModal } from "@/components/PhotoUploadOrderModal";
+import type { Product } from "@/types/store";
+
+export default function WishlistPage() {
+  const { hydrated, wishlistIds, removeFromWishlist } = useStore();
+  const [modalProduct, setModalProduct] = useState<Product | null>(null);
+
+  const savedProducts = PRODUCTS.filter((p) => wishlistIds.includes(p.id));
+
+  return (
+    <main className="flex-1 max-w-7xl mx-auto w-full px-4 md:px-8 py-12">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-8 pb-4 border-b border-outline-variant">
+        <div>
+          <p className="font-label text-xs font-semibold text-secondary uppercase tracking-wider">
+            Saved Keepsakes
+          </p>
+          <h1 className="font-headline text-3xl md:text-4xl font-semibold text-primary mt-1">
+            Wishlist &amp; Favourites
+          </h1>
+          <p className="text-sm md:text-base text-on-surface-variant mt-1">
+            Saved keepsakes ready to move into your shopping cart.
+          </p>
+        </div>
+        <span className="font-label text-xs font-semibold text-primary px-3.5 py-1.5 rounded-full bg-primary-container self-start sm:self-auto tabular-nums">
+          {hydrated ? savedProducts.length : 0} Saved
+        </span>
+      </div>
+
+      {!hydrated ? (
+        <div className="py-12 text-center text-sm text-on-surface-variant">
+          Loading saved keepsakes...
+        </div>
+      ) : savedProducts.length === 0 ? (
+        <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-12 text-center flex flex-col items-center gap-3 shadow-sm">
+          <Heart className="w-10 h-10 text-secondary" aria-hidden="true" />
+          <h2 className="font-headline text-2xl font-semibold text-primary">
+            Your wishlist is currently empty
+          </h2>
+          <p className="text-sm text-on-surface-variant max-w-md">
+            Save your favourite wedding albums, solid walnut frames, or archival
+            prints to compare finishes and move them to your bag later.
+          </p>
+          <Link
+            href="/products"
+            className="mt-2 px-6 py-3 rounded-full bg-primary text-on-primary font-label text-sm font-semibold hover:bg-secondary"
+          >
+            Explore Studio Catalogue
+          </Link>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {savedProducts.map((product) => (
+            <article
+              key={product.id}
+              className="bg-surface-container-lowest rounded-xl border border-outline-variant overflow-hidden shadow-sm flex flex-col justify-between"
+            >
+              <div>
+                <Link
+                  href={`/products/${product.id}`}
+                  className="block overflow-hidden"
+                >
+                  <img
+                    src={product.img}
+                    alt={product.name}
+                    className="w-full h-52 object-cover hover:scale-[1.02] transition-transform duration-300"
+                  />
+                </Link>
+                <div className="p-6">
+                  <span className="font-label text-xs font-semibold text-secondary">
+                    {product.category}
+                  </span>
+                  <Link href={`/products/${product.id}`}>
+                    <h2 className="font-headline text-xl font-semibold text-primary mt-1 hover:text-secondary">
+                      {product.name}
+                    </h2>
+                  </Link>
+                  <p className="text-sm text-on-surface-variant mt-1">
+                    {product.description}
+                  </p>
+                  <p className="font-title text-lg font-semibold text-primary tabular-nums mt-3">
+                    {formatINR(product.price)}
+                  </p>
+                </div>
+              </div>
+
+              <footer className="px-6 pb-6 pt-3 border-t border-outline-variant flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setModalProduct(product)}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-full bg-primary text-on-primary font-label text-xs font-semibold hover:bg-secondary cursor-pointer"
+                >
+                  <ShoppingBag className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Move to Cart</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => removeFromWishlist(product.id)}
+                  aria-label={`Remove ${product.name}`}
+                  className="inline-flex items-center gap-1 px-4 py-2.5 rounded-full border border-outline-variant text-on-surface-variant font-label text-xs font-semibold hover:text-error hover:border-error cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Remove</span>
+                </button>
+              </footer>
+            </article>
+          ))}
+        </div>
+      )}
+
+      <PhotoUploadOrderModal
+        product={modalProduct}
+        mode="moveFromWishlist"
+        onClose={() => setModalProduct(null)}
+      />
+    </main>
+  );
+}
