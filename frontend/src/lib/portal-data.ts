@@ -284,47 +284,9 @@ export type StockMovement = {
   createdAt: string;
 };
 
-const DEMO_PRODUCT_STOCK: ProductStock = {
-  "mp-albums-01": 24,
-  "mp-frames-01": 40,
-  "mp-calendars-01": 28,
-  "mp-polaroids-01": 60,
-  "mp-mini-01": 22,
-  "mp-journal-01": 15,
-  "combo-family-collection": 18,
-  "combo-dads-little-princess": 18,
-  "combo-moms-little-prince": 18,
-  "combo-memory-starter": 20,
-  "combo-friends-forever": 18,
-  "combo-teachers-memories": 16,
-  "combo-timeless-memories": 14,
-  "combo-department-chronicles": 12,
-  "combo-signature-collection": 10,
-  "combo-my-gang": 18,
-};
-
 export function readProductStock(): ProductStock {
-  if (typeof window === "undefined") return { ...DEMO_PRODUCT_STOCK };
-
-  const stored = window.localStorage.getItem(PRODUCT_STOCK_KEY);
-  if (!stored) {
-    window.localStorage.setItem(PRODUCT_STOCK_KEY, JSON.stringify(DEMO_PRODUCT_STOCK));
-    return { ...DEMO_PRODUCT_STOCK };
-  }
-
-  try {
-    const parsed = JSON.parse(stored) as Record<string, unknown>;
-    const stock: ProductStock = { ...DEMO_PRODUCT_STOCK };
-    Object.entries(parsed).forEach(([productId, quantity]) => {
-      if (Number.isInteger(quantity) && Number(quantity) >= 0) {
-        stock[productId] = Number(quantity);
-      }
-    });
-    return stock;
-  } catch {
-    window.localStorage.setItem(PRODUCT_STOCK_KEY, JSON.stringify(DEMO_PRODUCT_STOCK));
-    return { ...DEMO_PRODUCT_STOCK };
-  }
+  // No stock quantities are configured until real inventory records exist.
+  return {};
 }
 
 export function listStockMovements(): StockMovement[] {

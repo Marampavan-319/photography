@@ -6,7 +6,7 @@ import { PRODUCTS, formatINR } from "@/data/catalogue";
 import { COMBO_COLLECTIONS } from "@/data/combos";
 import type { Product } from "@/types/store";
 
-type StockStatus = "Available" | "Low stock" | "Out of stock" | "Made to Order";
+type StockStatus = "Available" | "Low stock" | "Out of stock" | "Made to Order" | "Not configured";
 type StockRecord = {
   id: string;
   itemType: "Product" | "Combo";
@@ -22,19 +22,9 @@ type StockRecord = {
   reason: string;
 };
 
-const STOCK_RECORDS: StockRecord[] = [
-  { id: "STK-LOG-024", itemType: "Product", itemId: "mp-frames-01", itemName: "Studio Photo Frame", variant: "12 × 8", previous: 24, quantity: 48, change: 24, status: "Available", actor: "Studio North", changedAt: "Dec 11, 2026 · 9:20 AM", reason: "New stock received" },
-  { id: "STK-LOG-023", itemType: "Product", itemId: "mp-albums-01", itemName: "Studio Photo Album", variant: "A3 · 150 Photos", previous: 5, quantity: 0, change: -5, status: "Out of stock", actor: "Print House", changedAt: "Dec 10, 2026 · 4:15 PM", reason: "Orders fulfilled" },
-  { id: "STK-LOG-022", itemType: "Product", itemId: "mp-polaroids-01", itemName: "Polaroid Photos", variant: "10 Photos Package", previous: 0, quantity: 10, change: 10, status: "Low stock", actor: "Memories Lab", changedAt: "Dec 9, 2026 · 1:05 PM", reason: "Restocked" },
-  { id: "STK-LOG-021", itemType: "Product", itemId: "mp-frames-01", itemName: "Studio Photo Frame", variant: "12 × 18", previous: 12, quantity: 7, change: -5, status: "Low stock", actor: "Studio North", changedAt: "Dec 8, 2026 · 3:35 PM", reason: "Orders fulfilled" },
-  { id: "STK-LOG-020", itemType: "Product", itemId: "mp-albums-01", itemName: "Studio Photo Album", variant: "A4 · 100 Photos", previous: 20, quantity: 32, change: 12, status: "Available", actor: "Print House", changedAt: "Dec 7, 2026 · 11:10 AM", reason: "New stock received" },
-  { id: "STK-LOG-019", itemType: "Product", itemId: "mp-calendars-01", itemName: "Wall Calendar", variant: "3 Pages", previous: 25, quantity: 18, change: -7, status: "Available", actor: "Memories Lab", changedAt: "Dec 6, 2026 · 2:45 PM", reason: "Orders fulfilled" },
-  { id: "STK-LOG-018", itemType: "Product", itemId: "mp-calendars-01", itemName: "Wall Calendar", variant: "6 Pages", previous: 4, quantity: 0, change: -4, status: "Out of stock", actor: "Memories Lab", changedAt: "Dec 5, 2026 · 5:05 PM", reason: "Orders fulfilled" },
-  { id: "STK-LOG-017", itemType: "Combo", itemId: "memory-starter", itemName: "Memory Starter", variant: "Combo 2", previous: 18, quantity: 12, change: -6, status: "Available", actor: "Studio North", changedAt: "Dec 4, 2026 · 12:40 PM", reason: "Combo orders fulfilled" },
-  { id: "STK-LOG-016", itemType: "Combo", itemId: "signature-collection", itemName: "Signature Collection", variant: "Combo 4", previous: 8, quantity: 5, change: -3, status: "Low stock", actor: "Print House", changedAt: "Dec 3, 2026 · 10:15 AM", reason: "Combo orders fulfilled" },
-];
+const STOCK_RECORDS: StockRecord[] = [];
 
-function stockStatus(quantity: number): StockStatus {
+function stockStatus(quantity: number | null): StockStatus {\n  if (quantity === null) return "Not configured";
   if (quantity <= 0) return "Out of stock";
   if (quantity <= 10) return "Low stock";
   return "Available";
@@ -68,21 +58,12 @@ function variantImage(product: Product, label: string, index: number) {
   return match || gallery[index] || product.img;
 }
 
-function productQuantity(productId: string, variant: string) {
-  const record = [...STOCK_RECORDS].reverse().find((entry) => entry.itemType === "Product" && entry.itemId === productId && entry.variant.toLowerCase() === variant.toLowerCase());
-  if (record) return record.quantity;
-  if (productId === "mp-mini-01") return 14;
-  if (productId === "mp-journal-01") return null;
-  if (productId === "mp-albums-01" && variant.includes("Signature")) return 16;
-  if (productId === "mp-albums-01" && variant.startsWith("A3")) return 9;
-  if (productId === "mp-albums-01" && variant.startsWith("A4")) return 32;
-  return 12;
+function productQuantity(_productId: string, _variant: string): null {
+  return null;
 }
 
-function comboQuantity(comboSlug: string, optionId: string, optionIndex: number) {
-  const matching = [...STOCK_RECORDS].reverse().find((entry) => entry.itemType === "Combo" && entry.itemId === comboSlug && entry.variant.toLowerCase() === optionId.toLowerCase());
-  if (matching) return matching.quantity;
-  return Math.max(0, 18 - optionIndex * 2);
+function comboQuantity(_comboSlug: string, _optionId: string, _optionIndex: number): null {
+  return null;
 }
 
 export function AdminStockPage() {
@@ -111,7 +92,7 @@ export function AdminStockPage() {
 
   const productVariants = (item: Product) => item.sizeOptions.map((option, index) => {
     const quantity = productQuantity(item.id, option.label);
-    return { ...option, image: variantImage(item, option.label, index), quantity, status: quantity === null ? "Made to Order" as StockStatus : stockStatus(quantity) };
+    return { ...option, image: variantImage(item, option.label, index), quantity, status: quantity === null ? "Not configured" as StockStatus : stockStatus(quantity) };
   });
 
   if (selectedProduct || selectedCombo) {
@@ -145,7 +126,7 @@ export function AdminStockPage() {
                   <div className="space-y-3 p-4">
                     <div className="flex items-start justify-between gap-2"><h3 className="text-sm font-semibold text-[#45413D]">{variant.label}</h3><Status value={variant.status}/></div>
                     <div className="flex items-center justify-between gap-3 text-sm"><span className="text-xs text-[#8B8178]">Catalogue price</span><strong className="text-[#45413D]">{variant.priceOnRequest ? variant.priceLabel || "Contact for Price" : formatINR(variant.price)}</strong></div>
-                    <div className="rounded-lg bg-[#F7F6F3] p-3"><p className="text-[11px] text-[#8B8178]">Stock availability</p><p className="mt-1 text-xl font-semibold text-[#34312E]">{variant.quantity === null ? "Made to Order" : `${variant.quantity} units`}</p><p className="mt-1 text-[11px] text-[#77736D]">{variant.quantity === null ? "No physical stock count is maintained for this item." : variant.quantity === 0 ? "Currently unavailable" : variant.quantity <= 10 ? "Replenishment may be required" : "Available for fulfilment"}</p></div>
+                    <div className="rounded-lg bg-[#F7F6F3] p-3"><p className="text-[11px] text-[#8B8178]">Stock availability</p><p className="mt-1 text-xl font-semibold text-[#34312E]">{variant.quantity === null ? "Not configured" : `${variant.quantity} units`}</p><p className="mt-1 text-[11px] text-[#77736D]">{variant.quantity === null ? "No inventory record has been configured for this item." : variant.quantity === 0 ? "Currently unavailable" : variant.quantity <= 10 ? "Replenishment may be required" : "Available for fulfilment"}</p></div>
                   </div>
                 </article>
               ))}
@@ -155,7 +136,7 @@ export function AdminStockPage() {
           </section>
         ) : (
           <section className="space-y-3">
-            <div><h2 className="text-lg font-semibold text-[#34312E]">Combo variants and stock availability</h2><p className="mt-1 text-xs text-[#8B8178]">Each package option has its own illustrative bundle quantity and availability status.</p></div>
+            <div><h2 className="text-lg font-semibold text-[#34312E]">Combo variants and stock availability</h2><p className="mt-1 text-xs text-[#8B8178]">Inventory quantities will appear here when manufacturers add stock records.</p></div>
             <div className="grid gap-4 sm:grid-cols-2">
               {selectedCombo!.options.map((option, index) => {
                 const quantity = comboQuantity(selectedCombo!.slug, option.id, index);
@@ -165,7 +146,7 @@ export function AdminStockPage() {
                   <div className="space-y-3 p-4">
                     <div className="flex items-start justify-between gap-2"><div><h3 className="text-sm font-semibold text-[#45413D]">{option.comboTitle}</h3><p className="mt-1 text-xs text-[#8B8178]">{option.tierLabel}</p></div><Status value={status}/></div>
                     <div className="flex items-center justify-between text-sm"><span className="text-xs text-[#8B8178]">Combo price</span><strong className="text-[#45413D]">{option.priceOnRequest ? option.priceSubtitle || "Price on request" : formatINR(option.price)}</strong></div>
-                    <div className="rounded-lg bg-[#F7F6F3] p-3"><p className="text-[11px] text-[#8B8178]">Available bundles</p><p className="mt-1 text-xl font-semibold text-[#34312E]">{quantity} bundles</p></div>
+                    <div className="rounded-lg bg-[#F7F6F3] p-3"><p className="text-[11px] text-[#8B8178]">Available bundles</p><p className="mt-1 text-xl font-semibold text-[#34312E]">{quantity === null ? "Not configured" : `${quantity} bundles`}</p></div>
                     <div><p className="text-xs font-semibold text-[#625A53]">Included in this combo</p><ul className="mt-2 space-y-1 text-xs text-[#77736D]">{option.includedItems.map((item, itemIndex) => <li key={itemIndex}>{item.qty} {item.name}{item.size ? ` · ${item.size}` : ""}</li>)}</ul></div>
                     {option.extraNote && <p className="text-xs text-[#8B8178]">{option.extraNote}</p>}
                   </div>
@@ -177,9 +158,9 @@ export function AdminStockPage() {
 
         <section className="admin-card overflow-hidden">
           <div className="border-b border-[#E6E2DC] p-4"><h2 className="text-lg font-semibold text-[#34312E]">Stock history</h2><p className="mt-1 text-xs text-[#8B8178]">Inventory changes recorded for this {isCombo ? "combo collection" : "product"}.</p></div>
-          {itemHistory.length ? <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left"><thead className="bg-[#FAF9F7]"><tr>{["Variant","Previous stock","Current stock","Change","Status","Updated by","Date & time"].map((label)=><th key={label} className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-[#99938B]">{label}</th>)}</tr></thead><tbody className="divide-y divide-[#EEEAE5]">{itemHistory.map((record)=><tr key={record.id}><td className="px-4 py-3 text-xs text-[#625A53]">{record.variant}</td><td className="px-4 py-3 text-xs text-[#625A53]">{record.previous} bundles/units</td><td className="px-4 py-3 text-xs text-[#625A53]">{record.quantity} bundles/units</td><td className="px-4 py-3 text-xs font-semibold text-[#625A53]">{record.change > 0 ? "+" : ""}{record.change}</td><td className="px-4 py-3"><Status value={record.status}/></td><td className="px-4 py-3 text-xs text-[#625A53]">{record.actor}</td><td className="px-4 py-3 text-xs text-[#625A53]">{record.changedAt}</td></tr>)}</tbody></table></div> : <p className="p-5 text-sm text-[#99938B]">No stock history is recorded for this item in the sample data.</p>}
+          {itemHistory.length ? <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left"><thead className="bg-[#FAF9F7]"><tr>{["Variant","Previous stock","Current stock","Change","Status","Updated by","Date & time"].map((label)=><th key={label} className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-[#99938B]">{label}</th>)}</tr></thead><tbody className="divide-y divide-[#EEEAE5]">{itemHistory.map((record)=><tr key={record.id}><td className="px-4 py-3 text-xs text-[#625A53]">{record.variant}</td><td className="px-4 py-3 text-xs text-[#625A53]">{record.previous} bundles/units</td><td className="px-4 py-3 text-xs text-[#625A53]">{record.quantity} bundles/units</td><td className="px-4 py-3 text-xs font-semibold text-[#625A53]">{record.change > 0 ? "+" : ""}{record.change}</td><td className="px-4 py-3"><Status value={record.status}/></td><td className="px-4 py-3 text-xs text-[#625A53]">{record.actor}</td><td className="px-4 py-3 text-xs text-[#625A53]">{record.changedAt}</td></tr>)}</tbody></table></div> : <p className="p-5 text-sm text-[#99938B]">No stock history has been recorded for this item.</p>}
         </section>
-        <p className="text-xs leading-5 text-[#99938B]">Read-only inventory view. Quantities and history shown here are sample records until connected to the central inventory data source.</p>
+        <p className="text-xs leading-5 text-[#99938B]">Read-only inventory view. Inventory quantities and history will appear when real records are available.</p>
       </div>
     );
   }
@@ -189,13 +170,13 @@ export function AdminStockPage() {
   const trackedVariantsCount = trackedProductVariants.length + trackedComboVariants.length;
   const lowCount = trackedProductVariants.filter(({ variant }) => variant.status === "Low stock").length + trackedComboVariants.filter(({ quantity }) => stockStatus(quantity) === "Low stock").length;
   const outCount = trackedProductVariants.filter(({ variant }) => variant.status === "Out of stock").length + trackedComboVariants.filter(({ quantity }) => stockStatus(quantity) === "Out of stock").length;
-  const totalUnits = trackedProductVariants.reduce((sum, { variant }) => sum + (variant.quantity ?? 0), 0) + trackedComboVariants.reduce((sum, { quantity }) => sum + quantity, 0);
+  const totalUnits = trackedProductVariants.reduce((sum, { variant }) => sum + (variant.quantity ?? 0), 0) + trackedComboVariants.reduce((sum, { quantity }) => sum + (quantity ?? 0), 0);
 
   return (
     <div className="space-y-6">
       <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div><p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#8B8178]">Inventory</p><h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#34312E]">Stock Management</h1><p className="mt-1 max-w-3xl text-sm leading-6 text-[#77736D]">Browse individual products and combo packages with their stock quantities, availability status and change history.</p></div>
-        <span className="w-fit rounded-full border border-[#E6E2DC] bg-white px-3 py-1.5 text-xs text-[#77736D]">Read-only · Sample inventory</span>
+        <span className="w-fit rounded-full border border-[#E6E2DC] bg-white px-3 py-1.5 text-xs text-[#77736D]">Read-only inventory</span>
       </header>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -219,7 +200,7 @@ export function AdminStockPage() {
         <section className="admin-card overflow-hidden"><div className="border-b border-[#E6E2DC] p-4"><h2 className="font-semibold text-[#34312E]">Stock History</h2><p className="mt-1 text-xs text-[#77736D]">Select a stock-change record to see exactly what was changed, who changed it, the previous and current quantity, and the date and time.</p></div><div className="grid gap-3 p-4 xl:grid-cols-2">{filteredHistory.map((record)=><button key={record.id} onClick={()=>setSelectedHistory(record)} className="rounded-xl border border-[#E6E2DC] bg-white p-4 text-left transition hover:border-[#CFC5BA] hover:bg-[#FCFBFA]"><div className="flex items-start gap-3"><img src={record.itemType==="Product"?(PRODUCTS.find((item)=>item.id===record.itemId)?.img ?? ""):(COMBO_COLLECTIONS.find((item)=>item.slug===record.itemId)?.coverImg ?? "")} alt="" className="h-16 w-16 rounded-lg border border-[#E6E2DC] object-cover"/><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold text-[#34312E]">{record.itemName}</p><Status value={record.status}/></div><p className="mt-1 text-xs text-[#77736D]">{record.itemType} · {record.variant} · {record.id}</p><p className="mt-2 text-xs text-[#625A53]">{record.previous} → {record.quantity} {record.itemType==="Combo"?"bundles":"units"} ({record.change>0?"+":""}{record.change})</p><p className="mt-1 text-[11px] text-[#99938B]">{record.actor} · {record.changedAt}</p><span className="mt-2 inline-flex text-xs font-semibold text-[#756B63] group-hover:underline">View change details →</span></div></div></button>)}</div>{filteredHistory.length===0&&<p className="p-8 text-center text-sm text-[#99938B]">No stock history matches your search.</p>}</section>
       )}
 
-      <p className="text-xs leading-5 text-[#99938B]">Manufacturers manage inventory updates. Admin can inspect individual product stock and combo bundle availability, but cannot edit stock from this screen. All quantities and history in this view are illustrative sample records.</p>
+      <p className="text-xs leading-5 text-[#99938B]">Manufacturers manage inventory updates. Admin can inspect individual product stock and combo bundle availability, but cannot edit stock from this screen. No inventory quantities or history are currently configured.</p>
 
       {selectedHistory && <div className="fixed inset-0 z-[90] grid place-items-center bg-[#292725]/40 p-4" onClick={()=>setSelectedHistory(null)}><div role="dialog" aria-modal="true" aria-labelledby="stock-history-title" className="w-full max-w-xl rounded-2xl border border-[#E6E2DC] bg-white p-5 shadow-xl" onClick={(event)=>event.stopPropagation()}><div className="flex items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#8B8178]">Stock change record · {selectedHistory.id}</p><h2 id="stock-history-title" className="mt-1 text-xl font-semibold text-[#34312E]">{selectedHistory.itemName}</h2><p className="mt-1 text-sm text-[#77736D]">{selectedHistory.itemType} · {selectedHistory.variant}</p></div><button onClick={()=>setSelectedHistory(null)} aria-label="Close stock history details" className="rounded-lg p-2 text-[#77736D] hover:bg-[#F4F1ED]"><X size={18}/></button></div><div className="mt-5 grid gap-3 sm:grid-cols-2"><div className="rounded-xl border border-[#EEEAE5] p-3"><p className="text-[11px] text-[#8B8178]">Previous availability</p><p className="mt-1 text-xl font-semibold text-[#34312E]">{selectedHistory.previous} {selectedHistory.itemType==="Combo"?"bundles":"units"}</p></div><div className="rounded-xl border border-[#EEEAE5] p-3"><p className="text-[11px] text-[#8B8178]">Current availability</p><p className="mt-1 text-xl font-semibold text-[#34312E]">{selectedHistory.quantity} {selectedHistory.itemType==="Combo"?"bundles":"units"}</p></div><div className="rounded-xl border border-[#EEEAE5] p-3"><p className="text-[11px] text-[#8B8178]">Quantity changed</p><p className="mt-1 text-xl font-semibold text-[#34312E]">{selectedHistory.change>0?"+":""}{selectedHistory.change} {selectedHistory.itemType==="Combo"?"bundles":"units"}</p></div><div className="rounded-xl border border-[#EEEAE5] p-3"><p className="text-[11px] text-[#8B8178]">Current status</p><div className="mt-2"><Status value={selectedHistory.status}/></div></div></div><div className="mt-4 divide-y divide-[#EEEAE5] rounded-xl border border-[#EEEAE5] px-3"><div className="flex justify-between gap-4 py-3 text-sm"><span className="text-[#8B8178]">Updated by manufacturer</span><strong className="text-right text-[#45413D]">{selectedHistory.actor}</strong></div><div className="flex justify-between gap-4 py-3 text-sm"><span className="text-[#8B8178]">Date and time changed</span><strong className="text-right text-[#45413D]">{selectedHistory.changedAt}</strong></div><div className="flex justify-between gap-4 py-3 text-sm"><span className="text-[#8B8178]">Reason for change</span><strong className="text-right text-[#45413D]">{selectedHistory.reason}</strong></div></div><p className="mt-4 text-[11px] leading-5 text-[#99938B]">This is a sample audit record. In the live inventory system, the previous quantity, updated quantity, manufacturer identity and timestamp must be saved with every stock change.</p><div className="mt-4 flex justify-end"><button onClick={()=>setSelectedHistory(null)} className="rounded-lg bg-[#756B63] px-4 py-2 text-sm font-medium text-white">Close</button></div></div></div>}
     </div>

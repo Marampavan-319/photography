@@ -31,36 +31,7 @@ export type AmbassadorWorkspace = {
 };
 
 export const AMBASSADOR_SESSION_KEY = "mp_ambassador_session_v1";
-export const AMBASSADOR_ACCOUNTS: AmbassadorAccount[] = [
-  {
-    id: "AMB-0001",
-    name: "Pavan Divyesh",
-    email: "pavandivyesh143@gmail.com",
-    password: "Pavan@1092",
-    referralCode: "PAVAN-0001",
-  },
-  {
-    id: "AMB-0002",
-    name: "Demo Ambassador Two",
-    email: "ambassador.two@demo.local",
-    password: "DemoAmb@2026",
-    referralCode: "AMB-TWO-0002",
-  },
-  {
-    id: "AMB-0003",
-    name: "Demo Ambassador Three",
-    email: "ambassador.three@demo.local",
-    password: "DemoAmb@2026",
-    referralCode: "AMB-THREE-0003",
-  },
-  {
-    id: "AMB-0004",
-    name: "Meera Kapoor",
-    email: "meera.kapoor@demo.mindfulphoto.in",
-    password: "DemoAmb@2026",
-    referralCode: "MP-DEMO-004",
-  },
-];
+export const AMBASSADOR_ACCOUNTS: AmbassadorAccount[] = [];
 
 export function getAmbassadorAccounts(): AmbassadorAccount[] {
   const approved = typeof window === "undefined" ? [] : readApprovedAmbassadors();
