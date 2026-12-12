@@ -173,7 +173,7 @@ export function AdminModulePage({ module }: { module: ModuleKey }) {
   return <AdminModuleContent module={module} />;
 }
 
-function AdminModuleContent({ module }: { module: Exclude<ModuleKey, "products"> }) {
+function AdminModuleContent({ module }: { module: ModuleKey }) {
   const meta = config[module];
   const [query,setQuery] = useState("");
   const [filter,setFilter] = useState("All");
