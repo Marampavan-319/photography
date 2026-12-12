@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, type ElementType } from "react";
 import { AdminCataloguePage } from "@/components/admin/AdminCataloguePage";
+import { AdminStockPage } from "@/components/admin/AdminStockPage";
 import {
   Search, Filter, Eye, X, UserPlus, UserRound, Package,
   ShoppingBag, Users, Store, CreditCard, History, ChevronDown,
@@ -170,6 +171,7 @@ function OrderStageActions({ row, open, onToggle, onClose, onChange }: { row: Ro
 
 export function AdminModulePage({ module }: { module: ModuleKey }) {
   if (module === "products") return <AdminCataloguePage />;
+  if (module === "stock") return <AdminStockPage />;
   return <AdminModuleContent module={module} />;
 }
 
