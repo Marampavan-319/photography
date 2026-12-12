@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ElementType } from "react";
+import { AdminCataloguePage } from "@/components/admin/AdminCataloguePage";
 import {
   Search, Filter, Eye, X, UserPlus, UserRound, Package,
   ShoppingBag, Users, Store, CreditCard, History, ChevronDown,
@@ -168,6 +169,11 @@ function OrderStageActions({ row, open, onToggle, onClose, onChange }: { row: Ro
 }
 
 export function AdminModulePage({ module }: { module: ModuleKey }) {
+  if (module === "products") return <AdminCataloguePage />;
+  return <AdminModuleContent module={module} />;
+}
+
+function AdminModuleContent({ module }: { module: Exclude<ModuleKey, "products"> }) {
   const meta = config[module];
   const [query,setQuery] = useState("");
   const [filter,setFilter] = useState("All");
