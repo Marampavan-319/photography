@@ -259,8 +259,13 @@ function AdminModuleContent({ module }: { module: ModuleKey }) {
       if (!result.application) setNotice("This application is no longer pending or could not be approved.");
       else setNotice(`Approved ${row.name}. Referral account ${result.account?.referralCode || ""} created.`);
     } else {
-      rejectAmbassadorApplication(row.id);
-      setNotice(`Rejected ${row.name}. The application record was retained.`);
+      const reason = window.prompt("Enter a reason for rejecting this Ambassador application:");
+      if (!reason?.trim()) {
+        setNotice("A reason is required. The application was not rejected.");
+        return;
+      }
+      rejectAmbassadorApplication(row.id, reason.trim());
+      setNotice(`Rejected ${row.name}. The review note and application record were retained.`);
     }
     refreshRecords();
   };
