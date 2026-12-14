@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Layers } from "lucide-react";
 import { COMBO_COLLECTIONS } from "@/data/combos";
-import { comboOptionStockKey, readProductStock, type ProductStock } from "@/lib/portal-data";
+import { comboOptionStockKey, PAUSED_PRODUCTS_KEY, readProductStock, type ProductStock } from "@/lib/portal-data";
 
 export function ComboCollectionSection() {
   const [stock, setStock] = useState<ProductStock>({});
@@ -12,7 +12,7 @@ export function ComboCollectionSection() {
   useEffect(() => {
     const refresh = () => {
       setStock(readProductStock());
-      try { const parsed: unknown = JSON.parse(window.localStorage.getItem("mp_paused_products_v1") || "[]"); setPausedIds(Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : []); } catch { setPausedIds([]); }
+      try { const parsed: unknown = JSON.parse(window.localStorage.getItem(PAUSED_PRODUCTS_KEY) || "[]"); setPausedIds(Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : []); } catch { setPausedIds([]); }
     };
     refresh();
     window.addEventListener("mp-portal-data-updated", refresh);
