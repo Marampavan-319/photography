@@ -266,7 +266,7 @@ function ProductDetailsInner({
 
       {/* Main Product Split Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
-        {/* Product Image Slider & Size Selection */}
+        {/* Product Gallery and Product Information Below Image */}
         <div className="lg:col-span-7 flex flex-col gap-4 w-full">
           <div className="relative w-full max-w-[560px] mx-auto rounded-xl overflow-hidden border border-outline-variant bg-[#FAF6EE] shadow-sm">
             <div className="w-full h-72 sm:h-80 md:h-[420px] overflow-hidden">
@@ -317,6 +317,15 @@ function ProductDetailsInner({
                 </button>
               </>
             )}
+            <button
+              type="button"
+              onClick={() => toggleWishlist(product.id)}
+              aria-label={saved ? "Remove from favorites" : "Add to favorites"}
+              aria-pressed={saved}
+              className={`absolute top-3 right-3 z-10 w-11 h-11 rounded-full bg-white/95 shadow-md inline-flex items-center justify-center transition-colors hover:bg-white ${saved ? "text-rose-600" : "text-primary"}`}
+            >
+              <Heart className={`w-5 h-5 ${saved ? "fill-current" : ""}`} aria-hidden="true" />
+            </button>
           </div>
 
           {galleryImages.length > 1 && (
@@ -397,62 +406,52 @@ function ProductDetailsInner({
             </div>
           )}
 
+          <section className="w-full max-w-[720px] mx-auto rounded-xl border border-outline-variant bg-surface-container-lowest p-5 sm:p-6 shadow-sm flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-3">
+              <span className="px-3 py-1 rounded-full bg-primary-container text-on-primary-container font-label text-xs font-semibold">
+                {product.category}
+              </span>
+              <span className="px-3 py-1 rounded-full bg-primary/10 text-primary font-label text-xs font-semibold">
+                {product.availability}
+              </span>
+            </div>
+            <h1 className="font-headline text-2xl sm:text-3xl font-semibold text-primary leading-tight">
+              {product.name}
+            </h1>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="font-headline text-2xl sm:text-3xl font-semibold text-primary tabular-nums">
+                {priceInfo.display}
+              </p>
+              <a href="#product-reviews" className="inline-flex items-center gap-1.5 text-sm font-semibold text-secondary hover:underline">
+                <Star className="w-4 h-4 fill-tertiary text-tertiary" aria-hidden="true" />
+                <span className="tabular-nums">{product.rating.toFixed(1)}</span>
+                <span className="text-on-surface-variant font-normal">({product.reviewCount + productReviews.length} reviews)</span>
+              </a>
+            </div>
+            <p className="text-sm sm:text-base text-on-surface-variant leading-relaxed">
+              {product.description}
+            </p>
+            {product.includedItems && product.includedItems.length > 0 && (
+              <div className="rounded-xl border border-outline-variant bg-surface p-3.5">
+                <p className="font-label text-[11px] font-semibold uppercase tracking-wider text-secondary mb-2">
+                  Catalogue Details &amp; Included Options
+                </p>
+                <ul className="space-y-1 text-xs sm:text-sm text-primary">
+                  {product.includedItems.map((line) => (
+                    <li key={line} className="flex items-start gap-2">
+                      <span className="text-tertiary font-bold">•</span>
+                      <span>{line}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </section>
+
         </div>
 
-        {/* Right Details, Customization & Mandatory Customer Photo Upload Card */}
+        {/* Product Customization & Mandatory Customer Photo Upload */}
         <div className="lg:col-span-5 bg-surface-container-lowest rounded-xl border border-outline-variant p-6 md:p-8 flex flex-col gap-4 shadow-sm">
-          <div className="flex items-center justify-between gap-2">
-            <span className="px-3 py-1 rounded-full bg-primary-container text-on-primary-container font-label text-xs font-semibold">
-              {product.category}
-            </span>
-            <span className="px-3 py-1 rounded-full bg-primary/10 text-primary font-label text-xs font-semibold">
-              {product.availability}
-            </span>
-          </div>
-
-          <h1 className="font-headline text-3xl md:text-4xl font-semibold text-primary leading-tight">
-            {product.name}
-          </h1>
-
-          <div className="flex items-center justify-between">
-            <p className="font-headline text-3xl font-semibold text-primary tabular-nums">
-              {priceInfo.display}
-            </p>
-            <a
-              href="#product-reviews"
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-secondary hover:underline"
-            >
-              <Star
-                className="w-4 h-4 fill-tertiary text-tertiary"
-                aria-hidden="true"
-              />
-              <span className="tabular-nums">{product.rating.toFixed(1)}</span>
-              <span className="text-on-surface-variant font-normal">
-                ({product.reviewCount + productReviews.length} reviews)
-              </span>
-            </a>
-          </div>
-
-          <p className="text-base text-on-surface-variant leading-relaxed">
-            {product.description}
-          </p>
-
-          {product.includedItems && product.includedItems.length > 0 && (
-            <div className="rounded-xl border border-outline-variant bg-surface p-3.5">
-              <p className="font-label text-[11px] font-semibold uppercase tracking-wider text-secondary mb-2">
-                Catalogue Details &amp; Included Options
-              </p>
-              <ul className="space-y-1 text-xs text-primary">
-                {product.includedItems.map((line) => (
-                  <li key={line} className="flex items-start gap-2">
-                    <span className="text-tertiary font-bold">•</span>
-                    <span>{line}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
           {/* Customization Options */}
           <div className="flex flex-col gap-3 pt-2 border-t border-outline-variant">
             {product.optionGroups.map((group) => (
@@ -567,30 +566,6 @@ function ProductDetailsInner({
                 )}
               </button>
             )}
-          </div>
-
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => toggleWishlist(product.id)}
-              className={`flex-1 inline-flex items-center justify-center gap-2 py-2.5 rounded-full border font-label text-sm font-semibold transition-colors cursor-pointer ${
-                saved
-                  ? "border-primary bg-primary-container text-primary"
-                  : "border-outline-variant text-primary hover:bg-primary-container"
-              }`}
-            >
-              <Heart
-                className={`w-4 h-4 ${saved ? "fill-primary text-primary" : ""}`}
-                aria-hidden="true"
-              />
-              <span>{saved ? "Saved in Wishlist" : "Add to Wishlist"}</span>
-            </button>
-            <Link
-              href="/cart"
-              className="px-5 py-2.5 rounded-full bg-primary text-on-primary font-label text-sm font-semibold hover:bg-secondary transition-colors"
-            >
-              View Cart
-            </Link>
           </div>
 
           <div className="mt-2 p-3.5 rounded-lg bg-primary-container/60 border border-outline-variant flex items-start gap-2.5">
