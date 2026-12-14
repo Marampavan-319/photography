@@ -79,6 +79,7 @@ export default function ComboDetailPage() {
 
   const handleSelectOption = (nextOptionId: string) => {
     setSelectedOptionId(nextOptionId);
+    setQty(1);
     setUpgradeSelected(false);
     setPhotoMap({});
     setFormError("");
