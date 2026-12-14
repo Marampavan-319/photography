@@ -473,6 +473,60 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     };
   }, [accountEmail]);
 
+  useEffect(() => {
+    const refreshSharedAccounts = () => {
+      const rawApps = readLS<unknown[]>(
+        STORAGE_KEYS.AMB_APPLICATIONS,
+        DEFAULT_AMBASSADOR_APPLICATIONS
+      );
+      setAmbassadorApplications(
+        Array.isArray(rawApps) ? rawApps.map(normalizeApplicationRecord) : DEFAULT_AMBASSADOR_APPLICATIONS
+      );
+      setCustomerNotifications(
+        readLS<CustomerNotification[]>(STORAGE_KEYS.NOTIFICATIONS, [])
+      );
+
+      const stored = readLS<AmbassadorProfile[]>(
+        STORAGE_KEYS.AMBASSADORS,
+        DEFAULT_AMBASSADORS
+      );
+      const merged = [...stored];
+      readApprovedAmbassadors().forEach((account) => {
+        const existingIndex = merged.findIndex(
+          (item) => item.id === account.id || item.email.toLowerCase() === account.email.toLowerCase()
+        );
+        const current = existingIndex >= 0 ? merged[existingIndex] : undefined;
+        const nextProfile: AmbassadorProfile = {
+          id: account.id,
+          name: account.name,
+          email: account.email.toLowerCase(),
+          phone: current?.phone || "",
+          city: current?.city || "",
+          social: current?.social || "",
+          bio: current?.bio || "Approved Mindful Photography Partner.",
+          referralCode: account.referralCode,
+          tier: current?.tier || "Commission rate not configured",
+          status: account.active === false ? "Inactive" : "Active",
+          registeredAt: current?.registeredAt || account.approvedAt,
+          referredCustomersCount: current?.referredCustomersCount || 0,
+          referredOrdersCount: current?.referredOrdersCount || 0,
+          totalCommissionEarned: current?.totalCommissionEarned || 0,
+        };
+        if (existingIndex >= 0) merged[existingIndex] = { ...current, ...nextProfile };
+        else merged.push(nextProfile);
+      });
+      setAmbassadors(merged);
+      writeLS(STORAGE_KEYS.AMBASSADORS, merged);
+    };
+
+    window.addEventListener("mp-portal-data-updated", refreshSharedAccounts);
+    window.addEventListener("storage", refreshSharedAccounts);
+    return () => {
+      window.removeEventListener("mp-portal-data-updated", refreshSharedAccounts);
+      window.removeEventListener("storage", refreshSharedAccounts);
+    };
+  }, []);
+
   const showToast = useCallback(
     (message: string, tone: "success" | "error" | "info" = "success") => {
       const id = Date.now();
