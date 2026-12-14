@@ -86,7 +86,7 @@ function toStockRecords(movements: StockMovement[]): StockRecord[] {
       quantity: movement.newQuantity,
       change: movement.change,
       status: stockStatus(movement.newQuantity),
-      actor: "Manufacturer Portal",
+      actor: movement.actor || "Manufacturer Portal",
       changedAt: Number.isNaN(changedAt.getTime()) ? movement.createdAt : changedAt.toLocaleString(),
       reason: movement.reason,
     };
