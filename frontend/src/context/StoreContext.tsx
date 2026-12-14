@@ -20,6 +20,7 @@ import {
 } from "@/data/catalogue";
 import {
   APPROVED_AMBASSADORS_KEY,
+  adjustProductStock,
   isProductPaused,
   listManufacturerCustomers,
   readApprovedAmbassadors,
@@ -269,7 +270,7 @@ interface StoreContextValue {
     deliveryAddress: string;
     deliveryNotes?: string;
     paymentMethod: string;
-  }) => CustomerOrder;
+  }) => CustomerOrder | null;
   advanceOrderStage: (orderId: string) => void;
   addReview: (review: {
     productId: string;
@@ -1742,6 +1743,24 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         month: "short",
         year: "numeric",
       });
+      const comboQuantities = new Map<string, number>();
+      for (const item of cart) {
+        if (!item.isCombo || !item.comboSlug || !item.comboOptionId) continue;
+        const stockKey = comboOptionStockKey(item.comboSlug, item.comboOptionId);
+        comboQuantities.set(stockKey, (comboQuantities.get(stockKey) ?? 0) + item.qty);
+      }
+      const currentStock = readProductStock();
+      for (const [stockKey, requested] of comboQuantities) {
+        const available = currentStock[stockKey] ?? 0;
+        if (isProductPaused(stockKey) || requested > available) {
+          const message = isProductPaused(stockKey)
+            ? "A combo variant in your cart has been paused. Please remove it or choose another variant."
+            : "A combo variant in your cart now has only " + available + " bundle(s) available. Update your cart before confirming.";
+          showToast(message, "error");
+          return null;
+        }
+      }
+
       const subtotal = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
       const gst = Math.round(subtotal * 0.12);
       const total = subtotal + gst;
@@ -1785,6 +1804,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         estimatedDispatch: "4–5 business days · Insured Courier",
         referralCode: profile.referredBy,
       };
+
+      for (const [stockKey, requested] of comboQuantities) {
+        adjustProductStock(stockKey, -requested, "Customer order " + newOrder.orderNumber, "Customer");
+      }
 
       setOrders((prev) => {
         const next = [newOrder, ...prev];
