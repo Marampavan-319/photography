@@ -37,7 +37,7 @@ export default function ComboDetailPage() {
   const [formError, setFormError] = useState("");
   const [justAdded, setJustAdded] = useState(false);
   const [stockMap, setStockMap] = useState<Record<string, number>>({});
-  const [pausedVersion, setPausedVersion] = useState(0);
+  const [, setPausedVersion] = useState(0);
 
   useEffect(() => {
     const refresh = () => { setStockMap(readProductStock()); setPausedVersion((v) => v + 1); };
@@ -497,7 +497,8 @@ export default function ComboDetailPage() {
                     </span>
                     <button
                       type="button"
-                      onClick={() => setQty((q) => q + 1)}
+                      onClick={() => setQty((q) => Math.min(selectedStock, q + 1))}
+                      disabled={!selectedAvailable || qty >= selectedStock}
                       aria-label="Increase combo quantity"
                       className="w-9 h-9 rounded-full text-primary font-bold hover:bg-primary-container cursor-pointer"
                     >
@@ -508,6 +509,7 @@ export default function ComboDetailPage() {
                   <button
                     type="button"
                     onClick={handleAddToCart}
+                    disabled={!selectedAvailable || selectedOption.priceOnRequest}
                     className={`flex-1 inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full font-label text-sm font-semibold transition-all cursor-pointer shadow-sm ${
                       allPhotosComplete
                         ? "bg-primary text-on-primary hover:bg-secondary"
@@ -516,7 +518,7 @@ export default function ComboDetailPage() {
                   >
                     <ShoppingBag className="w-4 h-4" aria-hidden="true" />
                     <span>
-                      {allPhotosComplete
+                      {!selectedAvailable ? (selectedPaused ? "Variant Paused" : "Out of Stock") : allPhotosComplete
                         ? `Add Combo to Cart · ${formatINR(unitPrice * qty)}`
                         : `Complete ${
                             selectedOption.photoRequirements.length -
