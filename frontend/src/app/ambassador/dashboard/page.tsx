@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AMBASSADOR_SESSION_KEY, getAmbassadorSession, getAmbassadorWorkspace } from "@/lib/ambassador-demo";
+import { AMBASSADOR_SESSION_KEY, getAmbassadorSession, getAmbassadorWorkspace, updateAmbassadorAccountProfile } from "@/lib/ambassador-demo";
 import type { AmbassadorSession, AmbassadorWorkspace } from "@/lib/ambassador-demo";
 import {
   Bell,
@@ -66,6 +66,8 @@ export default function AmbassadorDashboardPage() {
   const [activeSection, setActiveSection] = useState<Section>("dashboard");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [profileDraft, setProfileDraft] = useState({ name: "", phone: "", city: "", social: "", bio: "" });
+  const [profileNotice, setProfileNotice] = useState("");
 
   useEffect(() => {
     const id = window.setTimeout(() => {
@@ -77,7 +79,15 @@ export default function AmbassadorDashboardPage() {
       }
 
       setSession(parsed);
-      setWorkspace(getAmbassadorWorkspace(parsed.ambassadorId));
+      const nextWorkspace = getAmbassadorWorkspace(parsed.ambassadorId);
+      setWorkspace(nextWorkspace);
+      setProfileDraft({
+        name: nextWorkspace.profile.name,
+        phone: nextWorkspace.profile.phone,
+        city: nextWorkspace.profile.city,
+        social: nextWorkspace.profile.social,
+        bio: nextWorkspace.profile.bio,
+      });
       const urlSection = new URLSearchParams(window.location.search).get("section");
       if (
         urlSection === "dashboard" ||
@@ -104,7 +114,15 @@ export default function AmbassadorDashboardPage() {
         router.replace("/ambassador/auth");
         return;
       }
-      setWorkspace(getAmbassadorWorkspace(currentSession.ambassadorId));
+      const nextWorkspace = getAmbassadorWorkspace(currentSession.ambassadorId);
+      setWorkspace(nextWorkspace);
+      setProfileDraft({
+        name: nextWorkspace.profile.name,
+        phone: nextWorkspace.profile.phone,
+        city: nextWorkspace.profile.city,
+        social: nextWorkspace.profile.social,
+        bio: nextWorkspace.profile.bio,
+      });
     };
     window.addEventListener("mp-portal-data-updated", refreshWorkspace);
     window.addEventListener("storage", refreshWorkspace);
@@ -113,6 +131,27 @@ export default function AmbassadorDashboardPage() {
       window.removeEventListener("storage", refreshWorkspace);
     };
   }, [session, router]);
+
+  function handleSaveProfile() {
+    if (!session) return;
+    const result = updateAmbassadorAccountProfile(session.ambassadorId, profileDraft);
+    if (!result.ok) {
+      setProfileNotice(result.error || "Profile could not be updated.");
+      return;
+    }
+    const updatedSession = getAmbassadorSession();
+    if (updatedSession) setSession(updatedSession);
+    const nextWorkspace = getAmbassadorWorkspace(session.ambassadorId);
+    setWorkspace(nextWorkspace);
+    setProfileDraft({
+      name: nextWorkspace.profile.name,
+      phone: nextWorkspace.profile.phone,
+      city: nextWorkspace.profile.city,
+      social: nextWorkspace.profile.social,
+      bio: nextWorkspace.profile.bio,
+    });
+    setProfileNotice("Profile details updated successfully.");
+  }
 
   function handleLogout() {
     window.localStorage.removeItem(AMBASSADOR_SESSION_KEY);
@@ -392,13 +431,29 @@ export default function AmbassadorDashboardPage() {
                   <p className="text-base text-on-surface-variant">Your approved Ambassador account.</p>
                 </div>
               </div>
-              <dl className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="rounded-lg bg-surface p-4"><dt className="text-base font-semibold text-on-surface-variant">Name</dt><dd className="mt-1 text-base font-semibold text-primary">{session.name}</dd></div>
-                <div className="rounded-lg bg-surface p-4"><dt className="text-base font-semibold text-on-surface-variant">Email</dt><dd className="mt-1 break-all text-base font-semibold text-primary">{session.email}</dd></div>
-                <div className="rounded-lg bg-surface p-4"><dt className="text-base font-semibold text-on-surface-variant">Ambassador ID</dt><dd className="mt-1 text-base font-semibold text-primary">{session.ambassadorId}</dd></div>
-                <div className="rounded-lg bg-surface p-4"><dt className="text-base font-semibold text-on-surface-variant">Referral Code</dt><dd className="mt-1 text-base font-semibold text-primary">{session.referralCode}</dd></div>
-              </dl>
-              <p className="mt-4 text-base text-on-surface-variant">Profile editing will be enabled when profile storage is implemented.</p>
+              <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <label className="block text-sm font-semibold text-on-surface-variant">Name
+                  <input value={profileDraft.name} onChange={(event) => setProfileDraft((current) => ({ ...current, name: event.target.value }))} className="mt-2 w-full rounded-lg border border-outline-variant bg-surface px-3 py-3 text-sm text-on-surface outline-none focus:border-primary" />
+                </label>
+                <label className="block text-sm font-semibold text-on-surface-variant">Phone
+                  <input value={profileDraft.phone} onChange={(event) => setProfileDraft((current) => ({ ...current, phone: event.target.value }))} className="mt-2 w-full rounded-lg border border-outline-variant bg-surface px-3 py-3 text-sm text-on-surface outline-none focus:border-primary" />
+                </label>
+                <label className="block text-sm font-semibold text-on-surface-variant">City
+                  <input value={profileDraft.city} onChange={(event) => setProfileDraft((current) => ({ ...current, city: event.target.value }))} className="mt-2 w-full rounded-lg border border-outline-variant bg-surface px-3 py-3 text-sm text-on-surface outline-none focus:border-primary" />
+                </label>
+                <label className="block text-sm font-semibold text-on-surface-variant">Social links
+                  <input value={profileDraft.social} onChange={(event) => setProfileDraft((current) => ({ ...current, social: event.target.value }))} className="mt-2 w-full rounded-lg border border-outline-variant bg-surface px-3 py-3 text-sm text-on-surface outline-none focus:border-primary" />
+                </label>
+                <label className="block text-sm font-semibold text-on-surface-variant sm:col-span-2">About
+                  <textarea value={profileDraft.bio} onChange={(event) => setProfileDraft((current) => ({ ...current, bio: event.target.value }))} rows={3} className="mt-2 w-full resize-y rounded-lg border border-outline-variant bg-surface px-3 py-3 text-sm text-on-surface outline-none focus:border-primary" />
+                </label>
+              </div>
+              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="rounded-lg bg-surface p-4"><p className="text-sm font-semibold text-on-surface-variant">Email</p><p className="mt-1 break-all text-sm font-semibold text-primary">{session.email}</p></div>
+                <div className="rounded-lg bg-surface p-4"><p className="text-sm font-semibold text-on-surface-variant">Referral identity</p><p className="mt-1 text-sm font-semibold text-primary">{session.referralCode}</p><p className="mt-1 text-xs text-on-surface-variant">Assigned by the Manufacturer; cannot be changed here.</p></div>
+              </div>
+              {profileNotice && <p role="status" className="mt-4 rounded-lg bg-primary-container p-3 text-sm text-primary">{profileNotice}</p>}
+              <div className="mt-4 flex justify-end"><button type="button" onClick={handleSaveProfile} className="rounded-full bg-primary px-5 py-3 text-sm font-semibold text-on-primary hover:bg-secondary">Save profile</button></div>
             </section>
           )}
 
