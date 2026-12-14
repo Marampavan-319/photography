@@ -582,8 +582,8 @@ export type StockMovement = {
   createdAt: string;
 };
 
-// Session-scoped inventory store shared by Manufacturer and Admin portal views.
-// The backend can replace this module with persistent API/database operations later.
+// Browser-local inventory store shared by Manufacturer, Customer and Admin portal views.
+// This survives reloads in the same browser; a backend/database is still required for cross-device production data.
 let productStockState: ProductStock = {};
 let stockMovementsState: StockMovement[] = [];
 function hydrateInventory(): void {
