@@ -1,17 +1,8 @@
-"use client";
-
-import React, { Suspense, useState } from "react";
-import { useSearchParams } from "next/navigation";
-import { CatalogueBrowser } from "@/components/CatalogueBrowser";
+import React from "react";
 import { IndividualProductsSection } from "@/components/IndividualProductsSection";
 import { ComboCollectionSection } from "@/components/ComboCollectionSection";
 
 function ProductsContent() {
-  const searchParams = useSearchParams();
-  const urlCat = searchParams.get("category") || "All";
-  const urlQuery = searchParams.get("q") || "";
-  const [selectedCategory, setSelectedCategory] = useState(urlCat);
-
   return (
     <main className="flex-1 bg-surface">
       <section className="bg-primary text-on-primary border-b-4 border-tertiary border-gold-frame py-10">
@@ -20,26 +11,15 @@ function ProductsContent() {
             Mindful Photography Studio Collection
           </p>
           <h1 className="font-headline text-3xl md:text-4xl font-semibold text-on-primary mt-1">
-            Studio Product Catalogue &amp; Combos
+            Photography Collections &amp; Combos
           </h1>
           <p className="text-sm md:text-base text-on-primary/85 mt-2 max-w-2xl">
-            Browse all six photography categories, select your preferred sizes, or explore curated combo packages.
+            Explore our photography categories and curated combo packages.
           </p>
         </div>
       </section>
 
       <IndividualProductsSection />
-
-      <CatalogueBrowser
-        key={`${urlCat}-${urlQuery}`}
-        initialCategory={urlCat}
-        initialQuery={urlQuery}
-        activeCategory={selectedCategory}
-        onCategoryChange={setSelectedCategory}
-        title="Studio Product Catalogue"
-        subtitle="Browse products by category, size, and photo capacity."
-      />
-
       <ComboCollectionSection />
     </main>
   );
