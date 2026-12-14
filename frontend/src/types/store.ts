@@ -206,7 +206,8 @@ export type OrderStage =
   | "Quality Check"
   | "Packaging"
   | "Dispatch"
-  | "Delivery";
+  | "Delivery"
+  | "Delivered";
 
 export interface OrderItemSummary {
   productId: string;
@@ -234,7 +235,7 @@ export interface CustomerOrder {
   customerName?: string;
   date: string;
   status: OrderStage;
-  stageIndex: number; // 0 to 7
+  stageIndex: number; // 0 to 8
   stageHistory?: Record<number, string>;
   items: OrderItemSummary[];
   subtotal: number;
