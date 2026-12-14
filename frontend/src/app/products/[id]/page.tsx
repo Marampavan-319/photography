@@ -268,6 +268,15 @@ function ProductDetailsInner({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 xl:gap-10 items-start">
         {/* Product Information Above the Image Gallery */}
         <div className="lg:col-span-7 flex flex-col gap-4 w-full">
+          <section className="w-full max-w-[560px] mx-auto px-1 pt-1 flex flex-col gap-3">
+            <h1 className="font-headline text-2xl sm:text-3xl font-semibold text-primary leading-tight">
+              {product.name}
+            </h1>
+            <p className="text-sm sm:text-base text-on-surface-variant leading-relaxed">
+              {product.description}
+            </p>
+          </section>
+
           <div className="relative w-full max-w-[560px] mx-auto rounded-xl overflow-hidden border border-outline-variant bg-[#FAF6EE] shadow-sm">
             <div className="w-full h-72 sm:h-80 md:h-[420px] overflow-hidden">
               <div
