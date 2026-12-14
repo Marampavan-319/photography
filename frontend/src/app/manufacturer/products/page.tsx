@@ -186,9 +186,15 @@ export default function ManufacturerProductsPage() {
       return [...list].sort((a, b) => b.price - a.price);
     }
     if (sortBy === "stock-low") {
-      return [...list].sort(
-        (a, b) => (stockMap[a.id] ?? 0) - (stockMap[b.id] ?? 0)
-      );
+      const totalFor = (item: CatalogueUnifiedItem) => {
+        if (item.kind === "product") {
+          const product = PRODUCTS.find((entry) => entry.id === item.id);
+          return product ? productVariantStockKeys(product.id, product.optionGroups).reduce((sum, key) => sum + (stockMap[key] ?? 0), 0) : 0;
+        }
+        const combo = COMBO_COLLECTIONS.find((entry) => entry.slug === item.slug);
+        return combo ? combo.options.reduce((sum, option) => sum + (stockMap[comboOptionStockKey(combo.slug, option.id)] ?? 0), 0) : 0;
+      };
+      return [...list].sort((a, b) => totalFor(a) - totalFor(b));
     }
     return list;
   }, [allItems, categoryFilter, query, sortBy, stockMap]);
@@ -491,7 +497,7 @@ export default function ManufacturerProductsPage() {
                                 : "bg-[#EFEBE6] text-[#77736D]"
                             }`}
                           >
-                            {isPaused ? "Paused · Inactive" : item.availability}
+                            {isPaused ? "Paused · Inactive" : item.kind === "product" ? (units > 0 ? "In Stock" : "Out of Stock") : item.availability}
                           </span>
                         </div>
 
