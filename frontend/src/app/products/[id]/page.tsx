@@ -268,7 +268,7 @@ function ProductDetailsInner({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 xl:gap-10 items-start">
         {/* Product Information Above the Image Gallery */}
         <div className="lg:col-span-7 flex flex-col gap-4 w-full">
-          <section className="w-full max-w-[560px] mx-auto px-1 pt-1 flex flex-col gap-3">
+          <section className="w-full max-w-[560px] px-0 pt-1 flex flex-col gap-3">
             <h1 className="font-headline text-2xl sm:text-3xl font-semibold text-primary leading-tight">
               {product.name}
             </h1>
@@ -277,7 +277,7 @@ function ProductDetailsInner({
             </p>
           </section>
 
-          <div className="relative w-full max-w-[560px] mx-auto rounded-xl overflow-hidden border border-outline-variant bg-[#FAF6EE] shadow-sm">
+          <div className="relative w-full max-w-[560px] rounded-xl overflow-hidden border border-outline-variant bg-[#FAF6EE] shadow-sm">
             <div className="w-full h-72 sm:h-80 md:h-[420px] overflow-hidden">
               <div
                 className="flex h-full transition-transform duration-500 ease-in-out"
@@ -337,8 +337,8 @@ function ProductDetailsInner({
             </button>
           </div>
 
-          <div className="flex items-center justify-between gap-3">
-              <p className="font-headline text-2xl sm:text-3xl font-bold text-black tabular-nums">
+          <div className="mt-4 w-full max-w-[560px] flex items-center justify-between gap-3">
+              <p className="font-headline text-3xl sm:text-4xl md:text-5xl font-bold text-black tabular-nums leading-none">
                 {priceInfo.display}
               </p>
               <a href="#product-reviews" className="inline-flex items-center gap-1.5 text-sm font-semibold text-secondary hover:underline">
@@ -349,7 +349,7 @@ function ProductDetailsInner({
           </div>
 
           {galleryImages.length > 1 && (
-            <div className="w-full max-w-[560px] mx-auto flex items-center justify-center gap-2" aria-label="Product image slides">
+            <div className="w-full max-w-[560px] flex items-center justify-center gap-2" aria-label="Product image slides">
               {galleryImages.map((_, idx) => (
                 <button
                   key={idx}
