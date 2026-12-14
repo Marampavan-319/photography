@@ -49,7 +49,22 @@ export type ManufacturerAccount = {
 };
 export function readManufacturerAccounts(): ManufacturerAccount[] {
   if (typeof window === "undefined") return [];
-  return parseArray<ManufacturerAccount>(window.localStorage.getItem(MANUFACTURER_ACCOUNTS_KEY));
+  const stored = window.localStorage.getItem(MANUFACTURER_ACCOUNTS_KEY);
+  if (stored === null) {
+    // Preserve the existing demo manufacturer login as a manageable account on first upgrade.
+    const legacyDemo: ManufacturerAccount = {
+      id: "MFG-DEMO",
+      name: "Mindful Photography Bindery & Print Lab",
+      email: "manufacturer@test.com",
+      phone: "",
+      password: "Test@123",
+      active: true,
+      createdAt: new Date().toISOString(),
+    };
+    window.localStorage.setItem(MANUFACTURER_ACCOUNTS_KEY, JSON.stringify([legacyDemo]));
+    return [legacyDemo];
+  }
+  return parseArray<ManufacturerAccount>(stored);
 }
 export function createManufacturerAccount(input: { name: string; email: string; phone?: string }): { ok: boolean; error?: string; account?: ManufacturerAccount; temporaryPassword?: string } {
   if (typeof window === "undefined") return { ok: false, error: "Manufacturer accounts are unavailable." };
