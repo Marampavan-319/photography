@@ -128,6 +128,21 @@ export function listManufacturerCustomers(): ManufacturerCustomer[] {
   return customers.sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/**
+ * Counts the customer-uploaded source photos attached to an order.
+ * Reads the same order-item photo groups used by the Manufacturer workflow.
+ */
+export function countOrderUploadedPhotos(order: Pick<CustomerOrder, "items">): number {
+  return order.items.reduce((total, item) => {
+    const singlePhotoCount = item.uploadedPhoto ? 1 : 0;
+    const groupedPhotoCount = (item.uploadedPhotos ?? []).reduce(
+      (groupTotal, group) => groupTotal + (Array.isArray(group.photos) ? group.photos.length : 0),
+      0
+    );
+    return total + singlePhotoCount + groupedPhotoCount;
+  }, 0);
+}
+
 export function listManufacturerOrders(): ManufacturerOrder[] {
   if (typeof window === "undefined") return [];
   const orders: ManufacturerOrder[] = [];
