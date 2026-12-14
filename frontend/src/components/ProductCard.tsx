@@ -2,9 +2,10 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ShoppingBag } from "lucide-react";
+import { Heart, ShoppingBag } from "lucide-react";
 import type { Product } from "@/types/store";
 import { resolveProductPrice } from "@/data/catalogue";
+import { useStore } from "@/context/StoreContext";
 import { PhotoUploadOrderModal } from "@/components/PhotoUploadOrderModal";
 import { readProductStock, productVariantStockKeys } from "@/lib/portal-data";
 
@@ -23,9 +24,18 @@ export function ProductCard({
 }: ProductCardProps) {
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const [outOfStock, setOutOfStock] = useState(false);
+  const { toggleWishlist, isWishlisted, hydrated } = useStore();
+  const saved = hydrated ? isWishlisted(product.id) : false;
 
   useEffect(() => {
-    const refreshStock = () => { const stock = readProductStock(); setOutOfStock(!productVariantStockKeys(product.id, product.optionGroups).some((key) => (stock[key] ?? 0) > 0)); };
+    const refreshStock = () => {
+      const stock = readProductStock();
+      setOutOfStock(
+        !productVariantStockKeys(product.id, product.optionGroups).some(
+          (key) => (stock[key] ?? 0) > 0
+        )
+      );
+    };
     refreshStock();
     window.addEventListener("mp-portal-data-updated", refreshStock);
     window.addEventListener("storage", refreshStock);
@@ -33,9 +43,12 @@ export function ProductCard({
       window.removeEventListener("mp-portal-data-updated", refreshStock);
       window.removeEventListener("storage", refreshStock);
     };
-  }, [product.id]);
+  }, [product.id, product.optionGroups]);
 
-  const priceInfo = resolveProductPrice(product, initialSize ?? product.sizeOptions[0]?.label ?? "");
+  const priceInfo = resolveProductPrice(
+    product,
+    initialSize ?? product.sizeOptions[0]?.label ?? ""
+  );
   const productHref = initialSize
     ? `/products/${product.id}?size=${encodeURIComponent(initialSize)}`
     : `/products/${product.id}`;
@@ -44,18 +57,38 @@ export function ProductCard({
     <>
       <article className="bg-surface-container-lowest rounded-xl border border-outline-variant overflow-hidden shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between h-full">
         <div>
-          <Link
-            href={productHref}
-            className="block group"
-            aria-label={`View ${product.name} details`}
-          >
-            <div className="overflow-hidden bg-surface">
-              <img src={product.img} alt={product.name} className="w-full h-28 sm:h-32 lg:h-36 object-cover group-hover:scale-[1.02] transition-transform duration-300" />
-            </div>
-            <div className="p-3 sm:p-3.5 flex flex-col gap-2">
-              <h3 className="font-headline text-sm sm:text-base lg:text-lg font-semibold text-primary group-hover:text-secondary transition-colors leading-tight">{cardTitle ?? product.name}</h3>
-              <p className="font-title text-base sm:text-lg lg:text-xl font-semibold text-primary tabular-nums pt-1">{priceInfo.display}</p>
-            </div>
+          <div className="relative overflow-hidden bg-surface">
+            <Link
+              href={productHref}
+              className="block group"
+              aria-label={`View ${product.name} details`}
+            >
+              <img
+                src={product.img}
+                alt={product.name}
+                className="w-full h-28 sm:h-32 lg:h-36 object-cover group-hover:scale-[1.02] transition-transform duration-300"
+              />
+            </Link>
+            <button
+              type="button"
+              onClick={() => toggleWishlist(product.id)}
+              aria-label={saved ? "Remove from favorites" : "Add to favorites"}
+              aria-pressed={saved}
+              className={`absolute top-2.5 right-2.5 z-10 w-9 h-9 rounded-full bg-white/95 shadow-md inline-flex items-center justify-center transition-colors hover:bg-white ${saved ? "text-rose-600" : "text-primary"}`}
+            >
+              <Heart
+                className={`w-4 h-4 ${saved ? "fill-current" : ""}`}
+                aria-hidden="true"
+              />
+            </button>
+          </div>
+          <Link href={productHref} className="block p-3 sm:p-3.5 group">
+            <h3 className="font-headline text-sm sm:text-base lg:text-lg font-semibold text-primary group-hover:text-secondary transition-colors leading-tight">
+              {cardTitle ?? product.name}
+            </h3>
+            <p className="font-title text-base sm:text-lg lg:text-xl font-semibold text-primary tabular-nums pt-1">
+              {priceInfo.display}
+            </p>
           </Link>
         </div>
 
