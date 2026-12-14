@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Camera, Download, ExternalLink, Package, UserRound, CreditCard, Truck, MapPin, CalendarDays, Image as ImageIcon, X } from "lucide-react";
+import { ArrowLeft, Camera, Download, ExternalLink, Package, UserRound, CreditCard, Truck, MapPin, Image as ImageIcon, X } from "lucide-react";
 import { formatINR } from "@/data/catalogue";
 import { getManufacturerOrderById, type ManufacturerOrder } from "@/lib/portal-data";
 import { downloadOrderPhotosZip, downloadSingleUploadedPhoto, extractOrderPhotoGroups } from "@/lib/orderPhotoZip";
