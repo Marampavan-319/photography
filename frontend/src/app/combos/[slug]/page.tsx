@@ -42,6 +42,7 @@ export default function ComboDetailPage() {
   const [, setPausedVersion] = useState(0);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [isImageViewerOpen, setIsImageViewerOpen] = useState(false);
+  const [selectedProductDetailIndex, setSelectedProductDetailIndex] = useState<number | null>(null);
   const touchStartX = useRef<number | null>(null);
 
   useEffect(() => {
@@ -59,6 +60,17 @@ export default function ComboDetailPage() {
       combo.options[0]
     );
   }, [combo, selectedOptionId]);
+
+  const selectedProductDetail = selectedProductDetailIndex !== null
+    ? selectedOption?.includedItems[selectedProductDetailIndex]
+    : undefined;
+  const selectedProductPhotoRequirement = selectedProductDetail
+    ? selectedOption?.photoRequirements.find((requirement) => {
+        const itemName = selectedProductDetail.name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+        const requirementLabel = requirement.label.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+        return requirementLabel.includes(itemName) || itemName.includes(requirementLabel);
+      })
+    : undefined;
 
   // Each combo option owns its own gallery. Until more images are supplied,
   // the existing option image is used as the single-image fallback.
@@ -437,32 +449,95 @@ export default function ComboDetailPage() {
                 )}
               </div>
 
-              {/* Product details card for the selected combo option */}
+              {/* Product details card: select an item to open its details popup */}
               <section className="mt-4 w-full max-w-[560px] rounded-xl border border-outline-variant bg-white px-5 py-5 shadow-sm">
                 <h2 className="font-headline text-lg font-semibold text-primary">
                   Product Details
                 </h2>
+                <p className="mt-1 text-xs text-on-surface-variant">Select a product to view its details.</p>
                 <ul className="mt-3 divide-y divide-outline-variant">
                   {selectedOption.includedItems.map((item, idx) => (
-                    <li
-                      key={`${selectedOption.id}-included-${idx}`}
-                      className="py-3 flex items-start gap-3 text-sm first:pt-1 last:pb-1"
-                    >
-                      <span className="shrink-0 rounded-md bg-surface-container-low px-2.5 py-1 font-semibold text-primary">
-                        {item.qty}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="font-semibold text-black">{item.name}</p>
-                        {item.size && (
-                          <p className="mt-0.5 text-sm text-on-surface-variant">
-                            {item.size}
-                          </p>
-                        )}
-                      </div>
+                    <li key={`${selectedOption.id}-included-${idx}`}>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedProductDetailIndex(idx)}
+                        className="group flex w-full items-center gap-3 py-3 text-left text-sm first:pt-1 last:pb-1 hover:bg-surface-container-low/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset rounded-md transition-colors"
+                        aria-label={`View details for ${item.name}`}
+                      >
+                        <span className="shrink-0 rounded-md bg-surface-container-low px-2.5 py-1 font-semibold text-primary">
+                          {item.qty}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block font-semibold text-black">{item.name}</span>
+                          {item.size && (
+                            <span className="mt-0.5 block text-sm text-on-surface-variant">{item.size}</span>
+                          )}
+                        </span>
+                        <ChevronRight className="h-4 w-4 shrink-0 text-on-surface-variant transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                      </button>
                     </li>
                   ))}
                 </ul>
               </section>
+
+              {selectedProductDetail && (
+                <div
+                  className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 p-4"
+                  onMouseDown={(event) => {
+                    if (event.target === event.currentTarget) setSelectedProductDetailIndex(null);
+                  }}
+                  role="presentation"
+                >
+                  <section
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="combo-product-detail-title"
+                    className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-wider text-secondary">Product information</p>
+                        <h3 id="combo-product-detail-title" className="mt-1 font-headline text-xl font-bold text-primary">
+                          {selectedProductDetail.name}
+                        </h3>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedProductDetailIndex(null)}
+                        className="rounded-full p-2 text-on-surface-variant hover:bg-surface-container-low hover:text-primary"
+                        aria-label="Close product details"
+                      >
+                        <X className="h-5 w-5" />
+                      </button>
+                    </div>
+                    <div className="mt-5 space-y-3">
+                      <div className="flex items-center justify-between rounded-lg bg-surface-container-low px-4 py-3">
+                        <span className="text-sm text-on-surface-variant">Quantity</span>
+                        <span className="text-sm font-semibold text-primary">{selectedProductDetail.qty}</span>
+                      </div>
+                      {selectedProductDetail.size && (
+                        <div className="flex items-center justify-between gap-4 rounded-lg bg-surface-container-low px-4 py-3">
+                          <span className="text-sm text-on-surface-variant">Size / Capacity</span>
+                          <span className="text-right text-sm font-semibold text-primary">{selectedProductDetail.size}</span>
+                        </div>
+                      )}
+                      {selectedProductPhotoRequirement && (
+                        <div className="rounded-lg border border-outline-variant px-4 py-3">
+                          <p className="text-sm font-semibold text-primary">Photo upload instructions</p>
+                          <p className="mt-1 text-sm leading-relaxed text-on-surface-variant">{selectedProductPhotoRequirement.hint}</p>
+                        </div>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedProductDetailIndex(null)}
+                      className="mt-6 w-full rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+                    >
+                      Close
+                    </button>
+                  </section>
+                </div>
+              )}
             </div>
 
           {/* RIGHT SIDE: Combo Details, Photo Uploads & Order */}
