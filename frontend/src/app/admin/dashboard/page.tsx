@@ -5,7 +5,7 @@ const modules = [
   { title: "Products & Combos", description: "Browse the original catalogue.", href: "/admin/dashboard/products", icon: Package },
   { title: "Customers", description: "Customer accounts will appear here when registered.", href: "/admin/dashboard/customers", icon: Users },
   { title: "Orders", description: "Customer orders and fulfilment progress.", href: "/admin/dashboard/orders", icon: ShoppingBag },
-  { title: "Payments", description: "Verified customer payments and partner payouts.", href: "/admin/dashboard/payments", icon: CreditCard },
+  { title: "Payments", description: "Verified customer payments and partner payouts.", href: "/admin/dashboard/payments-alerts", icon: CreditCard },
   { title: "Ambassadors", description: "Applications, referrals and commissions.", href: "/admin/dashboard/ambassadors", icon: UserRoundCheck },
   { title: "Manufacturers", description: "Manufacturer accounts and assigned work.", href: "/admin/dashboard/manufacturers", icon: Store },
 ];
