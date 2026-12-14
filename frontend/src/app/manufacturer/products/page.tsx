@@ -26,7 +26,6 @@ import {
   type StockMovement,
 } from "@/lib/portal-data";
 import { ManufacturerShell } from "@/components/ManufacturerShell";
-import { ManufacturerInventoryModal } from "@/components/ManufacturerInventoryModal";
 
 type CatalogueUnifiedItem =
   | {
@@ -69,10 +68,6 @@ export default function ManufacturerProductsPage() {
   const [stockMap, setStockMap] = useState<ProductStock>({});
   const [movements, setMovements] = useState<StockMovement[]>([]);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
-  const [editingItem, setEditingItem] = useState<{
-    id: string;
-    name: string;
-  } | null>(null);
   const [statusNote, setStatusNote] = useState<string | null>(null);
 
   function refreshInventory() {
@@ -211,11 +206,12 @@ export default function ManufacturerProductsPage() {
     }
   }
 
+  const standaloneVariantKeys = PRODUCTS.flatMap((item) => productVariantStockKeys(item.id, item.optionGroups));
   const totalUnitsAvailable =
-    PRODUCTS.reduce((sum, item) => sum + (stockMap[item.id] ?? 0), 0) +
+    standaloneVariantKeys.reduce((sum, key) => sum + (stockMap[key] ?? 0), 0) +
     COMBO_COLLECTIONS.reduce((sum, combo) => sum + combo.options.reduce((optionSum, option) => optionSum + (stockMap[comboOptionStockKey(combo.slug, option.id)] ?? 0), 0), 0);
   const lowOrOutCount =
-    PRODUCTS.filter((item) => (stockMap[item.id] ?? 0) <= 5).length +
+    standaloneVariantKeys.filter((key) => (stockMap[key] ?? 0) <= 5).length +
     COMBO_COLLECTIONS.reduce((sum, combo) => sum + combo.options.filter((option) => (stockMap[comboOptionStockKey(combo.slug, option.id)] ?? 0) <= 5).length, 0);
 
   function initializeTestingStock() {
@@ -247,20 +243,6 @@ export default function ManufacturerProductsPage() {
       activeTab="products"
       onStatusMessage={(msg) => setStatusNote(msg)}
     >
-      {editingItem && (
-        <ManufacturerInventoryModal
-          productId={editingItem.id}
-          productName={editingItem.name}
-          currentStock={stockMap[editingItem.id] ?? 0}
-          onClose={() => setEditingItem(null)}
-          onSuccess={(nextStock, message) => {
-            setStockMap(nextStock);
-            setMovements(listStockMovements());
-            setStatusNote(message);
-          }}
-        />
-      )}
-
       {statusNote && (
         <div className="p-3.5 rounded-xl bg-[#EFEBE6] border border-[#E6E2DC] text-xs font-semibold text-[#34312E] flex items-center justify-between">
           <span className="inline-flex items-center gap-2">
@@ -460,7 +442,13 @@ export default function ManufacturerProductsPage() {
             {filteredItems.length > 0 ? (
               <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
                 {filteredItems.map((item) => {
-                  const units = stockMap[item.id] ?? 0;
+                  const sourceProduct = item.kind === "product" ? PRODUCTS.find((product) => product.id === item.id) : undefined;
+                  const itemStockKeys = item.kind === "product" && sourceProduct
+                    ? productVariantStockKeys(sourceProduct.id, sourceProduct.optionGroups)
+                    : item.kind === "combo"
+                      ? COMBO_COLLECTIONS.find((combo) => combo.slug === item.slug)?.options.map((option) => comboOptionStockKey(item.slug, option.id)) ?? []
+                      : [];
+                  const units = itemStockKeys.reduce((sum, key) => sum + (stockMap[key] ?? 0), 0);
                   const isPaused = pausedIds.includes(item.id);
 
                   return (
@@ -521,7 +509,7 @@ export default function ManufacturerProductsPage() {
                                 <button type="button" onClick={() => setOpenMenuId((cur) => cur === item.id ? null : item.id)} aria-label={`Stock options for ${item.name}`} aria-haspopup="menu" aria-expanded={openMenuId === item.id} className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#77736D] hover:bg-[#EFEBE6] hover:text-[#34312E] cursor-pointer"><MoreVertical className="h-5 w-5" aria-hidden="true" /></button>
                               </div>
                             </div>
-                            {openMenuId === item.id && <div role="menu" className="absolute right-3 top-12 z-20 min-w-44 rounded-xl border border-[#E6E2DC] bg-white p-1.5 shadow-lg"><button type="button" role="menuitem" onClick={() => { setEditingItem({ id: item.id, name: item.name }); setOpenMenuId(null); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-[#34312E] hover:bg-[#EFEBE6] cursor-pointer"><Boxes className="h-4 w-4" aria-hidden="true" /> Adjust Stock</button></div>}
+                            {openMenuId === item.id && <div role="menu" className="absolute right-3 top-12 z-20 min-w-44 rounded-xl border border-[#E6E2DC] bg-white p-1.5 shadow-lg"><button type="button" role="menuitem" onClick={() => { window.location.href = item.href; setOpenMenuId(null); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-[#34312E] hover:bg-[#EFEBE6] cursor-pointer"><Boxes className="h-4 w-4" aria-hidden="true" /> Manage Variant Stock</button></div>}
                             <p className="mt-2 font-sans text-3xl font-semibold text-[#34312E] tabular-nums">{units} <span className="text-sm font-normal text-[#77736D]">units</span></p>
                           </div>
                         ) : (
