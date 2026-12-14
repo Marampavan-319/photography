@@ -130,7 +130,7 @@ export function ManufacturerInventoryModal({
           placeholder="Enter quantity"
           aria-label={`Quantity to adjust for ${productName}`}
           autoFocus
-          className="mt-1 w-full rounded-lg border border-[#E6E2DC] bg-[#F7F6F3] px-3 py-2.5 text-sm text-[#34312E] outline-none focus:border-primary"
+          className="mt-1 w-full rounded-lg border border-[#E6E2DC] bg-[#F7F6F3] px-3 py-2.5 text-sm text-[#34312E] outline-none focus:border-[#8B8178]"
         />
 
         <label className="mt-3 block text-xs font-semibold text-[#77736D]">
@@ -142,7 +142,7 @@ export function ManufacturerInventoryModal({
           onChange={(event) => setReason(event.target.value)}
           placeholder="e.g. New stock batch received"
           aria-label={`Reason for stock adjustment for ${productName}`}
-          className="mt-1 w-full rounded-lg border border-[#E6E2DC] bg-[#F7F6F3] px-3 py-2.5 text-sm text-[#34312E] outline-none focus:border-primary"
+          className="mt-1 w-full rounded-lg border border-[#E6E2DC] bg-[#F7F6F3] px-3 py-2.5 text-sm text-[#34312E] outline-none focus:border-[#8B8178]"
         />
 
         {error && (
