@@ -587,6 +587,7 @@ export type StockMovement = {
   previousQuantity: number;
   newQuantity: number;
   reason: string;
+  actor?: string;
   createdAt: string;
 };
 
@@ -620,7 +621,8 @@ export function listStockMovements(): StockMovement[] {
 export function adjustProductStock(
   productId: string,
   change: number,
-  reason = ""
+  reason = "",
+  actor = "Manufacturer"
 ): { ok: true; stock: ProductStock; movement: StockMovement } | { ok: false; error: string } {
   if (typeof window === "undefined") {
     return { ok: false, error: "Inventory is not available in this environment." };
@@ -647,6 +649,7 @@ export function adjustProductStock(
     previousQuantity,
     newQuantity,
     reason: reason.trim() || "New stock received",
+    actor,
     createdAt: new Date().toISOString(),
   };
 
@@ -656,8 +659,8 @@ export function adjustProductStock(
   window.localStorage.setItem(PRODUCT_STOCK_KEY, JSON.stringify(productStockState));
   window.localStorage.setItem(STOCK_MOVEMENTS_KEY, JSON.stringify(stockMovementsState));
   recordPortalActivity({
-    actor: "Manufacturer",
-    portal: "Manufacturer",
+    actor,
+    portal: actor === "Customer" ? "Customer" : "Manufacturer",
     action: change > 0 ? "Stock added" : "Stock removed",
     recordId: productId,
     details: `${Math.abs(change)} unit(s). Reason: ${movement.reason}. Balance: ${newQuantity}.`,
