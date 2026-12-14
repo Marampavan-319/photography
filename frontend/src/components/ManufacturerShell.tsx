@@ -128,9 +128,7 @@ export function ManufacturerShell({
                 onClick={() => handleNav(item.key)}
                 aria-current={active ? "page" : undefined}
                 className={`admin-nav-link w-full text-left cursor-pointer ${
-                  active
-                    ? "bg-primary text-on-primary shadow-sm"
-                    : "text-on-surface-variant hover:bg-primary-container hover:text-primary"
+                  active ? "admin-nav-link-active" : ""
                 }`}
               >
                 <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -170,7 +168,11 @@ export function ManufacturerShell({
       </aside>
 
       <main className="min-w-0 flex-1 md:ml-64">
-        <header className="fixed left-0 right-0 top-0 z-30 flex h-16 items-center justify-between border-b border-[#E6E2DC] bg-white px-4 text-[#45413D] shadow-sm md:left-64 md:px-8">\n          <div className="flex items-center gap-3"><span className="text-sm font-semibold">Mindful Photography</span><span className="text-xs text-[#77736D]">/ Manufacturer workspace</span></div>\n          <span className="hidden text-xs text-[#77736D] sm:block">Manufacturer Portal</span>\n        </header>\n        <div className="fixed left-4 top-20 z-20 md:hidden">
+        <header className="fixed left-0 right-0 top-0 z-30 flex h-16 items-center justify-between border-b border-[#E6E2DC] bg-white px-4 text-[#45413D] shadow-sm md:left-64 md:px-8">
+          <div className="flex items-center gap-3"><span className="text-sm font-semibold">Mindful Photography</span><span className="text-xs text-[#77736D]">/ Manufacturer workspace</span></div>
+          <span className="hidden text-xs text-[#77736D] sm:block">Manufacturer Portal</span>
+        </header>
+        <div className="fixed left-4 top-20 z-20 md:hidden">
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
@@ -183,8 +185,10 @@ export function ManufacturerShell({
           </button>
         </div>
 
-        <div className="mx-auto max-w-7xl px-4 pb-8 pt-24 sm:px-5 md:px-8">\n          <div className="flex flex-col gap-6">
+        <div className="mx-auto max-w-7xl px-4 pb-8 pt-24 sm:px-5 md:px-8">
+          <div className="flex flex-col gap-6">
           {children}
+          </div>
         </div>
       </main>
     </div>
