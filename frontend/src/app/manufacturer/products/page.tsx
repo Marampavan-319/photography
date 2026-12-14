@@ -475,82 +475,27 @@ export default function ManufacturerProductsPage() {
                           {item.description}
                         </p>
 
-                        {/* Available Stock Box with 3-dot Menu */}
-                        <div
-                          className="relative mt-4 rounded-xl border border-outline-variant bg-surface p-4"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-2 text-sm font-semibold text-primary">
-                              <Boxes className="h-4 w-4" aria-hidden="true" />{" "}
-                              Available Stock
-                            </span>
-                            <div className="flex items-center gap-2">
-                              <span
-                                className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                                  units === 0
-                                    ? "bg-error-container text-error"
-                                    : units <= 5
-                                    ? "bg-tertiary-container text-on-tertiary-container"
-                                    : "bg-primary-container text-primary"
-                                }`}
-                              >
-                                {units === 0
-                                  ? "Out of stock"
-                                  : units <= 5
-                                  ? "Low stock"
-                                  : "In stock"}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setOpenMenuId((cur) =>
-                                    cur === item.id ? null : item.id
-                                  )
-                                }
-                                aria-label={`Stock options for ${item.name}`}
-                                aria-haspopup="menu"
-                                aria-expanded={openMenuId === item.id}
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-surface-container-high hover:text-primary cursor-pointer"
-                              >
-                                <MoreVertical
-                                  className="h-5 w-5"
-                                  aria-hidden="true"
-                                />
-                              </button>
+                        {item.kind === "product" ? (
+                          <div
+                            className="relative mt-4 rounded-xl border border-outline-variant bg-surface p-4"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="inline-flex items-center gap-2 text-sm font-semibold text-primary"><Boxes className="h-4 w-4" aria-hidden="true" /> Available Stock</span>
+                              <div className="flex items-center gap-2">
+                                <span className={`rounded-full px-3 py-1 text-xs font-semibold ${units === 0 ? "bg-error-container text-error" : units <= 5 ? "bg-tertiary-container text-on-tertiary-container" : "bg-primary-container text-primary"}`}>{units === 0 ? "Out of stock" : units <= 5 ? "Low stock" : "In stock"}</span>
+                                <button type="button" onClick={() => setOpenMenuId((cur) => cur === item.id ? null : item.id)} aria-label={`Stock options for ${item.name}`} aria-haspopup="menu" aria-expanded={openMenuId === item.id} className="inline-flex h-8 w-8 items-center justify-center rounded-full text-on-surface-variant hover:bg-surface-container-high hover:text-primary cursor-pointer"><MoreVertical className="h-5 w-5" aria-hidden="true" /></button>
+                              </div>
                             </div>
+                            {openMenuId === item.id && <div role="menu" className="absolute right-3 top-12 z-20 min-w-44 rounded-xl border border-outline-variant bg-surface-container-lowest p-1.5 shadow-lg"><button type="button" role="menuitem" onClick={() => { setEditingItem({ id: item.id, name: item.name }); setOpenMenuId(null); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-primary hover:bg-primary-container cursor-pointer"><Boxes className="h-4 w-4" aria-hidden="true" /> Adjust Stock</button></div>}
+                            <p className="mt-2 font-headline text-3xl font-semibold text-primary tabular-nums">{units} <span className="text-sm font-normal text-on-surface-variant">units</span></p>
                           </div>
-
-                          {openMenuId === item.id && (
-                            <div
-                              role="menu"
-                              className="absolute right-3 top-12 z-20 min-w-44 rounded-xl border border-outline-variant bg-surface-container-lowest p-1.5 shadow-lg"
-                            >
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  setEditingItem({
-                                    id: item.id,
-                                    name: item.name,
-                                  });
-                                  setOpenMenuId(null);
-                                }}
-                                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-primary transition-colors hover:bg-primary-container cursor-pointer"
-                              >
-                                <Boxes className="h-4 w-4" aria-hidden="true" />{" "}
-                                Adjust Stock
-                              </button>
-                            </div>
-                          )}
-
-                          <p className="mt-2 font-headline text-3xl font-semibold text-primary tabular-nums">
-                            {units}{" "}
-                            <span className="text-sm font-normal text-on-surface-variant">
-                              units
-                            </span>
-                          </p>
-                        </div>
+                        ) : (
+                          <div className="mt-4 rounded-xl border border-outline-variant bg-surface p-4">
+                            <p className="text-sm font-semibold text-primary">{item.optionTags.length} individual variants</p>
+                            <p className="mt-1 text-xs text-on-surface-variant">Open Details to manage stock separately for each variant.</p>
+                          </div>
+                        )}
 
                         {/* Price + Pause/Activate + Manufacturer Details Link */}
                         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-outline-variant pt-4">
@@ -568,38 +513,7 @@ export default function ManufacturerProductsPage() {
                                 aria-hidden="true"
                               />
                             </Link>
-                            <button
-                              type="button"
-                              onClick={() => togglePause(item.id, item.name)}
-                              aria-label={
-                                isPaused
-                                  ? `Activate ${item.name}`
-                                  : `Pause ${item.name}`
-                              }
-                              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
-                                isPaused
-                                  ? "bg-primary text-on-primary hover:bg-secondary"
-                                  : "border border-error/40 text-error hover:bg-error-container/40"
-                              }`}
-                            >
-                              {isPaused ? (
-                                <>
-                                  <PlayCircle
-                                    className="h-3.5 w-3.5"
-                                    aria-hidden="true"
-                                  />
-                                  <span>Activate Product</span>
-                                </>
-                              ) : (
-                                <>
-                                  <PauseCircle
-                                    className="h-3.5 w-3.5"
-                                    aria-hidden="true"
-                                  />
-                                  <span>Pause Product</span>
-                                </>
-                              )}
-                            </button>
+                            {item.kind === "product" && <button type="button" onClick={() => togglePause(item.id, item.name)} aria-label={isPaused ? `Activate ${item.name}` : `Pause ${item.name}`} className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${isPaused ? "bg-primary text-on-primary hover:bg-secondary" : "border border-error/40 text-error hover:bg-error-container/40"}`}>{isPaused ? <><PlayCircle className="h-3.5 w-3.5" aria-hidden="true" /><span>Activate Product</span></> : <><PauseCircle className="h-3.5 w-3.5" aria-hidden="true" /><span>Pause Product</span></>}</button>}
                           </div>
                         </div>
                       </div>
