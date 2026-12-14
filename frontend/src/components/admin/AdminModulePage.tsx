@@ -12,6 +12,7 @@ import {
 import { formatINR } from "@/data/catalogue";
 import {
   approveAmbassadorApplication,
+  countOrderUploadedPhotos,
   listManufacturerCustomers,
   listManufacturerOrders,
   listPortalActivity,
@@ -143,6 +144,7 @@ function AdminModuleContent({ module }: { module: ModuleKey }) {
       customerEmail: order.customerEmail,
       customerPhone: order.customerPhone || "",
       item: order.items.map((item) => `${item.name} × ${item.qty}`).join(", "),
+      uploadedPhotos: String(countOrderUploadedPhotos(order)),
       orderDate: order.date,
       subtotal: formatINR(order.subtotal),
       tax: formatINR(order.gst),
