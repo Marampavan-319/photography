@@ -172,6 +172,65 @@ export function listManufacturerOrders(): ManufacturerOrder[] {
   return orders.sort((a, b) => b.id.localeCompare(a.id));
 }
 
+export const AMBASSADOR_COMMISSION_RATE = 0.02;
+export const AMBASSADOR_PAYOUTS_KEY = "mp_ambassador_payouts_v1";
+export type AmbassadorPayout = { id: string; ambassadorId: string; ambassadorName: string; referralCode: string; amount: number; status: "Requested" | "Paid" | "Rejected"; requestedAt: string; processedAt?: string; transactionReference?: string; note?: string };
+export type AmbassadorCommissionRow = { order: ManufacturerOrder; commission: number; status: "Pending" | "Earned" | "Reversed" };
+export type AmbassadorCommissionSummary = { rows: AmbassadorCommissionRow[]; totalCommission: number; pendingCommission: number; earnedCommission: number; paidCommission: number; requestedCommission: number; availableBalance: number; payouts: AmbassadorPayout[] };
+function readAmbassadorPayouts(): AmbassadorPayout[] {
+  if (typeof window === "undefined") return [];
+  return parseArray<AmbassadorPayout>(window.localStorage.getItem(AMBASSADOR_PAYOUTS_KEY));
+}
+export function getAmbassadorCommissionSummary(ambassadorId: string, referralCode: string): AmbassadorCommissionSummary {
+  const rows = listManufacturerOrders().filter(order => order.referralCode === referralCode).map(order => {
+    const reversed = order.paymentStatus === "Refunded" || order.status === "Cancelled";
+    const earned = !reversed && order.paymentStatus === "Confirmed" && order.status === "Delivery";
+    return { order, commission: reversed ? 0 : Math.round((Number(order.total) || 0) * AMBASSADOR_COMMISSION_RATE), status: reversed ? "Reversed" as const : earned ? "Earned" as const : "Pending" as const };
+  });
+  const payouts = readAmbassadorPayouts().filter(item => item.ambassadorId === ambassadorId);
+  const totalCommission = rows.reduce((sum, row) => sum + row.commission, 0);
+  const pendingCommission = rows.filter(row => row.status === "Pending").reduce((sum, row) => sum + row.commission, 0);
+  const earnedCommission = rows.filter(row => row.status === "Earned").reduce((sum, row) => sum + row.commission, 0);
+  const paidCommission = payouts.filter(item => item.status === "Paid").reduce((sum, item) => sum + item.amount, 0);
+  const requestedCommission = payouts.filter(item => item.status === "Requested").reduce((sum, item) => sum + item.amount, 0);
+  return { rows, totalCommission, pendingCommission, earnedCommission, paidCommission, requestedCommission, availableBalance: Math.max(0, earnedCommission - paidCommission - requestedCommission), payouts };
+}
+export function requestAmbassadorPayout(ambassadorId: string, ambassadorName: string, referralCode: string): { ok: boolean; error?: string; payout?: AmbassadorPayout } {
+  if (typeof window === "undefined") return { ok: false, error: "Payouts are unavailable." };
+  const summary = getAmbassadorCommissionSummary(ambassadorId, referralCode);
+  if (summary.availableBalance <= 0) return { ok: false, error: "There is no available commission balance to request." };
+  const payout: AmbassadorPayout = { id: "PAY-" + Date.now(), ambassadorId, ambassadorName, referralCode, amount: summary.availableBalance, status: "Requested", requestedAt: new Date().toISOString() };
+  window.localStorage.setItem(AMBASSADOR_PAYOUTS_KEY, JSON.stringify([payout, ...readAmbassadorPayouts()]));
+  recordPortalActivity({ actor: ambassadorName, portal: "Ambassador", action: "Payout requested", recordId: payout.id, details: "Requested " + payout.amount + " INR against referral code " + referralCode + "." });
+  window.dispatchEvent(new Event("mp-portal-data-updated"));
+  return { ok: true, payout };
+}
+export function listAmbassadorPayouts(): AmbassadorPayout[] { return readAmbassadorPayouts().sort((a,b) => b.requestedAt.localeCompare(a.requestedAt)); }
+export function markAmbassadorPayoutPaid(payoutId: string, transactionReference: string): { ok: boolean; error?: string } {
+  if (typeof window === "undefined") return { ok: false, error: "Payout records are unavailable." };
+  if (!transactionReference.trim()) return { ok: false, error: "Enter the bank or UPI transaction reference before marking paid." };
+  const payouts = readAmbassadorPayouts();
+  const target = payouts.find(item => item.id === payoutId);
+  if (!target || target.status !== "Requested") return { ok: false, error: "This payout is no longer awaiting payment." };
+  const updated = payouts.map(item => item.id === payoutId ? { ...item, status: "Paid" as const, processedAt: new Date().toISOString(), transactionReference: transactionReference.trim() } : item);
+  window.localStorage.setItem(AMBASSADOR_PAYOUTS_KEY, JSON.stringify(updated));
+  recordPortalActivity({ actor: "Manufacturer", portal: "Manufacturer", action: "Ambassador payout marked paid", recordId: payoutId, details: target.ambassadorName + ": " + target.amount + " INR. Reference: " + transactionReference.trim() + "." });
+  window.dispatchEvent(new Event("mp-portal-data-updated"));
+  return { ok: true };
+}
+export function updateManufacturerOrderPaymentStatus(orderId: string, paymentStatus: NonNullable<CustomerOrder["paymentStatus"]>): { ok: boolean; error?: string } {
+  if (typeof window === "undefined") return { ok: false, error: "Order records are unavailable." };
+  const order = listManufacturerOrders().find(item => item.id === orderId || item.orderNumber === orderId);
+  if (!order) return { ok: false, error: "Order not found." };
+  const key = CUSTOMER_ORDERS_PREFIX + encodeURIComponent(order.customerEmail);
+  const stored = parseArray<CustomerOrder>(window.localStorage.getItem(key));
+  if (!stored.some(item => item.id === order.id)) return { ok: false, error: "Order record could not be updated." };
+  const updated = stored.map(item => item.id === order.id ? { ...item, paymentStatus, paymentConfirmedAt: paymentStatus === "Confirmed" ? new Date().toISOString() : undefined } : item);
+  window.localStorage.setItem(key, JSON.stringify(updated));
+  recordPortalActivity({ actor: "Manufacturer", portal: "Manufacturer", action: "Customer payment status updated", recordId: order.id, details: order.orderNumber + ": payment marked " + paymentStatus + "." });
+  window.dispatchEvent(new Event("mp-portal-data-updated"));
+  return { ok: true };
+}
 export function listManufacturerSupportTickets(): ManufacturerSupportTicket[] {
   if (typeof window === "undefined") return [];
   const tickets: ManufacturerSupportTicket[] = [];
