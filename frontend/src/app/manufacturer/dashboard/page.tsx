@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 import {
   listManufacturerOrders,
+  getManufacturerSession,
+  type ManufacturerAccount,
   type ManufacturerOrder,
 } from "@/lib/portal-data";
 import {
@@ -28,6 +30,7 @@ export default function ManufacturerPortalPage() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<MfgTab>("dashboard");
   const [mfgOrders, setMfgOrders] = useState<ManufacturerOrder[]>([]);
+  const [manufacturerProfile, setManufacturerProfile] = useState<ManufacturerAccount | null>(null);
   const [downloadingOrderId, setDownloadingOrderId] = useState<string | null>(
     null
   );
@@ -36,6 +39,7 @@ export default function ManufacturerPortalPage() {
 
   function refreshPortalData() {
     setMfgOrders(listManufacturerOrders());
+    setManufacturerProfile(getManufacturerSession());
   }
 
   useEffect(() => {
@@ -421,28 +425,25 @@ export default function ManufacturerPortalPage() {
               Manufacturer Profile
             </h1>
             <p className="text-sm leading-relaxed text-[#77736D]">
-              Official organization and staff details have not been
-              configured yet. Add verified organization information when the
-              Manufacturer profile workflow is finalized.
+              These details come from the account created and maintained by the Administrator.
+              Contact Admin if your business information needs to be changed.
             </p>
             <dl className="mt-5 flex flex-col gap-3 text-sm">
               <div className="flex justify-between gap-4 border-b border-[#E6E2DC] pb-2">
-                <dt className="text-[#77736D]">Organization</dt>
-                <dd className="font-semibold text-[#34312E]">
-                  Mindful Photography Bindery &amp; Print Lab
-                </dd>
+                <dt className="text-[#77736D]">Manufacturer ID</dt>
+                <dd className="font-semibold text-[#34312E]">{manufacturerProfile?.id || "—"}</dd>
               </div>
               <div className="flex justify-between gap-4 border-b border-[#E6E2DC] pb-2">
-                <dt className="text-[#77736D]">Authorized contact</dt>
-                <dd className="font-semibold text-[#34312E]">
-                  Studio Operations Team
-                </dd>
+                <dt className="text-[#77736D]">Organization</dt>
+                <dd className="font-semibold text-[#34312E]">{manufacturerProfile?.name || "—"}</dd>
+              </div>
+              <div className="flex justify-between gap-4 border-b border-[#E6E2DC] pb-2">
+                <dt className="text-[#77736D]">Authorized email</dt>
+                <dd className="font-semibold text-[#34312E]">{manufacturerProfile?.email || "—"}</dd>
               </div>
               <div className="flex justify-between gap-4">
-                <dt className="text-[#77736D]">Facility location</dt>
-                <dd className="font-semibold text-[#34312E]">
-                  Bengaluru, Karnataka
-                </dd>
+                <dt className="text-[#77736D]">Phone number</dt>
+                <dd className="font-semibold text-[#34312E]">{manufacturerProfile?.phone || "Not provided"}</dd>
               </div>
             </dl>
           </div>
