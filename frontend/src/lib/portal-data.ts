@@ -57,9 +57,25 @@ function parseArray<T>(raw: string | null): T[] {
 
 export function readApplications(): SharedAmbassadorApplication[] {
   if (typeof window === "undefined") return [];
-  return parseArray<SharedAmbassadorApplication>(
+  return parseArray<Record<string, unknown>>(
     window.localStorage.getItem(AMBASSADOR_APPLICATIONS_KEY)
-  );
+  ).map((raw, index) => {
+    const status = raw.status === "Approved" || raw.status === "Rejected" ? raw.status : "Pending";
+    return {
+      id: typeof raw.id === "string" ? raw.id : `application-${index}`,
+      name: typeof raw.name === "string" ? raw.name : typeof raw.fullName === "string" ? raw.fullName : "Applicant",
+      email: typeof raw.email === "string" ? raw.email.trim().toLowerCase() : "",
+      phone: typeof raw.phone === "string" ? raw.phone : "",
+      social: typeof raw.social === "string" ? raw.social : typeof raw.socialLinks === "string" ? raw.socialLinks : "",
+      about: typeof raw.about === "string" ? raw.about : typeof raw.reason === "string" ? raw.reason : "",
+      submittedAt: typeof raw.submittedAt === "string" ? raw.submittedAt : "",
+      status,
+      ambassadorAccountId: typeof raw.ambassadorAccountId === "string" ? raw.ambassadorAccountId : undefined,
+      referralCode: typeof raw.referralCode === "string" ? raw.referralCode : undefined,
+      temporaryPassword: typeof raw.temporaryPassword === "string" ? raw.temporaryPassword : undefined,
+      reviewNotes: typeof raw.reviewNotes === "string" ? raw.reviewNotes : undefined,
+    };
+  });
 }
 
 export function writeApplications(applications: SharedAmbassadorApplication[]): void {
