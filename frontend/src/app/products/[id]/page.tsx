@@ -546,28 +546,40 @@ function ProductDetailsInner({
             .
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {productReviews.map((rev) => (
-              <article
-                key={rev.id}
-                className="bg-surface-container-lowest rounded-xl border border-outline-variant p-5 shadow-sm"
+          <div className="space-y-4">
+            {(() => {
+              const rev = productReviews[0];
+              return (
+                <article
+                  key={rev.id}
+                  className="max-w-3xl bg-surface-container-lowest rounded-xl border border-outline-variant p-5 shadow-sm"
+                >
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <span className="font-label text-sm font-semibold text-primary">
+                      {rev.author} {rev.city ? `· ${rev.city}` : ""}
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-primary-container text-primary font-label text-xs font-semibold">
+                      {rev.rating.toFixed(1)} ★
+                    </span>
+                  </div>
+                  <p className="text-sm text-on-surface leading-relaxed">
+                    “{rev.comment}”
+                  </p>
+                  <p className="text-xs text-on-surface-variant mt-2">
+                    {rev.date} · {rev.verified ? "Verified Studio Order" : "Customer Review"}
+                  </p>
+                </article>
+              );
+            })()}
+            {productReviews.length > 1 && (
+              <Link
+                href={`/products/${product.id}/reviews`}
+                className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline"
               >
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="font-label text-sm font-semibold text-primary">
-                    {rev.author} {rev.city ? `· ${rev.city}` : ""}
-                  </span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-primary-container text-primary font-label text-xs font-semibold">
-                    {rev.rating.toFixed(1)} ★
-                  </span>
-                </div>
-                <p className="text-sm text-on-surface leading-relaxed">
-                  “{rev.comment}”
-                </p>
-                <p className="text-xs text-on-surface-variant mt-2">
-                  {rev.date} · Verified Studio Order
-                </p>
-              </article>
-            ))}
+                See more reviews ({productReviews.length - 1} more)
+                <span aria-hidden="true">→</span>
+              </Link>
+            )}
           </div>
         )}
       </section>
