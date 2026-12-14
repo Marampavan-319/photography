@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, ArrowUpDown, Layers, Package, Search } from "lucide-react";
+import { ArrowRight, ArrowUpDown, Layers, Package, Search, Share2 } from "lucide-react";
 import {
   CATEGORIES,
   PRODUCTS,
@@ -31,6 +31,7 @@ export default function AmbassadorShowcasePage() {
   );
   const [pausedProductIds, setPausedProductIds] = useState<string[]>([]);
   const [productStock, setProductStock] = useState<Record<string, number>>({});
+  const [shareNotice, setShareNotice] = useState("");
 
   useEffect(() => {
     const refreshPausedProducts = () => {
@@ -74,6 +75,36 @@ export default function AmbassadorShowcasePage() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, [router]);
+
+  async function handleShare(itemName: string) {
+    if (!session) return;
+    const referralUrl = new URL("/", window.location.origin);
+    referralUrl.searchParams.set("ref", session.referralCode);
+    const shareData = {
+      title: `${itemName} | Mindful Photography`,
+      text: `Explore ${itemName} from Mindful Photography. Browse the studio catalogue using my referral link:`,
+      url: referralUrl.toString(),
+    };
+
+    try {
+      if (typeof navigator.share === "function") {
+        await navigator.share(shareData);
+        setShareNotice("Share link ready.");
+      } else {
+        await navigator.clipboard.writeText(`${shareData.text} ${shareData.url}`);
+        setShareNotice("Referral link copied.");
+      }
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") return;
+      try {
+        await navigator.clipboard.writeText(`${shareData.text} ${shareData.url}`);
+        setShareNotice("Referral link copied.");
+      } catch {
+        setShareNotice("Unable to share right now. Please try again.");
+      }
+    }
+    window.setTimeout(() => setShareNotice(""), 2500);
+  }
 
   const products = useMemo(() => {
     if (category === "Combos") return [];
@@ -145,9 +176,13 @@ export default function AmbassadorShowcasePage() {
             All 6 Individual Categories &amp; 10 Combo Collections
           </h2>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#77736D] sm:text-base">
-            Every item, size, photo capacity, combo package, and INR price shown here mirrors the active studio pricing catalogue.
+            This is the same live product catalogue customers browse, including the same product images, options, combo packages, availability, and INR pricing. Share items with clients through your Ambassador referral link.
           </p>
         </section>
+
+        {shareNotice && (
+          <p role="status" className="rounded-lg border border-[#E6E2DC] bg-white px-4 py-2 text-sm font-semibold text-[#34312E]">{shareNotice}</p>
+        )}
 
         {/* Filter & Search Bar */}
         <section className="space-y-4">
@@ -356,6 +391,15 @@ export default function AmbassadorShowcasePage() {
                           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                         </Link>
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => void handleShare(product.name)}
+                        className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border border-[#E6E2DC] bg-[#F7F6F3] px-3 py-2 text-xs font-semibold text-[#34312E] transition-colors hover:bg-[#EFEBE6]"
+                        aria-label={`Share ${product.name} using your referral link`}
+                      >
+                        <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        Share Product
+                      </button>
                     </div>
                   </article>
                 );
@@ -455,6 +499,15 @@ export default function AmbassadorShowcasePage() {
                           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                         </Link>
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => void handleShare(combo.name)}
+                        className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border border-[#E6E2DC] bg-[#F7F6F3] px-3 py-2 text-xs font-semibold text-[#34312E] transition-colors hover:bg-[#EFEBE6]"
+                        aria-label={`Share ${combo.name} using your referral link`}
+                      >
+                        <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        Share Combo
+                      </button>
                     </div>
                   </article>
                 );
