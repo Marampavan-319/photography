@@ -1035,6 +1035,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           loadCustomerData(null);
         }
       }
+      recordPortalActivity({ actor: "Manufacturer", portal: "Manufacturer", action: nextStatus === "Active" ? "Customer reactivated" : "Customer deactivated", recordId: customerId, details: `Customer account ${targetEmail || customerId} marked ${nextStatus}.` });
       window.dispatchEvent(new Event("mp-portal-data-updated"));
       showToast(`Customer account marked ${nextStatus}.`);
       return { ok: true };
@@ -1081,6 +1082,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           writeLS(STORAGE_KEYS.AMB_SESSION, false);
         }
       }
+      recordPortalActivity({ actor: "Manufacturer", portal: "Manufacturer", action: nextStatus === "Active" ? "Ambassador reactivated" : "Ambassador deactivated", recordId: ambassadorId, details: `Ambassador account marked ${nextStatus}.` });
       window.dispatchEvent(new Event("mp-portal-data-updated"));
       showToast(`Ambassador account marked ${nextStatus}.`);
       return { ok: true };
@@ -1306,6 +1308,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         showToast(`Application for ${target.fullName} marked Rejected.`, "info");
       }
 
+      recordPortalActivity({ actor: "Manufacturer", portal: "Manufacturer", action: decision === "Approved" ? "Ambassador application approved" : "Ambassador application rejected", recordId: applicationId, details: `${target.fullName} application ${decision.toLowerCase()}.${notes ? ` Review note: ${notes}` : ""}` });
       window.dispatchEvent(new Event("mp-portal-data-updated"));
       return { ok: true };
     },
