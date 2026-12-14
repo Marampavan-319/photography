@@ -16,7 +16,7 @@ import {
   type AmbassadorSession,
   getAmbassadorSession,
 } from "@/lib/ambassador-demo";
-import { PAUSED_PRODUCTS_KEY, readProductStock } from "@/lib/portal-data";
+import { comboOptionStockKey, PAUSED_PRODUCTS_KEY, readProductStock } from "@/lib/portal-data";
 import { AmbassadorShell } from "@/components/AmbassadorShell";
 
 export default function AmbassadorShowcasePage() {
@@ -116,7 +116,7 @@ export default function AmbassadorShowcasePage() {
         )
       );
     });
-  }, [category, query]);
+  }, [category, query, productStock, pausedProductIds]);
 
   if (!ready || !session) {
     return (
@@ -426,7 +426,10 @@ export default function AmbassadorShowcasePage() {
                       </p>
 
                       <div className="mt-3 flex flex-wrap gap-1.5">
-                        {combo.options.map((opt) => (
+                        {combo.options.map((opt) => {
+                          const stockKey = comboOptionStockKey(combo.slug, opt.id);
+                          const available = (productStock[stockKey] ?? 0) > 0 && !pausedProductIds.includes(stockKey);
+                          return (
                           <span
                             key={opt.id}
                             className="inline-flex items-center px-2.5 py-1 rounded-full bg-surface border border-outline-variant font-label text-[11px] font-semibold text-primary"
@@ -435,8 +438,10 @@ export default function AmbassadorShowcasePage() {
                               ? `${opt.tierLabel} · ${opt.comboTitle}`
                               : opt.tierLabel}
                           </span>
-                        ))}
+                          );
+                        })}
                       </div>
+                      <p className="mt-2 text-xs font-semibold text-on-surface-variant">{combo.options.filter((opt) => { const key = comboOptionStockKey(combo.slug, opt.id); return (productStock[key] ?? 0) > 0 && !pausedProductIds.includes(key); }).length} of {combo.options.length} variants currently available</p>
 
                       <div className="mt-auto pt-5 flex items-center justify-between gap-3 border-t border-outline-variant">
                         <span className="font-headline text-lg font-semibold text-primary tabular-nums">
