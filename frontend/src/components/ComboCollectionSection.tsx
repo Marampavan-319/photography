@@ -2,11 +2,13 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Layers } from "lucide-react";
+import { ArrowRight, Heart, Layers } from "lucide-react";
+import { useStore } from "@/context/StoreContext";
 import { COMBO_COLLECTIONS } from "@/data/combos";
 import { comboOptionStockKey, PAUSED_PRODUCTS_KEY, readProductStock, type ProductStock } from "@/lib/portal-data";
 
 export function ComboCollectionSection() {
+  const { toggleWishlist, isWishlisted, hydrated } = useStore();
   const [stock, setStock] = useState<ProductStock>({});
   const [pausedIds, setPausedIds] = useState<string[]>([]);
   useEffect(() => {
@@ -59,6 +61,15 @@ export function ComboCollectionSection() {
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                 />
               </Link>
+              <button
+                type="button"
+                onClick={() => toggleWishlist(`combo:${combo.slug}`)}
+                aria-label={hydrated && isWishlisted(`combo:${combo.slug}`) ? `Remove ${combo.name} from favourites` : `Add ${combo.name} to favourites`}
+                aria-pressed={hydrated && isWishlisted(`combo:${combo.slug}`)}
+                className={`absolute right-2.5 top-2.5 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/95 shadow-md transition-colors hover:bg-white ${hydrated && isWishlisted(`combo:${combo.slug}`) ? "text-rose-600" : "text-primary"}`}
+              >
+                <Heart className={`h-4 w-4 ${hydrated && isWishlisted(`combo:${combo.slug}`) ? "fill-current" : ""}`} aria-hidden="true" />
+              </button>
 
               <div className="p-3 sm:p-3.5 flex-1 flex flex-col justify-between gap-3">
                 <div>
