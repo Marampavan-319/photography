@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { ArrowUpDown, Search, SlidersHorizontal, X } from "lucide-react";
+import { ArrowUpDown, Search, SlidersHorizontal } from "lucide-react";
 import { CATEGORIES, PRODUCTS } from "@/data/catalogue";
 import { ProductCard } from "@/components/ProductCard";
 import { PAUSED_PRODUCTS_KEY, readProductStock } from "@/lib/portal-data";
@@ -136,34 +136,8 @@ export function CatalogueBrowser({
         ))}
       </div>
 
-      {/* Search, Category Filter & Price Sorting Bar */}
-      <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-4 mb-6 flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between shadow-sm">
-        <div className="relative flex-1">
-          <Search
-            className="w-4 h-4 text-on-surface-variant absolute left-3.5 top-1/2 -translate-y-1/2"
-            aria-hidden="true"
-          />
-          <input
-            id="catSearch"
-            type="search"
-            aria-label="Search"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Filter products by name, material, or category..."
-            className="w-full rounded-full border border-outline-variant bg-surface pl-10 pr-9 py-2 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery("")}
-              aria-label="Clear filter"
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-primary cursor-pointer"
-            >
-              <X className="w-4 h-4" aria-hidden="true" />
-            </button>
-          )}
-        </div>
-
+      {/* Category Filter & Price Sorting Controls */}
+      <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-4 mb-6 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-end shadow-sm">
         <div className="flex flex-col sm:flex-row gap-3">
           <div className="relative flex items-center">
             <SlidersHorizontal
