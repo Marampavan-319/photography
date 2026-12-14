@@ -204,7 +204,7 @@ export default function ManufacturerPortalPage() {
                   Completed
                 </p>
                 <p className="font-headline text-2xl font-semibold text-primary tabular-nums mt-1">
-                  {mfgOrders.filter((order) => order.stageIndex >= 7).length}
+                  {mfgOrders.filter((order) => order.stageIndex >= 8).length}
                 </p>
                 <p className="font-label text-xs font-semibold text-primary mt-1">
                   Delivered orders
