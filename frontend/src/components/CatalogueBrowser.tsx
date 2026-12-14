@@ -48,7 +48,7 @@ export function CatalogueBrowser({
   const filteredProducts = useMemo(() => {
     return PRODUCTS.filter((p) =>
       (initialCategory === "All" || p.category === initialCategory) &&
-      !pausedProductIds.includes(p.id) &&
+      !pausedProductIds.includes(p.id)
     );
   }, [initialCategory, pausedProductIds]);
 
