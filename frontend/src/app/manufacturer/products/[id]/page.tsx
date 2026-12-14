@@ -15,6 +15,7 @@ import { getProductById, resolveProductPrice } from "@/data/catalogue";
 import {
   PAUSED_PRODUCTS_KEY,
   readProductStock,
+  productVariantStockKey,
   type ProductStock,
 } from "@/lib/portal-data";
 import { ManufacturerShell } from "@/components/ManufacturerShell";
@@ -97,8 +98,10 @@ export default function ManufacturerProductDetailPage() {
     selectedSize,
     selectedOptions["Photo Capacity"]
   );
-  const units = stockMap[product.id] ?? 0;
-  const isPaused = pausedIds.includes(product.id);
+  const selectedVariantKey = productVariantStockKey(product.id, selectedOptions);
+  const selectedVariantLabel = Object.entries(selectedOptions).map(([label, value]) => `${label}: ${value}`).join(" · ");
+  const units = stockMap[selectedVariantKey] ?? 0;
+  const isPaused = pausedIds.includes(product.id) || pausedIds.includes(selectedVariantKey);
 
   function togglePause() {
     if (!product) return;
@@ -129,8 +132,8 @@ export default function ManufacturerProductDetailPage() {
     >
       {modalOpen && (
         <ManufacturerInventoryModal
-          productId={product.id}
-          productName={product.name}
+          productId={selectedVariantKey}
+          productName={`${product.name} · ${selectedVariantLabel}`}
           currentStock={units}
           onClose={() => setModalOpen(false)}
           onSuccess={(nextStock, message) => {
