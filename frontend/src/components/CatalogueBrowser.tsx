@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
-import { CATEGORIES, PRODUCTS } from "@/data/catalogue";
+import { PRODUCTS } from "@/data/catalogue";
 import { ProductCard } from "@/components/ProductCard";
 import { PAUSED_PRODUCTS_KEY, readProductStock } from "@/lib/portal-data";
 
@@ -23,8 +23,6 @@ export function CatalogueBrowser({
   title = "Individual Product Catalogue",
   subtitle = "Explore curated photography products by category, size, and price.",
 }: CatalogueBrowserProps) {
-  const [internalCat, setInternalCat] = useState(initialCategory);
-  const [searchQuery, setSearchQuery] = useState(initialQuery);
   const [pausedProductIds, setPausedProductIds] = useState<string[]>([]);
   const [productStock, setProductStock] = useState<Record<string, number>>({});
 
@@ -50,33 +48,11 @@ export function CatalogueBrowser({
     };
   }, []);
 
-  const selectedCategory =
-    activeCategory !== undefined ? activeCategory : internalCat;
-
-  function handleCategoryUpdate(cat: string) {
-    if (onCategoryChange) {
-      onCategoryChange(cat);
-    } else {
-      setInternalCat(cat);
-    }
-  }
-
   const filteredProducts = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    const list = PRODUCTS.filter((p) => {
-      if (pausedProductIds.includes(p.id) || (productStock[p.id] ?? 0) <= 0) return false;
-      const matchCat =
-        selectedCategory === "All" || p.category === selectedCategory;
-      const matchSearch =
-        !q ||
-        p.name.toLowerCase().includes(q) ||
-        p.category.toLowerCase().includes(q) ||
-        p.sizeOptions.some((s) => s.label.toLowerCase().includes(q));
-      return matchCat && matchSearch;
-    });
-
-    return list;
-  }, [selectedCategory, searchQuery, pausedProductIds, productStock]);
+    return PRODUCTS.filter((p) =>
+      !pausedProductIds.includes(p.id) && (productStock[p.id] ?? 0) > 0
+    );
+  }, [pausedProductIds, productStock]);
 
   return (
     <section
@@ -98,35 +74,6 @@ export function CatalogueBrowser({
         </span>
       </div>
 
-      {/* Category Pills Row */}
-      <div className="flex flex-wrap items-center gap-2 mb-4">
-        <button
-          type="button"
-          onClick={() => handleCategoryUpdate("All")}
-          className={`px-4 py-1.5 rounded-full font-label text-xs font-semibold transition-colors cursor-pointer ${
-            selectedCategory === "All"
-              ? "bg-primary text-on-primary"
-              : "bg-surface-container-lowest border border-outline-variant text-primary hover:bg-primary-container"
-          }`}
-        >
-          All Categories
-        </button>
-        {CATEGORIES.map((cat) => (
-          <button
-            key={cat.name}
-            type="button"
-            onClick={() => handleCategoryUpdate(cat.name)}
-            className={`px-4 py-1.5 rounded-full font-label text-xs font-semibold transition-colors cursor-pointer ${
-              selectedCategory === cat.name
-                ? "bg-primary text-on-primary"
-                : "bg-surface-container-lowest border border-outline-variant text-primary hover:bg-primary-container"
-            }`}
-          >
-            {cat.name}
-          </button>
-        ))}
-      </div>
-
       {/* Product Grid or Empty State */}
       {filteredProducts.length === 0 ? (
         <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-12 text-center flex flex-col items-center gap-3 shadow-sm">
@@ -135,19 +82,8 @@ export function CatalogueBrowser({
             No matching studio keepsakes found
           </h3>
           <p className="text-sm text-on-surface-variant max-w-md">
-            Try selecting another category or resetting the category filter
-            to browse all Mindful Photography products.
+            Products that are currently available will appear here.
           </p>
-          <button
-            type="button"
-            onClick={() => {
-              setSearchQuery("");
-              handleCategoryUpdate("All");
-            }}
-            className="mt-2 px-6 py-2.5 rounded-full bg-primary text-on-primary font-label text-sm font-semibold hover:bg-secondary cursor-pointer"
-          >
-            Reset Filters
-          </button>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
