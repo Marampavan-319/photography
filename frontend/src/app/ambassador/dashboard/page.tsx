@@ -432,7 +432,7 @@ export default function AmbassadorDashboardPage() {
               </section>
               <section className="rounded-xl border border-outline-variant bg-surface-container-lowest p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div><h2 className="font-headline text-xl font-semibold text-primary">Commission Rules</h2><p className="mt-1 text-sm text-on-surface-variant">2% of referred order value. Commission is earned only after customer payment is confirmed and the order reaches Delivery.</p></div>
+                  <div><h2 className="font-headline text-xl font-semibold text-primary">Commission Rules</h2><p className="mt-1 text-sm text-on-surface-variant">2% of referred order value. Commission is earned only after customer payment is confirmed and the order reaches Delivered.</p></div>
                   <button type="button" disabled={!commissionSummary || commissionSummary.availableBalance <= 0} onClick={() => { if (!session) return; const result = requestAmbassadorPayout(session.ambassadorId, session.name, session.referralCode); setCommissionNotice(result.ok ? "Payout request submitted to the Manufacturer." : result.error || "Payout request failed."); setCommissionSummary(getAmbassadorCommissionSummary(session.ambassadorId, session.referralCode)); }} className="rounded-full bg-primary px-5 py-3 text-sm font-semibold text-on-primary disabled:opacity-40">Request Payout</button>
                 </div>
                 {commissionNotice && <p role="status" className="mt-3 rounded-lg bg-primary-container p-3 text-sm text-primary">{commissionNotice}</p>}
