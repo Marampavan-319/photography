@@ -120,7 +120,7 @@ export default function AmbassadorShowcasePage() {
 
   if (!ready || !session) {
     return (
-      <main className="min-h-screen grid place-items-center text-on-surface-variant">
+      <main className="min-h-screen grid place-items-center text-[#77736D]">
         Opening product showcase...
       </main>
     );
@@ -137,17 +137,15 @@ export default function AmbassadorShowcasePage() {
     >
       <div className="space-y-8">
         {/* Highlight Banner */}
-        <section className="rounded-2xl bg-gradient-to-br from-primary via-secondary to-primary p-6 text-on-primary shadow-sm sm:p-8">
-          <span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-tertiary">
-            <Package className="h-4 w-4" aria-hidden="true" /> Live Studio
-            Catalogue Reference
+        <section className="admin-card p-5 shadow-sm sm:p-6">
+          <span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#8B8178]">
+            <Package className="h-4 w-4" aria-hidden="true" /> Live Studio Catalogue
           </span>
-          <h2 className="mt-2 font-headline text-2xl font-semibold sm:text-3xl">
+          <h2 className="mt-2 text-xl font-semibold text-[#34312E] sm:text-2xl">
             All 6 Individual Categories &amp; 10 Combo Collections
           </h2>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-on-primary/85 sm:text-base">
-            Every item, size, photo capacity, combo package, and INR price shown
-            here mirrors the active studio pricing catalogue.
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#77736D] sm:text-base">
+            Every item, size, photo capacity, combo package, and INR price shown here mirrors the active studio pricing catalogue.
           </p>
         </section>
 
@@ -159,8 +157,8 @@ export default function AmbassadorShowcasePage() {
               onClick={() => setCategory("All")}
               className={`rounded-full px-4 py-2 text-xs font-semibold transition-colors cursor-pointer sm:text-sm ${
                 category === "All"
-                  ? "bg-primary text-on-primary shadow-sm"
-                  : "border border-outline-variant bg-surface-container-lowest text-primary hover:bg-primary-container"
+                  ? "bg-[#8B8178] text-on-primary shadow-sm"
+                  : "border border-[#E6E2DC] bg-white text-[#34312E] hover:bg-[#EFEBE6]"
               }`}
             >
               All Products &amp; Combos
@@ -172,8 +170,8 @@ export default function AmbassadorShowcasePage() {
                 onClick={() => setCategory(item.name)}
                 className={`rounded-full px-4 py-2 text-xs font-semibold transition-colors cursor-pointer sm:text-sm ${
                   category === item.name
-                    ? "bg-primary text-on-primary shadow-sm"
-                    : "border border-outline-variant bg-surface-container-lowest text-primary hover:bg-primary-container"
+                    ? "bg-[#8B8178] text-on-primary shadow-sm"
+                    : "border border-[#E6E2DC] bg-white text-[#34312E] hover:bg-[#EFEBE6]"
                 }`}
               >
                 {item.name}
@@ -184,18 +182,18 @@ export default function AmbassadorShowcasePage() {
               onClick={() => setCategory("Combos")}
               className={`rounded-full px-4 py-2 text-xs font-semibold transition-colors cursor-pointer sm:text-sm ${
                 category === "Combos"
-                  ? "bg-primary text-on-primary shadow-sm"
-                  : "border border-outline-variant bg-surface-container-lowest text-primary hover:bg-primary-container"
+                  ? "bg-[#8B8178] text-on-primary shadow-sm"
+                  : "border border-[#E6E2DC] bg-white text-[#34312E] hover:bg-[#EFEBE6]"
               }`}
             >
               Combo Collections ({COMBO_COLLECTIONS.length})
             </button>
           </div>
 
-          <div className="flex flex-col gap-3 rounded-xl border border-outline-variant bg-surface-container-lowest p-3 shadow-sm sm:flex-row">
+          <div className="flex flex-col gap-3 rounded-xl border border-[#E6E2DC] bg-white p-3 shadow-sm sm:flex-row">
             <label className="relative min-w-0 flex-1">
               <Search
-                className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-on-surface-variant"
+                className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#77736D]"
                 aria-hidden="true"
               />
               <input
@@ -203,19 +201,19 @@ export default function AmbassadorShowcasePage() {
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Search individual products, sizes, or combo collections..."
                 aria-label="Search showcase products"
-                className="w-full rounded-full border border-outline-variant bg-surface py-2.5 pl-10 pr-4 text-sm outline-none focus:border-primary"
+                className="w-full rounded-full border border-[#E6E2DC] bg-[#F7F6F3] py-2.5 pl-10 pr-4 text-sm outline-none focus:border-primary"
               />
             </label>
             <label className="relative flex items-center">
               <ArrowUpDown
-                className="pointer-events-none absolute left-3.5 h-4 w-4 text-primary"
+                className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#34312E]"
                 aria-hidden="true"
               />
               <select
                 value={sortBy}
                 onChange={(event) => setSortBy(event.target.value)}
                 aria-label="Sort products"
-                className="w-full rounded-full border border-outline-variant bg-surface py-2.5 pl-9 pr-4 text-sm font-semibold text-primary sm:w-auto cursor-pointer"
+                className="w-full rounded-full border border-[#E6E2DC] bg-[#F7F6F3] py-2.5 pl-9 pr-4 text-sm font-semibold text-[#34312E] sm:w-auto cursor-pointer"
               >
                 <option value="featured">Sort: Featured</option>
                 <option value="price-low">Price: Low to High</option>
@@ -224,7 +222,7 @@ export default function AmbassadorShowcasePage() {
             </label>
           </div>
 
-          <p className="text-sm font-medium text-on-surface-variant">
+          <p className="text-sm font-medium text-[#77736D]">
             Showing {products.length} individual product
             {products.length === 1 ? "" : "s"} and {combos.length} combo
             collection{combos.length === 1 ? "" : "s"}
@@ -233,11 +231,11 @@ export default function AmbassadorShowcasePage() {
 
         {/* Empty State */}
         {totalResults === 0 && (
-          <div className="rounded-2xl border border-dashed border-outline-variant bg-surface-container-lowest px-6 py-16 text-center">
-            <h2 className="font-headline text-2xl font-semibold text-primary">
+          <div className="rounded-2xl border border-dashed border-[#E6E2DC] bg-white px-6 py-16 text-center">
+            <h2 className="font-sans text-2xl font-semibold text-[#34312E]">
               No matching catalogue items
             </h2>
-            <p className="mt-2 text-sm text-on-surface-variant">
+            <p className="mt-2 text-sm text-[#77736D]">
               Try another search term or reset your category filter.
             </p>
             <button
@@ -247,7 +245,7 @@ export default function AmbassadorShowcasePage() {
                 setCategory("All");
                 setSortBy("featured");
               }}
-              className="mt-5 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary cursor-pointer"
+              className="mt-5 rounded-full bg-[#8B8178] px-5 py-2.5 text-sm font-semibold text-on-primary cursor-pointer"
             >
               Clear Filters
             </button>
@@ -258,10 +256,10 @@ export default function AmbassadorShowcasePage() {
         {products.length > 0 && (
           <section className="space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="font-headline text-2xl font-semibold text-primary">
+              <h2 className="font-sans text-2xl font-semibold text-[#34312E]">
                 Individual Products
               </h2>
-              <span className="rounded-full bg-primary-container px-3 py-1 font-label text-xs font-semibold text-secondary">
+              <span className="rounded-full bg-[#EFEBE6] px-3 py-1 font-label text-xs font-semibold text-[#77736D]">
                 {products.length} Categories
               </span>
             </div>
@@ -277,13 +275,13 @@ export default function AmbassadorShowcasePage() {
                 return (
                   <article
                     key={product.id}
-                    className="flex h-full flex-col overflow-hidden rounded-2xl border border-outline-variant bg-surface-container-lowest shadow-sm transition-shadow hover:shadow-md"
+                    className="flex h-full flex-col overflow-hidden rounded-2xl border border-[#E6E2DC] bg-white shadow-sm transition-shadow hover:shadow-md"
                   >
                     <Link
                       href={`/ambassador/showcase/${product.id}?size=${encodeURIComponent(
                         activeSize
                       )}`}
-                      className="block overflow-hidden bg-[#FAF6EE] border-b border-outline-variant"
+                      className="block overflow-hidden bg-[#FAF6EE] border-b border-[#E6E2DC]"
                     >
                       <img
                         src={product.img}
@@ -294,10 +292,10 @@ export default function AmbassadorShowcasePage() {
 
                     <div className="flex flex-1 flex-col p-5">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="rounded-full bg-primary-container px-3 py-1 text-xs font-semibold text-primary">
+                        <span className="rounded-full bg-[#EFEBE6] px-3 py-1 text-xs font-semibold text-[#34312E]">
                           {product.category}
                         </span>
-                        <span className="text-xs font-semibold text-on-surface-variant">
+                        <span className="text-xs font-semibold text-[#77736D]">
                           {product.availability}
                         </span>
                       </div>
@@ -306,16 +304,16 @@ export default function AmbassadorShowcasePage() {
                         href={`/ambassador/showcase/${product.id}?size=${encodeURIComponent(
                           activeSize
                         )}`}
-                        className="mt-3 font-headline text-xl font-semibold text-primary hover:text-secondary"
+                        className="mt-3 font-sans text-xl font-semibold text-[#34312E] hover:text-[#77736D]"
                       >
                         {product.name}
                       </Link>
-                      <p className="mt-1.5 text-sm leading-relaxed text-on-surface-variant">
+                      <p className="mt-1.5 text-sm leading-relaxed text-[#77736D]">
                         {product.description}
                       </p>
 
                       <div className="mt-4">
-                        <span className="block font-label text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant mb-1.5">
+                        <span className="block font-label text-[11px] font-semibold uppercase tracking-wider text-[#77736D] mb-1.5">
                           {product.dimensionsLabel}
                         </span>
                         <div className="flex flex-wrap gap-1.5">
@@ -333,8 +331,8 @@ export default function AmbassadorShowcasePage() {
                                 }
                                 className={`px-2.5 py-1 rounded-md font-label text-xs font-semibold border transition-colors cursor-pointer ${
                                   isActive
-                                    ? "bg-primary text-on-primary border-primary"
-                                    : "bg-surface text-primary border-outline-variant hover:border-tertiary"
+                                    ? "bg-[#8B8178] text-on-primary border-primary"
+                                    : "bg-[#F7F6F3] text-[#34312E] border-[#E6E2DC] hover:border-tertiary"
                                 }`}
                               >
                                 {opt.label}
@@ -344,15 +342,15 @@ export default function AmbassadorShowcasePage() {
                         </div>
                       </div>
 
-                      <div className="mt-5 flex items-center justify-between gap-3 border-t border-outline-variant pt-4">
-                        <span className="font-headline text-xl font-semibold text-primary tabular-nums">
+                      <div className="mt-5 flex items-center justify-between gap-3 border-t border-[#E6E2DC] pt-4">
+                        <span className="font-sans text-xl font-semibold text-[#34312E] tabular-nums">
                           {priceInfo.display}
                         </span>
                         <Link
                           href={`/ambassador/showcase/${product.id}?size=${encodeURIComponent(
                             activeSize
                           )}`}
-                          className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-on-primary hover:bg-secondary"
+                          className="inline-flex items-center gap-1.5 rounded-full bg-[#8B8178] px-4 py-2 text-xs font-semibold text-on-primary hover:bg-[#756B63]"
                         >
                           <span>View Details</span>
                           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -371,15 +369,15 @@ export default function AmbassadorShowcasePage() {
           <section className="space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h2 className="font-headline text-2xl font-semibold text-primary flex items-center gap-2">
-                  <Layers className="h-5 w-5 text-secondary" aria-hidden="true" />
+                <h2 className="font-sans text-2xl font-semibold text-[#34312E] flex items-center gap-2">
+                  <Layers className="h-5 w-5 text-[#77736D]" aria-hidden="true" />
                   Combo Collections
                 </h2>
-                <p className="text-sm text-on-surface-variant mt-0.5">
+                <p className="text-sm text-[#77736D] mt-0.5">
                   Present curated studio combos, option tiers, included items, and exact catalogue pricing.
                 </p>
               </div>
-              <span className="rounded-full bg-primary-container px-3 py-1 font-label text-xs font-semibold text-secondary">
+              <span className="rounded-full bg-[#EFEBE6] px-3 py-1 font-label text-xs font-semibold text-[#77736D]">
                 {combos.length} Combos
               </span>
             </div>
@@ -396,11 +394,11 @@ export default function AmbassadorShowcasePage() {
                 return (
                   <article
                     key={combo.slug}
-                    className="flex h-full flex-col overflow-hidden rounded-2xl border border-outline-variant bg-surface-container-lowest shadow-sm transition-shadow hover:shadow-md"
+                    className="flex h-full flex-col overflow-hidden rounded-2xl border border-[#E6E2DC] bg-white shadow-sm transition-shadow hover:shadow-md"
                   >
                     <Link
                       href={`/ambassador/showcase/combos/${combo.slug}`}
-                      className="block overflow-hidden bg-[#FAF6EE] border-b border-outline-variant"
+                      className="block overflow-hidden bg-[#FAF6EE] border-b border-[#E6E2DC]"
                     >
                       <img
                         src={combo.coverImg}
@@ -410,18 +408,18 @@ export default function AmbassadorShowcasePage() {
                     </Link>
 
                     <div className="flex flex-1 flex-col p-5">
-                      <span className="self-start rounded-full bg-primary-container px-3 py-1 text-xs font-semibold text-secondary">
+                      <span className="self-start rounded-full bg-[#EFEBE6] px-3 py-1 text-xs font-semibold text-[#77736D]">
                         Combo Collection · {combo.options.length} Option
                         {combo.options.length > 1 ? "s" : ""}
                       </span>
 
                       <Link
                         href={`/ambassador/showcase/combos/${combo.slug}`}
-                        className="mt-3 font-headline text-xl font-semibold text-primary hover:text-secondary"
+                        className="mt-3 font-sans text-xl font-semibold text-[#34312E] hover:text-[#77736D]"
                       >
                         {combo.name}
                       </Link>
-                      <p className="mt-1.5 text-sm leading-relaxed text-on-surface-variant">
+                      <p className="mt-1.5 text-sm leading-relaxed text-[#77736D]">
                         {combo.tagline}
                       </p>
 
@@ -432,7 +430,7 @@ export default function AmbassadorShowcasePage() {
                           return (
                           <span
                             key={opt.id}
-                            className={`inline-flex items-center px-2.5 py-1 rounded-full border font-label text-[11px] font-semibold ${available ? "bg-surface border-outline-variant text-primary" : "bg-error-container/40 border-error/30 text-error"}`}
+                            className={`inline-flex items-center px-2.5 py-1 rounded-full border font-label text-[11px] font-semibold ${available ? "bg-[#F7F6F3] border-[#E6E2DC] text-[#34312E]" : "bg-error-container/40 border-error/30 text-error"}`}
                           >
                             {opt.comboTitle && opt.comboTitle !== opt.tierLabel
                               ? `${opt.tierLabel} · ${opt.comboTitle}`
@@ -441,17 +439,17 @@ export default function AmbassadorShowcasePage() {
                           );
                         })}
                       </div>
-                      <p className="mt-2 text-xs font-semibold text-on-surface-variant">{combo.options.filter((opt) => { const key = comboOptionStockKey(combo.slug, opt.id); return (productStock[key] ?? 0) > 0 && !pausedProductIds.includes(key); }).length} of {combo.options.length} variants currently available</p>
+                      <p className="mt-2 text-xs font-semibold text-[#77736D]">{combo.options.filter((opt) => { const key = comboOptionStockKey(combo.slug, opt.id); return (productStock[key] ?? 0) > 0 && !pausedProductIds.includes(key); }).length} of {combo.options.length} variants currently available</p>
 
-                      <div className="mt-auto pt-5 flex items-center justify-between gap-3 border-t border-outline-variant">
-                        <span className="font-headline text-lg font-semibold text-primary tabular-nums">
+                      <div className="mt-auto pt-5 flex items-center justify-between gap-3 border-t border-[#E6E2DC]">
+                        <span className="font-sans text-lg font-semibold text-[#34312E] tabular-nums">
                           {lowestPrice !== null
                             ? `From ${formatINR(lowestPrice)}`
                             : "Price on Request"}
                         </span>
                         <Link
                           href={`/ambassador/showcase/combos/${combo.slug}`}
-                          className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-on-primary hover:bg-secondary"
+                          className="inline-flex items-center gap-1.5 rounded-full bg-[#8B8178] px-4 py-2 text-xs font-semibold text-on-primary hover:bg-[#756B63]"
                         >
                           <span>View Combo Details</span>
                           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
