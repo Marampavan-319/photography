@@ -119,7 +119,7 @@ export const PRODUCTS: Product[] = [
     id: "mp-frames-01",
     name: "Studio Photo Frame",
     category: "Frames",
-    price: 399,
+    price: 299,
     img: "/images/catalogue/frame_12x8.jpg",
     gallery: [
       "/images/catalogue/frame_12x8.jpg",
@@ -128,7 +128,7 @@ export const PRODUCTS: Product[] = [
     description:
       "Your Beautiful Memories Deserve a Special Place. Ready-to-hang wall photo frame available in 12 × 8 Frame and 12 × 18 Frame sizes.",
     includedItems: [
-      "12 × 8 Frame — ₹399",
+      "12 × 8 Frame — ₹299",
       "12 × 18 Frame — ₹599",
     ],
     availability: "In Stock",
@@ -138,7 +138,7 @@ export const PRODUCTS: Product[] = [
     dimensionsLabel: "Available Size",
     materialLabel: "Finish",
     sizeOptions: [
-      { label: "12 × 8", price: 399 },
+      { label: "12 × 8", price: 299 },
       { label: "12 × 18", price: 599 },
     ],
     optionGroups: [
