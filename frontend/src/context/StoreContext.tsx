@@ -740,7 +740,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         upsertCustomerRecord(next);
         return next;
       });
-      recordPortalActivity({ actor: "Customer", portal: "Customer", action: "Customer profile updated", recordId: profile.id, details: `${profile.email} updated profile details.` });
+      recordPortalActivity({ actor: "Customer", portal: "Customer", action: "Customer profile updated", recordId: accountEmail || "customer", details: `${accountEmail || "Customer"} updated profile details.` });
       window.dispatchEvent(new Event("mp-portal-data-updated"));
       showToast("Profile details updated.");
     },
