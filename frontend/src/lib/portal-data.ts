@@ -442,7 +442,7 @@ function readActivity(): PortalActivity[] {
   return parseArray<PortalActivity>(window.localStorage.getItem(ADMIN_ACTIVITY_KEY));
 }
 
-function recordPortalActivity(entry: Omit<PortalActivity, "id" | "createdAt">): void {
+export function recordPortalActivity(entry: Omit<PortalActivity, "id" | "createdAt">): void {
   if (typeof window === "undefined") return;
   const record: PortalActivity = {
     ...entry,
