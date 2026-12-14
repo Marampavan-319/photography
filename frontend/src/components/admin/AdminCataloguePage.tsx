@@ -264,7 +264,7 @@ export function AdminCataloguePage() {
             ))}
           </div>
         </section>
-        <p className="text-xs leading-5 text-[#99938B]">Read-only catalogue details. The Team Leader updates the shared catalogue source code; these details are reflected across connected portals after the next application build/deployment.</p>
+        <p className="text-xs leading-5 text-[#99938B]">Shared catalogue record. Saved edits are reflected in the other portal views during this running application session.</p>
       </div>
     );
   }
