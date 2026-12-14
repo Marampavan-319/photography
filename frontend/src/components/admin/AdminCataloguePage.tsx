@@ -93,7 +93,7 @@ export function AdminCataloguePage() {
         option.tierLabel, option.comboTitle, ...option.includedItems.map((item) => item.name),
       ])].join(" ").toLowerCase().includes(term)
     );
-  }, [query]);
+  }, [query, catalogueVersion]);
 
   const selectedProduct = selected?.type === "product"
     ? PRODUCTS.find((product) => product.id === selected.id)
