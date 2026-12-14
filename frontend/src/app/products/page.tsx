@@ -3,6 +3,7 @@
 import React, { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { CatalogueBrowser } from "@/components/CatalogueBrowser";
+import { IndividualProductsSection } from "@/components/IndividualProductsSection";
 import { ComboCollectionSection } from "@/components/ComboCollectionSection";
 
 function ProductsContent() {
@@ -26,6 +27,8 @@ function ProductsContent() {
           </p>
         </div>
       </section>
+
+      <IndividualProductsSection />
 
       <CatalogueBrowser
         key={`${urlCat}-${urlQuery}`}
