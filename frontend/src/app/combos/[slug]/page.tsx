@@ -286,6 +286,20 @@ export default function ComboDetailPage() {
               </p>
             </section>
 
+              {/* Product Details button opens the complete included-products list */}
+              <div className="mt-4 w-full max-w-[560px]">
+                <button
+                  type="button"
+                  onClick={() => setIsProductDetailsOpen(true)}
+                  className="inline-flex items-center justify-center gap-2 rounded-full border border-primary bg-white px-5 py-3 font-label text-sm font-semibold text-primary shadow-sm transition-colors hover:bg-primary hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                  aria-haspopup="dialog"
+                  aria-expanded={isProductDetailsOpen}
+                >
+                  Product Details
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+
             <div className="w-full max-w-[560px] rounded-xl overflow-hidden border border-outline-variant bg-surface-container-lowest shadow-sm">
               <div className="relative w-full h-72 sm:h-80 md:h-[420px] bg-surface-container overflow-hidden">
                 <button
@@ -436,20 +450,6 @@ export default function ComboDetailPage() {
                     )}
                   </>
                 )}
-              </div>
-
-              {/* Product Details button opens the complete included-products list */}
-              <div className="mt-4 w-full max-w-[560px]">
-                <button
-                  type="button"
-                  onClick={() => setIsProductDetailsOpen(true)}
-                  className="inline-flex items-center justify-center gap-2 rounded-full border border-primary bg-white px-5 py-3 font-label text-sm font-semibold text-primary shadow-sm transition-colors hover:bg-primary hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-                  aria-haspopup="dialog"
-                  aria-expanded={isProductDetailsOpen}
-                >
-                  Product Details
-                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                </button>
               </div>
 
               {isProductDetailsOpen && (
