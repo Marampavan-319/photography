@@ -13,6 +13,9 @@ import {
 import { formatINR } from "@/data/catalogue";
 import {
   listManufacturerOrders,
+  listAmbassadorPayouts,
+  markAmbassadorPayoutPaid,
+  type AmbassadorPayout,
   type ManufacturerOrder,
 } from "@/lib/portal-data";
 import {
@@ -34,9 +37,12 @@ export default function ManufacturerPortalPage() {
   );
   const [downloadProgress, setDownloadProgress] = useState<number>(0);
   const [statusNote, setStatusNote] = useState<string | null>(null);
+  const [payouts, setPayouts] = useState<AmbassadorPayout[]>([]);
+  const [payoutReferences, setPayoutReferences] = useState<Record<string, string>>({});
 
   function refreshPortalData() {
     setMfgOrders(listManufacturerOrders());
+    setPayouts(listAmbassadorPayouts());
   }
 
   useEffect(() => {
@@ -53,6 +59,7 @@ export default function ManufacturerPortalPage() {
         "dashboard",
         "orders",
         "ambassadors",
+        "payouts",
         "support",
         "profile",
       ];
@@ -415,6 +422,17 @@ export default function ManufacturerPortalPage() {
       )}
 
       {activeTab === "ambassadors" && <ManufacturerAmbassadorApplications />}
+      {activeTab === "payouts" && (
+        <section className="rounded-xl border border-outline-variant bg-surface-container-lowest p-6 shadow-sm space-y-4">
+          <div><h1 className="font-headline text-2xl font-semibold text-primary">Ambassador Payouts</h1><p className="mt-1 text-sm text-on-surface-variant">Review requests and record the bank or UPI reference after transferring funds.</p></div>
+          {payouts.length === 0 ? <p className="rounded-lg border border-dashed border-outline-variant p-8 text-center text-sm text-on-surface-variant">No Ambassador payout requests yet.</p> : payouts.map(payout => (
+            <article key={payout.id} className="rounded-xl border border-outline-variant p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div><p className="font-semibold text-primary">{payout.ambassadorName} · {payout.referralCode}</p><p className="text-xs text-on-surface-variant">{payout.id} · {new Date(payout.requestedAt).toLocaleString("en-IN")}</p><p className="mt-1 text-lg font-semibold text-primary">{formatINR(payout.amount)}</p><p className="text-xs text-on-surface-variant">Status: {payout.status}{payout.transactionReference ? " · Ref: " + payout.transactionReference : ""}</p></div>
+              {payout.status === "Requested" && <div className="flex flex-col gap-2 sm:min-w-64"><input value={payoutReferences[payout.id] || ""} onChange={event => setPayoutReferences(current => ({ ...current, [payout.id]: event.target.value }))} placeholder="Bank / UPI transaction reference" className="rounded-lg border border-outline-variant bg-surface px-3 py-2 text-sm" /><button type="button" onClick={() => { const result = markAmbassadorPayoutPaid(payout.id, payoutReferences[payout.id] || ""); setStatusNote(result.ok ? "Payout marked as paid and synced to the Ambassador Portal." : result.error || "Payout could not be updated."); }} className="rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary">Mark as Paid</button></div>}
+            </article>
+          ))}
+        </section>
+      )}
       {activeTab === "support" && <ManufacturerSupportTickets />}
 
       {activeTab === "profile" && (
