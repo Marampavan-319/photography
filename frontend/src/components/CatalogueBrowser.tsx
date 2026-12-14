@@ -85,9 +85,30 @@ export function CatalogueBrowser({
         </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 items-stretch">
-          {filteredProducts.map((product) => (
-            <ProductCard key={product.id} product={product} />
-          ))}
+          {filteredProducts.flatMap((product) => {
+            if (initialCategory === "Albums") {
+              return product.sizeOptions.map((option) => {
+                const editionName =
+                  option.label === "A3"
+                    ? "A3 Premium Album"
+                    : option.label === "A4"
+                      ? "A4 Album"
+                      : `${option.label} Album`;
+
+                return (
+                  <ProductCard
+                    key={`${product.id}-${option.label}`}
+                    product={product}
+                    initialSize={option.label}
+                    cardTitle={editionName}
+                    showQuickAdd={false}
+                  />
+                );
+              });
+            }
+
+            return [<ProductCard key={product.id} product={product} />];
+          })}
         </div>
       )}
     </section>
