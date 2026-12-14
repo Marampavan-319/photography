@@ -6,7 +6,7 @@ import { ShoppingBag } from "lucide-react";
 import type { Product } from "@/types/store";
 import { resolveProductPrice } from "@/data/catalogue";
 import { PhotoUploadOrderModal } from "@/components/PhotoUploadOrderModal";
-import { isProductOutOfStock } from "@/lib/portal-data";
+import { readProductStock, productVariantStockKeys } from "@/lib/portal-data";
 
 interface ProductCardProps {
   product: Product;
@@ -20,7 +20,7 @@ export function ProductCard({ product }: ProductCardProps) {
   const [outOfStock, setOutOfStock] = useState(false);
 
   useEffect(() => {
-    const refreshStock = () => setOutOfStock(isProductOutOfStock(product.id));
+    const refreshStock = () => { const stock = readProductStock(); setOutOfStock(!productVariantStockKeys(product.id, product.optionGroups).some((key) => (stock[key] ?? 0) > 0)); };
     refreshStock();
     window.addEventListener("mp-portal-data-updated", refreshStock);
     window.addEventListener("storage", refreshStock);
