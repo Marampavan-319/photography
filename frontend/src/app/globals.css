@@ -121,6 +121,50 @@ html:has(.admin-shell) {
 }
 
 .admin-shell { min-height: 100vh; background: var(--admin-bg); color: var(--admin-ink); }
+/* High-contrast management portal chrome and action labels.
+   These rules are scoped to Admin, Manufacturer and Ambassador shells;
+   the Customer storefront is intentionally unaffected. */
+.admin-shell {
+  --admin-ink: #111111;
+  --admin-muted: #242424;
+  color: #111111;
+}
+.admin-shell .admin-sidebar {
+  background: #FFFFFF;
+  color: #111111;
+}
+.admin-shell .admin-sidebar,
+.admin-shell .admin-sidebar p,
+.admin-shell .admin-sidebar span,
+.admin-shell .admin-sidebar a,
+.admin-shell .admin-sidebar button {
+  color: #111111;
+}
+.admin-shell .admin-sidebar .admin-nav-link {
+  color: #111111;
+  font-weight: 600;
+}
+.admin-shell .admin-sidebar .admin-nav-link:hover,
+.admin-shell .admin-sidebar .admin-nav-link-active {
+  color: #000000;
+  background: #EAEAEA;
+}
+.admin-shell header,
+.admin-shell header p,
+.admin-shell header span,
+.admin-shell header a,
+.admin-shell header button {
+  color: #111111;
+}
+/* Make action words such as Add, Delete, Edit and Product Showcase easy to spot.
+   Preserve explicitly white labels on dark/colored buttons for contrast. */
+.admin-shell button:not(.text-white):not([class*="text-white"]),
+.admin-shell a.admin-nav-link {
+  color: #111111;
+}
+.admin-shell button:not(.text-white):not([class*="text-white"]) {
+  font-weight: 600;
+}
 .admin-sidebar {
   width: 256px;
   background: #fff;
