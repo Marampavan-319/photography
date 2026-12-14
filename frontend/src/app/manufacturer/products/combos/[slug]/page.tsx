@@ -20,6 +20,7 @@ import {
   PAUSED_PRODUCTS_KEY,
   readProductStock,
   type ProductStock,
+  comboOptionStockKey,
 } from "@/lib/portal-data";
 import { ManufacturerShell } from "@/components/ManufacturerShell";
 import { ManufacturerInventoryModal } from "@/components/ManufacturerInventoryModal";
@@ -91,7 +92,7 @@ export default function ManufacturerComboDetailPage() {
     );
   }
 
-  const comboKey = `combo-${combo.slug}`;
+  const comboKey = comboOptionStockKey(combo.slug, selectedOption.id);
   const units = stockMap[comboKey] ?? 0;
   const isPaused = pausedIds.includes(comboKey);
 
@@ -120,7 +121,7 @@ export default function ManufacturerComboDetailPage() {
       );
       window.dispatchEvent(new Event("mp-portal-data-updated"));
       setStatusNote(
-        `${combo.name} is now ${
+        `${displayOptionTitle} is now ${
           isPaused ? "active and available" : "paused (unavailable)"
         }.`
       );
@@ -137,7 +138,7 @@ export default function ManufacturerComboDetailPage() {
       {modalOpen && (
         <ManufacturerInventoryModal
           productId={comboKey}
-          productName={combo.name}
+          productName={`${combo.name} — ${displayOptionTitle}`}
           currentStock={units}
           onClose={() => setModalOpen(false)}
           onSuccess={(nextStock, message) => {
@@ -379,7 +380,7 @@ export default function ManufacturerComboDetailPage() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-2 text-sm font-semibold text-primary">
                   <Boxes className="h-4 w-4" aria-hidden="true" /> Current
-                  Inventory
+                  Variant Inventory
                 </span>
                 <div className="flex items-center gap-2">
                   <span
@@ -400,7 +401,7 @@ export default function ManufacturerComboDetailPage() {
                   <button
                     type="button"
                     onClick={() => setMenuOpen((o) => !o)}
-                    aria-label="Open combo inventory adjustment menu"
+                    aria-label={`Open inventory adjustment for ${displayOptionTitle}`}
                     className="inline-flex h-8 w-8 items-center justify-center rounded-full text-on-surface-variant hover:bg-surface-container-high hover:text-primary cursor-pointer"
                   >
                     <MoreVertical className="h-5 w-5" aria-hidden="true" />
@@ -431,7 +432,7 @@ export default function ManufacturerComboDetailPage() {
               <p className="mt-2 font-headline text-3xl font-semibold text-primary tabular-nums">
                 {units}{" "}
                 <span className="text-sm font-normal text-on-surface-variant">
-                  units available
+                  bundles available
                 </span>
               </p>
             </div>
