@@ -30,7 +30,19 @@ export type AmbassadorNotification = {
   read: boolean;
 };
 
+export type AmbassadorProfileRecord = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  city: string;
+  social: string;
+  bio: string;
+  referralCode: string;
+};
+
 export type AmbassadorWorkspace = {
+  profile: AmbassadorProfileRecord;
   ambassadorId: string;
   customers: ManufacturerCustomer[];
   orders: ManufacturerOrder[];
@@ -90,6 +102,63 @@ export function getAmbassadorSession(): AmbassadorSession | null {
   }
 }
 
+export function getAmbassadorProfile(ambassadorId: string): AmbassadorProfileRecord | null {
+  const account = getAmbassadorAccounts().find((item) => item.id === ambassadorId);
+  if (!account) return null;
+  let profiles: Array<Record<string, unknown>> = [];
+  try {
+    profiles = JSON.parse(window.localStorage.getItem("mp_ambassadors_v1") || "[]") as Array<Record<string, unknown>>;
+  } catch {
+    profiles = [];
+  }
+  const saved = profiles.find((item) => item.id === account.id || String(item.email || "").toLowerCase() === account.email.toLowerCase());
+  return {
+    id: account.id,
+    name: String(saved?.name || account.name),
+    email: account.email,
+    phone: String(saved?.phone || ""),
+    city: String(saved?.city || ""),
+    social: String(saved?.social || ""),
+    bio: String(saved?.bio || ""),
+    referralCode: account.referralCode,
+  };
+}
+
+export function updateAmbassadorAccountProfile(
+  ambassadorId: string,
+  updates: Pick<AmbassadorProfileRecord, "name" | "phone" | "city" | "social" | "bio">
+): { ok: boolean; error?: string } {
+  const current = getAmbassadorProfile(ambassadorId);
+  if (!current) return { ok: false, error: "Ambassador account not found." };
+  const name = updates.name.trim();
+  if (name.length < 2) return { ok: false, error: "Enter a name with at least two characters." };
+  if (updates.phone.trim() && updates.phone.trim().length < 7) {
+    return { ok: false, error: "Enter a valid phone number." };
+  }
+  const next = { ...current, ...updates, name, phone: updates.phone.trim(), city: updates.city.trim(), social: updates.social.trim(), bio: updates.bio.trim() };
+  const profiles = (() => {
+    try { return JSON.parse(window.localStorage.getItem("mp_ambassadors_v1") || "[]") as Array<Record<string, unknown>>; }
+    catch { return []; }
+  })();
+  const exists = profiles.some((item) => item.id === ambassadorId || String(item.email || "").toLowerCase() === current.email.toLowerCase());
+  const updatedProfiles = exists
+    ? profiles.map((item) => item.id === ambassadorId || String(item.email || "").toLowerCase() === current.email.toLowerCase() ? { ...item, ...next } : item)
+    : [{ ...next, status: "Active", tier: "Commission rate not configured", registeredAt: new Date().toISOString() }, ...profiles];
+  window.localStorage.setItem("mp_ambassadors_v1", JSON.stringify(updatedProfiles));
+
+  const approved = readApprovedAmbassadors().map((item) =>
+    item.id === ambassadorId ? { ...item, name } : item
+  );
+  window.localStorage.setItem("mp_approved_ambassadors_v1", JSON.stringify(approved));
+
+  const session = getAmbassadorSession();
+  if (session?.ambassadorId === ambassadorId) {
+    window.localStorage.setItem(AMBASSADOR_SESSION_KEY, JSON.stringify({ ...session, name }));
+  }
+  window.dispatchEvent(new Event("mp-portal-data-updated"));
+  return { ok: true };
+}
+
 export function getAmbassadorWorkspace(ambassadorId: string): AmbassadorWorkspace {
   const account = getAmbassadorAccounts().find((item) => item.id === ambassadorId);
   if (!account) throw new Error("Unknown Ambassador account");
@@ -107,6 +176,9 @@ export function getAmbassadorWorkspace(ambassadorId: string): AmbassadorWorkspac
   }
 
   const referralCode = account.referralCode;
+  const profile = getAmbassadorProfile(ambassadorId) || {
+    id: account.id, name: account.name, email: account.email, phone: "", city: "", social: "", bio: "", referralCode,
+  };
   const customers = listManufacturerCustomers().filter((customer) => customer.referredBy === referralCode);
   const orders = listManufacturerOrders().filter((order) => order.referralCode === referralCode);
   const previousCustomers = saved?.customers ?? [];
@@ -155,6 +227,7 @@ export function getAmbassadorWorkspace(ambassadorId: string): AmbassadorWorkspac
 
   const workspace: AmbassadorWorkspace = {
     ambassadorId,
+    profile,
     customers,
     orders,
     commissions: saved?.commissions ?? [],
