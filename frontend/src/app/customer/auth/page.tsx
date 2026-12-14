@@ -44,6 +44,7 @@ export default function CustomerAuthPage() {
   const [regName, setRegName] = useState("");
   const [regEmail, setRegEmail] = useState("");
   const [regPhone, setRegPhone] = useState("");
+  const [regReferralCode, setRegReferralCode] = useState("");
   const [regPass, setRegPass] = useState("");
   const [regConfirm, setRegConfirm] = useState("");
   const [regError, setRegError] = useState("");
@@ -99,6 +100,7 @@ export default function CustomerAuthPage() {
         email: regEmail,
         phone: regPhone,
         password: regPass,
+        referralCode: regReferralCode,
       });
       setIsSubmittingReg(false);
       if (!res.ok) {
@@ -317,6 +319,18 @@ export default function CustomerAuthPage() {
               <label className="flex flex-col gap-1">
                 <span className="font-label text-xs font-semibold text-primary">Phone Number</span>
                 <input type="tel" required value={regPhone} onChange={(e) => setRegPhone(e.target.value)} placeholder="+91 98450 00000" className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-xs font-semibold text-primary">Ambassador Referral Code <span className="font-normal text-on-surface-variant">(Optional)</span></span>
+                <input
+                  type="text"
+                  value={regReferralCode}
+                  onChange={(e) => setRegReferralCode(e.target.value)}
+                  placeholder="Enter the code shared by your Ambassador"
+                  autoComplete="off"
+                  className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                />
+                <span className="text-xs text-on-surface-variant">Have a referral code? Enter it to connect your account with that Ambassador.</span>
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="flex flex-col gap-1">
