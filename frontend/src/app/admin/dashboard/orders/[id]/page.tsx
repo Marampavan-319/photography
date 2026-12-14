@@ -3,11 +3,10 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Camera, Download, ExternalLink, Package, UserRound, CreditCard, Truck, MapPin, Image as ImageIcon, X } from "lucide-react";
+import { ArrowLeft, Camera, Download, Package, UserRound, CreditCard, Truck, MapPin, Image as ImageIcon, X } from "lucide-react";
 import { formatINR } from "@/data/catalogue";
 import { getManufacturerOrderById, MANUFACTURER_ORDER_STAGES, updateManufacturerOrderStage, updateManufacturerOrderPaymentStatus, type ManufacturerOrder } from "@/lib/portal-data";
-import { downloadOrderPhotosZip, downloadSingleUploadedPhoto, extractOrderPhotoGroups } from "@/lib/orderPhotoZip";
-import type { UploadedCustomerPhoto } from "@/types/store";
+import { downloadOrderPhotosZip, extractOrderPhotoGroups } from "@/lib/orderPhotoZip";
 
 function DetailCard({ title, icon: Icon, children }: { title: string; icon: React.ElementType; children: React.ReactNode }) {
   return <section className="rounded-2xl border border-[#E6E2DC] bg-white p-5 shadow-sm sm:p-6"><div className="mb-4 flex items-center gap-3 border-b border-[#EEEAE5] pb-3"><span className="grid h-9 w-9 place-items-center rounded-xl bg-[#EFEBE6] text-[#756B63]"><Icon size={18}/></span><h2 className="text-base font-semibold text-[#34312E]">{title}</h2></div>{children}</section>;
@@ -25,7 +24,6 @@ export default function AdminOrderDetailPage() {
   const [loaded, setLoaded] = useState(false);
   const [downloadingZip, setDownloadingZip] = useState(false);
   const [zipProgress, setZipProgress] = useState(0);
-  const [lightboxPhoto, setLightboxPhoto] = useState<UploadedCustomerPhoto | null>(null);
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
@@ -67,11 +65,6 @@ export default function AdminOrderDetailPage() {
     setDownloadingZip(false); setZipProgress(0);
     setNotice(result.ok ? `Downloaded ${result.fileCount} customer photo(s) for ${order.orderNumber} as ${result.zipName}.` : result.error);
   }
-  async function handleDownloadSingle(photo: UploadedCustomerPhoto) {
-    const result = await downloadSingleUploadedPhoto(photo);
-    setNotice(result.ok ? `Downloaded ${photo.fileName || "customer photo"}.` : result.error);
-  }
-
   if (!loaded) return <div className="mx-auto max-w-5xl rounded-xl border border-[#E6E2DC] bg-white p-10 text-center text-sm text-[#77736D]">Loading order details...</div>;
   if (!order) return <div className="mx-auto max-w-4xl rounded-2xl border border-[#E6E2DC] bg-white p-8 text-center"><h1 className="text-xl font-semibold text-[#34312E]">Order details unavailable</h1><p className="mt-2 text-sm text-[#77736D]">This order could not be found in the shared order records available in this browser.</p><Link href="/admin/dashboard/orders" className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#756B63] px-4 py-2.5 text-sm font-semibold text-white"><ArrowLeft size={15}/> Back to orders</Link></div>;
 
@@ -101,7 +94,7 @@ export default function AdminOrderDetailPage() {
 
     <DetailCard title="Customer uploaded photos" icon={Camera}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm font-semibold text-[#34312E]">{photoCount} uploaded photo{photoCount === 1 ? "" : "s"}</p><p className="mt-1 text-xs text-[#77736D]">Photos are grouped by the ordered product or combo component, using the same order record as Manufacturer.</p></div><button type="button" onClick={handleDownloadAll} disabled={photoCount === 0 || downloadingZip} className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#756B63] px-4 py-2.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"><Download size={14}/>{downloadingZip ? `Preparing ZIP · ${zipProgress}%` : "Download all photos (ZIP)"}</button></div>
-      {photoGroups.length === 0 ? <div className="rounded-xl border border-dashed border-[#DED7CF] p-8 text-center"><ImageIcon className="mx-auto h-7 w-7 text-[#99938B]"/><p className="mt-2 text-sm font-semibold text-[#45413D]">No customer-uploaded photos</p><p className="mt-1 text-xs text-[#77736D]">This order does not contain uploaded image files.</p></div> : <div className="space-y-5">{photoGroups.map((group) => <section key={group.folderName} className="rounded-xl border border-[#E6E2DC] bg-[#FAF9F7] p-4"><div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#EEEAE5] pb-2"><div><h3 className="text-sm font-semibold text-[#34312E]">{group.productLabel}</h3><p className="mt-1 text-[11px] text-[#99938B]">{group.photos.length} photo(s)</p></div></div><div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">{group.photos.map((entry, index) => <div key={`${group.folderName}-${index}-${entry.zipFileName}`} className="overflow-hidden rounded-lg border border-[#E6E2DC] bg-white"><button type="button" onClick={() => setLightboxPhoto(entry.photo)} title="Preview full-size photo" className="group relative aspect-square w-full overflow-hidden bg-[#F7F6F3]"><img src={entry.photo.dataUrl} alt={entry.photo.fileName || `${group.productLabel} photo ${index + 1}`} className="h-full w-full object-cover transition-transform group-hover:scale-105"/><span className="absolute bottom-2 right-2 rounded-full bg-black/65 p-1.5 text-white"><ExternalLink size={12}/></span></button><div className="p-2"><p className="truncate text-[11px] font-medium text-[#45413D]" title={entry.photo.fileName}>{entry.photo.fileName || entry.zipFileName}</p><button type="button" onClick={() => handleDownloadSingle(entry.photo)} className="mt-2 inline-flex w-full items-center justify-center gap-1 rounded-md border border-[#E6E2DC] px-2 py-1.5 text-[11px] font-semibold text-[#625A53] hover:bg-[#F7F6F3]"><Download size={12}/> Download</button></div></div>)}</div></section>)}</div>}
+      {photoGroups.length === 0 ? <div className="rounded-xl border border-dashed border-[#DED7CF] p-8 text-center"><ImageIcon className="mx-auto h-7 w-7 text-[#99938B]"/><p className="mt-2 text-sm font-semibold text-[#45413D]">No customer-uploaded photos</p><p className="mt-1 text-xs text-[#77736D]">This order does not contain uploaded image files.</p></div> : <div className="space-y-2">{photoGroups.map((group) => <div key={group.folderName} className="flex items-center justify-between rounded-lg border border-[#E6E2DC] bg-[#FAF9F7] px-3 py-2.5"><span className="text-sm font-medium text-[#45413D]">{group.productLabel}</span><span className="text-xs text-[#77736D]">{group.photos.length} photo(s) included in ZIP</span></div>)}</div>}
     </DetailCard>
 
     <div className="grid gap-4 lg:grid-cols-2">
@@ -109,6 +102,5 @@ export default function AdminOrderDetailPage() {
       <DetailCard title="Delivery address" icon={MapPin}><p className="text-sm leading-7 text-[#45413D]">{order.deliveryAddress || "No delivery address saved."}</p>{order.deliveryNotes && <div className="mt-3 border-t border-[#EEEAE5] pt-3"><Field label="Delivery notes" value={order.deliveryNotes}/></div>}</DetailCard>
     </div>
 
-    {lightboxPhoto && <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/80 p-4" onClick={() => setLightboxPhoto(null)}><div className="relative max-h-[92vh] max-w-5xl" onClick={(event) => event.stopPropagation()}><button type="button" onClick={() => setLightboxPhoto(null)} aria-label="Close photo preview" className="absolute -right-3 -top-3 z-10 rounded-full bg-white p-2 text-[#34312E] shadow-lg"><X size={18}/></button><img src={lightboxPhoto.dataUrl} alt={lightboxPhoto.fileName || "Customer uploaded photo"} className="max-h-[85vh] max-w-full rounded-lg object-contain"/><div className="mt-2 flex items-center justify-between gap-3 text-xs text-white"><span className="truncate">{lightboxPhoto.fileName || "Customer photo"}</span><button type="button" onClick={() => handleDownloadSingle(lightboxPhoto)} className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-white px-3 py-2 font-semibold text-[#34312E]"><Download size={13}/> Download</button></div></div></div>}
   </div>;
 }
