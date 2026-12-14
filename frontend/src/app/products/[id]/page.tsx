@@ -289,21 +289,6 @@ function ProductDetailsInner({
             <p className="text-sm sm:text-base text-on-surface-variant leading-relaxed">
               {product.description}
             </p>
-            {product.includedItems && product.includedItems.length > 0 && (
-              <div className="pt-1">
-                <p className="font-label text-xs font-semibold text-secondary mb-2">
-                  Catalogue Details &amp; Included Options
-                </p>
-                <ul className="space-y-1.5 text-sm text-primary">
-                  {product.includedItems.map((line) => (
-                    <li key={line} className="flex items-start gap-2">
-                      <span className="text-tertiary font-bold">•</span>
-                      <span>{line}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
           </section>
 
           <div className="relative w-full max-w-[560px] mx-auto rounded-xl overflow-hidden border border-outline-variant bg-[#FAF6EE] shadow-sm">
