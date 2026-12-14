@@ -156,8 +156,8 @@ export function ManufacturerShell({
         </div>
       </aside>
 
-      <main className="min-w-0 flex-1 md:ml-64">
-        <header className="fixed left-0 right-0 top-0 z-30 flex h-16 items-center justify-between border-b border-[#E6E2DC] bg-white px-4 text-[#45413D] shadow-sm md:left-64 md:px-8">
+      <main className="min-w-0 flex-1 md:ml-[256px]">
+        <header className="fixed left-0 right-0 top-0 z-30 flex h-16 items-center justify-between border-b border-[#E6E2DC] bg-white px-4 text-[#45413D] shadow-sm md:left-[256px] md:px-8">
           <div className="flex items-center gap-3"><span className="text-sm font-semibold">Mindful Photography</span><span className="text-xs text-[#77736D]">/ Manufacturer workspace</span></div>
           <span className="hidden text-xs text-[#77736D] sm:block">Manufacturer Portal</span>
         </header>
