@@ -449,6 +449,7 @@ function stepManufacturerOrder(
   reason?: string
 ): CustomerOrder | null {
   if (delta === -1 && !reason?.trim()) return null;
+  if (delta === -1 && (order.status === "Delivered" || order.stageIndex >= MANUFACTURER_ORDER_STAGES.length - 1)) return null;
   const currentIndex = Math.max(
     0,
     Math.min(MANUFACTURER_ORDER_STAGES.length - 1, order.stageIndex)
