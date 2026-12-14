@@ -206,7 +206,7 @@ export function requestAmbassadorPayout(ambassadorId: string, ambassadorName: st
   return { ok: true, payout };
 }
 export function listAmbassadorPayouts(): AmbassadorPayout[] { return readAmbassadorPayouts().sort((a,b) => b.requestedAt.localeCompare(a.requestedAt)); }
-export function markAmbassadorPayoutPaid(payoutId: string, transactionReference: string): { ok: boolean; error?: string } {
+export function markAmbassadorPayoutPaid(payoutId: string, transactionReference: string, actor: "Admin" | "Manufacturer" = "Manufacturer"): { ok: boolean; error?: string } {
   if (typeof window === "undefined") return { ok: false, error: "Payout records are unavailable." };
   if (!transactionReference.trim()) return { ok: false, error: "Enter the bank or UPI transaction reference before marking paid." };
   const payouts = readAmbassadorPayouts();
@@ -221,11 +221,11 @@ export function markAmbassadorPayoutPaid(payoutId: string, transactionReference:
   }
   const updated = payouts.map(item => item.id === payoutId ? { ...item, status: "Paid" as const, processedAt: new Date().toISOString(), transactionReference: transactionReference.trim() } : item);
   window.localStorage.setItem(AMBASSADOR_PAYOUTS_KEY, JSON.stringify(updated));
-  recordPortalActivity({ actor: "Manufacturer", portal: "Manufacturer", action: "Ambassador payout marked paid", recordId: payoutId, details: target.ambassadorName + ": " + target.amount + " INR. Reference: " + transactionReference.trim() + "." });
+  recordPortalActivity({ actor, portal: actor, action: "Ambassador payout marked paid", recordId: payoutId, details: target.ambassadorName + ": " + target.amount + " INR. Reference: " + transactionReference.trim() + "." });
   window.dispatchEvent(new Event("mp-portal-data-updated"));
   return { ok: true };
 }
-export function updateManufacturerOrderPaymentStatus(orderId: string, paymentStatus: NonNullable<CustomerOrder["paymentStatus"]>): { ok: boolean; error?: string } {
+export function updateManufacturerOrderPaymentStatus(orderId: string, paymentStatus: NonNullable<CustomerOrder["paymentStatus"]>, actor: "Admin" | "Manufacturer" = "Manufacturer"): { ok: boolean; error?: string } {
   if (typeof window === "undefined") return { ok: false, error: "Order records are unavailable." };
   const order = listManufacturerOrders().find(item => item.id === orderId || item.orderNumber === orderId);
   if (!order) return { ok: false, error: "Order not found." };
@@ -234,7 +234,7 @@ export function updateManufacturerOrderPaymentStatus(orderId: string, paymentSta
   if (!stored.some(item => item.id === order.id)) return { ok: false, error: "Order record could not be updated." };
   const updated = stored.map(item => item.id === order.id ? { ...item, paymentStatus, paymentConfirmedAt: paymentStatus === "Confirmed" ? new Date().toISOString() : undefined } : item);
   window.localStorage.setItem(key, JSON.stringify(updated));
-  recordPortalActivity({ actor: "Manufacturer", portal: "Manufacturer", action: "Customer payment status updated", recordId: order.id, details: order.orderNumber + ": payment marked " + paymentStatus + "." });
+  recordPortalActivity({ actor, portal: actor, action: "Customer payment status updated", recordId: order.id, details: order.orderNumber + ": payment marked " + paymentStatus + "." });
   window.dispatchEvent(new Event("mp-portal-data-updated"));
   return { ok: true };
 }
