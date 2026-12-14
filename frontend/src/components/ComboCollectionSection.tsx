@@ -1,9 +1,24 @@
-import React from "react";
+"use client";
+
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Layers } from "lucide-react";
 import { COMBO_COLLECTIONS } from "@/data/combos";
+import { comboOptionStockKey, readProductStock, type ProductStock } from "@/lib/portal-data";
 
 export function ComboCollectionSection() {
+  const [stock, setStock] = useState<ProductStock>({});
+  const [pausedIds, setPausedIds] = useState<string[]>([]);
+  useEffect(() => {
+    const refresh = () => {
+      setStock(readProductStock());
+      try { const parsed: unknown = JSON.parse(window.localStorage.getItem("mp_paused_products_v1") || "[]"); setPausedIds(Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : []); } catch { setPausedIds([]); }
+    };
+    refresh();
+    window.addEventListener("mp-portal-data-updated", refresh);
+    window.addEventListener("storage", refresh);
+    return () => { window.removeEventListener("mp-portal-data-updated", refresh); window.removeEventListener("storage", refresh); };
+  }, []);
   return (
     <section
       id="combo-collection"
@@ -66,6 +81,7 @@ export function ComboCollectionSection() {
                       </span>
                     ))}
                   </div>
+                  <p className="mt-2 text-xs font-semibold text-on-surface-variant">{combo.options.filter((opt) => { const key = comboOptionStockKey(combo.slug, opt.id); return (stock[key] ?? 0) > 0 && !pausedIds.includes(key); }).length} of {combo.options.length} variants available</p>
                 </div>
 
                 <Link
