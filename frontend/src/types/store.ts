@@ -245,6 +245,8 @@ export interface CustomerOrder {
   deliveryNotes?: string;
   estimatedDispatch: string;
   referralCode?: string;
+  paymentStatus?: "Pending" | "Confirmed" | "Failed" | "Refunded";
+  paymentConfirmedAt?: string;
 }
 
 export interface ProductReview {
