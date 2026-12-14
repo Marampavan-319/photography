@@ -85,6 +85,8 @@ export interface ComboOption {
   tierLabel: string;
   comboTitle: string;
   img: string;
+  /** Additional images for this specific combo option; falls back to img when empty. */
+  gallery?: string[];
   includedItems: ComboIncludedItem[];
   price: number;
   priceOnRequest?: boolean;
