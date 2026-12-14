@@ -1225,7 +1225,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           social: target.socialLinks,
           bio: target.reason,
           referralCode: `${firstToken}-MP10`,
-          tier: "Gold Studio Partner (10% Commission)",
+          tier: "Commission rate not configured",
           avatarUrl: target.avatarUrl,
           status: "Active",
           registeredAt: today,
