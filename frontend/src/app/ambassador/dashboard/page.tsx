@@ -298,7 +298,7 @@ export default function AmbassadorDashboardPage() {
                 <p className="text-base font-semibold text-on-primary/80">Your Ambassador account</p>
                 <h2 className="mt-2 font-headline text-2xl font-semibold sm:text-3xl">Welcome to your workspace</h2>
                 <p className="mt-2 max-w-2xl text-base leading-relaxed text-on-primary/85">
-                  Track customers introduced by you, follow their orders and review commission payments once those records are connected.
+                  Track referred customers and orders, view your 2% commission, and request payouts after customer payment is confirmed and delivery is complete.
                 </p>
                 <div className="mt-5 flex flex-wrap gap-3">
                   <button type="button" onClick={() => setActiveSection("customers")} className="rounded-full bg-gold-shimmer px-5 py-2.5 text-base font-semibold text-on-tertiary hover:opacity-95">View Customers</button>
@@ -310,8 +310,8 @@ export default function AmbassadorDashboardPage() {
                 {[
                   { label: "Referred Customers", value: String(workspace?.customers.length ?? 0), note: "Only your referred customers", icon: Users },
                   { label: "Customer Orders", value: String(workspace?.orders.length ?? 0), note: "Only your attributed orders", icon: ClipboardList },
-                  { label: "Pending Commission", value: "—", note: "Rate and eligibility rules not configured", icon: CircleDollarSign },
-                  { label: "Paid Commission", value: "—", note: "Payout integration not configured", icon: Wallet },
+                  { label: "Pending Commission", value: (commissionSummary?.pendingCommission ?? 0).toLocaleString("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }), note: "2% on referred orders awaiting delivery or payment confirmation", icon: CircleDollarSign },
+                  { label: "Paid Commission", value: (commissionSummary?.paidCommission ?? 0).toLocaleString("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }), note: "Payouts marked paid by the Manufacturer", icon: Wallet },
                 ].map((metric) => {
                   const Icon = metric.icon;
                   return (
