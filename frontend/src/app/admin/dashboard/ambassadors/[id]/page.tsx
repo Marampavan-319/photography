@@ -2,54 +2,84 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, UserRound, Users, Wallet, Activity, CalendarDays, CreditCard, Gift } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowLeft, UserRound, Users, Wallet, Activity, CalendarDays, CreditCard, Gift, Clock3 } from "lucide-react";
+import { formatINR } from "@/data/catalogue";
+import {
+  getAmbassadorCommissionSummary,
+  listManufacturerCustomers,
+  type AmbassadorCommissionSummary,
+} from "@/lib/portal-data";
 
 type Ambassador = {
-  id:string; name:string; email:string; phone:string; joined:string;
-  referrals:string; earnings:string; status:string;
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  joined?: string;
+  referralCode?: string;
+  status?: string;
 };
 
-const referralActivity: { id: string; customer: string; email: string; source: string; order: string; orderValue: string; commission: string; date: string; status: string }[] = [];
-
-function Metric({label,value,caption,icon:Icon}:{label:string;value:string;caption?:string;icon:React.ElementType}) {
- return <div className="rounded-2xl border border-[#E6E2DC] bg-white p-4 shadow-sm"><div className="flex items-center justify-between"><p className="text-xs text-[#89837C]">{label}</p><Icon size={17} className="text-[#9B9188]"/></div><p className="mt-2 text-2xl font-semibold text-[#34312E]">{value}</p>{caption&&<p className="mt-1 text-[11px] text-[#99938B]">{caption}</p>}</div>;
+function Metric({ label, value, caption, icon: Icon }: { label: string; value: string; caption?: string; icon: React.ElementType }) {
+  return <div className="rounded-2xl border border-[#E6E2DC] bg-white p-4 shadow-sm"><div className="flex items-center justify-between"><p className="text-xs text-[#89837C]">{label}</p><Icon size={17} className="text-[#9B9188]" /></div><p className="mt-2 text-2xl font-semibold text-[#34312E]">{value}</p>{caption && <p className="mt-1 text-[11px] text-[#99938B]">{caption}</p>}</div>;
 }
-function Field({label,value}:{label:string;value:string}) {
- return <div><p className="text-[11px] font-medium uppercase tracking-wider text-[#99938B]">{label}</p><p className="mt-1.5 break-words text-sm font-medium leading-6 text-[#45413D]">{value||"—"}</p></div>;
+function Field({ label, value }: { label: string; value?: string }) {
+  return <div><p className="text-[11px] font-medium uppercase tracking-wider text-[#99938B]">{label}</p><p className="mt-1.5 break-words text-sm font-medium leading-6 text-[#45413D]">{value || "—"}</p></div>;
 }
-function Pill({value}:{value:string}) {
- const paid=value==="Active"||value==="Commission paid";
- const pending=value.includes("pending")||value==="Pending application";
- return <span className={`inline-flex rounded-full border px-2.5 py-1 text-[11px] font-medium ${paid?"border-[#DCD6CF] bg-[#F4F1ED] text-[#625A53]":pending?"border-[#E8DFD2] bg-[#F8F4ED] text-[#806E55]":"border-[#E6E2DC] bg-white text-[#77736D]"}`}>{value}</span>;
+function Pill({ value }: { value: string }) {
+  const paid = value === "Active" || value === "Paid" || value === "Earned";
+  const pending = /pending|requested|processing/i.test(value);
+  return <span className={`inline-flex rounded-full border px-2.5 py-1 text-[11px] font-medium ${paid ? "border-[#DCD6CF] bg-[#F4F1ED] text-[#625A53]" : pending ? "border-[#E8DFD2] bg-[#F8F4ED] text-[#806E55]" : "border-[#E6E2DC] bg-white text-[#77736D]"}`}>{value}</span>;
 }
 
 export default function AdminAmbassadorDetailPage() {
- const params=useSearchParams();
- let ambassador:Ambassador|null=null;
- try {const raw=params.get("record");if(raw) ambassador=JSON.parse(raw) as Ambassador;} catch {ambassador=null;}
- if(!ambassador) return <div className="mx-auto max-w-4xl rounded-2xl border border-[#E6E2DC] bg-white p-8 text-center"><h1 className="text-xl font-semibold text-[#34312E]">Ambassador details unavailable</h1><p className="mt-2 text-sm text-[#77736D]">Return to Ambassador Management and select an ambassador.</p><Link href="/admin/dashboard/ambassadors" className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#756B63] px-4 py-2.5 text-sm font-semibold text-white"><ArrowLeft size={15}/> Back to ambassadors</Link></div>;
+  const params = useSearchParams();
+  const [summary, setSummary] = useState<AmbassadorCommissionSummary | null>(null);
+  const [referralCount, setReferralCount] = useState(0);
+  let ambassador: Ambassador | null = null;
+  try {
+    const raw = params.get("record");
+    if (raw) ambassador = JSON.parse(raw) as Ambassador;
+  } catch {
+    ambassador = null;
+  }
 
- const safeAmount = (value: unknown) => {
-  const digits = String(value ?? "0").replace(/[^0-9]/g, "");
-  return Number(digits) || 0;
- };
- const activities=ambassador.id==="AMB-014"?referralActivity:[];
- const referred=Number(ambassador.referrals)||0;
- const paid=activities.filter(a=>a.status==="Commission paid").reduce((sum,a)=>sum+safeAmount(a.commission),0);
- const pending=activities.filter(a=>a.status==="Commission pending").reduce((sum,a)=>sum+safeAmount(a.commission),0);
- const total=safeAmount(ambassador.earnings);
+  useEffect(() => {
+    if (!ambassador?.id || !ambassador.referralCode) return;
+    const refresh = () => {
+      setSummary(getAmbassadorCommissionSummary(ambassador!.id, ambassador!.referralCode!));
+      setReferralCount(listManufacturerCustomers().filter(customer => customer.referredBy === ambassador!.referralCode).length);
+    };
+    refresh();
+    window.addEventListener("mp-portal-data-updated", refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      window.removeEventListener("mp-portal-data-updated", refresh);
+      window.removeEventListener("storage", refresh);
+    };
+  }, [ambassador?.id, ambassador?.referralCode]);
 
- return <div className="mx-auto max-w-5xl space-y-6">
-  <div><Link href="/admin/dashboard/ambassadors" className="inline-flex items-center gap-2 text-sm font-medium text-[#756B63] hover:text-[#34312E]"><ArrowLeft size={16}/> Back to ambassadors</Link><div className="mt-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#99938B]">Ambassador profile</p><h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#34312E]">{ambassador.name}</h1><p className="mt-1 text-sm text-[#77736D]">{ambassador.id} · Joined {ambassador.joined}</p></div><Pill value={ambassador.status}/></div></div>
+  if (!ambassador) return <div className="mx-auto max-w-4xl rounded-2xl border border-[#E6E2DC] bg-white p-8 text-center"><h1 className="text-xl font-semibold text-[#34312E]">Ambassador details unavailable</h1><p className="mt-2 text-sm text-[#77736D]">Return to Ambassador Management and select an ambassador.</p><Link href="/admin/dashboard/ambassadors" className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#756B63] px-4 py-2.5 text-sm font-semibold text-white"><ArrowLeft size={15} /> Back to ambassadors</Link></div>;
 
-  <section className="rounded-2xl border border-[#E6E2DC] bg-white p-5 shadow-sm sm:p-6"><div className="mb-4 flex items-center gap-3 border-b border-[#EEEAE5] pb-3"><span className="grid h-9 w-9 place-items-center rounded-xl bg-[#EFEBE6] text-[#756B63]"><UserRound size={18}/></span><h2 className="font-semibold text-[#34312E]">Personal information</h2></div><div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3"><Field label="Ambassador ID" value={ambassador.id}/><Field label="Full name" value={ambassador.name}/><Field label="Email address" value={ambassador.email}/><Field label="Phone number" value={ambassador.phone}/><Field label="Joined date" value={ambassador.joined}/><Field label="Account status" value={ambassador.status}/></div></section>
+  const rows = summary?.rows ?? [];
+  const payouts = summary?.payouts ?? [];
+  const requested = payouts.filter(payout => payout.status === "Requested").reduce((sum, payout) => sum + payout.amount, 0);
+  const paid = summary?.paidCommission ?? 0;
+  const pending = summary?.pendingCommission ?? 0;
+  const total = summary?.totalCommission ?? 0;
 
-  <section><div className="mb-3 flex items-center gap-2"><Activity size={18} className="text-[#756B63]"/><h2 className="font-semibold text-[#34312E]">Referral and commission overview</h2></div><div className="grid grid-cols-2 gap-3 xl:grid-cols-4"><Metric label="Total referrals" value={ambassador.referrals} caption="Recorded referral count" icon={Users}/><Metric label="Total commission earned" value={ambassador.earnings} caption="Lifetime total from shared records" icon={Wallet}/><Metric label="Commission paid" value={`₹${paid.toLocaleString("en-IN")}`} caption="Visible activity records only" icon={CreditCard}/><Metric label="Pending commission" value={`₹${pending.toLocaleString("en-IN")}`} caption="Awaiting payout · visible records" icon={Gift}/></div></section>
+  return <div className="mx-auto max-w-5xl space-y-6">
+    <div><Link href="/admin/dashboard/ambassadors" className="inline-flex items-center gap-2 text-sm font-medium text-[#756B63] hover:text-[#34312E]"><ArrowLeft size={16} /> Back to ambassadors</Link><div className="mt-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#99938B]">Ambassador profile</p><h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#34312E]">{ambassador.name}</h1><p className="mt-1 text-sm text-[#77736D]">{ambassador.id} · Joined {ambassador.joined || "—"}</p></div><Pill value={ambassador.status || "Active"} /></div></div>
 
-  <section className="rounded-2xl border border-[#E6E2DC] bg-white p-5 shadow-sm"><div className="mb-4 flex items-center gap-2"><Users size={18} className="text-[#756B63]"/><h2 className="font-semibold text-[#34312E]">Referral activity</h2></div>{activities.length===0?<p className="rounded-xl bg-[#F7F6F3] p-4 text-sm text-[#77736D]">No referral activity has been recorded for this Ambassador.</p>:<div className="space-y-3">{activities.map(a=><div key={a.id} className="rounded-xl border border-[#EEEAE5] p-4"><div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start"><div><p className="text-xs text-[#99938B]">{a.id} · {a.date}</p><h3 className="mt-1 font-semibold text-[#34312E]">{a.customer}</h3><p className="mt-1 text-xs text-[#77736D]">{a.email} · {a.source}</p></div><Pill value={a.status}/></div><div className="mt-3 grid grid-cols-2 gap-3 border-t border-[#EEEAE5] pt-3 sm:grid-cols-4"><Field label="Order ID" value={a.order}/><Field label="Order value" value={a.orderValue}/><Field label="Commission" value={a.commission}/><Field label="Referral date" value={a.date}/></div></div>)}</div>}</section>
+    <section className="rounded-2xl border border-[#E6E2DC] bg-white p-5 shadow-sm sm:p-6"><div className="mb-4 flex items-center gap-3 border-b border-[#EEEAE5] pb-3"><span className="grid h-9 w-9 place-items-center rounded-xl bg-[#EFEBE6] text-[#756B63]"><UserRound size={18} /></span><h2 className="font-semibold text-[#34312E]">Personal information</h2></div><div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3"><Field label="Ambassador ID" value={ambassador.id} /><Field label="Full name" value={ambassador.name} /><Field label="Email address" value={ambassador.email} /><Field label="Phone number" value={ambassador.phone} /><Field label="Referral code" value={ambassador.referralCode} /><Field label="Account status" value={ambassador.status || "Active"} /></div></section>
 
-  <div className="grid gap-4 sm:grid-cols-2"><section className="rounded-2xl border border-[#E6E2DC] bg-white p-5 shadow-sm"><div className="mb-3 flex items-center gap-2"><Wallet size={17} className="text-[#756B63]"/><h2 className="font-semibold text-[#34312E]">Commission and payout summary</h2></div><div className="grid gap-4 sm:grid-cols-2"><Field label="Lifetime commission" value={ambassador.earnings}/><Field label="Paid commission in visible activity" value={`₹${paid.toLocaleString("en-IN")}`}/><Field label="Pending commission in visible activity" value={`₹${pending.toLocaleString("en-IN")}`}/><Field label="Estimated outstanding from lifetime total" value={`₹${Math.max(0,total-paid).toLocaleString("en-IN")}`}/></div></section><section className="rounded-2xl border border-[#E6E2DC] bg-white p-5 shadow-sm"><div className="mb-3 flex items-center gap-2"><CalendarDays size={17} className="text-[#756B63]"/><h2 className="font-semibold text-[#34312E]">Referral performance notes</h2></div><p className="text-sm leading-6 text-[#77736D]">Referral counts, conversions and commissions should be linked to attributed customer registrations and completed eligible orders. A commission should become payable only when the relevant order meets the configured payout conditions.</p></section></div>
+    <section><div className="mb-3 flex items-center gap-2"><Activity size={18} className="text-[#756B63]" /><h2 className="font-semibold text-[#34312E]">Referral and commission overview</h2></div><div className="grid grid-cols-2 gap-3 xl:grid-cols-4"><Metric label="Total referrals" value={String(referralCount)} caption="Customers attributed to this code" icon={Users} /><Metric label="Commission generated" value={formatINR(total)} caption="2% of attributed order value" icon={Wallet} /><Metric label="Commission paid" value={formatINR(paid)} caption="Payouts recorded as paid" icon={CreditCard} /><Metric label="Pending commission" value={formatINR(pending)} caption="Waiting for payment confirmation and delivery" icon={Gift} /></div></section>
 
-  <p className="rounded-xl bg-[#F7F6F3] p-4 text-xs leading-5 text-[#77736D]">Referral activity, commissions and payout status will be calculated from the shared referral and payment records.</p>
- </div>;
+    <section className="rounded-2xl border border-[#E6E2DC] bg-white p-5 shadow-sm"><div className="mb-4 flex items-center gap-2"><Users size={18} className="text-[#756B63]" /><h2 className="font-semibold text-[#34312E]">Referral order activity</h2></div>{rows.length === 0 ? <p className="rounded-xl bg-[#F7F6F3] p-4 text-sm text-[#77736D]">No referred orders have been recorded for this Ambassador yet.</p> : <div className="space-y-3">{rows.map(row => <div key={row.order.id} className="rounded-xl border border-[#EEEAE5] p-4"><div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start"><div><p className="text-xs text-[#99938B]">{row.order.orderNumber} · {row.order.date}</p><h3 className="mt-1 font-semibold text-[#34312E]">{row.order.customerName}</h3><p className="mt-1 text-xs text-[#77736D]">{row.order.customerEmail} · {row.order.referralCode}</p></div><Pill value={row.status} /></div><div className="mt-3 grid grid-cols-2 gap-3 border-t border-[#EEEAE5] pt-3 sm:grid-cols-4"><Field label="Order status" value={row.order.status} /><Field label="Payment status" value={row.order.paymentStatus || "Pending"} /><Field label="Order value" value={formatINR(row.order.total)} /><Field label="2% commission" value={formatINR(row.commission)} /></div></div>)}</div>}</section>
+
+    <div className="grid gap-4 sm:grid-cols-2"><section className="rounded-2xl border border-[#E6E2DC] bg-white p-5 shadow-sm"><div className="mb-3 flex items-center gap-2"><Wallet size={17} className="text-[#756B63]" /><h2 className="font-semibold text-[#34312E]">Commission and payout summary</h2></div><div className="grid gap-4 sm:grid-cols-2"><Field label="Lifetime commission generated" value={formatINR(total)} /><Field label="Available to request" value={formatINR(summary?.availableBalance ?? 0)} /><Field label="Payout requests awaiting action" value={formatINR(requested)} /><Field label="Lifetime paid" value={formatINR(paid)} /></div></section><section className="rounded-2xl border border-[#E6E2DC] bg-white p-5 shadow-sm"><div className="mb-3 flex items-center gap-2"><CalendarDays size={17} className="text-[#756B63]" /><h2 className="font-semibold text-[#34312E]">Payout eligibility</h2></div><p className="text-sm leading-6 text-[#77736D]">Commission becomes available only after the referred customer's payment is confirmed and the order reaches Delivered. Refunded orders are reversed. A payout is not marked paid until the actual transfer is completed and its transaction reference is recorded.</p></section></div>
+
+    <section className="rounded-2xl border border-[#E6E2DC] bg-white p-5 shadow-sm"><div className="mb-4 flex items-center gap-2"><Clock3 size={18} className="text-[#756B63]" /><h2 className="font-semibold text-[#34312E]">Ambassador payout requests</h2></div>{payouts.length === 0 ? <p className="rounded-xl bg-[#F7F6F3] p-4 text-sm text-[#77736D]">No payout requests have been recorded for this Ambassador.</p> : <div className="space-y-3">{payouts.map(payout => <article key={payout.id} className="rounded-xl border border-[#EEEAE5] p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-semibold text-[#34312E]">{payout.id}</p><p className="mt-1 text-xs text-[#77736D]">Requested {new Date(payout.requestedAt).toLocaleString("en-IN")}</p>{payout.transactionReference && <p className="mt-1 text-xs text-[#77736D]">Transaction reference: {payout.transactionReference}</p>}</div><div className="text-right"><p className="font-semibold text-[#34312E]">{formatINR(payout.amount)}</p><Pill value={payout.status} /></div></div>{payout.note && <p className="mt-2 text-xs text-[#77736D]">{payout.note}</p>}</article>)}</div>}</section>
+  </div>;
 }
