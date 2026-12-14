@@ -206,7 +206,7 @@ function AdminModuleContent({ module }: { module: ModuleKey }) {
     setHistories({
       Customers: activityRows.filter((row) => /customer/i.test(row.action)),
       Ambassadors: activityRows.filter((row) => /ambassador/i.test(row.action)),
-      Manufacturers: activityRows.filter((row) => /manufacturer|stock/i.test(row.action)),
+      Manufacturers: activityRows.filter((row) => /manufacturer|stock|support ticket/i.test(row.action)),
       Orders: activityRows.filter((row) => /order/i.test(row.action)),
       Payments: activityRows.filter((row) => /payment|payout|commission/i.test(row.action)),
       Admin: activityRows.filter((row) => row.portal === "Admin"),
