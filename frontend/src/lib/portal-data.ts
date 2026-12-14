@@ -283,29 +283,17 @@ export type StockMovement = {
   createdAt: string;
 };
 
-export function readProductStock(): ProductStock {
-  if (typeof window === "undefined") return {};
-  const raw = window.localStorage.getItem(PRODUCT_STOCK_KEY);
-  if (!raw) return {};
+// Session-scoped inventory store shared by Manufacturer and Admin portal views.
+// The backend can replace this module with persistent API/database operations later.
+let productStockState: ProductStock = {};
+let stockMovementsState: StockMovement[] = [];
 
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
-    return Object.fromEntries(
-      Object.entries(parsed).filter(
-        ([, quantity]) => Number.isInteger(quantity) && Number(quantity) >= 0
-      )
-    ) as ProductStock;
-  } catch {
-    return {};
-  }
+export function readProductStock(): ProductStock {
+  return typeof window === "undefined" ? {} : { ...productStockState };
 }
 
 export function listStockMovements(): StockMovement[] {
-  if (typeof window === "undefined") return [];
-  return parseArray<StockMovement>(
-    window.localStorage.getItem(STOCK_MOVEMENTS_KEY)
-  );
+  return typeof window === "undefined" ? [] : [...stockMovementsState];
 }
 
 export function adjustProductStock(
@@ -320,7 +308,7 @@ export function adjustProductStock(
     return { ok: false, error: "Enter a whole number greater than zero." };
   }
 
-  const stock = readProductStock();
+  const stock = { ...productStockState };
   const previousQuantity = stock[productId] ?? 0;
   const newQuantity = previousQuantity + change;
   if (newQuantity < 0) {
@@ -338,14 +326,10 @@ export function adjustProductStock(
   };
 
   stock[productId] = newQuantity;
-  const movements = listStockMovements();
-  window.localStorage.setItem(PRODUCT_STOCK_KEY, JSON.stringify(stock));
-  window.localStorage.setItem(
-    STOCK_MOVEMENTS_KEY,
-    JSON.stringify([movement, ...movements].slice(0, 100))
-  );
+  productStockState = stock;
+  stockMovementsState = [movement, ...stockMovementsState].slice(0, 100);
   window.dispatchEvent(new Event("mp-portal-data-updated"));
-  return { ok: true, stock, movement };
+  return { ok: true, stock: { ...productStockState }, movement };
 }
 
 export function isProductOutOfStock(productId: string): boolean {
