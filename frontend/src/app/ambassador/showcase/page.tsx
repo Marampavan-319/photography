@@ -264,7 +264,7 @@ export default function AmbassadorShowcasePage() {
               </span>
             </div>
 
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-2 sm:grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
               {products.map((product) => {
                 const activeSize =
                   selectedSizes[product.id] ||
@@ -286,11 +286,11 @@ export default function AmbassadorShowcasePage() {
                       <img
                         src={product.img}
                         alt={product.name}
-                        className="h-56 w-full object-contain transition-transform duration-300 hover:scale-[1.02]"
+                        className="h-28 sm:h-32 xl:h-36 w-full object-contain transition-transform duration-300 hover:scale-[1.02]"
                       />
                     </Link>
 
-                    <div className="flex flex-1 flex-col p-5">
+                    <div className="flex flex-1 flex-col p-3 sm:p-3.5">
                       <div className="flex items-center justify-between gap-2">
                         <span className="rounded-full bg-[#EFEBE6] px-3 py-1 text-xs font-semibold text-[#34312E]">
                           {product.category}
@@ -304,11 +304,11 @@ export default function AmbassadorShowcasePage() {
                         href={`/ambassador/showcase/${product.id}?size=${encodeURIComponent(
                           activeSize
                         )}`}
-                        className="mt-3 font-sans text-xl font-semibold text-[#34312E] hover:text-[#77736D]"
+                        className="mt-2 font-sans text-sm sm:text-base xl:text-lg font-semibold text-[#34312E] hover:text-[#77736D]"
                       >
                         {product.name}
                       </Link>
-                      <p className="mt-1.5 text-sm leading-relaxed text-[#77736D]">
+                      <p className="mt-1 text-xs sm:text-sm leading-relaxed text-[#77736D]">
                         {product.description}
                       </p>
 
@@ -342,7 +342,7 @@ export default function AmbassadorShowcasePage() {
                         </div>
                       </div>
 
-                      <div className="mt-5 flex items-center justify-between gap-3 border-t border-[#E6E2DC] pt-4">
+                      <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#E6E2DC] pt-4">
                         <span className="font-sans text-xl font-semibold text-[#34312E] tabular-nums">
                           {priceInfo.display}
                         </span>
@@ -350,7 +350,7 @@ export default function AmbassadorShowcasePage() {
                           href={`/ambassador/showcase/${product.id}?size=${encodeURIComponent(
                             activeSize
                           )}`}
-                          className="inline-flex items-center gap-1.5 rounded-full bg-[#8B8178] px-4 py-2 text-xs font-semibold text-on-primary hover:bg-[#756B63]"
+                          className="inline-flex items-center gap-1.5 rounded-full bg-[#8B8178] px-2.5 py-1.5 text-[10px] sm:text-xs font-semibold text-on-primary hover:bg-[#756B63]"
                         >
                           <span>View Details</span>
                           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -415,7 +415,7 @@ export default function AmbassadorShowcasePage() {
 
                       <Link
                         href={`/ambassador/showcase/combos/${combo.slug}`}
-                        className="mt-3 font-sans text-xl font-semibold text-[#34312E] hover:text-[#77736D]"
+                        className="mt-2 font-sans text-sm sm:text-base xl:text-lg font-semibold text-[#34312E] hover:text-[#77736D]"
                       >
                         {combo.name}
                       </Link>
@@ -439,9 +439,9 @@ export default function AmbassadorShowcasePage() {
                           );
                         })}
                       </div>
-                      <p className="mt-2 text-xs font-semibold text-[#77736D]">{combo.options.filter((opt) => { const key = comboOptionStockKey(combo.slug, opt.id); return (productStock[key] ?? 0) > 0 && !pausedProductIds.includes(key); }).length} of {combo.options.length} variants currently available</p>
+                      <p className="mt-1.5 text-[10px] sm:text-xs font-semibold text-[#77736D]">{combo.options.filter((opt) => { const key = comboOptionStockKey(combo.slug, opt.id); return (productStock[key] ?? 0) > 0 && !pausedProductIds.includes(key); }).length} of {combo.options.length} variants currently available</p>
 
-                      <div className="mt-auto pt-5 flex items-center justify-between gap-3 border-t border-[#E6E2DC]">
+                      <div className="mt-auto pt-3 flex items-center justify-between gap-2 border-t border-[#E6E2DC]">
                         <span className="font-sans text-lg font-semibold text-[#34312E] tabular-nums">
                           {lowestPrice !== null
                             ? `From ${formatINR(lowestPrice)}`
