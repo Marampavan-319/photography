@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -18,6 +18,7 @@ import { formatINR } from "@/data/catalogue";
 import { MultiPhotoUploadField } from "@/components/MultiPhotoUploadField";
 import { useStore } from "@/context/StoreContext";
 import type { UploadedCustomerPhoto, UploadedPhotoGroup } from "@/types/store";
+import { comboOptionStockKey, isProductPaused, readProductStock } from "@/lib/portal-data";
 
 export default function ComboDetailPage() {
   const params = useParams<{ slug: string }>();
@@ -35,6 +36,16 @@ export default function ComboDetailPage() {
   >({});
   const [formError, setFormError] = useState("");
   const [justAdded, setJustAdded] = useState(false);
+  const [stockMap, setStockMap] = useState<Record<string, number>>({});
+  const [pausedVersion, setPausedVersion] = useState(0);
+
+  useEffect(() => {
+    const refresh = () => { setStockMap(readProductStock()); setPausedVersion((v) => v + 1); };
+    refresh();
+    window.addEventListener("mp-portal-data-updated", refresh);
+    window.addEventListener("storage", refresh);
+    return () => { window.removeEventListener("mp-portal-data-updated", refresh); window.removeEventListener("storage", refresh); };
+  }, []);
 
   const selectedOption = useMemo(() => {
     if (!combo) return undefined;
@@ -102,6 +113,11 @@ export default function ComboDetailPage() {
   const allPhotosComplete =
     completedProductsCount === selectedOption.photoRequirements.length;
 
+  const selectedStockKey = comboOptionStockKey(combo.slug, selectedOption.id);
+  const selectedStock = stockMap[selectedStockKey] ?? 0;
+  const selectedPaused = isProductPaused(selectedStockKey);
+  const selectedAvailable = selectedStock > 0 && !selectedPaused;
+
   const unitPrice =
     selectedOption.price +
     (upgradeSelected && selectedOption.upgradeOption
@@ -109,6 +125,8 @@ export default function ComboDetailPage() {
       : 0);
 
   const handleAddToCart = () => {
+    if (!selectedAvailable) { setFormError(selectedPaused ? "This combo variant is temporarily unavailable." : "This combo variant is currently out of stock."); return; }
+    if (qty > selectedStock) { setFormError(`Only ${selectedStock} bundle(s) are available for this variant.`); return; }
     if (selectedOption.priceOnRequest) {
       router.push("/support");
       return;
@@ -249,9 +267,8 @@ export default function ComboDetailPage() {
                         >
                           {optLabel}
                         </span>
-                        <span className="block font-headline text-lg font-semibold leading-snug mt-0.5 truncate">
-                          {subLabel}
-                        </span>
+                        <span className="block font-headline text-lg font-semibold leading-snug mt-0.5 truncate">{subLabel}</span>
+                        <span className={`mt-1 block text-[11px] font-semibold ${(stockMap[comboOptionStockKey(combo.slug, opt.id)] ?? 0) > 0 && !isProductPaused(comboOptionStockKey(combo.slug, opt.id)) ? "text-emerald-700" : "text-error"}`}>{isProductPaused(comboOptionStockKey(combo.slug, opt.id)) ? "Paused" : (stockMap[comboOptionStockKey(combo.slug, opt.id)] ?? 0) > 0 ? `${stockMap[comboOptionStockKey(combo.slug, opt.id)]} bundles available` : "Out of stock"}</span>
                       </div>
                       {isActive && (
                         <CheckCircle2
@@ -319,6 +336,8 @@ export default function ComboDetailPage() {
               <p className="text-sm text-on-surface-variant mt-1">
                 {combo.tagline}
               </p>
+
+              <div className={`mt-3 rounded-lg px-3 py-2 text-xs font-semibold ${selectedAvailable ? "bg-primary-container text-primary" : "bg-error-container text-error"}`}>{selectedPaused ? "This variant is paused" : selectedStock > 0 ? `${selectedStock} bundles available` : "This variant is out of stock"}</div>
 
               {/* Pricing Box */}
               <div className="mt-5 rounded-xl bg-primary-container/55 border border-outline-variant p-4">
