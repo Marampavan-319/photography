@@ -183,7 +183,7 @@ function readAmbassadorPayouts(): AmbassadorPayout[] {
 }
 export function getAmbassadorCommissionSummary(ambassadorId: string, referralCode: string): AmbassadorCommissionSummary {
   const rows = listManufacturerOrders().filter(order => order.referralCode === referralCode).map(order => {
-    const reversed = order.paymentStatus === "Refunded" || order.status === "Cancelled";
+    const reversed = order.paymentStatus === "Refunded";
     const earned = !reversed && order.paymentStatus === "Confirmed" && order.status === "Delivery";
     return { order, commission: reversed ? 0 : Math.round((Number(order.total) || 0) * AMBASSADOR_COMMISSION_RATE), status: reversed ? "Reversed" as const : earned ? "Earned" as const : "Pending" as const };
   });
