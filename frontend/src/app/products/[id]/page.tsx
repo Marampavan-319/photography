@@ -244,7 +244,7 @@ function ProductDetailsInner({
   }
 
   return (
-    <main className="flex-1 max-w-7xl mx-auto w-full px-4 md:px-8 py-10">
+    <main className="flex-1 w-full max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12 xl:px-16 py-8 sm:py-10">
       {/* Breadcrumb */}
       <nav
         aria-label="Breadcrumb"
@@ -265,7 +265,7 @@ function ProductDetailsInner({
       </nav>
 
       {/* Main Product Split Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 xl:gap-14 items-start">
         {/* Product Gallery and Product Information Below Image */}
         <div className="lg:col-span-7 flex flex-col gap-4 w-full">
           <div className="relative w-full max-w-[560px] mx-auto rounded-xl overflow-hidden border border-outline-variant bg-[#FAF6EE] shadow-sm">
@@ -406,14 +406,10 @@ function ProductDetailsInner({
             </div>
           )}
 
-          <section className="w-full max-w-[720px] mx-auto rounded-xl border border-outline-variant bg-surface-container-lowest p-5 sm:p-6 shadow-sm flex flex-col gap-3">
+          <section className="w-full max-w-[560px] mx-auto px-1 pt-1 flex flex-col gap-3">
             <div className="flex items-center justify-between gap-3">
-              <span className="px-3 py-1 rounded-full bg-primary-container text-on-primary-container font-label text-xs font-semibold">
-                {product.category}
-              </span>
-              <span className="px-3 py-1 rounded-full bg-primary/10 text-primary font-label text-xs font-semibold">
-                {product.availability}
-              </span>
+              <span className="text-xs font-semibold text-secondary">{product.category}</span>
+              <span className="text-xs font-semibold text-secondary">{product.availability}</span>
             </div>
             <h1 className="font-headline text-2xl sm:text-3xl font-semibold text-primary leading-tight">
               {product.name}
@@ -432,11 +428,11 @@ function ProductDetailsInner({
               {product.description}
             </p>
             {product.includedItems && product.includedItems.length > 0 && (
-              <div className="rounded-xl border border-outline-variant bg-surface p-3.5">
-                <p className="font-label text-[11px] font-semibold uppercase tracking-wider text-secondary mb-2">
+              <div className="pt-1">
+                <p className="font-label text-xs font-semibold text-secondary mb-2">
                   Catalogue Details &amp; Included Options
                 </p>
-                <ul className="space-y-1 text-xs sm:text-sm text-primary">
+                <ul className="space-y-1.5 text-sm text-primary">
                   {product.includedItems.map((line) => (
                     <li key={line} className="flex items-start gap-2">
                       <span className="text-tertiary font-bold">•</span>
