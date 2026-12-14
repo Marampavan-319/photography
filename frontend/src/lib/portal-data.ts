@@ -885,6 +885,55 @@ export function adjustProductStock(
   return { ok: true, stock: { ...productStockState }, movement };
 }
 
+export function setCatalogStockForTesting(
+  productIds: string[],
+  comboOptionKeys: string[],
+  quantity = 10,
+  actor = "Manufacturer"
+): { ok: true; stock: ProductStock; movements: StockMovement[] } | { ok: false; error: string } {
+  if (typeof window === "undefined") {
+    return { ok: false, error: "Inventory is not available in this environment." };
+  }
+  if (!Number.isInteger(quantity) || quantity < 0) {
+    return { ok: false, error: "Testing stock must be a whole number zero or greater." };
+  }
+
+  hydrateInventory();
+  const stock = { ...productStockState };
+  const keys = [...new Set([...productIds, ...comboOptionKeys])];
+  const now = new Date().toISOString();
+  const movements = keys
+    .filter((key) => (stock[key] ?? 0) !== quantity)
+    .map((key): StockMovement => {
+      const previousQuantity = stock[key] ?? 0;
+      stock[key] = quantity;
+      return {
+        id: `stock-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        productId: key,
+        change: quantity - previousQuantity,
+        previousQuantity,
+        newQuantity: quantity,
+        reason: `Testing inventory set to ${quantity}`,
+        actor,
+        createdAt: now,
+      };
+    });
+
+  productStockState = stock;
+  stockMovementsState = [...movements, ...stockMovementsState].slice(0, 100);
+  window.localStorage.setItem(PRODUCT_STOCK_KEY, JSON.stringify(productStockState));
+  window.localStorage.setItem(STOCK_MOVEMENTS_KEY, JSON.stringify(stockMovementsState));
+  recordPortalActivity({
+    actor,
+    portal: "Manufacturer",
+    action: "Testing catalogue stock initialized",
+    recordId: "catalogue-inventory",
+    details: `Set ${keys.length} standalone product and combo-option stock records to ${quantity}.`,
+  });
+  window.dispatchEvent(new Event("mp-portal-data-updated"));
+  return { ok: true, stock: { ...productStockState }, movements };
+}
+
 export function isProductOutOfStock(productId: string): boolean {
   return (readProductStock()[productId] ?? 0) <= 0;
 }
