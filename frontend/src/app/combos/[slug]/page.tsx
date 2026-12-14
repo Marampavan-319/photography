@@ -408,67 +408,70 @@ export default function ComboDetailPage() {
 
           {/* RIGHT SIDE: Combo Details, Quantities, Pricing, Photo Uploads & Order */}
           <div className="lg:col-span-5 lg:-translate-x-4 space-y-6">
-            <div className="rounded-2xl border border-outline-variant bg-surface-container-lowest p-6 shadow-sm">
-              <h2 className="font-headline text-2xl md:text-3xl font-semibold text-primary">
-                {displayOptionTitle}
-              </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-stretch">
+              {/* Card 1: Combo summary and pricing */}
+              <div className="rounded-2xl border border-outline-variant bg-surface-container-lowest p-5 shadow-sm">
+                <h2 className="font-headline text-xl md:text-2xl font-semibold text-primary">
+                  {displayOptionTitle}
+                </h2>
 
-              <div className={`mt-3 rounded-lg px-3 py-2 text-xs font-semibold ${selectedAvailable ? "bg-primary-container text-primary" : "bg-error-container text-error"}`}>{selectedPaused ? "This variant is paused" : selectedStock > 0 ? `${selectedStock} bundles available` : "This variant is out of stock"}</div>
+                <div className={`mt-3 rounded-lg px-3 py-2 text-xs font-semibold ${selectedAvailable ? "bg-primary-container text-primary" : "bg-error-container text-error"}`}>{selectedPaused ? "This variant is paused" : selectedStock > 0 ? `${selectedStock} bundles available` : "This variant is out of stock"}</div>
 
-              {/* Pricing Box */}
-              <div className="mt-5 rounded-xl bg-primary-container/55 border border-outline-variant p-4">
-                {selectedOption.priceOnRequest ? (
-                  <div>
-                    <p className="font-headline text-2xl font-semibold text-secondary">
-                      Price on Request
-                    </p>
-                    <p className="text-xs text-on-surface-variant mt-1">
-                      Includes custom Journey Book consultation. Contact our Bengaluru studio for bespoke pricing.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                {/* Pricing Box */}
+                <div className="mt-5 rounded-xl bg-primary-container/55 border border-outline-variant p-4">
+                  {selectedOption.priceOnRequest ? (
                     <div>
-                      {selectedOption.priceSubtitle && (
-                        <p className="font-label text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant">
-                          {selectedOption.priceSubtitle}
-                        </p>
-                      )}
-                      <p className="font-headline text-3xl font-bold text-primary tabular-nums mt-0.5">
-                        {formatINR(unitPrice)}
+                      <p className="font-headline text-2xl font-semibold text-secondary">
+                        Price on Request
                       </p>
-                      {selectedOption.extraNote && (
-                        <p className="mt-1 inline-flex items-center px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 font-label text-[11px] font-semibold">
-                          {selectedOption.extraNote}
+                      <p className="text-xs text-on-surface-variant mt-1">
+                        Includes custom Journey Book consultation. Contact our Bengaluru studio for bespoke pricing.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <div>
+                        {selectedOption.priceSubtitle && (
+                          <p className="font-label text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant">
+                            {selectedOption.priceSubtitle}
+                          </p>
+                        )}
+                        <p className="font-headline text-3xl font-bold text-primary tabular-nums mt-0.5">
+                          {formatINR(unitPrice)}
                         </p>
+                        {selectedOption.extraNote && (
+                          <p className="mt-1 inline-flex items-center px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 font-label text-[11px] font-semibold">
+                            {selectedOption.extraNote}
+                          </p>
+                        )}
+                      </div>
+                      {upgradeSelected && selectedOption.upgradeOption && (
+                        <span className="font-label text-xs font-semibold text-secondary">
+                          Includes +{formatINR(selectedOption.upgradeOption.extraPrice)} Album Upgrade
+                        </span>
                       )}
                     </div>
-                    {upgradeSelected && selectedOption.upgradeOption && (
-                      <span className="font-label text-xs font-semibold text-secondary">
-                        Includes +{formatINR(selectedOption.upgradeOption.extraPrice)} Album Upgrade
-                      </span>
-                    )}
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
 
-              {/* Included Products Table */}
-              <div className="mt-6">
+              {/* Card 2: Included products, quantities and sizes */}
+              <div className="rounded-2xl border border-outline-variant bg-surface-container-lowest p-5 shadow-sm">
                 <h2 className="font-label text-xs font-semibold uppercase tracking-wider text-primary flex items-center gap-1.5 mb-3">
-                  <Package className="w-4 h-4 text-secondary" aria-hidden="true" />
+                  <Package className="w-4 h-4 text-secondary shrink-0" aria-hidden="true" />
                   Included Products, Quantities &amp; Sizes
                 </h2>
                 <ul className="divide-y divide-outline-variant rounded-xl border border-outline-variant bg-surface overflow-hidden">
                   {selectedOption.includedItems.map((item, idx) => (
                     <li
                       key={`${selectedOption.id}-item-${idx}`}
-                      className="px-4 py-3 flex items-center justify-between gap-3 text-sm"
+                      className="px-3 py-3 flex items-start justify-between gap-2 text-sm"
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="flex items-start gap-2 min-w-0">
                         <span className="px-2 py-0.5 rounded-md bg-primary-container font-label text-xs font-bold text-primary shrink-0">
                           {item.qty}
                         </span>
-                        <span className="font-medium text-primary">
+                        <span className="font-medium text-primary break-words">
                           {item.name}
                         </span>
                       </div>
