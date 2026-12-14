@@ -54,11 +54,11 @@ export default function ManufacturerAuthPage() {
         <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
           <label className="flex flex-col gap-1.5">
             <span className="font-sans text-xs font-semibold text-[#34312E]">Work Email</span>
-            <input type="email" required value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="username" placeholder="name@company.com" className="rounded-md border border-[#E6E2DC] bg-[#F7F6F3] px-3.5 py-3 text-sm text-[#34312E] focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+            <input type="email" required value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="username" placeholder="name@company.com" className="rounded-md border border-[#E6E2DC] bg-[#F7F6F3] px-3.5 py-3 text-sm text-[#34312E] focus:border-[#8B8178] focus:outline-none focus:ring-1 focus:ring-[#8B8178]" />
           </label>
           <label className="flex flex-col gap-1.5">
             <span className="font-sans text-xs font-semibold text-[#34312E]">Password</span>
-            <input type="password" required value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" placeholder="Enter your password" className="rounded-md border border-[#E6E2DC] bg-[#F7F6F3] px-3.5 py-3 text-sm text-[#34312E] focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+            <input type="password" required value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" placeholder="Enter your password" className="rounded-md border border-[#E6E2DC] bg-[#F7F6F3] px-3.5 py-3 text-sm text-[#34312E] focus:border-[#8B8178] focus:outline-none focus:ring-1 focus:ring-[#8B8178]" />
           </label>
           <button type="submit" disabled={isSubmitting} className="mt-1 rounded-lg bg-[#8B8178] px-6 py-3 font-sans text-sm font-semibold text-on-primary transition-colors hover:bg-[#756B63] disabled:cursor-not-allowed disabled:opacity-60">
             {isSubmitting ? "Signing In..." : "Sign In"}
