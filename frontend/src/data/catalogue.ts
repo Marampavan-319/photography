@@ -295,6 +295,7 @@ export const ORDER_STAGES: OrderStage[] = [
   "Packaging",
   "Dispatch",
   "Delivery",
+  "Delivered",
 ];
 
 export const DEFAULT_CUSTOMER_PROFILE: CustomerProfile = {
