@@ -126,7 +126,7 @@ export function listManufacturerOrders(): ManufacturerOrder[] {
       customerEmail: email,
       customerName: profile?.name || email,
       customerPhone: profile?.phone || "",
-      referralCode: profile?.referredBy,
+      referralCode: order.referralCode || profile?.referredBy,
     }));
   }
 
