@@ -152,7 +152,7 @@ function AdminModuleContent({ module }: { module: ModuleKey }) {
       tax: formatINR(order.gst),
       amount: formatINR(order.total),
       paymentMethod: order.paymentMethod,
-      payment: "Demo · unverified",
+      payment: order.paymentStatus || "Pending",
       manufacturer: "Not assigned",
       status: order.status,
       expected: order.estimatedDispatch,
