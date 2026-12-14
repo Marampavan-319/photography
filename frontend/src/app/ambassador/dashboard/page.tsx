@@ -227,7 +227,7 @@ export default function AmbassadorDashboardPage() {
           type="button"
           aria-label="Close main menu overlay"
           onClick={() => setMobileNavOpen(false)}
-          className="fixed inset-0 z-40 bg-black/40 lg:hidden"
+          className="fixed inset-0 z-40 bg-black/40 md:hidden"
         />
       )}
 
@@ -242,7 +242,7 @@ export default function AmbassadorDashboardPage() {
               type="button"
               onClick={() => setMobileNavOpen(false)}
               aria-label="Close main menu"
-              className="rounded-lg p-2 text-[#34312E] hover:bg-[#EFEBE6] lg:hidden"
+              className="rounded-lg p-2 text-[#34312E] hover:bg-[#EFEBE6] md:hidden"
             >
               <ArrowLeft className="h-5 w-5" aria-hidden="true" />
             </button>
