@@ -253,12 +253,138 @@ export function rejectAmbassadorApplication(applicationId: string): void {
 }
 
 
+export const ADMIN_ACTIVITY_KEY = "mp_admin_activity_v1";
+export type PortalActivity = {
+  id: string;
+  actor: string;
+  portal: string;
+  action: string;
+  recordId: string;
+  details: string;
+  createdAt: string;
+};
+
+function readActivity(): PortalActivity[] {
+  if (typeof window === "undefined") return [];
+  return parseArray<PortalActivity>(window.localStorage.getItem(ADMIN_ACTIVITY_KEY));
+}
+
+function recordPortalActivity(entry: Omit<PortalActivity, "id" | "createdAt">): void {
+  if (typeof window === "undefined") return;
+  const record: PortalActivity = {
+    ...entry,
+    id: `activity-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    createdAt: new Date().toISOString(),
+  };
+  window.localStorage.setItem(ADMIN_ACTIVITY_KEY, JSON.stringify([record, ...readActivity()].slice(0, 500)));
+}
+
+export function listPortalActivity(): PortalActivity[] {
+  return readActivity();
+}
+
+export function setCustomerAccountStatus(email: string, active: boolean): { ok: boolean; error?: string } {
+  if (typeof window === "undefined") return { ok: false, error: "Customer records are unavailable." };
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) return { ok: false, error: "A customer email is required." };
+  const key = `${CUSTOMER_PROFILE_PREFIX}${encodeURIComponent(normalized)}`;
+  let profile: CustomerProfile | null = null;
+  try {
+    profile = JSON.parse(window.localStorage.getItem(key) || "null") as CustomerProfile | null;
+  } catch {
+    profile = null;
+  }
+  if (!profile) return { ok: false, error: "Customer record not found." };
+  const status = active ? "Active" : "Inactive";
+  window.localStorage.setItem(key, JSON.stringify({ ...profile, status }));
+  const directory = parseArray<CustomerProfile>(window.localStorage.getItem("mp_customers_v1"));
+  const updatedDirectory = directory.map((customer) =>
+    customer.email.toLowerCase() === normalized ? { ...customer, status } : customer
+  );
+  window.localStorage.setItem("mp_customers_v1", JSON.stringify(updatedDirectory));
+  if (!active) {
+    const session = window.localStorage.getItem("mp_customer_session_v2");
+    if (session?.toLowerCase() === normalized) window.localStorage.removeItem("mp_customer_session_v2");
+  }
+  recordPortalActivity({
+    actor: "Admin",
+    portal: "Admin",
+    action: active ? "Customer reactivated" : "Customer deactivated",
+    recordId: profile.id,
+    details: `${profile.email} account marked ${status}. Customer order and payment history retained.`,
+  });
+  window.dispatchEvent(new Event("mp-portal-data-updated"));
+  return { ok: true };
+}
+
 export function setAmbassadorAccountStatus(ambassadorId: string, active: boolean): void {
+  if (typeof window === "undefined") return;
   const accounts = readApprovedAmbassadors().map((account) =>
     account.id === ambassadorId ? { ...account, active } : account
   );
   window.localStorage.setItem(APPROVED_AMBASSADORS_KEY, JSON.stringify(accounts));
+  const profiles = parseArray<Record<string, unknown>>(window.localStorage.getItem("mp_ambassadors_v1"));
+  const updatedProfiles = profiles.map((profile) =>
+    profile.id === ambassadorId ? { ...profile, status: active ? "Active" : "Inactive" } : profile
+  );
+  window.localStorage.setItem("mp_ambassadors_v1", JSON.stringify(updatedProfiles));
+  if (!active) {
+    try {
+      const session = JSON.parse(window.localStorage.getItem("mp_ambassador_session_v1") || "null") as { ambassadorId?: string } | null;
+      if (session?.ambassadorId === ambassadorId) window.localStorage.removeItem("mp_ambassador_session_v1");
+    } catch {
+      // Leave malformed session cleanup to the login guard.
+    }
+  }
+  recordPortalActivity({
+    actor: "Admin",
+    portal: "Admin",
+    action: active ? "Ambassador reactivated" : "Ambassador deactivated",
+    recordId: ambassadorId,
+    details: `Ambassador access marked ${active ? "Active" : "Inactive"}. Referral and commission history retained.`,
+  });
   window.dispatchEvent(new Event("mp-portal-data-updated"));
+}
+
+export function updateManufacturerOrderStage(
+  orderId: string,
+  targetStage: CustomerOrder["status"],
+  reason?: string
+): { ok: boolean; error?: string; order?: CustomerOrder } {
+  if (typeof window === "undefined") return { ok: false, error: "Order records are unavailable." };
+  const order = listManufacturerOrders().find((item) => item.id === orderId || item.orderNumber === orderId);
+  if (!order) return { ok: false, error: "Order not found." };
+  const nextIndex = MANUFACTURER_ORDER_STAGES.indexOf(targetStage);
+  if (nextIndex < 0) return { ok: false, error: "Invalid order stage." };
+  if (nextIndex < order.stageIndex && !reason?.trim()) {
+    return { ok: false, error: "A reason is required when reverting an order." };
+  }
+  const key = `${CUSTOMER_ORDERS_PREFIX}${encodeURIComponent(order.customerEmail)}`;
+  const stored = parseArray<CustomerOrder>(window.localStorage.getItem(key));
+  let updatedOrder: CustomerOrder | undefined;
+  const now = new Date().toISOString();
+  const updated = stored.map((item) => {
+    if (item.id !== order.id) return item;
+    const stageHistory = { ...(item.stageHistory ?? {}) };
+    if (nextIndex < item.stageIndex) {
+      for (let index = nextIndex + 1; index <= item.stageIndex; index += 1) delete stageHistory[index];
+    } else {
+      stageHistory[nextIndex] = now;
+    }
+    updatedOrder = { ...item, status: targetStage, stageIndex: nextIndex, stageHistory };
+    return updatedOrder;
+  });
+  if (!updatedOrder) return { ok: false, error: "Order could not be updated." };
+  window.localStorage.setItem(key, JSON.stringify(updated));
+  recordPortalActivity({
+    actor: "Admin",
+    portal: "Admin",
+    action: nextIndex < order.stageIndex ? "Order stage reverted" : "Order stage advanced",
+    recordId: order.id,
+    details: `${order.orderNumber}: ${order.status} → ${targetStage}.${reason?.trim() ? ` Reason: ${reason.trim()}` : ""}`,
+  });
+  window.dispatchEvent(new Event("mp-portal-data-updated"));
+  return { ok: true, order: updatedOrder };
 }
 
 export function isProductPaused(productId: string): boolean {
@@ -287,12 +413,29 @@ export type StockMovement = {
 // The backend can replace this module with persistent API/database operations later.
 let productStockState: ProductStock = {};
 let stockMovementsState: StockMovement[] = [];
+let inventoryHydrated = false;
+
+function hydrateInventory(): void {
+  if (typeof window === "undefined" || inventoryHydrated) return;
+  try {
+    const rawStock = window.localStorage.getItem(PRODUCT_STOCK_KEY);
+    const parsedStock = rawStock ? JSON.parse(rawStock) as ProductStock : {};
+    productStockState = parsedStock && typeof parsedStock === "object" && !Array.isArray(parsedStock) ? parsedStock : {};
+    stockMovementsState = parseArray<StockMovement>(window.localStorage.getItem(STOCK_MOVEMENTS_KEY));
+  } catch {
+    productStockState = {};
+    stockMovementsState = [];
+  }
+  inventoryHydrated = true;
+}
 
 export function readProductStock(): ProductStock {
+  hydrateInventory();
   return typeof window === "undefined" ? {} : { ...productStockState };
 }
 
 export function listStockMovements(): StockMovement[] {
+  hydrateInventory();
   return typeof window === "undefined" ? [] : [...stockMovementsState];
 }
 
@@ -308,6 +451,7 @@ export function adjustProductStock(
     return { ok: false, error: "Enter a whole number greater than zero." };
   }
 
+  hydrateInventory();
   const stock = { ...productStockState };
   const previousQuantity = stock[productId] ?? 0;
   const newQuantity = previousQuantity + change;
@@ -328,6 +472,15 @@ export function adjustProductStock(
   stock[productId] = newQuantity;
   productStockState = stock;
   stockMovementsState = [movement, ...stockMovementsState].slice(0, 100);
+  window.localStorage.setItem(PRODUCT_STOCK_KEY, JSON.stringify(productStockState));
+  window.localStorage.setItem(STOCK_MOVEMENTS_KEY, JSON.stringify(stockMovementsState));
+  recordPortalActivity({
+    actor: "Manufacturer",
+    portal: "Manufacturer",
+    action: change > 0 ? "Stock added" : "Stock removed",
+    recordId: productId,
+    details: `${Math.abs(change)} unit(s). Reason: ${movement.reason}. Balance: ${newQuantity}.`,
+  });
   window.dispatchEvent(new Event("mp-portal-data-updated"));
   return { ok: true, stock: { ...productStockState }, movement };
 }
