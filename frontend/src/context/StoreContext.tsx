@@ -24,6 +24,7 @@ import {
   listManufacturerCustomers,
   readApprovedAmbassadors,
   readProductStock,
+  recordPortalActivity,
 } from "@/lib/portal-data";
 import { seedDemoDataset } from "@/lib/demo-seed";
 import type {
@@ -712,6 +713,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setProfile(nextProfile);
       upsertCustomerRecord(nextProfile);
       if (pendingReferral) window.localStorage.removeItem("mp_pending_referral_v1");
+      recordPortalActivity({ actor: "Customer", portal: "Customer", action: "Customer registered", recordId: nextProfile.id, details: `${nextProfile.email} created a customer account.` });
       window.dispatchEvent(new Event("mp-portal-data-updated"));
       showToast(`Account created! Welcome, ${name}.`);
       return { ok: true };
@@ -738,6 +740,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         upsertCustomerRecord(next);
         return next;
       });
+      recordPortalActivity({ actor: "Customer", portal: "Customer", action: "Customer profile updated", recordId: profile.id, details: `${profile.email} updated profile details.` });
       window.dispatchEvent(new Event("mp-portal-data-updated"));
       showToast("Profile details updated.");
     },
@@ -1166,6 +1169,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return next;
       });
 
+      recordPortalActivity({ actor: "Customer", portal: "Customer", action: "Ambassador application submitted", recordId: app.id, details: `${app.fullName} submitted an application for review.` });
       window.dispatchEvent(new Event("mp-portal-data-updated"));
       showToast(
         "Ambassador application submitted to the Manufacturer Team for review."
@@ -1782,6 +1786,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
       setCart([]);
       writeLS(accountStorageKey(STORAGE_KEYS.CART, accountEmail), []);
+      recordPortalActivity({ actor: "Customer", portal: "Customer", action: "Order placed", recordId: newOrder.id, details: `${newOrder.orderNumber} placed by ${newOrder.customerEmail || newOrder.customerName}.` });
       window.dispatchEvent(new Event("mp-portal-data-updated"));
       showToast(`Order #${newOrder.orderNumber} confirmed!`);
       return newOrder;
@@ -1840,6 +1845,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         writeLS(STORAGE_KEYS.REVIEWS, next);
         return next;
       });
+      recordPortalActivity({ actor: "Customer", portal: "Customer", action: "Product review submitted", recordId: newRev.id, details: `Review submitted for ${newRev.productName}.` });
       window.dispatchEvent(new Event("mp-portal-data-updated"));
       showToast("Thank you! Your review has been published.");
     },
@@ -1874,6 +1880,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         writeLS(accountStorageKey(STORAGE_KEYS.TICKETS, accountEmail), next);
         return next;
       });
+      recordPortalActivity({ actor: "Customer", portal: "Customer", action: "Support ticket created", recordId: newTicket.id, details: `Support request submitted: ${newTicket.subject}.` });
       window.dispatchEvent(new Event("mp-portal-data-updated"));
       showToast(`Support ticket #${newTicket.id} received. Studio Care will reply shortly.`);
       return newTicket;
