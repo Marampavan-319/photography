@@ -10,9 +10,17 @@ import { readProductStock, productVariantStockKeys } from "@/lib/portal-data";
 
 interface ProductCardProps {
   product: Product;
+  initialSize?: string;
+  cardTitle?: string;
+  showQuickAdd?: boolean;
 }
 
-export function ProductCard({ product }: ProductCardProps) {
+export function ProductCard({
+  product,
+  initialSize,
+  cardTitle,
+  showQuickAdd = true,
+}: ProductCardProps) {
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const [outOfStock, setOutOfStock] = useState(false);
 
@@ -27,14 +35,17 @@ export function ProductCard({ product }: ProductCardProps) {
     };
   }, [product.id]);
 
-  const priceInfo = resolveProductPrice(product, product.sizeOptions[0]?.label ?? "");
+  const priceInfo = resolveProductPrice(product, initialSize ?? product.sizeOptions[0]?.label ?? "");
+  const productHref = initialSize
+    ? `/products/${product.id}?size=${encodeURIComponent(initialSize)}`
+    : `/products/${product.id}`;
 
   return (
     <>
       <article className="bg-surface-container-lowest rounded-xl border border-outline-variant overflow-hidden shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between h-full">
         <div>
           <Link
-            href={`/products/${product.id}`}
+            href={productHref}
             className="block group"
             aria-label={`View ${product.name} details`}
           >
@@ -42,7 +53,7 @@ export function ProductCard({ product }: ProductCardProps) {
               <img src={product.img} alt={product.name} className="w-full h-28 sm:h-32 lg:h-36 object-cover group-hover:scale-[1.02] transition-transform duration-300" />
             </div>
             <div className="p-3 sm:p-3.5 flex flex-col gap-2">
-              <h3 className="font-headline text-sm sm:text-base lg:text-lg font-semibold text-primary group-hover:text-secondary transition-colors leading-tight">{product.name}</h3>
+              <h3 className="font-headline text-sm sm:text-base lg:text-lg font-semibold text-primary group-hover:text-secondary transition-colors leading-tight">{cardTitle ?? product.name}</h3>
               <p className="font-title text-base sm:text-lg lg:text-xl font-semibold text-primary tabular-nums pt-1">{priceInfo.display}</p>
             </div>
           </Link>
@@ -50,12 +61,12 @@ export function ProductCard({ product }: ProductCardProps) {
 
         <footer className="px-3 pb-3 pt-1 flex flex-col gap-1.5">
           <Link
-            href={`/products/${product.id}`}
+            href={productHref}
             className="w-full inline-flex items-center justify-center py-1.5 px-2 sm:py-2 sm:px-3 rounded-full border border-outline-variant bg-surface text-primary font-label text-xs font-semibold hover:bg-primary-container transition-colors"
           >
             View Product
           </Link>
-          {priceInfo.priceOnRequest ? (
+          {!showQuickAdd ? null : priceInfo.priceOnRequest ? (
             <Link
               href={`/support?product=${encodeURIComponent(product.name)}`}
               className="w-full inline-flex items-center justify-center py-2 px-3 rounded-full bg-primary text-on-primary font-label text-xs font-semibold hover:bg-secondary transition-colors"
