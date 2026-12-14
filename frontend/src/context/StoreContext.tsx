@@ -26,6 +26,7 @@ import {
   readApprovedAmbassadors,
   readProductStock,
   comboOptionStockKey,
+  productVariantStockKey,
   recordPortalActivity,
 } from "@/lib/portal-data";
 import { seedDemoDataset } from "@/lib/demo-seed";
@@ -1445,27 +1446,38 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       monogram?: string,
       uploadedPhoto?: UploadedCustomerPhoto
     ): { ok: boolean; error?: string } => {
-      if (isProductPaused(product.id)) {
-        const error = "This product is temporarily unavailable. Please choose another product."; 
+      const resolvedOptions: Record<string, string> = options ? { ...options } : {};
+      if (!options) {
+        product.optionGroups.forEach((grp) => {
+          resolvedOptions[grp.label] = grp.choices[0];
+        });
+      }
+      const stockKey = productVariantStockKey(product.id, resolvedOptions);
+      if (isProductPaused(product.id) || isProductPaused(stockKey)) {
+        const error = "This product variant is temporarily unavailable. Please choose another option.";
         showToast(error, "error");
         return { ok: false, error };
       }
 
-      // Check inventory for every add-to-cart entry point, including the quick-order modal.
-      const availableStock = readProductStock()[product.id] ?? 0;
+      // Inventory is tracked independently for each exact option combination.
+      const availableStock = readProductStock()[stockKey] ?? 0;
       const alreadyInCart = cart
-        .filter((item) => item.productId === product.id)
+        .filter((item) =>
+          !item.isCombo &&
+          item.productId === product.id &&
+          productVariantStockKey(item.productId, item.options ?? {}) === stockKey
+        )
         .reduce((total, item) => total + item.qty, 0);
       if (availableStock <= 0) {
-        const error = "This product is currently out of stock."; 
+        const error = "This product variant is currently out of stock.";
         showToast(error, "error");
         return { ok: false, error };
       }
       if (!Number.isInteger(qty) || qty < 1 || alreadyInCart + qty > availableStock) {
         const remaining = Math.max(0, availableStock - alreadyInCart);
         const error = remaining > 0
-          ? "Only " + remaining + " more unit(s) can be added to your cart."
-          : "You already have the available stock quantity in your cart."; 
+          ? "Only " + remaining + " more unit(s) of this variant can be added to your cart."
+          : "You already have the available stock quantity for this variant in your cart.";
         showToast(error, "error");
         return { ok: false, error };
       }
@@ -1477,12 +1489,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, error };
       }
 
-      const resolvedOptions: Record<string, string> = options ?? {};
-      if (!options) {
-        product.optionGroups.forEach((grp) => {
-          resolvedOptions[grp.label] = grp.choices[0];
-        });
-      }
       const priceInfo = resolveProductPrice(
         product,
         resolvedOptions["Size"],
@@ -1784,12 +1790,27 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         year: "numeric",
       });
       const comboQuantities = new Map<string, number>();
+      const productQuantities = new Map<string, number>();
       for (const item of cart) {
-        if (!item.isCombo || !item.comboSlug || !item.comboOptionId) continue;
-        const stockKey = comboOptionStockKey(item.comboSlug, item.comboOptionId);
-        comboQuantities.set(stockKey, (comboQuantities.get(stockKey) ?? 0) + item.qty);
+        if (item.isCombo && item.comboSlug && item.comboOptionId) {
+          const stockKey = comboOptionStockKey(item.comboSlug, item.comboOptionId);
+          comboQuantities.set(stockKey, (comboQuantities.get(stockKey) ?? 0) + item.qty);
+        } else {
+          const stockKey = productVariantStockKey(item.productId, item.options ?? {});
+          productQuantities.set(stockKey, (productQuantities.get(stockKey) ?? 0) + item.qty);
+        }
       }
       const currentStock = readProductStock();
+      for (const [stockKey, requested] of productQuantities) {
+        const available = currentStock[stockKey] ?? 0;
+        if (isProductPaused(stockKey) || requested > available) {
+          const message = isProductPaused(stockKey)
+            ? "A product variant in your cart has been paused. Please remove it or choose another variant."
+            : "A product variant in your cart now has only " + available + " unit(s) available. Update your cart before confirming.";
+          showToast(message, "error");
+          return null;
+        }
+      }
       for (const [stockKey, requested] of comboQuantities) {
         const available = currentStock[stockKey] ?? 0;
         if (isProductPaused(stockKey) || requested > available) {
@@ -1845,6 +1866,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         referralCode: profile.referredBy,
       };
 
+      for (const [stockKey, requested] of productQuantities) {
+        adjustProductStock(stockKey, -requested, "Customer order " + newOrder.orderNumber, "Customer");
+      }
       for (const [stockKey, requested] of comboQuantities) {
         adjustProductStock(stockKey, -requested, "Customer order " + newOrder.orderNumber, "Customer");
       }
