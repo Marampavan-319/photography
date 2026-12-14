@@ -29,11 +29,15 @@ export default function AdminAmbassadorDetailPage() {
  try {const raw=params.get("record");if(raw) ambassador=JSON.parse(raw) as Ambassador;} catch {ambassador=null;}
  if(!ambassador) return <div className="mx-auto max-w-4xl rounded-2xl border border-[#E6E2DC] bg-white p-8 text-center"><h1 className="text-xl font-semibold text-[#34312E]">Ambassador details unavailable</h1><p className="mt-2 text-sm text-[#77736D]">Return to Ambassador Management and select an ambassador.</p><Link href="/admin/dashboard/ambassadors" className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#756B63] px-4 py-2.5 text-sm font-semibold text-white"><ArrowLeft size={15}/> Back to ambassadors</Link></div>;
 
+ const safeAmount = (value: unknown) => {
+  const digits = String(value ?? "0").replace(/[^0-9]/g, "");
+  return Number(digits) || 0;
+ };
  const activities=ambassador.id==="AMB-014"?referralActivity:[];
  const referred=Number(ambassador.referrals)||0;
- const paid=activities.filter(a=>a.status==="Commission paid").reduce((sum,a)=>sum+Number(a.commission.replace(/[^0-9]/g,"")),0);
- const pending=activities.filter(a=>a.status==="Commission pending").reduce((sum,a)=>sum+Number(a.commission.replace(/[^0-9]/g,"")),0);
- const total=Number(ambassador.earnings.replace(/[^0-9]/g,""))||0;
+ const paid=activities.filter(a=>a.status==="Commission paid").reduce((sum,a)=>sum+safeAmount(a.commission),0);
+ const pending=activities.filter(a=>a.status==="Commission pending").reduce((sum,a)=>sum+safeAmount(a.commission),0);
+ const total=safeAmount(ambassador.earnings);
 
  return <div className="mx-auto max-w-5xl space-y-6">
   <div><Link href="/admin/dashboard/ambassadors" className="inline-flex items-center gap-2 text-sm font-medium text-[#756B63] hover:text-[#34312E]"><ArrowLeft size={16}/> Back to ambassadors</Link><div className="mt-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#99938B]">Ambassador profile</p><h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#34312E]">{ambassador.name}</h1><p className="mt-1 text-sm text-[#77736D]">{ambassador.id} · Joined {ambassador.joined}</p></div><Pill value={ambassador.status}/></div></div>
