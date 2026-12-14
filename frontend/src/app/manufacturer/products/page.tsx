@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   ArrowRight,
   ArrowUpDown,
-  Boxes,
   CheckCircle2,
   History,
   MoreVertical,
@@ -20,7 +19,6 @@ import {
   comboOptionStockKey,
   PAUSED_PRODUCTS_KEY,
   readProductStock,
-  setCatalogStockForTesting,
   productVariantStockKeys,
   type ProductStock,
   type StockMovement,
@@ -87,18 +85,7 @@ export default function ManufacturerProductsPage() {
   }
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const initializedKey = "mp_catalogue_test_stock_initialized_v1";
-      if (window.localStorage.getItem(initializedKey) !== "1") {
-        if (initializeTestingStock()) {
-          window.localStorage.setItem(initializedKey, "1");
-        } else {
-          refreshInventory();
-        }
-      } else {
-        refreshInventory();
-      }
-    }, 0);
+    const timer = window.setTimeout(refreshInventory, 0);
     const onRefresh = () => refreshInventory();
     window.addEventListener("mp-portal-data-updated", onRefresh);
     window.addEventListener("storage", onRefresh);
@@ -231,31 +218,6 @@ export default function ManufacturerProductsPage() {
     standaloneVariantKeys.filter((key) => (stockMap[key] ?? 0) <= 5).length +
     COMBO_COLLECTIONS.reduce((sum, combo) => sum + combo.options.filter((option) => (stockMap[comboOptionStockKey(combo.slug, option.id)] ?? 0) <= 5).length, 0);
 
-  function initializeTestingStock(): boolean {
-    const standaloneStockKeys = PRODUCTS.flatMap((item) => [
-      item.id,
-      ...productVariantStockKeys(item.id, item.optionGroups),
-    ]);
-    const comboStockKeys = COMBO_COLLECTIONS.flatMap((combo) =>
-      combo.options.map((option) => comboOptionStockKey(combo.slug, option.id))
-    );
-    const result = setCatalogStockForTesting(
-      standaloneStockKeys,
-      comboStockKeys,
-      10
-    );
-    if (!result.ok) {
-      setStatusNote(result.error);
-      return false;
-    }
-    setStockMap(result.stock);
-    setMovements(listStockMovements());
-    setStatusNote(
-      `Testing stock set to 10 for every standalone product, each selectable product variant, and all ${COMBO_COLLECTIONS.reduce((sum, combo) => sum + combo.options.length, 0)} combo options. ${result.movements.length} stock records updated.`
-    );
-    return true;
-  }
-
   return (
     <ManufacturerShell
       activeTab="products"
@@ -286,14 +248,6 @@ export default function ManufacturerProductsPage() {
             Manage studio catalogue products, combo packages, stock levels, and
             active/paused availability using shared Customer Catalogue data.
           </p>
-          <button
-            type="button"
-            onClick={initializeTestingStock}
-            className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#8B8178] px-4 py-2.5 text-sm font-semibold text-on-primary transition hover:bg-[#756B63]"
-          >
-            <Boxes className="h-4 w-4" aria-hidden="true" />
-            Set all stock to 10
-          </button>
         </div>
 
         {/* Catalogue vs Stock History View Switcher */}
