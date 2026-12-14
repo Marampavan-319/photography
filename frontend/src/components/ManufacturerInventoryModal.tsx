@@ -34,9 +34,13 @@ export function ManufacturerInventoryModal({
       return;
     }
 
+    if (direction === "reduce" && !reason.trim()) {
+      setError("Provide a reason before removing stock.");
+      return;
+    }
+
     const change = direction === "add" ? qty : -qty;
-    const defaultReason =
-      direction === "add" ? "New stock received" : "Manual stock reduction";
+    const defaultReason = "New stock received";
 
     const result = adjustProductStock(
       productId,
