@@ -404,6 +404,39 @@ export default function ComboDetailPage() {
                   </button>
                 </div>
               )}
+
+              {/* Large price display below the combo image and option controls */}
+              <div className="mt-5 w-full max-w-[560px] rounded-xl border border-outline-variant bg-white px-5 py-5">
+                {selectedOption.priceOnRequest ? (
+                  <div>
+                    <p className="text-sm font-semibold text-black">
+                      {selectedOption.priceSubtitle ?? "Price on Request"}
+                    </p>
+                    <p className="mt-1 font-headline text-3xl sm:text-4xl font-bold text-black">
+                      Contact for Price
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    <p className="text-sm sm:text-base font-semibold text-black">
+                      {selectedOption.priceSubtitle ?? "Combo Price"}
+                    </p>
+                    <p className="mt-1 font-headline text-4xl sm:text-5xl font-extrabold tracking-tight text-black tabular-nums">
+                      {formatINR(unitPrice)}
+                    </p>
+                    {selectedOption.extraNote && (
+                      <p className="mt-2 text-sm sm:text-base font-semibold text-black">
+                        {selectedOption.extraNote}
+                      </p>
+                    )}
+                    {upgradeSelected && selectedOption.upgradeOption && (
+                      <p className="mt-2 text-sm font-semibold text-black">
+                        Includes +{formatINR(selectedOption.upgradeOption.extraPrice)} Album Upgrade
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
             </div>
 
           {/* RIGHT SIDE: Combo Details, Quantities, Pricing, Photo Uploads & Order */}
@@ -417,42 +450,7 @@ export default function ComboDetailPage() {
 
                 <div className={`mt-3 rounded-lg px-3 py-2 text-xs font-semibold ${selectedAvailable ? "bg-primary-container text-primary" : "bg-error-container text-error"}`}>{selectedPaused ? "This variant is paused" : selectedStock > 0 ? `${selectedStock} bundles available` : "This variant is out of stock"}</div>
 
-                {/* Pricing Box */}
-                <div className="mt-5 rounded-xl bg-primary-container/55 border border-outline-variant p-4">
-                  {selectedOption.priceOnRequest ? (
-                    <div>
-                      <p className="font-headline text-2xl font-semibold text-secondary">
-                        Price on Request
-                      </p>
-                      <p className="text-xs text-on-surface-variant mt-1">
-                        Includes custom Journey Book consultation. Contact our Bengaluru studio for bespoke pricing.
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <div>
-                        {selectedOption.priceSubtitle && (
-                          <p className="font-label text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant">
-                            {selectedOption.priceSubtitle}
-                          </p>
-                        )}
-                        <p className="font-headline text-3xl font-bold text-primary tabular-nums mt-0.5">
-                          {formatINR(unitPrice)}
-                        </p>
-                        {selectedOption.extraNote && (
-                          <p className="mt-1 inline-flex items-center px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 font-label text-[11px] font-semibold">
-                            {selectedOption.extraNote}
-                          </p>
-                        )}
-                      </div>
-                      {upgradeSelected && selectedOption.upgradeOption && (
-                        <span className="font-label text-xs font-semibold text-secondary">
-                          Includes +{formatINR(selectedOption.upgradeOption.extraPrice)} Album Upgrade
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </div>
+
               </div>
 
               {/* Card 2: Included products, quantities and sizes */}
