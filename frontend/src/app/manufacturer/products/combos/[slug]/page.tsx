@@ -236,13 +236,8 @@ export default function ManufacturerComboDetailPage() {
                     }`}
                   >
                     <div className="min-w-0">
-                      <span
-                        className={`block font-label text-xs font-bold uppercase tracking-wider ${
-                          active ? "text-tertiary" : "text-secondary"
-                        }`}
-                      >
-                        {opt.tierLabel}
-                      </span>
+                      <span className={`block font-label text-xs font-bold uppercase tracking-wider ${active ? "text-tertiary" : "text-secondary"}`}>{opt.tierLabel}</span>
+                      <span className={`mt-1 block text-[11px] font-semibold ${(stockMap[comboOptionStockKey(combo.slug, opt.id)] ?? 0) > 0 && !pausedIds.includes(comboOptionStockKey(combo.slug, opt.id)) ? "text-emerald-700" : "text-error"}`}>{pausedIds.includes(comboOptionStockKey(combo.slug, opt.id)) ? "Paused" : (stockMap[comboOptionStockKey(combo.slug, opt.id)] ?? 0) > 0 ? `${stockMap[comboOptionStockKey(combo.slug, opt.id)]} bundles` : "Out of stock"}</span>
                       <span className="block font-headline text-lg font-semibold mt-0.5 truncate">
                         {subLabel}
                       </span>
@@ -450,12 +445,12 @@ export default function ManufacturerComboDetailPage() {
                 {isPaused ? (
                   <>
                     <PlayCircle className="h-4 w-4" aria-hidden="true" />
-                    <span>Activate Product</span>
+                    <span>Activate Variant</span>
                   </>
                 ) : (
                   <>
                     <PauseCircle className="h-4 w-4" aria-hidden="true" />
-                    <span>Pause Product</span>
+                    <span>Pause Variant</span>
                   </>
                 )}
               </button>
