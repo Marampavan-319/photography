@@ -267,5 +267,5 @@ export interface SupportTicket {
   orderId?: string;
   message: string;
   createdAt: string;
-  status: "Received" | "In Review";
+  status: "Received" | "In Review" | "Resolved";
 }
