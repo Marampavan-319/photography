@@ -2,10 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, History, Search, X } from "lucide-react";
-import { PRODUCTS, formatINR } from "@/data/catalogue";
+import { PRODUCTS, formatINR, resolveProductPrice } from "@/data/catalogue";
 import { COMBO_COLLECTIONS } from "@/data/combos";
 import type { Product } from "@/types/store";
-import { comboOptionStockKey, listStockMovements, readProductStock, type ProductStock, type StockMovement } from "@/lib/portal-data";
+import { comboOptionStockKey, productVariantStockKey, listStockMovements, readProductStock, type ProductStock, type StockMovement } from "@/lib/portal-data";
 
 type StockStatus = "Available" | "Low stock" | "Out of stock" | "Made to Order" | "Not configured";
 type StockRecord = {
@@ -59,10 +59,6 @@ function variantImage(product: Product, label: string, index: number) {
   return match || gallery[index] || product.img;
 }
 
-function productQuantity(stock: ProductStock, productId: string): number | null {
-  return Object.prototype.hasOwnProperty.call(stock, productId) ? stock[productId] : null;
-}
-
 function comboQuantity(stock: ProductStock, comboSlug: string, optionId: string): number | null {
   const key = comboOptionStockKey(comboSlug, optionId);
   return Object.prototype.hasOwnProperty.call(stock, key) ? stock[key] : null;
@@ -74,14 +70,17 @@ function toStockRecords(movements: StockMovement[]): StockRecord[] {
     const comboPrefix = combo ? `combo-${combo.slug}-` : "";
     const optionId = combo && movement.productId.startsWith(comboPrefix) ? movement.productId.slice(comboPrefix.length) : "";
     const option = combo?.options.find((item) => item.id === optionId);
-    const product = combo ? undefined : PRODUCTS.find((item) => item.id === movement.productId);
+    const product = combo ? undefined : PRODUCTS.find((item) => movement.productId === item.id || movement.productId.startsWith(`product-${item.id}-`));
+    const productVariant = product && movement.productId.startsWith(`product-${product.id}-`)
+      ? movement.productId.slice(`product-${product.id}-`.length).split("&").map((part) => part.split("=").map((value) => decodeURIComponent(value)).join(": ")).join(" · ")
+      : "";
     const changedAt = new Date(movement.createdAt);
     return {
       id: movement.id,
       itemType: combo ? "Combo" : "Product",
-      itemId: combo?.slug ?? movement.productId,
+      itemId: combo?.slug ?? product?.id ?? movement.productId,
       itemName: combo?.name ?? product?.name ?? movement.productId,
-      variant: option ? `${option.tierLabel}${option.comboTitle ? ` · ${option.comboTitle}` : ""}` : combo ? "Legacy collection-level stock" : "All product variants",
+      variant: option ? `${option.tierLabel}${option.comboTitle ? ` · ${option.comboTitle}` : ""}` : combo ? "Legacy collection-level stock" : productVariant || "Legacy product stock",
       previous: movement.previousQuantity,
       quantity: movement.newQuantity,
       change: movement.change,
@@ -136,10 +135,30 @@ export function AdminStockPage() {
   const selectedProduct = PRODUCTS.find((product) => product.id === selectedId);
   const selectedCombo = COMBO_COLLECTIONS.find((combo) => combo.slug === selectedId);
 
-  const productVariants = (item: Product) => item.sizeOptions.map((option, index) => {
-    const quantity = productQuantity(stock, item.id);
-    return { ...option, image: variantImage(item, option.label, index), quantity, status: quantity === null ? "Not configured" as StockStatus : stockStatus(quantity) };
-  });
+  const productVariants = (item: Product) => {
+    let combinations: Record<string, string>[] = [{}];
+    for (const group of item.optionGroups) {
+      combinations = combinations.flatMap((current) =>
+        group.choices.map((choice) => ({ ...current, [group.label]: choice }))
+      );
+    }
+    if (!combinations.length) combinations = [{}];
+    return combinations.map((options, index) => {
+      const key = productVariantStockKey(item.id, options);
+      const quantity = Object.prototype.hasOwnProperty.call(stock, key) ? stock[key] : null;
+      const label = Object.entries(options).map(([group, value]) => `${group}: ${value}`).join(" · ") || "Standard";
+      const priceInfo = resolveProductPrice(item, options["Size"], options["Photo Capacity"]);
+      return {
+        label,
+        price: priceInfo.price,
+        priceOnRequest: priceInfo.priceOnRequest,
+        priceLabel: priceInfo.display,
+        image: variantImage(item, label, index),
+        quantity,
+        status: quantity === null ? "Not configured" as StockStatus : stockStatus(quantity),
+      };
+    });
+  };
 
   if (selectedProduct || selectedCombo) {
     const isCombo = Boolean(selectedCombo);
