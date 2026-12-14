@@ -305,8 +305,8 @@ export default function AmbassadorDashboardPage() {
                 {[
                   { label: "Referred Customers", value: String(workspace?.customers.length ?? 0), note: "Only your referred customers", icon: Users },
                   { label: "Customer Orders", value: String(workspace?.orders.length ?? 0), note: "Only your attributed orders", icon: ClipboardList },
-                  { label: "Pending Commission", value: "₹0", note: "Your pending commission", icon: CircleDollarSign },
-                  { label: "Paid Commission", value: "₹0", note: "Your paid commission", icon: Wallet },
+                  { label: "Pending Commission", value: "—", note: "Rate and eligibility rules not configured", icon: CircleDollarSign },
+                  { label: "Paid Commission", value: "—", note: "Payout integration not configured", icon: Wallet },
                 ].map((metric) => {
                   const Icon = metric.icon;
                   return (
