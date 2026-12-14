@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Factory, ShieldCheck } from "lucide-react";
+import { MANUFACTURER_SESSION_KEY, verifyManufacturerAccount } from "@/lib/portal-data";
 
 export default function ManufacturerAuthPage() {
   const router = useRouter();
@@ -17,22 +18,17 @@ export default function ManufacturerAuthPage() {
     setIsSubmitting(true);
 
     try {
-      const response = await fetch("/api/manufacturer/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
-      const result = await response.json();
-
-      if (!response.ok) {
-        setNotice(result.error || "Unable to sign in. Check your credentials and try again.");
+      const account = verifyManufacturerAccount(email, password);
+      if (!account) {
+        setNotice("Invalid credentials or this manufacturer account has been deactivated. Contact Admin if you need access.");
         return;
       }
-
+      window.localStorage.setItem(MANUFACTURER_SESSION_KEY, JSON.stringify({ manufacturerId: account.id, signedInAt: new Date().toISOString() }));
+      window.dispatchEvent(new Event("mp-portal-data-updated"));
       router.replace("/manufacturer/dashboard");
       router.refresh();
     } catch {
-      setNotice("Unable to connect. Please try again.");
+      setNotice("Unable to sign in. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -67,7 +63,7 @@ export default function ManufacturerAuthPage() {
         {notice && <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-600">{notice}</p>}
         <div className="mt-6 flex items-center justify-center gap-2 border-t border-[#E6E2DC] pt-4 text-xs text-[#77736D]">
           <ShieldCheck className="h-4 w-4 shrink-0 text-[#34312E]" aria-hidden="true" />
-          <span>Credentials are verified securely. Your session expires after 8 hours.</span>
+          <span>Only active accounts created by Admin can sign in.</span>
         </div>
       </section>
     </main>
