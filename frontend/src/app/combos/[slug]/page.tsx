@@ -356,10 +356,10 @@ export default function ComboDetailPage() {
                       type="button"
                       onClick={() => handleSelectOption(opt.id)}
                       aria-pressed={isActive}
-                      className={`pb-1 border-b-2 text-left font-headline text-base sm:text-lg font-semibold transition-colors cursor-pointer ${
+                      className={`inline-flex items-center justify-center rounded-full border bg-white px-4 py-2 text-left font-label text-sm font-semibold shadow-sm transition-colors cursor-pointer ${
                         isActive
                           ? "border-primary text-primary"
-                          : "border-transparent text-on-surface-variant hover:text-primary hover:border-outline"
+                          : "border-outline-variant text-on-surface-variant hover:border-primary hover:text-primary"
                       }`}
                     >
                       {optionName}
