@@ -431,7 +431,7 @@ function ProductDetailsInner({
         </div>
 
         {/* Product Customization & Mandatory Customer Photo Upload */}
-        <div className="lg:col-span-5 bg-surface-container-lowest rounded-xl border border-outline-variant p-6 md:p-8 flex flex-col gap-4 shadow-sm">
+        <div className="lg:col-span-5 lg:-translate-x-4 bg-surface-container-lowest rounded-xl border border-outline-variant p-6 md:p-8 flex flex-col gap-4 shadow-sm">
           {/* Customization Options */}
           <div className="flex flex-col gap-3 pt-2 border-t border-outline-variant">
             {product.optionGroups.map((group) => (
