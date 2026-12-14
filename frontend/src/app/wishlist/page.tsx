@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { Heart, ShoppingBag, Trash2 } from "lucide-react";
 import { PRODUCTS, formatINR } from "@/data/catalogue";
+import { COMBO_COLLECTIONS } from "@/data/combos";
 import { useStore } from "@/context/StoreContext";
 import { PhotoUploadOrderModal } from "@/components/PhotoUploadOrderModal";
 import type { Product } from "@/types/store";
@@ -13,6 +14,8 @@ export default function WishlistPage() {
   const [modalProduct, setModalProduct] = useState<Product | null>(null);
 
   const savedProducts = PRODUCTS.filter((p) => wishlistIds.includes(p.id));
+  const savedCombos = COMBO_COLLECTIONS.filter((combo) => wishlistIds.includes(`combo:${combo.slug}`));
+  const savedCount = savedProducts.length + savedCombos.length;
 
   return (
     <main className="flex-1 max-w-7xl mx-auto w-full px-4 md:px-8 py-12">
@@ -29,7 +32,7 @@ export default function WishlistPage() {
           </p>
         </div>
         <span className="font-label text-xs font-semibold text-primary px-3.5 py-1.5 rounded-full bg-primary-container self-start sm:self-auto tabular-nums">
-          {hydrated ? savedProducts.length : 0} Saved
+          {hydrated ? savedCount : 0} Saved
         </span>
       </div>
 
@@ -37,7 +40,7 @@ export default function WishlistPage() {
         <div className="py-12 text-center text-sm text-on-surface-variant">
           Loading saved keepsakes...
         </div>
-      ) : savedProducts.length === 0 ? (
+      ) : savedCount === 0 ? (
         <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-12 text-center flex flex-col items-center gap-3 shadow-sm">
           <Heart className="w-10 h-10 text-secondary" aria-hidden="true" />
           <h2 className="font-headline text-2xl font-semibold text-primary">
@@ -56,6 +59,33 @@ export default function WishlistPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {savedCombos.map((combo) => {
+            const pricedOptions = combo.options.filter((option) => !option.priceOnRequest);
+            const lowestPrice = pricedOptions.length ? Math.min(...pricedOptions.map((option) => option.price)) : null;
+            return (
+              <article key={combo.slug} className="bg-surface-container-lowest rounded-xl border border-outline-variant overflow-hidden shadow-sm flex flex-col justify-between">
+                <div>
+                  <Link href={`/combos/${combo.slug}`} className="block overflow-hidden">
+                    <img src={combo.coverImg} alt={combo.name} className="w-full h-52 object-contain bg-[#FAF6EE] hover:scale-[1.02] transition-transform duration-300" />
+                  </Link>
+                  <div className="p-6">
+                    <span className="font-label text-xs font-semibold text-secondary">Combo Collection</span>
+                    <Link href={`/combos/${combo.slug}`}>
+                      <h2 className="font-headline text-xl font-semibold text-primary mt-1 hover:text-secondary">{combo.name}</h2>
+                    </Link>
+                    <p className="text-sm text-on-surface-variant mt-1">{combo.tagline}</p>
+                    <p className="font-title text-lg font-semibold text-primary tabular-nums mt-3">{lowestPrice === null ? "Price on Request" : `From ${formatINR(lowestPrice)}`}</p>
+                  </div>
+                </div>
+                <footer className="px-6 pb-6 pt-3 border-t border-outline-variant flex gap-2">
+                  <Link href={`/combos/${combo.slug}`} className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-full bg-primary text-on-primary font-label text-xs font-semibold hover:bg-secondary">View Combo</Link>
+                  <button type="button" onClick={() => removeFromWishlist(`combo:${combo.slug}`)} aria-label={`Remove ${combo.name}`} className="inline-flex items-center gap-1 px-4 py-2.5 rounded-full border border-outline-variant text-on-surface-variant font-label text-xs font-semibold hover:text-error hover:border-error cursor-pointer">
+                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" /><span>Remove</span>
+                  </button>
+                </footer>
+              </article>
+            );
+          })}
           {savedProducts.map((product) => (
             <article
               key={product.id}
