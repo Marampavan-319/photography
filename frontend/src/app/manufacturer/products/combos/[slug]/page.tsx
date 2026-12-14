@@ -236,7 +236,7 @@ export default function ManufacturerComboDetailPage() {
                     }`}
                   >
                     <div className="min-w-0">
-                      <span className={`block font-sans text-xs font-bold uppercase tracking-wider ${active ? "text-tertiary" : "text-[#77736D]"}`}>{opt.tierLabel}</span>
+                      <span className={`block font-sans text-xs font-bold uppercase tracking-wider ${active ? "text-[#756B63]" : "text-[#77736D]"}`}>{opt.tierLabel}</span>
                       <span className={`mt-1 block text-[11px] font-semibold ${(stockMap[comboOptionStockKey(combo.slug, opt.id)] ?? 0) > 0 && !pausedIds.includes(comboOptionStockKey(combo.slug, opt.id)) ? "text-emerald-700" : "text-error"}`}>{pausedIds.includes(comboOptionStockKey(combo.slug, opt.id)) ? "Paused" : (stockMap[comboOptionStockKey(combo.slug, opt.id)] ?? 0) > 0 ? `${stockMap[comboOptionStockKey(combo.slug, opt.id)]} bundles` : "Out of stock"}</span>
                       <span className="block font-sans text-lg font-semibold mt-0.5 truncate">
                         {subLabel}
@@ -244,7 +244,7 @@ export default function ManufacturerComboDetailPage() {
                     </div>
                     {active && (
                       <CheckCircle2
-                        className="h-5 w-5 text-tertiary shrink-0 mt-0.5"
+                        className="h-5 w-5 text-[#756B63] shrink-0 mt-0.5"
                         aria-hidden="true"
                       />
                     )}
@@ -260,7 +260,7 @@ export default function ManufacturerComboDetailPage() {
                   onClick={() => setUpgradeSelected((prev) => !prev)}
                   className={`w-full rounded-xl border p-3.5 text-left flex items-center justify-between gap-3 transition-colors cursor-pointer ${
                     upgradeSelected
-                      ? "border-secondary bg-secondary/10 text-[#34312E]"
+                      ? "border-[#E6E2DC] bg-[#756B63]/10 text-[#34312E]"
                       : "border-[#E6E2DC] bg-[#F7F6F3] hover:border-[#E6E2DC]"
                   }`}
                 >
@@ -269,7 +269,7 @@ export default function ManufacturerComboDetailPage() {
                       className={`w-5 h-5 rounded border inline-flex items-center justify-center shrink-0 mt-0.5 ${
                         upgradeSelected
                           ? "bg-[#8B8178] border-[#8B8178] text-on-primary"
-                          : "border-outline bg-white"
+                          : "border-[#E6E2DC] bg-white"
                       }`}
                     >
                       {upgradeSelected && (
@@ -294,7 +294,7 @@ export default function ManufacturerComboDetailPage() {
           <div className="rounded-2xl border border-[#E6E2DC] bg-white p-6 shadow-sm space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#EFEBE6] border border-[#E6E2DC] font-sans text-xs font-semibold text-[#34312E]">
-                <Sparkles className="w-3.5 h-3.5 text-tertiary" aria-hidden="true" />
+                <Sparkles className="w-3.5 h-3.5 text-[#756B63]" aria-hidden="true" />
                 {combo.name}
               </span>
               <span
@@ -383,7 +383,7 @@ export default function ManufacturerComboDetailPage() {
                       units === 0
                         ? "bg-error-container text-error"
                         : units <= 5
-                        ? "bg-tertiary-container text-on-tertiary-container"
+                        ? "bg-[#EFEBE6]-container text-on-tertiary-container"
                         : "bg-[#EFEBE6] text-[#34312E]"
                     }`}
                   >
