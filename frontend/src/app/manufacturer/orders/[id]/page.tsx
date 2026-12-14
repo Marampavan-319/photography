@@ -608,7 +608,7 @@ export default function ManufacturerOrderDetailPage() {
                   This order has been delivered. Production-stage changes and reverts are locked.
                 </p>
               )}
-            </div>      </div>
+            </div>
           </section>
         </aside>
       </div>
