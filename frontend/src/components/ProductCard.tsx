@@ -43,13 +43,13 @@ export function ProductCard({ product }: ProductCardProps) {
             <img
               src={product.img}
               alt={product.name}
-              className="w-full h-56 object-cover hover:scale-[1.02] transition-transform duration-300"
+              className="w-full h-40 object-cover hover:scale-[1.02] transition-transform duration-300"
             />
           </Link>
 
-          <div className="p-5 flex flex-col gap-3">
+          <div className="p-4 flex flex-col gap-2.5">
             <Link href={`/products/${product.id}`}>
-              <h3 className="font-headline text-xl font-semibold text-primary hover:text-secondary transition-colors">
+              <h3 className="font-headline text-lg font-semibold text-primary hover:text-secondary transition-colors">
                 {product.name}
               </h3>
             </Link>
@@ -67,7 +67,7 @@ export function ProductCard({ product }: ProductCardProps) {
                       type="button"
                       onClick={() => setSelectedSize(opt.label)}
                       aria-pressed={isActive}
-                      className={`px-3 py-1 rounded-md font-label text-xs font-semibold border transition-colors cursor-pointer ${
+                      className={`px-2.5 py-1 rounded-md font-label text-[11px] font-semibold border transition-colors cursor-pointer ${
                         isActive
                           ? "bg-primary text-on-primary border-primary"
                           : "bg-surface text-primary border-outline-variant hover:border-tertiary hover:bg-primary-container"
@@ -80,23 +80,23 @@ export function ProductCard({ product }: ProductCardProps) {
               </div>
             </div>
 
-            <p className="font-title text-2xl font-semibold text-primary tabular-nums pt-1">
+            <p className="font-title text-xl font-semibold text-primary tabular-nums pt-1">
               {priceInfo.display}
             </p>
           </div>
         </div>
 
-        <footer className="px-5 pb-5 pt-2 flex flex-col gap-2">
+        <footer className="px-4 pb-4 pt-1 flex flex-col gap-2">
           <Link
             href={`/products/${product.id}?size=${encodeURIComponent(selectedSize)}`}
-            className="w-full inline-flex items-center justify-center py-2.5 px-4 rounded-full border border-outline-variant bg-surface text-primary font-label text-xs font-semibold hover:bg-primary-container transition-colors"
+            className="w-full inline-flex items-center justify-center py-2 px-3 rounded-full border border-outline-variant bg-surface text-primary font-label text-xs font-semibold hover:bg-primary-container transition-colors"
           >
             View Product
           </Link>
           {priceInfo.priceOnRequest ? (
             <Link
               href={`/support?product=${encodeURIComponent(product.name)}`}
-              className="w-full inline-flex items-center justify-center py-2.5 px-4 rounded-full bg-primary text-on-primary font-label text-xs font-semibold hover:bg-secondary transition-colors"
+              className="w-full inline-flex items-center justify-center py-2 px-3 rounded-full bg-primary text-on-primary font-label text-xs font-semibold hover:bg-secondary transition-colors"
             >
               Contact for Price
             </Link>
