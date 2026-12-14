@@ -1801,6 +1801,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }
       }
       const currentStock = readProductStock();
+      if (cart.some((item) => !item.isCombo && isProductPaused(item.productId))) {
+        showToast("A product in your cart has been paused. Please remove it or choose another product.", "error");
+        return null;
+      }
       for (const [stockKey, requested] of productQuantities) {
         const available = currentStock[stockKey] ?? 0;
         if (isProductPaused(stockKey) || requested > available) {
