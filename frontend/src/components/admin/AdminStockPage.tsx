@@ -1,10 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, History, Search, X } from "lucide-react";
 import { PRODUCTS, formatINR } from "@/data/catalogue";
 import { COMBO_COLLECTIONS } from "@/data/combos";
 import type { Product } from "@/types/store";
+import { listStockMovements, readProductStock, type ProductStock, type StockMovement } from "@/lib/portal-data";
 
 type StockStatus = "Available" | "Low stock" | "Out of stock" | "Made to Order" | "Not configured";
 type StockRecord = {
@@ -22,7 +23,6 @@ type StockRecord = {
   reason: string;
 };
 
-const STOCK_RECORDS: StockRecord[] = [];
 
 function stockStatus(quantity: number | null): StockStatus {
   if (quantity === null) return "Not configured";
@@ -59,16 +59,59 @@ function variantImage(product: Product, label: string, index: number) {
   return match || gallery[index] || product.img;
 }
 
-function productQuantity(_productId: string, _variant: string): null {
-  return null;
+function productQuantity(stock: ProductStock, productId: string): number | null {
+  return Object.prototype.hasOwnProperty.call(stock, productId) ? stock[productId] : null;
 }
 
-function comboQuantity(_comboSlug: string, _optionId: string, _optionIndex: number): null {
-  return null;
+function comboQuantity(stock: ProductStock, comboSlug: string): number | null {
+  const key = `combo-${comboSlug}`;
+  return Object.prototype.hasOwnProperty.call(stock, key) ? stock[key] : null;
+}
+
+function toStockRecords(movements: StockMovement[]): StockRecord[] {
+  return movements.map((movement) => {
+    const comboSlug = movement.productId.startsWith("combo-")
+      ? movement.productId.slice("combo-".length)
+      : null;
+    const combo = comboSlug
+      ? COMBO_COLLECTIONS.find((item) => item.slug === comboSlug)
+      : undefined;
+    const product = combo ? undefined : PRODUCTS.find((item) => item.id === movement.productId);
+    const changedAt = new Date(movement.createdAt);
+    return {
+      id: movement.id,
+      itemType: combo ? "Combo" : "Product",
+      itemId: combo?.slug ?? movement.productId,
+      itemName: combo?.name ?? product?.name ?? movement.productId,
+      variant: combo ? "All combo options" : "All product variants",
+      previous: movement.previousQuantity,
+      quantity: movement.newQuantity,
+      change: movement.change,
+      status: stockStatus(movement.newQuantity),
+      actor: "Manufacturer Portal",
+      changedAt: Number.isNaN(changedAt.getTime()) ? movement.createdAt : changedAt.toLocaleString(),
+      reason: movement.reason,
+    };
+  });
 }
 
 export function AdminStockPage() {
   const [tab, setTab] = useState<"overview" | "history">("overview");
+  const [stock, setStock] = useState<ProductStock>({});
+  const [stockRecords, setStockRecords] = useState<StockRecord[]>([]);
+  useEffect(() => {
+    const refreshInventory = () => {
+      setStock(readProductStock());
+      setStockRecords(toStockRecords(listStockMovements()));
+    };
+    refreshInventory();
+    window.addEventListener("mp-portal-data-updated", refreshInventory);
+    window.addEventListener("storage", refreshInventory);
+    return () => {
+      window.removeEventListener("mp-portal-data-updated", refreshInventory);
+      window.removeEventListener("storage", refreshInventory);
+    };
+  }, []);
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedHistory, setSelectedHistory] = useState<StockRecord | null>(null);
@@ -83,7 +126,7 @@ export function AdminStockPage() {
       .join(" ").toLowerCase().includes(query.trim().toLowerCase())
   ), [query]);
 
-  const filteredHistory = useMemo(() => STOCK_RECORDS.filter((record) =>
+  const filteredHistory = useMemo(() => stockRecords.filter((record) =>
     [record.id, record.itemType, record.itemName, record.variant, record.actor, record.reason, record.changedAt]
       .join(" ").toLowerCase().includes(query.trim().toLowerCase())
   ), [query]);
@@ -92,14 +135,14 @@ export function AdminStockPage() {
   const selectedCombo = COMBO_COLLECTIONS.find((combo) => combo.slug === selectedId);
 
   const productVariants = (item: Product) => item.sizeOptions.map((option, index) => {
-    const quantity = productQuantity(item.id, option.label);
+    const quantity = productQuantity(stock, item.id);
     return { ...option, image: variantImage(item, option.label, index), quantity, status: quantity === null ? "Not configured" as StockStatus : stockStatus(quantity) };
   });
 
   if (selectedProduct || selectedCombo) {
     const isCombo = Boolean(selectedCombo);
     const itemName = selectedProduct?.name ?? selectedCombo!.name;
-    const itemHistory = STOCK_RECORDS.filter((record) => record.itemId === selectedId);
+    const itemHistory = stockRecords.filter((record) => record.itemId === selectedId);
     return (
       <div className="space-y-6">
         <button type="button" onClick={() => setSelectedId(null)} className="inline-flex items-center gap-2 rounded-lg border border-[#E6E2DC] bg-white px-3 py-2 text-sm font-medium text-[#625A53] hover:bg-[#F7F6F3]">
@@ -140,7 +183,7 @@ export function AdminStockPage() {
             <div><h2 className="text-lg font-semibold text-[#34312E]">Combo variants and stock availability</h2><p className="mt-1 text-xs text-[#8B8178]">Inventory quantities will appear here when manufacturers add stock records.</p></div>
             <div className="grid gap-4 sm:grid-cols-2">
               {selectedCombo!.options.map((option, index) => {
-                const quantity = comboQuantity(selectedCombo!.slug, option.id, index);
+                const quantity = comboQuantity(stock, selectedCombo!.slug);
                 const status = stockStatus(quantity);
                 return <article key={option.id} className="admin-card overflow-hidden">
                   <img src={option.img || selectedCombo!.coverImg} alt={option.comboTitle} className="h-48 w-full border-b border-[#EEEAE5] bg-[#F7F6F3] object-cover"/>
@@ -161,17 +204,17 @@ export function AdminStockPage() {
           <div className="border-b border-[#E6E2DC] p-4"><h2 className="text-lg font-semibold text-[#34312E]">Stock history</h2><p className="mt-1 text-xs text-[#8B8178]">Inventory changes recorded for this {isCombo ? "combo collection" : "product"}.</p></div>
           {itemHistory.length ? <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left"><thead className="bg-[#FAF9F7]"><tr>{["Variant","Previous stock","Current stock","Change","Status","Updated by","Date & time"].map((label)=><th key={label} className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-[#99938B]">{label}</th>)}</tr></thead><tbody className="divide-y divide-[#EEEAE5]">{itemHistory.map((record)=><tr key={record.id}><td className="px-4 py-3 text-xs text-[#625A53]">{record.variant}</td><td className="px-4 py-3 text-xs text-[#625A53]">{record.previous} bundles/units</td><td className="px-4 py-3 text-xs text-[#625A53]">{record.quantity} bundles/units</td><td className="px-4 py-3 text-xs font-semibold text-[#625A53]">{record.change > 0 ? "+" : ""}{record.change}</td><td className="px-4 py-3"><Status value={record.status}/></td><td className="px-4 py-3 text-xs text-[#625A53]">{record.actor}</td><td className="px-4 py-3 text-xs text-[#625A53]">{record.changedAt}</td></tr>)}</tbody></table></div> : <p className="p-5 text-sm text-[#99938B]">No stock history has been recorded for this item.</p>}
         </section>
-        <p className="text-xs leading-5 text-[#99938B]">Read-only inventory view. Inventory quantities and history will appear when real records are available.</p>
+        <p className="text-xs leading-5 text-[#99938B]">Read-only inventory view. Quantities and change history are read from the same inventory records updated in the Manufacturer Portal.</p>
       </div>
     );
   }
 
   const trackedProductVariants = PRODUCTS.flatMap((item) => productVariants(item).map((variant) => ({ item, variant })));
-  const trackedComboVariants = COMBO_COLLECTIONS.flatMap((combo) => combo.options.map((option, index) => ({ combo, option, quantity: comboQuantity(combo.slug, option.id, index) })));
+  const trackedComboVariants = COMBO_COLLECTIONS.flatMap((combo) => combo.options.map((option, index) => ({ combo, option, quantity: comboQuantity(stock, combo.slug) })));
   const trackedVariantsCount = trackedProductVariants.length + trackedComboVariants.length;
   const lowCount = trackedProductVariants.filter(({ variant }) => variant.status === "Low stock").length + trackedComboVariants.filter(({ quantity }) => stockStatus(quantity) === "Low stock").length;
   const outCount = trackedProductVariants.filter(({ variant }) => variant.status === "Out of stock").length + trackedComboVariants.filter(({ quantity }) => stockStatus(quantity) === "Out of stock").length;
-  const totalUnits = trackedProductVariants.reduce((sum, { variant }) => sum + (variant.quantity ?? 0), 0) + trackedComboVariants.reduce((sum, { quantity }) => sum + (quantity ?? 0), 0);
+  const totalUnits = Object.values(stock).reduce((sum, quantity) => sum + quantity, 0);
 
   return (
     <div className="space-y-6">
@@ -195,15 +238,15 @@ export function AdminStockPage() {
       {tab === "overview" ? (
         <div className="space-y-8">
           <section className="space-y-3"><div className="flex items-center justify-between"><h2 className="text-lg font-semibold text-[#34312E]">Individual Products</h2><span className="text-xs text-[#8B8178]">{filteredProducts.length} products</span></div><div className="grid gap-4 xl:grid-cols-2">{filteredProducts.map((item)=><button key={item.id} onClick={()=>setSelectedId(item.id)} className="admin-card group overflow-hidden text-left transition hover:border-[#CFC5BA] hover:shadow-sm"><div className="flex gap-4 p-4"><img src={item.img} alt={item.name} className="h-24 w-24 shrink-0 rounded-xl border border-[#E6E2DC] bg-[#F7F6F3] object-cover"/><div className="min-w-0 flex-1"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-[11px] uppercase tracking-wider text-[#99938B]">{item.category}</p><h3 className="mt-1 font-semibold text-[#34312E]">{item.name}</h3></div><Status value={item.availability}/></div><p className="mt-2 text-xs leading-5 text-[#77736D]">{item.description}</p><div className="mt-3 flex flex-wrap gap-3 text-xs text-[#625A53]"><span>{item.sizeOptions.length} variants</span><span>{productVariants(item).filter((variant)=>variant.status==="Low stock").length} low stock</span><span>{productVariants(item).filter((variant)=>variant.status==="Out of stock").length} out of stock</span></div><span className="mt-2 inline-flex text-xs font-semibold text-[#756B63] group-hover:underline">Open stock details →</span></div></div></button>)}</div>{filteredProducts.length===0&&<p className="text-sm text-[#99938B]">No products match your search.</p>}</section>
-          <section className="space-y-3"><div className="flex items-center justify-between"><h2 className="text-lg font-semibold text-[#34312E]">Combo Collections</h2><span className="text-xs text-[#8B8178]">{filteredCombos.length} collections</span></div><div className="grid gap-4 xl:grid-cols-2">{filteredCombos.map((combo)=><button key={combo.slug} onClick={()=>setSelectedId(combo.slug)} className="admin-card group overflow-hidden text-left transition hover:border-[#CFC5BA] hover:shadow-sm"><div className="flex gap-4 p-4"><img src={combo.coverImg} alt={combo.name} className="h-24 w-24 shrink-0 rounded-xl border border-[#E6E2DC] bg-[#F7F6F3] object-cover"/><div className="min-w-0 flex-1"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-[11px] uppercase tracking-wider text-[#99938B]">Combo collection</p><h3 className="mt-1 font-semibold text-[#34312E]">{combo.name}</h3></div><Status value="Available"/></div><p className="mt-2 text-xs leading-5 text-[#77736D]">{combo.tagline}</p><div className="mt-3 flex flex-wrap gap-3 text-xs text-[#625A53]"><span>{combo.options.length} variants</span><span>{combo.options.reduce((sum, option, index)=>sum+(stockStatus(comboQuantity(combo.slug,option.id,index))==="Low stock"?1:0),0)} low stock</span><span>{combo.options.reduce((sum, option, index)=>sum+(stockStatus(comboQuantity(combo.slug,option.id,index))==="Out of stock"?1:0),0)} out of stock</span></div><span className="mt-2 inline-flex text-xs font-semibold text-[#756B63] group-hover:underline">Open combo stock details →</span></div></div></button>)}</div>{filteredCombos.length===0&&<p className="text-sm text-[#99938B]">No combos match your search.</p>}</section>
+          <section className="space-y-3"><div className="flex items-center justify-between"><h2 className="text-lg font-semibold text-[#34312E]">Combo Collections</h2><span className="text-xs text-[#8B8178]">{filteredCombos.length} collections</span></div><div className="grid gap-4 xl:grid-cols-2">{filteredCombos.map((combo)=><button key={combo.slug} onClick={()=>setSelectedId(combo.slug)} className="admin-card group overflow-hidden text-left transition hover:border-[#CFC5BA] hover:shadow-sm"><div className="flex gap-4 p-4"><img src={combo.coverImg} alt={combo.name} className="h-24 w-24 shrink-0 rounded-xl border border-[#E6E2DC] bg-[#F7F6F3] object-cover"/><div className="min-w-0 flex-1"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-[11px] uppercase tracking-wider text-[#99938B]">Combo collection</p><h3 className="mt-1 font-semibold text-[#34312E]">{combo.name}</h3></div><Status value="Available"/></div><p className="mt-2 text-xs leading-5 text-[#77736D]">{combo.tagline}</p><div className="mt-3 flex flex-wrap gap-3 text-xs text-[#625A53]"><span>{combo.options.length} variants</span><span>{combo.options.reduce((sum, option, index)=>sum+(stockStatus(comboQuantity(stock, combo.slug))==="Low stock"?1:0),0)} low stock</span><span>{combo.options.reduce((sum, option, index)=>sum+(stockStatus(comboQuantity(stock, combo.slug))==="Out of stock"?1:0),0)} out of stock</span></div><span className="mt-2 inline-flex text-xs font-semibold text-[#756B63] group-hover:underline">Open combo stock details →</span></div></div></button>)}</div>{filteredCombos.length===0&&<p className="text-sm text-[#99938B]">No combos match your search.</p>}</section>
         </div>
       ) : (
         <section className="admin-card overflow-hidden"><div className="border-b border-[#E6E2DC] p-4"><h2 className="font-semibold text-[#34312E]">Stock History</h2><p className="mt-1 text-xs text-[#77736D]">Select a stock-change record to see exactly what was changed, who changed it, the previous and current quantity, and the date and time.</p></div><div className="grid gap-3 p-4 xl:grid-cols-2">{filteredHistory.map((record)=><button key={record.id} onClick={()=>setSelectedHistory(record)} className="rounded-xl border border-[#E6E2DC] bg-white p-4 text-left transition hover:border-[#CFC5BA] hover:bg-[#FCFBFA]"><div className="flex items-start gap-3"><img src={record.itemType==="Product"?(PRODUCTS.find((item)=>item.id===record.itemId)?.img ?? ""):(COMBO_COLLECTIONS.find((item)=>item.slug===record.itemId)?.coverImg ?? "")} alt="" className="h-16 w-16 rounded-lg border border-[#E6E2DC] object-cover"/><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold text-[#34312E]">{record.itemName}</p><Status value={record.status}/></div><p className="mt-1 text-xs text-[#77736D]">{record.itemType} · {record.variant} · {record.id}</p><p className="mt-2 text-xs text-[#625A53]">{record.previous} → {record.quantity} {record.itemType==="Combo"?"bundles":"units"} ({record.change>0?"+":""}{record.change})</p><p className="mt-1 text-[11px] text-[#99938B]">{record.actor} · {record.changedAt}</p><span className="mt-2 inline-flex text-xs font-semibold text-[#756B63] group-hover:underline">View change details →</span></div></div></button>)}</div>{filteredHistory.length===0&&<p className="p-8 text-center text-sm text-[#99938B]">No stock history matches your search.</p>}</section>
       )}
 
-      <p className="text-xs leading-5 text-[#99938B]">Manufacturers manage inventory updates. Admin can inspect individual product stock and combo bundle availability, but cannot edit stock from this screen. No inventory quantities or history are currently configured.</p>
+      <p className="text-xs leading-5 text-[#99938B]">Manufacturers manage inventory updates. Admin can inspect the same product and combo quantities and their recorded change history, but cannot edit stock from this screen.</p>
 
-      {selectedHistory && <div className="fixed inset-0 z-[90] grid place-items-center bg-[#292725]/40 p-4" onClick={()=>setSelectedHistory(null)}><div role="dialog" aria-modal="true" aria-labelledby="stock-history-title" className="w-full max-w-xl rounded-2xl border border-[#E6E2DC] bg-white p-5 shadow-xl" onClick={(event)=>event.stopPropagation()}><div className="flex items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#8B8178]">Stock change record · {selectedHistory.id}</p><h2 id="stock-history-title" className="mt-1 text-xl font-semibold text-[#34312E]">{selectedHistory.itemName}</h2><p className="mt-1 text-sm text-[#77736D]">{selectedHistory.itemType} · {selectedHistory.variant}</p></div><button onClick={()=>setSelectedHistory(null)} aria-label="Close stock history details" className="rounded-lg p-2 text-[#77736D] hover:bg-[#F4F1ED]"><X size={18}/></button></div><div className="mt-5 grid gap-3 sm:grid-cols-2"><div className="rounded-xl border border-[#EEEAE5] p-3"><p className="text-[11px] text-[#8B8178]">Previous availability</p><p className="mt-1 text-xl font-semibold text-[#34312E]">{selectedHistory.previous} {selectedHistory.itemType==="Combo"?"bundles":"units"}</p></div><div className="rounded-xl border border-[#EEEAE5] p-3"><p className="text-[11px] text-[#8B8178]">Current availability</p><p className="mt-1 text-xl font-semibold text-[#34312E]">{selectedHistory.quantity} {selectedHistory.itemType==="Combo"?"bundles":"units"}</p></div><div className="rounded-xl border border-[#EEEAE5] p-3"><p className="text-[11px] text-[#8B8178]">Quantity changed</p><p className="mt-1 text-xl font-semibold text-[#34312E]">{selectedHistory.change>0?"+":""}{selectedHistory.change} {selectedHistory.itemType==="Combo"?"bundles":"units"}</p></div><div className="rounded-xl border border-[#EEEAE5] p-3"><p className="text-[11px] text-[#8B8178]">Current status</p><div className="mt-2"><Status value={selectedHistory.status}/></div></div></div><div className="mt-4 divide-y divide-[#EEEAE5] rounded-xl border border-[#EEEAE5] px-3"><div className="flex justify-between gap-4 py-3 text-sm"><span className="text-[#8B8178]">Updated by manufacturer</span><strong className="text-right text-[#45413D]">{selectedHistory.actor}</strong></div><div className="flex justify-between gap-4 py-3 text-sm"><span className="text-[#8B8178]">Date and time changed</span><strong className="text-right text-[#45413D]">{selectedHistory.changedAt}</strong></div><div className="flex justify-between gap-4 py-3 text-sm"><span className="text-[#8B8178]">Reason for change</span><strong className="text-right text-[#45413D]">{selectedHistory.reason}</strong></div></div><p className="mt-4 text-[11px] leading-5 text-[#99938B]">Inventory changes will be recorded with the previous quantity, updated quantity, manufacturer identity and timestamp when shared inventory records are connected.</p><div className="mt-4 flex justify-end"><button onClick={()=>setSelectedHistory(null)} className="rounded-lg bg-[#756B63] px-4 py-2 text-sm font-medium text-white">Close</button></div></div></div>}
+      {selectedHistory && <div className="fixed inset-0 z-[90] grid place-items-center bg-[#292725]/40 p-4" onClick={()=>setSelectedHistory(null)}><div role="dialog" aria-modal="true" aria-labelledby="stock-history-title" className="w-full max-w-xl rounded-2xl border border-[#E6E2DC] bg-white p-5 shadow-xl" onClick={(event)=>event.stopPropagation()}><div className="flex items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#8B8178]">Stock change record · {selectedHistory.id}</p><h2 id="stock-history-title" className="mt-1 text-xl font-semibold text-[#34312E]">{selectedHistory.itemName}</h2><p className="mt-1 text-sm text-[#77736D]">{selectedHistory.itemType} · {selectedHistory.variant}</p></div><button onClick={()=>setSelectedHistory(null)} aria-label="Close stock history details" className="rounded-lg p-2 text-[#77736D] hover:bg-[#F4F1ED]"><X size={18}/></button></div><div className="mt-5 grid gap-3 sm:grid-cols-2"><div className="rounded-xl border border-[#EEEAE5] p-3"><p className="text-[11px] text-[#8B8178]">Previous availability</p><p className="mt-1 text-xl font-semibold text-[#34312E]">{selectedHistory.previous} {selectedHistory.itemType==="Combo"?"bundles":"units"}</p></div><div className="rounded-xl border border-[#EEEAE5] p-3"><p className="text-[11px] text-[#8B8178]">Current availability</p><p className="mt-1 text-xl font-semibold text-[#34312E]">{selectedHistory.quantity} {selectedHistory.itemType==="Combo"?"bundles":"units"}</p></div><div className="rounded-xl border border-[#EEEAE5] p-3"><p className="text-[11px] text-[#8B8178]">Quantity changed</p><p className="mt-1 text-xl font-semibold text-[#34312E]">{selectedHistory.change>0?"+":""}{selectedHistory.change} {selectedHistory.itemType==="Combo"?"bundles":"units"}</p></div><div className="rounded-xl border border-[#EEEAE5] p-3"><p className="text-[11px] text-[#8B8178]">Current status</p><div className="mt-2"><Status value={selectedHistory.status}/></div></div></div><div className="mt-4 divide-y divide-[#EEEAE5] rounded-xl border border-[#EEEAE5] px-3"><div className="flex justify-between gap-4 py-3 text-sm"><span className="text-[#8B8178]">Updated by manufacturer</span><strong className="text-right text-[#45413D]">{selectedHistory.actor}</strong></div><div className="flex justify-between gap-4 py-3 text-sm"><span className="text-[#8B8178]">Date and time changed</span><strong className="text-right text-[#45413D]">{selectedHistory.changedAt}</strong></div><div className="flex justify-between gap-4 py-3 text-sm"><span className="text-[#8B8178]">Reason for change</span><strong className="text-right text-[#45413D]">{selectedHistory.reason}</strong></div></div><p className="mt-4 text-[11px] leading-5 text-[#99938B]">This entry records the previous quantity, updated quantity, manufacturer portal and timestamp for this stock change.</p><div className="mt-4 flex justify-end"><button onClick={()=>setSelectedHistory(null)} className="rounded-lg bg-[#756B63] px-4 py-2 text-sm font-medium text-white">Close</button></div></div></div>}
     </div>
   );
 }

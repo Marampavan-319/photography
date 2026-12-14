@@ -284,8 +284,21 @@ export type StockMovement = {
 };
 
 export function readProductStock(): ProductStock {
-  // No stock quantities are configured until real inventory records exist.
-  return {};
+  if (typeof window === "undefined") return {};
+  const raw = window.localStorage.getItem(PRODUCT_STOCK_KEY);
+  if (!raw) return {};
+
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    return Object.fromEntries(
+      Object.entries(parsed).filter(
+        ([, quantity]) => Number.isInteger(quantity) && Number(quantity) >= 0
+      )
+    ) as ProductStock;
+  } catch {
+    return {};
+  }
 }
 
 export function listStockMovements(): StockMovement[] {
@@ -336,5 +349,5 @@ export function adjustProductStock(
 }
 
 export function isProductOutOfStock(productId: string): boolean {
-  return readProductStock()[productId] <= 0;
+  return (readProductStock()[productId] ?? 0) <= 0;
 }
