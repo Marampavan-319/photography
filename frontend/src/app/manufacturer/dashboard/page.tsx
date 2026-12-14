@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { ManufacturerAmbassadorApplications } from "@/components/ManufacturerAmbassadorApplications";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
@@ -50,6 +51,7 @@ export default function ManufacturerPortalPage() {
       const validTabs: MfgTab[] = [
         "dashboard",
         "orders",
+        "ambassadors",
         "profile",
       ];
       if (savedTab && validTabs.includes(savedTab as MfgTab)) {
@@ -409,6 +411,8 @@ export default function ManufacturerPortalPage() {
           </div>
         </section>
       )}
+
+      {activeTab === "ambassadors" && <ManufacturerAmbassadorApplications />}
 
       {activeTab === "profile" && (
         <section className="max-w-2xl">
