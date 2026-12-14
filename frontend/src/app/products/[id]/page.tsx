@@ -18,7 +18,7 @@ import { useStore } from "@/context/StoreContext";
 import { ProductCard } from "@/components/ProductCard";
 import { CustomerPhotoUpload } from "@/components/CustomerPhotoUpload";
 import type { Product, UploadedCustomerPhoto } from "@/types/store";
-import { isProductPaused, readProductStock } from "@/lib/portal-data";
+import { isProductPaused, readProductStock, productVariantStockKey, type ProductStock } from "@/lib/portal-data";
 
 export default function ProductDetailsPage({
   params,
@@ -49,16 +49,13 @@ function ProductDetailsResolver({
   const initialSizeParam = searchParams.get("size") || "";
   const product = getProductById(id);
   const [paused, setPaused] = useState(false);
-  const [outOfStock, setOutOfStock] = useState(false);
-  const [availableStock, setAvailableStock] = useState(0);
+  const [stockMap, setStockMap] = useState<ProductStock>({});
   const [availabilityReady, setAvailabilityReady] = useState(false);
 
   useEffect(() => {
     const refreshAvailability = () => {
       setPaused(isProductPaused(id));
-      const stock = readProductStock()[id] ?? 0;
-      setAvailableStock(stock);
-      setOutOfStock(stock <= 0);
+      setStockMap(readProductStock());
     };
     const timer = window.setTimeout(() => {
       refreshAvailability();
@@ -96,11 +93,11 @@ function ProductDetailsResolver({
 
   if (!availabilityReady) return <main className="flex-1 grid place-items-center py-16 text-sm text-on-surface-variant">Checking product availability...</main>;
 
-  if (paused || outOfStock) {
+  if (paused) {
     return (
       <main className="flex-1 max-w-4xl mx-auto px-4 py-16 text-center">
-        <h1 className="font-headline text-3xl font-semibold text-primary">{outOfStock ? "Out of Stock" : "Currently Unavailable"}</h1>
-        <p className="mt-3 text-sm text-on-surface-variant">{outOfStock ? "This product is currently out of stock. Please check back after the Manufacturer updates inventory." : "This product is temporarily unavailable and cannot be ordered right now."}</p>
+        <h1 className="font-headline text-3xl font-semibold text-primary">Currently Unavailable</h1>
+        <p className="mt-3 text-sm text-on-surface-variant">This product is temporarily unavailable and cannot be ordered right now.</p>
         <Link href="/products" className="mt-6 inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-on-primary">Return to Catalogue</Link>
       </main>
     );
@@ -110,7 +107,7 @@ function ProductDetailsResolver({
     <ProductDetailsInner
       key={product.id}
       product={product}
-      availableStock={availableStock}
+      stockMap={stockMap}
       activeCollectionLabel={collectionLabel}
       initialSize={initialSizeParam}
     />
@@ -119,12 +116,12 @@ function ProductDetailsResolver({
 
 function ProductDetailsInner({
   product,
-  availableStock,
+  stockMap,
   activeCollectionLabel,
   initialSize,
 }: {
   product: Product;
-  availableStock: number;
+  stockMap: ProductStock;
   activeCollectionLabel: string;
   initialSize: string;
 }) {
@@ -153,6 +150,9 @@ function ProductDetailsInner({
 
   const [selectedOptions, setSelectedOptions] =
     useState<Record<string, string>>(initialOptions);
+
+  const selectedStockKey = productVariantStockKey(product.id, selectedOptions);
+  const availableStock = stockMap[selectedStockKey] ?? 0;
 
   const selectedSize =
     selectedOptions["Size"] || product.sizeOptions[0]?.label || "";
