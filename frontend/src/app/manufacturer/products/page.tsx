@@ -413,7 +413,7 @@ export default function ManufacturerProductsPage() {
 
             {/* Product & Combo Cards Grid */}
             {filteredItems.length > 0 ? (
-              <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+              <div className="grid grid-cols-2 sm:grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
                 {filteredItems.map((item) => {
                   const sourceProduct = item.kind === "product" ? PRODUCTS.find((product) => product.id === item.id) : undefined;
                   const itemStockKeys = item.kind === "product" && sourceProduct
@@ -440,11 +440,11 @@ export default function ManufacturerProductsPage() {
                         <img
                           src={item.img}
                           alt={item.name}
-                          className="h-52 w-full object-contain transition-transform duration-300 hover:scale-[1.02]"
+                          className="h-28 sm:h-32 xl:h-36 w-full object-contain transition-transform duration-300 hover:scale-[1.02]"
                         />
                       </Link>
 
-                      <div className="flex flex-1 flex-col p-5">
+                      <div className="flex flex-1 flex-col p-3 sm:p-3.5">
                         <div className="flex items-center justify-between gap-2">
                           <span className="rounded-full bg-[#EFEBE6] px-3 py-1 text-xs font-semibold text-[#34312E]">
                             {item.category}
@@ -462,17 +462,17 @@ export default function ManufacturerProductsPage() {
 
                         <Link
                           href={item.href}
-                          className="mt-3 font-sans text-lg font-semibold text-[#34312E] hover:text-[#77736D]"
+                          className="mt-2 font-sans text-sm sm:text-base xl:text-lg font-semibold text-[#34312E] hover:text-[#77736D]"
                         >
                           {item.name}
                         </Link>
-                        <p className="mt-1.5 flex-1 text-sm leading-relaxed text-[#77736D]">
+                        <p className="mt-1 flex-1 text-xs sm:text-sm leading-relaxed text-[#77736D]">
                           {item.description}
                         </p>
 
                         {item.kind === "product" ? (
                           <div
-                            className="relative mt-4 rounded-xl border border-[#E6E2DC] bg-[#F7F6F3] p-4"
+                            className="relative mt-3 rounded-xl border border-[#E6E2DC] bg-[#F7F6F3] p-3"
                             onClick={(e) => e.stopPropagation()}
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -493,14 +493,14 @@ export default function ManufacturerProductsPage() {
                         )}
 
                         {/* Price + Pause/Activate + Manufacturer Details Link */}
-                        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#E6E2DC] pt-4">
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#E6E2DC] pt-4">
                           <span className="font-sans text-xl font-semibold text-[#34312E] tabular-nums">
                             {item.priceDisplay}
                           </span>
                           <div className="flex items-center gap-2">
                             <Link
                               href={item.href}
-                              className="inline-flex items-center gap-1 rounded-lg border border-[#E6E2DC] px-3.5 py-2 text-xs font-semibold text-[#34312E] hover:bg-[#EFEBE6]"
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#E6E2DC] px-2.5 py-1.5 text-[10px] sm:text-xs font-semibold text-[#34312E] hover:bg-[#EFEBE6]"
                             >
                               <span>Details</span>
                               <ArrowRight
