@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { MANUFACTURER_SESSION_KEY } from "@/lib/portal-data";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -141,23 +142,11 @@ export function ManufacturerShell({
         <div className="mt-auto border-t border-[#E6E2DC] pt-4">
           <button
             type="button"
-            onClick={async () => {
+            onClick={() => {
               setMobileOpen(false);
-              try {
-                const response = await fetch("/api/manufacturer/logout", {
-                  method: "POST",
-                  cache: "no-store",
-                });
-                if (!response.ok) {
-                  onStatusMessage?.("Unable to log out. Please try again.");
-                  return;
-                }
-                window.location.replace("/manufacturer/login");
-              } catch {
-                onStatusMessage?.(
-                  "Unable to connect while logging out. Please try again."
-                );
-              }
+              window.localStorage.removeItem(MANUFACTURER_SESSION_KEY);
+              window.dispatchEvent(new Event("mp-portal-data-updated"));
+              window.location.replace("/manufacturer/login");
             }}
             className="admin-nav-link w-full cursor-pointer text-left"
           >
