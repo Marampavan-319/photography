@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AMBASSADOR_SESSION_KEY, getAmbassadorSession, getAmbassadorWorkspace, updateAmbassadorAccountProfile } from "@/lib/ambassador-demo";
 import type { AmbassadorSession, AmbassadorWorkspace } from "@/lib/ambassador-demo";
+import { getAmbassadorCommissionSummary, requestAmbassadorPayout, type AmbassadorCommissionSummary } from "@/lib/portal-data";
 import {
   Bell,
   CircleDollarSign,
@@ -68,6 +69,8 @@ export default function AmbassadorDashboardPage() {
   const [copied, setCopied] = useState(false);
   const [profileDraft, setProfileDraft] = useState({ name: "", phone: "", city: "", social: "", bio: "" });
   const [profileNotice, setProfileNotice] = useState("");
+  const [commissionSummary, setCommissionSummary] = useState<AmbassadorCommissionSummary | null>(null);
+  const [commissionNotice, setCommissionNotice] = useState("");
 
   useEffect(() => {
     const id = window.setTimeout(() => {
@@ -81,6 +84,7 @@ export default function AmbassadorDashboardPage() {
       setSession(parsed);
       const nextWorkspace = getAmbassadorWorkspace(parsed.ambassadorId);
       setWorkspace(nextWorkspace);
+      setCommissionSummary(getAmbassadorCommissionSummary(parsed.ambassadorId, parsed.referralCode));
       setProfileDraft({
         name: nextWorkspace.profile.name,
         phone: nextWorkspace.profile.phone,
@@ -116,6 +120,7 @@ export default function AmbassadorDashboardPage() {
       }
       const nextWorkspace = getAmbassadorWorkspace(currentSession.ambassadorId);
       setWorkspace(nextWorkspace);
+      setCommissionSummary(getAmbassadorCommissionSummary(currentSession.ambassadorId, currentSession.referralCode));
       setProfileDraft({
         name: nextWorkspace.profile.name,
         phone: nextWorkspace.profile.phone,
@@ -412,24 +417,41 @@ export default function AmbassadorDashboardPage() {
 
           {activeSection === "commissions" && (
             <div className="space-y-5">
-              <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 {[
-                  { label: "Total Commission", icon: CircleDollarSign },
-                  { label: "Pending Commission", icon: Wallet },
-                  { label: "Paid Commission", icon: Wallet },
-                ].map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <article key={item.label} className="rounded-xl border border-outline-variant bg-surface-container-lowest p-5">
-                      <Icon className="h-5 w-5 text-primary" aria-hidden="true" />
-                      <p className="mt-3 text-base font-semibold text-on-surface-variant">{item.label}</p>
-                      <p className="mt-1 font-headline text-3xl font-semibold text-primary">—</p>
-                      <p className="mt-1 text-base text-on-surface-variant">No commission data available</p>
-                    </article>
-                  );
-                })}
+                  { label: "Earned Commission", value: commissionSummary?.earnedCommission ?? 0 },
+                  { label: "Pending Commission", value: commissionSummary?.pendingCommission ?? 0 },
+                  { label: "Available to Request", value: commissionSummary?.availableBalance ?? 0 },
+                  { label: "Paid Commission", value: commissionSummary?.paidCommission ?? 0 },
+                ].map((item) => (
+                  <article key={item.label} className="rounded-xl border border-outline-variant bg-surface-container-lowest p-5">
+                    <p className="text-sm font-semibold text-on-surface-variant">{item.label}</p>
+                    <p className="mt-2 font-headline text-2xl font-semibold text-primary">{item.value.toLocaleString("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 })}</p>
+                  </article>
+                ))}
               </section>
-              <EmptyState icon={Wallet} title="No commission or payment records" description="Eligible commission will be calculated from qualifying referred purchases after the order, delivery and commission rules are connected. Payment history and payout status will appear here when available." />
+              <section className="rounded-xl border border-outline-variant bg-surface-container-lowest p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div><h2 className="font-headline text-xl font-semibold text-primary">Commission Rules</h2><p className="mt-1 text-sm text-on-surface-variant">2% of referred order value. Commission is earned only after customer payment is confirmed and the order reaches Delivery.</p></div>
+                  <button type="button" disabled={!commissionSummary || commissionSummary.availableBalance <= 0} onClick={() => { if (!session) return; const result = requestAmbassadorPayout(session.ambassadorId, session.name, session.referralCode); setCommissionNotice(result.ok ? "Payout request submitted to the Manufacturer." : result.error || "Payout request failed."); setCommissionSummary(getAmbassadorCommissionSummary(session.ambassadorId, session.referralCode)); }} className="rounded-full bg-primary px-5 py-3 text-sm font-semibold text-on-primary disabled:opacity-40">Request Payout</button>
+                </div>
+                {commissionNotice && <p role="status" className="mt-3 rounded-lg bg-primary-container p-3 text-sm text-primary">{commissionNotice}</p>}
+              </section>
+              <section className="rounded-xl border border-outline-variant bg-surface-container-lowest p-5 space-y-3">
+                <h2 className="font-headline text-xl font-semibold text-primary">Referred Order Commissions</h2>
+                {(commissionSummary?.rows.length ?? 0) === 0 ? <EmptyState icon={Wallet} title="No referred orders yet" description="Orders from customers using your referral code will appear here." /> : commissionSummary?.rows.map(row => (
+                  <article key={row.order.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-outline-variant pb-3 last:border-0">
+                    <div><p className="font-mono text-xs text-secondary">{row.order.orderNumber}</p><p className="font-semibold text-primary">{row.order.customerName} · {row.order.total.toLocaleString("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 })}</p><p className="text-xs text-on-surface-variant">Payment: {row.order.paymentStatus || "Pending"} · Order: {row.order.status}</p></div>
+                    <div className="text-right"><p className="font-semibold text-primary">{row.commission.toLocaleString("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 })}</p><span className="text-xs text-on-surface-variant">{row.status}</span></div>
+                  </article>
+                ))}
+              </section>
+              <section className="rounded-xl border border-outline-variant bg-surface-container-lowest p-5 space-y-3">
+                <h2 className="font-headline text-xl font-semibold text-primary">Payout History</h2>
+                {(commissionSummary?.payouts.length ?? 0) === 0 ? <p className="text-sm text-on-surface-variant">No payout requests yet.</p> : commissionSummary?.payouts.map(payout => (
+                  <article key={payout.id} className="border-b border-outline-variant pb-3 last:border-0"><div className="flex justify-between gap-3"><div><p className="font-semibold text-primary">{payout.id}</p><p className="text-xs text-on-surface-variant">{new Date(payout.requestedAt).toLocaleString("en-IN")}{payout.transactionReference ? " · Ref: " + payout.transactionReference : ""}</p></div><div className="text-right"><p className="font-semibold text-primary">{payout.amount.toLocaleString("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 })}</p><p className="text-xs text-on-surface-variant">{payout.status}</p></div></div></article>
+                ))}
+              </section>
             </div>
           )}
 
