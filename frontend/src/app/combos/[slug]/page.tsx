@@ -408,7 +408,6 @@ export default function ComboDetailPage() {
                 </div>
               )}
             </div>
-          </div>
 
           {/* RIGHT SIDE: Combo Details, Quantities, Pricing, Photo Uploads & Order */}
           <div className="lg:col-span-5 lg:-translate-x-4 space-y-6">
