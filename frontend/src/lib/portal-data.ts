@@ -20,6 +20,8 @@ export type SharedAmbassadorApplication = {
   ambassadorAccountId?: string;
   referralCode?: string;
   temporaryPassword?: string;
+  reviewedAt?: string;
+  reviewNotes?: string;
 };
 
 export type ApprovedAmbassador = {
