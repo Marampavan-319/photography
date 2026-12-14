@@ -36,7 +36,10 @@ function Pill({ value }: { value: string }) {
 export default function AdminAmbassadorDetailPage() {
   const params = useSearchParams();
   const [summary, setSummary] = useState<AmbassadorCommissionSummary | null>(null);
-  const [referralCount, setReferralCount] = useState(0);\n  const [transactionReferences, setTransactionReferences] = useState<Record<string, string>>({});\n  const [busyPayoutId, setBusyPayoutId] = useState<string | null>(null);\n  const [payoutNotice, setPayoutNotice] = useState("");
+  const [referralCount, setReferralCount] = useState(0);
+  const [transactionReferences, setTransactionReferences] = useState<Record<string, string>>({});
+  const [busyPayoutId, setBusyPayoutId] = useState<string | null>(null);
+  const [payoutNotice, setPayoutNotice] = useState("");
   let ambassador: Ambassador | null = null;
   try {
     const raw = params.get("record");
