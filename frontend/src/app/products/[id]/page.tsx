@@ -244,7 +244,7 @@ function ProductDetailsInner({
   }
 
   return (
-    <main className="flex-1 w-full max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12 xl:px-16 py-8 sm:py-10">
+    <main className="flex-1 w-full max-w-[1600px] mx-auto px-3 sm:px-5 lg:px-8 xl:px-10 py-6 sm:py-8">
       {/* Breadcrumb */}
       <nav
         aria-label="Breadcrumb"
@@ -265,9 +265,47 @@ function ProductDetailsInner({
       </nav>
 
       {/* Main Product Split Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 xl:gap-14 items-start">
-        {/* Product Gallery and Product Information Below Image */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 xl:gap-10 items-start">
+        {/* Product Information Above the Image Gallery */}
         <div className="lg:col-span-7 flex flex-col gap-4 w-full">
+          <section className="w-full max-w-[560px] mx-auto px-1 pt-1 flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-xs font-semibold text-secondary">{product.category}</span>
+              <span className="text-xs font-semibold text-secondary">{product.availability}</span>
+            </div>
+            <h1 className="font-headline text-2xl sm:text-3xl font-semibold text-primary leading-tight">
+              {product.name}
+            </h1>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="font-headline text-2xl sm:text-3xl font-semibold text-primary tabular-nums">
+                {priceInfo.display}
+              </p>
+              <a href="#product-reviews" className="inline-flex items-center gap-1.5 text-sm font-semibold text-secondary hover:underline">
+                <Star className="w-4 h-4 fill-tertiary text-tertiary" aria-hidden="true" />
+                <span className="tabular-nums">{product.rating.toFixed(1)}</span>
+                <span className="text-on-surface-variant font-normal">({product.reviewCount + productReviews.length} reviews)</span>
+              </a>
+            </div>
+            <p className="text-sm sm:text-base text-on-surface-variant leading-relaxed">
+              {product.description}
+            </p>
+            {product.includedItems && product.includedItems.length > 0 && (
+              <div className="pt-1">
+                <p className="font-label text-xs font-semibold text-secondary mb-2">
+                  Catalogue Details &amp; Included Options
+                </p>
+                <ul className="space-y-1.5 text-sm text-primary">
+                  {product.includedItems.map((line) => (
+                    <li key={line} className="flex items-start gap-2">
+                      <span className="text-tertiary font-bold">•</span>
+                      <span>{line}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </section>
+
           <div className="relative w-full max-w-[560px] mx-auto rounded-xl overflow-hidden border border-outline-variant bg-[#FAF6EE] shadow-sm">
             <div className="w-full h-72 sm:h-80 md:h-[420px] overflow-hidden">
               <div
@@ -406,43 +444,7 @@ function ProductDetailsInner({
             </div>
           )}
 
-          <section className="w-full max-w-[560px] mx-auto px-1 pt-1 flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-xs font-semibold text-secondary">{product.category}</span>
-              <span className="text-xs font-semibold text-secondary">{product.availability}</span>
-            </div>
-            <h1 className="font-headline text-2xl sm:text-3xl font-semibold text-primary leading-tight">
-              {product.name}
-            </h1>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="font-headline text-2xl sm:text-3xl font-semibold text-primary tabular-nums">
-                {priceInfo.display}
-              </p>
-              <a href="#product-reviews" className="inline-flex items-center gap-1.5 text-sm font-semibold text-secondary hover:underline">
-                <Star className="w-4 h-4 fill-tertiary text-tertiary" aria-hidden="true" />
-                <span className="tabular-nums">{product.rating.toFixed(1)}</span>
-                <span className="text-on-surface-variant font-normal">({product.reviewCount + productReviews.length} reviews)</span>
-              </a>
-            </div>
-            <p className="text-sm sm:text-base text-on-surface-variant leading-relaxed">
-              {product.description}
-            </p>
-            {product.includedItems && product.includedItems.length > 0 && (
-              <div className="pt-1">
-                <p className="font-label text-xs font-semibold text-secondary mb-2">
-                  Catalogue Details &amp; Included Options
-                </p>
-                <ul className="space-y-1.5 text-sm text-primary">
-                  {product.includedItems.map((line) => (
-                    <li key={line} className="flex items-start gap-2">
-                      <span className="text-tertiary font-bold">•</span>
-                      <span>{line}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </section>
+
 
         </div>
 
