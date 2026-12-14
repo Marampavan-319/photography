@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { ManufacturerAmbassadorApplications } from "@/components/ManufacturerAmbassadorApplications";
+import { ManufacturerSupportTickets } from "@/components/ManufacturerSupportTickets";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
@@ -52,6 +53,7 @@ export default function ManufacturerPortalPage() {
         "dashboard",
         "orders",
         "ambassadors",
+        "support",
         "profile",
       ];
       if (savedTab && validTabs.includes(savedTab as MfgTab)) {
@@ -413,6 +415,7 @@ export default function ManufacturerPortalPage() {
       )}
 
       {activeTab === "ambassadors" && <ManufacturerAmbassadorApplications />}
+      {activeTab === "support" && <ManufacturerSupportTickets />}
 
       {activeTab === "profile" && (
         <section className="max-w-2xl">
