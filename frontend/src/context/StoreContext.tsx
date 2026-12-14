@@ -1736,7 +1736,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       deliveryAddress: string;
       deliveryNotes?: string;
       paymentMethod: string;
-    }): CustomerOrder => {
+    }): CustomerOrder | null => {
       const code = Math.floor(1000 + Math.random() * 9000);
       const today = new Date().toLocaleDateString("en-GB", {
         day: "2-digit",
