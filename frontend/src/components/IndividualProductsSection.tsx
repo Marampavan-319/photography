@@ -1,6 +1,6 @@
 import React from "react";
 import Link from "next/link";
-import { CATEGORIES, PRODUCTS } from "@/data/catalogue";
+import { CATEGORIES } from "@/data/catalogue";
 
 export function IndividualProductsSection() {
   return (
@@ -18,10 +18,7 @@ export function IndividualProductsSection() {
         {/* Single Horizontal Row Across All Viewports (Horizontally Scrollable on Narrow Screens) */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 md:gap-4">
           {CATEGORIES.map((cat) => {
-            const product = PRODUCTS.find((p) => p.category === cat.name);
-            const href = product
-              ? `/products/${product.id}`
-              : `/products?category=${encodeURIComponent(cat.name)}`;
+            const href = `/products?category=${encodeURIComponent(cat.name)}`;
 
             return (
               <Link
