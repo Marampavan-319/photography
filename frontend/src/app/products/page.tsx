@@ -34,7 +34,7 @@ function ProductsContent() {
         activeCategory={selectedCategory}
         onCategoryChange={setSelectedCategory}
         title="Studio Product Catalogue"
-        subtitle="Filter by category, size, photo capacity, or search keyword."
+        subtitle="Browse products by category, size, and photo capacity."
       />
 
       <ComboCollectionSection />
