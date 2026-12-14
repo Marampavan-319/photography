@@ -50,9 +50,11 @@ export function CatalogueBrowser({
 
   const filteredProducts = useMemo(() => {
     return PRODUCTS.filter((p) =>
-      !pausedProductIds.includes(p.id) && (productStock[p.id] ?? 0) > 0
+      (initialCategory === "All" || p.category === initialCategory) &&
+      !pausedProductIds.includes(p.id) &&
+      (productStock[p.id] ?? 0) > 0
     );
-  }, [pausedProductIds, productStock]);
+  }, [initialCategory, pausedProductIds, productStock]);
 
   return (
     <section
