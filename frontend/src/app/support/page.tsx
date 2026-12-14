@@ -201,7 +201,7 @@ export default function ReviewsAndSupportPage() {
                   </p>
                   <p className="text-xs text-on-surface-variant mt-2">
                     {rev.date}
-                    {rev.city ? ` · ${rev.city}` : ""} · Verified Studio Order
+                    {rev.city ? ` · ${rev.city}` : ""} · {rev.verified ? "Verified Studio Order" : "Customer Review"}
                   </p>
                 </article>
               ))
