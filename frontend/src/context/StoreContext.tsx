@@ -461,21 +461,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [loadCustomerData]);
 
   useEffect(() => {
-    if (!accountEmail) return;
     const refreshCustomerData = () => {
-      const storedProfile = readLS<CustomerProfile>(
-        accountStorageKey(STORAGE_KEYS.PROFILE, accountEmail),
-        EMPTY_CUSTOMER_PROFILE
-      );
-      if (storedProfile.status === "Inactive") {
-        setIsLoggedIn(false);
-        setAccountEmail(null);
-        window.localStorage.removeItem(STORAGE_KEYS.SESSION);
-        loadCustomerData(null);
-        return;
+      if (accountEmail) {
+        const storedProfile = readLS<CustomerProfile>(
+          accountStorageKey(STORAGE_KEYS.PROFILE, accountEmail),
+          EMPTY_CUSTOMER_PROFILE
+        );
+        if (storedProfile.status === "Inactive") {
+          setIsLoggedIn(false);
+          setAccountEmail(null);
+          window.localStorage.removeItem(STORAGE_KEYS.SESSION);
+          loadCustomerData(null);
+          return;
+        }
+        setProfile(storedProfile);
+        setOrders(readLS<CustomerOrder[]>(accountStorageKey(STORAGE_KEYS.ORDERS, accountEmail), []));
       }
-      setProfile(storedProfile);
-      setOrders(readLS<CustomerOrder[]>(accountStorageKey(STORAGE_KEYS.ORDERS, accountEmail), []));
       setTickets(readLS<SupportTicket[]>(accountStorageKey(STORAGE_KEYS.TICKETS, accountEmail), []));
     };
     window.addEventListener("mp-portal-data-updated", refreshCustomerData);
