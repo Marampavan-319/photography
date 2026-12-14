@@ -337,11 +337,8 @@ export default function ComboDetailPage() {
               </div>
             </div>
 
-            {/* Simple Combo Option Selector Below the Images */}
-            <div className="w-full max-w-[560px]">
-              <p className="font-label text-xs font-semibold uppercase tracking-wider text-primary mb-3">
-                Select Combo Option
-              </p>
+            {/* Combo Option Selector Below the Images */}
+            <div className="mt-6 w-full max-w-[560px]">
               <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
                 {combo.options.map((opt) => {
                   const isActive = opt.id === selectedOption.id;
