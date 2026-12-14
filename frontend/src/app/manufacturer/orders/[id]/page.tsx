@@ -28,6 +28,7 @@ import {
   getManufacturerOrderById,
   MANUFACTURER_ORDER_STAGES,
   revertManufacturerOrder,
+  updateManufacturerOrderPaymentStatus,
   type ManufacturerOrder,
 } from "@/lib/portal-data";
 import {
@@ -166,6 +167,14 @@ export default function ManufacturerOrderDetailPage() {
     );
   }
 
+  function handlePaymentConfirmation() {
+    if (!order) return;
+    const result = updateManufacturerOrderPaymentStatus(order.id, "Confirmed");
+    if (!result.ok) { setStatusNote(result.error || "Payment status could not be updated."); return; }
+    setOrder(getManufacturerOrderById(params.id));
+    setStatusNote("Customer payment marked as confirmed. Commission becomes eligible after delivery.");
+  }
+
   async function handleDownloadAllZip() {
     if (!order || downloadingZip) return;
     setDownloadingZip(true);
@@ -201,6 +210,17 @@ export default function ManufacturerOrderDetailPage() {
       activeTab="orders"
       onStatusMessage={(msg) => setStatusNote(msg)}
     >
+      <section className="rounded-2xl border border-outline-variant bg-surface-container-lowest p-5 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 className="font-headline text-xl font-semibold text-primary">Customer Payment</h2>
+            <p className="mt-1 text-sm text-on-surface-variant">Confirm only after checking the actual bank, UPI, or payment-provider record.</p>
+            <p className="mt-2 text-sm font-semibold text-primary">Status: {order.paymentStatus || "Pending"}</p>
+          </div>
+          <button type="button" onClick={handlePaymentConfirmation} disabled={order.paymentStatus === "Confirmed" || order.paymentStatus === "Refunded"} className="rounded-full bg-primary px-5 py-3 text-sm font-semibold text-on-primary disabled:cursor-not-allowed disabled:opacity-50">Confirm Customer Payment</button>
+        </div>
+        {order.paymentConfirmedAt && <p className="mt-2 text-xs text-on-surface-variant">Confirmed {new Date(order.paymentConfirmedAt).toLocaleString("en-IN")}</p>}
+      </section>
       {/* Image Preview Modal */}
       {lightboxPhoto && (
         <div
