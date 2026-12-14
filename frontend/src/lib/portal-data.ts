@@ -240,16 +240,81 @@ export function approveAmbassadorApplication(applicationId: string): {
     temporaryPassword: account.password,
   };
   writeApplications(applications.map((item) => item.id === applicationId ? approved : item));
+
+  const profiles = parseArray<Record<string, unknown>>(window.localStorage.getItem("mp_ambassadors_v1"));
+  const existingProfile = profiles.find((profile) => String(profile.email || "").toLowerCase() === target.email.toLowerCase());
+  const profile = {
+    id: account.id,
+    name: target.name,
+    email: account.email,
+    phone: target.phone,
+    city: "",
+    social: target.social,
+    bio: target.about,
+    referralCode: account.referralCode,
+    tier: "Pending commission configuration",
+    status: "Active",
+    registeredAt: new Date().toISOString(),
+    referredCustomersCount: 0,
+    referredOrdersCount: 0,
+    totalCommissionEarned: 0,
+  };
+  const nextProfiles = existingProfile
+    ? profiles.map((item) => item === existingProfile ? { ...item, ...profile } : item)
+    : [profile, ...profiles];
+  window.localStorage.setItem("mp_ambassadors_v1", JSON.stringify(nextProfiles));
+
+  const notificationKey = "mp_customer_notifications_v1";
+  const notifications = parseArray<Record<string, unknown>>(window.localStorage.getItem(notificationKey));
+  window.localStorage.setItem(notificationKey, JSON.stringify([{
+    id: `notif-${Date.now()}`,
+    recipientEmail: target.email.toLowerCase(),
+    title: "Ambassador Application Approved",
+    message: `Your application was approved. Your referral code is ${account.referralCode}.`,
+    type: "approved",
+    createdAt: new Date().toISOString(),
+    read: false,
+  }, ...notifications]));
+
+  recordPortalActivity({
+    actor: "Manufacturer",
+    portal: "Manufacturer",
+    action: "Ambassador application approved",
+    recordId: applicationId,
+    details: `${target.name} approved and referral identity ${account.referralCode} assigned.`,
+  });
+  window.dispatchEvent(new Event("mp-portal-data-updated"));
   return { application: approved, account };
 }
 
-export function rejectAmbassadorApplication(applicationId: string): void {
+export function rejectAmbassadorApplication(applicationId: string, reviewNotes?: string): void {
   const applications = readApplications();
+  const target = applications.find((item) => item.id === applicationId && item.status === "Pending");
+  if (!target) return;
   writeApplications(applications.map((item) =>
-    item.id === applicationId && item.status === "Pending"
-      ? { ...item, status: "Rejected" }
+    item.id === applicationId
+      ? { ...item, status: "Rejected", reviewNotes: reviewNotes?.trim() || undefined, reviewedAt: new Date().toISOString() }
       : item
   ));
+  const notificationKey = "mp_customer_notifications_v1";
+  const notifications = parseArray<Record<string, unknown>>(window.localStorage.getItem(notificationKey));
+  window.localStorage.setItem(notificationKey, JSON.stringify([{
+    id: `notif-${Date.now()}`,
+    recipientEmail: target.email.toLowerCase(),
+    title: "Ambassador Application Update",
+    message: reviewNotes?.trim() || "Your Ambassador application was not approved at this time.",
+    type: "rejected",
+    createdAt: new Date().toISOString(),
+    read: false,
+  }, ...notifications]));
+  recordPortalActivity({
+    actor: "Manufacturer",
+    portal: "Manufacturer",
+    action: "Ambassador application rejected",
+    recordId: applicationId,
+    details: `${target.name} application rejected.${reviewNotes?.trim() ? ` Reason: ${reviewNotes.trim()}` : ""}`,
+  });
+  window.dispatchEvent(new Event("mp-portal-data-updated"));
 }
 
 
@@ -413,10 +478,8 @@ export type StockMovement = {
 // The backend can replace this module with persistent API/database operations later.
 let productStockState: ProductStock = {};
 let stockMovementsState: StockMovement[] = [];
-let inventoryHydrated = false;
-
 function hydrateInventory(): void {
-  if (typeof window === "undefined" || inventoryHydrated) return;
+  if (typeof window === "undefined") return;
   try {
     const rawStock = window.localStorage.getItem(PRODUCT_STOCK_KEY);
     const parsedStock = rawStock ? JSON.parse(rawStock) as ProductStock : {};
@@ -426,7 +489,6 @@ function hydrateInventory(): void {
     productStockState = {};
     stockMovementsState = [];
   }
-  inventoryHydrated = true;
 }
 
 export function readProductStock(): ProductStock {
