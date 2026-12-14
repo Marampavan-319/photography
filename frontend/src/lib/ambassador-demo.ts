@@ -22,12 +22,20 @@ export type AmbassadorSession = {
   signedInAt: string;
 };
 
+export type AmbassadorNotification = {
+  id: string;
+  title: string;
+  message: string;
+  createdAt: string;
+  read: boolean;
+};
+
 export type AmbassadorWorkspace = {
   ambassadorId: string;
   customers: ManufacturerCustomer[];
   orders: ManufacturerOrder[];
   commissions: unknown[];
-  notifications: unknown[];
+  notifications: AmbassadorNotification[];
 };
 
 export const AMBASSADOR_SESSION_KEY = "mp_ambassador_session_v1";
@@ -101,12 +109,56 @@ export function getAmbassadorWorkspace(ambassadorId: string): AmbassadorWorkspac
   const referralCode = account.referralCode;
   const customers = listManufacturerCustomers().filter((customer) => customer.referredBy === referralCode);
   const orders = listManufacturerOrders().filter((order) => order.referralCode === referralCode);
+  const previousCustomers = saved?.customers ?? [];
+  const previousOrders = saved?.orders ?? [];
+  const notifications = saved?.notifications ?? [];
+  const generated: AmbassadorNotification[] = [];
+
+  customers.forEach((customer) => {
+    if (!previousCustomers.some((item) => item.email.toLowerCase() === customer.email.toLowerCase())) {
+      generated.push({
+        id: `customer-${customer.email.toLowerCase()}`,
+        title: "New referred customer",
+        message: `${customer.name} registered using your referral identity.`,
+        createdAt: new Date().toISOString(),
+        read: false,
+      });
+    }
+  });
+
+  orders.forEach((order) => {
+    const previous = previousOrders.find((item) => item.id === order.id);
+    if (!previous) {
+      generated.push({
+        id: `order-${order.id}-created`,
+        title: "New referred order",
+        message: `Order ${order.orderNumber} was placed by a customer referred by you.`,
+        createdAt: new Date().toISOString(),
+        read: false,
+      });
+    } else if (previous.status !== order.status) {
+      generated.push({
+        id: `order-${order.id}-${order.status}`,
+        title: "Referred order updated",
+        message: `Order ${order.orderNumber} moved to ${order.status}.`,
+        createdAt: new Date().toISOString(),
+        read: false,
+      });
+    }
+  });
+
+  const existingNotificationIds = new Set(notifications.map((item) => item.id));
+  const mergedNotifications = [
+    ...generated.filter((item) => !existingNotificationIds.has(item.id)),
+    ...notifications,
+  ].slice(0, 100);
+
   const workspace: AmbassadorWorkspace = {
     ambassadorId,
     customers,
     orders,
     commissions: saved?.commissions ?? [],
-    notifications: saved?.notifications ?? [],
+    notifications: mergedNotifications,
   };
   window.localStorage.setItem(key, JSON.stringify(workspace));
   return workspace;
