@@ -26,15 +26,5 @@ function ProductsContent() {
 }
 
 export default function ProductsPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="max-w-7xl mx-auto px-4 md:px-8 py-12 text-sm text-on-surface-variant">
-          Loading studio catalogue...
-        </div>
-      }
-    >
-      <ProductsContent />
-    </Suspense>
-  );
+  return <ProductsContent />;
 }
