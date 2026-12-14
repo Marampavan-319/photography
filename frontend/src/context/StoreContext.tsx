@@ -1514,15 +1514,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       uploadedPhotos: UploadedPhotoGroup[];
       qty?: number;
     }): { ok: boolean; error?: string } => {
-      const comboStockKey = `combo-${combo.slug}`;
+      const comboStockKey = comboOptionStockKey(combo.slug, option.id);
       if (isProductPaused(comboStockKey)) {
-        const error =
-          "This combo is temporarily unavailable. Please choose another collection.";
+        const error = "This combo variant is temporarily unavailable. Please choose another option.";
         showToast(error, "error");
         return { ok: false, error };
       }
-      if ((readProductStock()[comboStockKey] ?? 0) <= 0) {
-        const error = "This combo is currently out of stock.";
+      const availableStock = readProductStock()[comboStockKey] ?? 0;
+      const alreadyInCart = cart.filter((item) => item.isCombo && item.comboSlug === combo.slug && item.comboOptionId === option.id).reduce((sum, item) => sum + item.qty, 0);
+      if (availableStock <= 0 || alreadyInCart + qty > availableStock) {
+        const error = availableStock <= 0
+          ? "This combo variant is currently out of stock."
+          : `Only ${Math.max(0, availableStock - alreadyInCart)} bundle(s) remain available for this variant.`;
         showToast(error, "error");
         return { ok: false, error };
       }
@@ -1598,7 +1601,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       showToast(`Added ${displayTitle} with all required photos to Cart.`);
       return { ok: true };
     },
-    [accountEmail, showToast]
+    [accountEmail, cart, showToast]
   );
 
   const moveWishlistToCart = useCallback(
