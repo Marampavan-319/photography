@@ -130,7 +130,7 @@ export default function ManufacturerOrderDetailPage() {
   const totalQty = order.items.reduce((sum, item) => sum + item.qty, 0);
   const isAtFirstStage = order.stageIndex <= 0;
   const isAtFinalStage =
-    order.stageIndex >= MANUFACTURER_ORDER_STAGES.length - 1;
+    order.stageIndex >= MANUFACTURER_ORDER_STAGES.length - 1 || order.status === "Delivered";
 
   function handleStageStep(direction: "advance" | "revert") {
     if (!order) return;
@@ -527,7 +527,7 @@ export default function ManufacturerOrderDetailPage() {
               <button
                 type="button"
                 onClick={() => handleStageStep("revert")}
-                disabled={isAtFirstStage}
+                disabled={isAtFirstStage || isAtFinalStage}
                 className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#E6E2DC] bg-[#F7F6F3] px-4 py-3 font-sans text-xs font-semibold text-[#77736D] hover:bg-[#EFEBE6] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" aria-hidden="true" />
@@ -537,10 +537,9 @@ export default function ManufacturerOrderDetailPage() {
 
             <div className="pt-4 border-t border-[#E6E2DC]">
               <h3 className="font-sans text-xl font-semibold text-[#34312E] mb-4">
-                Production Progress Timeline
+                Production Progress
               </h3>
-
-              <ol className="space-y-3">
+              <ol className="flex items-stretch gap-3 overflow-x-auto pb-4">
                 {MANUFACTURER_ORDER_STAGES.map((stageLabel, idx) => {
                   const isCompleted = idx < order.stageIndex;
                   const isCurrent = idx === order.stageIndex;
@@ -549,69 +548,67 @@ export default function ManufacturerOrderDetailPage() {
                   return (
                     <li
                       key={stageLabel}
-                      className={`rounded-xl border p-3.5 flex items-start gap-3 transition-colors ${
+                      className={`w-48 min-w-48 shrink-0 rounded-xl border p-3.5 flex flex-col gap-2 transition-colors ${
                         isCurrent
                           ? "border-[#8B8178] bg-[#EFEBE6]/60 ring-1 ring-tertiary/60"
                           : isCompleted
                           ? "border-emerald-300 bg-emerald-50/45"
                           : "border-[#E6E2DC] bg-[#F7F6F3] opacity-70"
                       }`}
+                      aria-current={isCurrent ? "step" : undefined}
                     >
-                      <span
-                        className={`w-7 h-7 rounded-full inline-flex items-center justify-center shrink-0 mt-0.5 ${
-                          isCompleted
-                            ? "bg-emerald-600 text-white"
-                            : isCurrent
-                            ? "bg-[#8B8178] text-on-primary"
-                            : "bg-[#EFEBE6] text-[#77736D]"
-                        }`}
-                      >
-                        {isCompleted ? (
-                          <Check className="w-4 h-4" aria-hidden="true" />
-                        ) : isCurrent ? (
-                          <Truck className="w-3.5 h-3.5" aria-hidden="true" />
-                        ) : (
-                          <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-                        )}
-                      </span>
-
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-sans text-base font-semibold text-[#34312E]">
-                            {stageLabel}
-                          </span>
-                          <span
-                            className={`font-sans text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
-                              isCompleted
-                                ? "bg-emerald-100 text-emerald-800"
-                                : isCurrent
-                                ? "bg-[#8B8178] text-on-primary"
-                                : "bg-[#EFEBE6] text-[#77736D]"
-                            }`}
-                          >
-                            {isCompleted
-                              ? "Completed"
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`w-8 h-8 rounded-full inline-flex items-center justify-center shrink-0 ${
+                            isCompleted
+                              ? "bg-emerald-600 text-white"
                               : isCurrent
-                              ? "Current"
-                              : "Pending"}
-                          </span>
-                        </div>
-
-                        {recordedTs ? (
-                          <p className="text-[11px] text-[#77736D] mt-0.5">
-                            {new Date(recordedTs).toLocaleString("en-IN")}
-                          </p>
-                        ) : isCompleted || isCurrent ? (
-                          <p className="text-[11px] text-[#77736D] mt-0.5">
-                            Recorded on {order.date}
-                          </p>
-                        ) : null}
+                              ? "bg-[#8B8178] text-on-primary"
+                              : "bg-[#EFEBE6] text-[#77736D]"
+                          }`}
+                        >
+                          {isCompleted ? (
+                            <Check className="w-4 h-4" aria-hidden="true" />
+                          ) : isCurrent ? (
+                            <Truck className="w-4 h-4" aria-hidden="true" />
+                          ) : (
+                            <Clock className="w-4 h-4" aria-hidden="true" />
+                          )}
+                        </span>
+                        <span
+                          className={`font-sans text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-full ${
+                            isCompleted
+                              ? "bg-emerald-100 text-emerald-800"
+                              : isCurrent
+                              ? "bg-[#8B8178] text-on-primary"
+                              : "bg-[#EFEBE6] text-[#77736D]"
+                          }`}
+                        >
+                          {isCompleted ? "Completed" : isCurrent ? "Current" : "Pending"}
+                        </span>
                       </div>
+                      <span className="font-sans text-sm font-semibold leading-snug text-[#34312E]">
+                        {stageLabel}
+                      </span>
+                      {recordedTs ? (
+                        <p className="text-[11px] text-[#77736D]">
+                          {new Date(recordedTs).toLocaleString("en-IN")}
+                        </p>
+                      ) : isCompleted || isCurrent ? (
+                        <p className="text-[11px] text-[#77736D]">Recorded on {order.date}</p>
+                      ) : (
+                        <p className="text-[11px] text-[#77736D]">Waiting</p>
+                      )}
                     </li>
                   );
                 })}
               </ol>
-            </div>
+              {isAtFinalStage && (
+                <p className="mt-1 text-xs font-medium text-emerald-700">
+                  This order has been delivered. Production-stage changes and reverts are locked.
+                </p>
+              )}
+            </div>      </div>
           </section>
         </aside>
       </div>
