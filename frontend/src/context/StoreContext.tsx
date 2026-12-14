@@ -180,6 +180,7 @@ interface StoreContextValue {
     email: string;
     phone: string;
     password: string;
+    referralCode?: string;
   }) => { ok: boolean; error?: string };
   logout: () => void;
   updateProfile: (updated: Partial<CustomerProfile>) => void;
@@ -671,7 +672,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [customers, loadCustomerData, showToast, upsertCustomerRecord]);
 
   const registerCustomer = useCallback(
-    (data: { name: string; email: string; phone: string; password: string }) => {
+    (data: { name: string; email: string; phone: string; password: string; referralCode?: string }) => {
       const name = data.name.trim();
       const email = data.email.trim().toLowerCase();
       const phone = data.phone.trim();
@@ -696,7 +697,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         month: "short",
         year: "numeric",
       });
-      const pendingReferral = window.localStorage.getItem("mp_pending_referral_v1") || undefined;
+      const pendingReferral = window.localStorage.getItem("mp_pending_referral_v1") || "";
+      const enteredReferral = (data.referralCode || "").trim() || pendingReferral.trim();
+      const referringAmbassador = enteredReferral
+        ? readApprovedAmbassadors().find(
+            (account) =>
+              account.active !== false &&
+              account.referralCode.trim().toLowerCase() === enteredReferral.toLowerCase()
+          )
+        : undefined;
+      if (enteredReferral && !referringAmbassador) {
+        return {
+          ok: false,
+          error: "This referral code is invalid or inactive. Please check the code with your Ambassador.",
+        };
+      }
       const nextProfile: CustomerProfile = {
         id: "cust-" + Date.now(),
         name,
@@ -705,7 +720,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         city: "Bengaluru, Karnataka",
         status: "Active",
         registeredAt: today,
-        referredBy: pendingReferral,
+        referredBy: referringAmbassador?.referralCode,
       };
       setAccountEmail(email);
       setIsLoggedIn(true);
