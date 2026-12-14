@@ -68,56 +68,56 @@ export function ManufacturerShell({
   }
 
   return (
-    <div className="min-h-screen bg-surface text-on-surface font-body">
+    <div className="admin-shell min-h-screen font-body">
       {mobileOpen && (
         <button
           type="button"
           aria-label="Close manufacturer menu overlay"
           onClick={() => setMobileOpen(false)}
-          className="fixed inset-0 z-40 bg-black/40 lg:hidden"
+          className="fixed inset-0 z-40 bg-black/40 md:hidden"
         />
       )}
 
       <aside
         id="manufacturer-main-menu"
-        className={`fixed inset-y-0 left-0 z-50 flex w-[min(20rem,85vw)] flex-col overflow-y-auto border-r border-outline-variant bg-surface-container-lowest p-3 shadow-xl transition-transform duration-300 ease-in-out lg:z-40 lg:w-[300px] lg:translate-x-0 lg:rounded-none lg:shadow-none ${
-          mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+        className={`admin-sidebar fixed left-0 top-0 z-50 flex h-screen w-64 flex-col overflow-y-auto p-4 shadow-sm transition-transform duration-300 ease-in-out md:translate-x-0 ${
+          mobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
         }`}
       >
         <button
           type="button"
           onClick={() => handleNav("dashboard")}
-          className="flex items-center gap-3 rounded-xl px-3 py-4 text-left cursor-pointer"
+          className="mb-8 flex items-center gap-3 rounded-lg px-2 py-2 text-left cursor-pointer"
           aria-label="Mindful Photography Manufacturer Dashboard"
         >
-          <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-secondary text-on-primary shadow-sm">
+          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#EFEBE6] text-[#756B63]">
             <Factory className="h-5 w-5" aria-hidden="true" />
           </span>
           <span className="min-w-0">
-            <span className="block font-headline text-base font-semibold leading-tight text-primary">
+            <span className="block text-sm font-semibold leading-tight text-[#34312E]">
               Mindful Photography
             </span>
-            <span className="mt-1 block text-xs font-semibold text-secondary">
+            <span className="mt-1 block text-xs text-[#77736D]">
               Manufacturer Portal
             </span>
           </span>
         </button>
 
-        <div className="mt-3 flex items-center justify-between border-t border-outline-variant px-3 py-4">
-          <p className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
+        <div className="mb-3 flex items-center justify-between border-t border-[#E6E2DC] px-2 py-4">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#8B8178]">
             Main menu
           </p>
           <button
             type="button"
             onClick={() => setMobileOpen(false)}
             aria-label="Close main menu"
-            className="rounded-lg p-2 text-primary hover:bg-primary-container lg:hidden"
+            className="rounded-lg p-2 text-[#77736D] hover:bg-[#EFEBE6] md:hidden"
           >
             <ArrowLeft className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
-        <nav className="grid gap-2" aria-label="Manufacturer menu">
+        <nav className="flex flex-col gap-1" aria-label="Manufacturer menu">
           {MANUFACTURER_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.key;
@@ -127,7 +127,7 @@ export function ManufacturerShell({
                 type="button"
                 onClick={() => handleNav(item.key)}
                 aria-current={active ? "page" : undefined}
-                className={`flex w-full items-center gap-3 rounded-xl px-3 py-3.5 text-left text-sm font-semibold transition-colors cursor-pointer ${
+                className={`admin-nav-link w-full text-left cursor-pointer ${
                   active
                     ? "bg-primary text-on-primary shadow-sm"
                     : "text-on-surface-variant hover:bg-primary-container hover:text-primary"
@@ -140,7 +140,7 @@ export function ManufacturerShell({
           })}
         </nav>
 
-        <div className="mt-auto border-t border-outline-variant pt-4">
+        <div className="mt-auto border-t border-[#E6E2DC] pt-4">
           <button
             type="button"
             onClick={async () => {
@@ -161,7 +161,7 @@ export function ManufacturerShell({
                 );
               }
             }}
-            className="flex w-full items-center gap-3 rounded-xl px-3 py-3.5 text-left text-sm font-semibold text-on-surface-variant transition-colors hover:bg-primary-container hover:text-primary cursor-pointer"
+            className="admin-nav-link w-full cursor-pointer text-left"
           >
             <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
             Log Out
@@ -169,21 +169,21 @@ export function ManufacturerShell({
         </div>
       </aside>
 
-      <main className="min-w-0 flex-1 lg:ml-[300px]">
-        <div className="px-4 pt-4 lg:hidden">
+      <main className="min-w-0 flex-1 md:ml-64">
+        <header className="fixed left-0 right-0 top-0 z-30 flex h-16 items-center justify-between border-b border-[#E6E2DC] bg-white px-4 text-[#45413D] shadow-sm md:left-64 md:px-8">\n          <div className="flex items-center gap-3"><span className="text-sm font-semibold">Mindful Photography</span><span className="text-xs text-[#77736D]">/ Manufacturer workspace</span></div>\n          <span className="hidden text-xs text-[#77736D] sm:block">Manufacturer Portal</span>\n        </header>\n        <div className="fixed left-4 top-20 z-20 md:hidden">
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
             aria-expanded={mobileOpen}
             aria-controls="manufacturer-main-menu"
-            className="inline-flex items-center gap-2 rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 text-sm font-semibold text-primary shadow-sm cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-lg border border-[#E6E2DC] bg-white px-3 py-2 text-sm font-semibold text-[#45413D] shadow-sm cursor-pointer"
           >
             <Menu className="h-5 w-5" aria-hidden="true" />
             Open Main Menu
           </button>
         </div>
 
-        <div className="max-w-7xl mx-auto px-4 md:px-8 py-6 md:py-8 flex flex-col gap-8">
+        <div className="mx-auto max-w-7xl px-4 pb-8 pt-24 sm:px-5 md:px-8">\n          <div className="flex flex-col gap-6">
           {children}
         </div>
       </main>
