@@ -483,7 +483,7 @@ export default function ManufacturerProductsPage() {
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <span className="inline-flex items-center gap-2 text-sm font-semibold text-[#34312E]"><Boxes className="h-4 w-4" aria-hidden="true" /> Available Stock</span>
                               <div className="flex items-center gap-2">
-                                <span className={`rounded-full px-3 py-1 text-xs font-semibold ${units === 0 ? "bg-error-container text-error" : units <= 5 ? "bg-tertiary-container text-on-tertiary-container" : "bg-[#EFEBE6] text-[#34312E]"}`}>{units === 0 ? "Out of stock" : units <= 5 ? "Low stock" : "In stock"}</span>
+                                <span className={`rounded-full px-3 py-1 text-xs font-semibold ${units === 0 ? "bg-error-container text-error" : units <= 5 ? "bg-[#EFEBE6]-container text-on-tertiary-container" : "bg-[#EFEBE6] text-[#34312E]"}`}>{units === 0 ? "Out of stock" : units <= 5 ? "Low stock" : "In stock"}</span>
                                 <button type="button" onClick={() => setOpenMenuId((cur) => cur === item.id ? null : item.id)} aria-label={`Stock options for ${item.name}`} aria-haspopup="menu" aria-expanded={openMenuId === item.id} className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#77736D] hover:bg-[#EFEBE6] hover:text-[#34312E] cursor-pointer"><MoreVertical className="h-5 w-5" aria-hidden="true" /></button>
                               </div>
                             </div>
