@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, use, useEffect, useMemo, useState } from "react";
+import React, { Suspense, use, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -131,17 +131,34 @@ function ProductDetailsInner({
     useStore();
 
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
+  const [isImageViewerOpen, setIsImageViewerOpen] = useState(false);
+  const touchStartX = useRef<number | null>(null);
   const [qty, setQty] = useState(1);
 
   const galleryImages = product.gallery.length > 0 ? product.gallery : [product.img];
 
   useEffect(() => {
-    if (galleryImages.length <= 1) return;
+    if (galleryImages.length <= 1 || window.matchMedia("(max-width: 767px)").matches) return;
     const slideTimer = window.setInterval(() => {
       setSelectedImageIdx((current) => (current + 1) % galleryImages.length);
-    }, 3500);
+    }, 6000);
     return () => window.clearInterval(slideTimer);
   }, [galleryImages.length]);
+
+  useEffect(() => {
+    if (!isImageViewerOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsImageViewerOpen(false);
+      if (event.key === "ArrowLeft") showPreviousImage();
+      if (event.key === "ArrowRight") showNextImage();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = "";
+    };
+  }, [isImageViewerOpen, galleryImages.length]);
 
   function showPreviousImage() {
     setSelectedImageIdx((current) =>
@@ -249,9 +266,9 @@ function ProductDetailsInner({
       {/* Main Product Split Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
         {/* Product Image Slider & Size Selection */}
-        <div className="lg:col-span-7 flex flex-col gap-4">
-          <div className="relative rounded-xl overflow-hidden border border-outline-variant bg-[#FAF6EE] shadow-sm">
-            <div className="w-full h-80 sm:h-96 md:h-[480px] overflow-hidden">
+        <div className="lg:col-span-7 flex flex-col gap-4 w-full">
+          <div className="relative w-full max-w-[560px] mx-auto rounded-xl overflow-hidden border border-outline-variant bg-[#FAF6EE] shadow-sm">
+            <div className="w-full h-72 sm:h-80 md:h-[420px] overflow-hidden">
               <div
                 className="flex h-full transition-transform duration-500 ease-in-out"
                 style={{ transform: `translateX(-${selectedImageIdx * 100}%)` }}
@@ -262,11 +279,18 @@ function ProductDetailsInner({
                     className="w-full h-full shrink-0 flex items-center justify-center"
                     aria-hidden={selectedImageIdx !== idx}
                   >
-                    <img
-                      src={imgUrl}
-                      alt={`${product.name} image ${idx + 1}`}
-                      className="w-full h-full object-contain"
-                    />
+                    <button
+                      type="button"
+                      onClick={() => setIsImageViewerOpen(true)}
+                      className="w-full h-full cursor-zoom-in"
+                      aria-label={`Open product image ${idx + 1} in full-screen viewer`}
+                    >
+                      <img
+                        src={imgUrl}
+                        alt={`${product.name} image ${idx + 1}`}
+                        className="w-full h-full object-contain"
+                      />
+                    </button>
                   </div>
                 ))}
               </div>
@@ -295,7 +319,7 @@ function ProductDetailsInner({
           </div>
 
           {galleryImages.length > 1 && (
-            <div className="flex items-center justify-center gap-2" aria-label="Product image slides">
+            <div className="w-full max-w-[560px] mx-auto flex items-center justify-center gap-2" aria-label="Product image slides">
               {galleryImages.map((_, idx) => (
                 <button
                   key={idx}
@@ -310,6 +334,65 @@ function ProductDetailsInner({
                   }`}
                 />
               ))}
+            </div>
+          )}
+
+          {isImageViewerOpen && (
+            <div
+              className="fixed inset-0 z-[100] bg-black/95 flex items-center justify-center p-3 sm:p-8"
+              role="dialog"
+              aria-modal="true"
+              aria-label={`Full-screen images of ${product.name}`}
+              onClick={() => setIsImageViewerOpen(false)}
+              onTouchStart={(event) => { touchStartX.current = event.touches[0]?.clientX ?? null; }}
+              onTouchEnd={(event) => {
+                if (touchStartX.current === null) return;
+                const delta = event.changedTouches[0].clientX - touchStartX.current;
+                if (Math.abs(delta) > 45) {
+                  if (delta < 0) showNextImage();
+                  else showPreviousImage();
+                }
+                touchStartX.current = null;
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => setIsImageViewerOpen(false)}
+                aria-label="Close full-screen image viewer"
+                className="absolute top-4 right-4 z-10 w-11 h-11 rounded-full bg-white/15 text-white text-2xl hover:bg-white/25"
+              >
+                ×
+              </button>
+              {galleryImages.length > 1 && (
+                <button
+                  type="button"
+                  onClick={(event) => { event.stopPropagation(); showPreviousImage(); }}
+                  aria-label="Previous full-screen product image"
+                  className="absolute left-3 sm:left-6 top-1/2 -translate-y-1/2 z-10 w-11 h-11 rounded-full bg-white/15 text-white inline-flex items-center justify-center hover:bg-white/25"
+                >
+                  <ChevronLeft className="w-6 h-6" aria-hidden="true" />
+                </button>
+              )}
+              <img
+                src={galleryImages[selectedImageIdx]}
+                alt={`${product.name} image ${selectedImageIdx + 1}`}
+                onClick={(event) => event.stopPropagation()}
+                className="max-w-full max-h-[88vh] object-contain select-none"
+                draggable={false}
+              />
+              {galleryImages.length > 1 && (
+                <button
+                  type="button"
+                  onClick={(event) => { event.stopPropagation(); showNextImage(); }}
+                  aria-label="Next full-screen product image"
+                  className="absolute right-3 sm:right-6 top-1/2 -translate-y-1/2 z-10 w-11 h-11 rounded-full bg-white/15 text-white inline-flex items-center justify-center hover:bg-white/25"
+                >
+                  <ChevronRight className="w-6 h-6" aria-hidden="true" />
+                </button>
+              )}
+              <span className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-white/15 px-3 py-1 text-xs text-white tabular-nums">
+                {selectedImageIdx + 1} / {galleryImages.length}
+              </span>
             </div>
           )}
 
