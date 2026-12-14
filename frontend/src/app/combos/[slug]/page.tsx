@@ -279,20 +279,9 @@ export default function ComboDetailPage() {
           {/* LEFT SIDE: Catalogue Image + Below-Image Combo Selection & Upgrades */}
           <div className="lg:col-span-7 flex flex-col gap-4 w-full">
             <section className="w-full max-w-[560px] px-0 pt-1 flex flex-col gap-3">
-              <div className="flex items-start justify-between gap-3">
-                <h1 className="font-headline text-2xl sm:text-3xl font-semibold text-primary leading-tight">
-                  {combo.name}
-                </h1>
-                <button
-                  type="button"
-                  onClick={() => toggleWishlist(`combo:${combo.slug}`)}
-                  aria-label={hydrated && isWishlisted(`combo:${combo.slug}`) ? "Remove combo from favourites" : "Add combo to favourites"}
-                  aria-pressed={hydrated && isWishlisted(`combo:${combo.slug}`)}
-                  className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-outline-variant bg-white shadow-sm transition-colors hover:bg-surface-container-low ${hydrated && isWishlisted(`combo:${combo.slug}`) ? "text-rose-600" : "text-primary"}`}
-                >
-                  <Heart className={`h-5 w-5 ${hydrated && isWishlisted(`combo:${combo.slug}`) ? "fill-current" : ""}`} aria-hidden="true" />
-                </button>
-              </div>
+              <h1 className="font-headline text-2xl sm:text-3xl font-semibold text-primary leading-tight">
+                {combo.name}
+              </h1>
               <p className="text-sm sm:text-base text-on-surface-variant leading-relaxed">
                 {combo.tagline}
               </p>
@@ -314,6 +303,15 @@ export default function ComboDetailPage() {
 
             <div className="w-full max-w-[560px] rounded-xl overflow-hidden border border-outline-variant bg-surface-container-lowest shadow-sm">
               <div className="relative w-full h-72 sm:h-80 md:h-[420px] bg-surface-container overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => toggleWishlist(`combo:${combo.slug}`)}
+                  aria-label={hydrated && isWishlisted(`combo:${combo.slug}`) ? "Remove combo from favourites" : "Add combo to favourites"}
+                  aria-pressed={hydrated && isWishlisted(`combo:${combo.slug}`)}
+                  className={`absolute top-3 right-3 z-20 inline-flex h-11 w-11 items-center justify-center rounded-full bg-white/95 shadow-md transition-colors hover:bg-white ${hydrated && isWishlisted(`combo:${combo.slug}`) ? "text-rose-600" : "text-primary"}`}
+                >
+                  <Heart className={`h-5 w-5 ${hydrated && isWishlisted(`combo:${combo.slug}`) ? "fill-current" : ""}`} aria-hidden="true" />
+                </button>
                 <button
                   type="button"
                   onClick={() => setIsImageViewerOpen(true)}
