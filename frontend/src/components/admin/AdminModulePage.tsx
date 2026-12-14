@@ -242,6 +242,7 @@ function AdminModuleContent({ module }: { module: ModuleKey }) {
   const columns = rows.length ? Object.keys(rows[0]).filter((key)=>key!=="recordType") : [];
 
   const updateStatus = (row: Row, status: "Active" | "Inactive") => {
+    if (status === "Inactive" && !window.confirm(`Deactivate access for ${row.name || row.email || "this account"}? Linked orders and history will be retained.`)) return;
     if (module === "customers") {
       const result = setCustomerAccountStatus(row.email, status === "Active");
       if (!result.ok) setNotice(result.error || "Customer status could not be updated.");
