@@ -403,7 +403,24 @@ export default function AmbassadorDashboardPage() {
           )}
 
           {activeSection === "notifications" && (
-            <EmptyState icon={Bell} title="No notifications" description="You will see new referred orders, order status changes, commission eligibility updates and payout notifications here." />
+            <section className="space-y-3">
+              {(workspace?.notifications.length ?? 0) === 0 ? (
+                <EmptyState icon={Bell} title="No notifications" description="New referred customers and order-stage changes will appear here." />
+              ) : (
+                workspace?.notifications.map((notification) => (
+                  <article key={notification.id} className="rounded-xl border border-outline-variant bg-surface-container-lowest p-4 shadow-sm">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <h2 className="font-semibold text-primary">{notification.title}</h2>
+                        <p className="mt-1 text-sm leading-6 text-on-surface-variant">{notification.message}</p>
+                        <p className="mt-2 text-xs text-secondary">{new Date(notification.createdAt).toLocaleString("en-IN")}</p>
+                      </div>
+                      {!notification.read && <span className="rounded-full bg-primary-container px-2.5 py-1 text-[11px] font-semibold text-primary">New</span>}
+                    </div>
+                  </article>
+                ))
+              )}
+            </section>
           )}
 
           <p className="mt-6 text-center text-base text-on-surface-variant">
