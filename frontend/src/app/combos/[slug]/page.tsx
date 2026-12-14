@@ -1,17 +1,20 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Camera,
   Check,
+  ChevronLeft,
+  ChevronRight,
   CheckCircle2,
   Package,
   PhoneCall,
   ShoppingBag,
   Sparkles,
+  X,
 } from "lucide-react";
 import { getComboBySlug } from "@/data/combos";
 import { formatINR } from "@/data/catalogue";
@@ -38,6 +41,9 @@ export default function ComboDetailPage() {
   const [justAdded, setJustAdded] = useState(false);
   const [stockMap, setStockMap] = useState<Record<string, number>>({});
   const [, setPausedVersion] = useState(0);
+  const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const [isImageViewerOpen, setIsImageViewerOpen] = useState(false);
+  const touchStartX = useRef<number | null>(null);
 
   useEffect(() => {
     const refresh = () => { setStockMap(readProductStock()); setPausedVersion((v) => v + 1); };
@@ -54,6 +60,65 @@ export default function ComboDetailPage() {
       combo.options[0]
     );
   }, [combo, selectedOptionId]);
+
+  // Each combo option owns its own gallery. Until more images are supplied,
+  // the existing option image is used as the single-image fallback.
+  const galleryImages = selectedOption?.gallery?.length
+    ? selectedOption.gallery
+    : selectedOption?.img
+      ? [selectedOption.img]
+      : [];
+
+  const changeGalleryImage = (direction: number) => {
+    if (galleryImages.length < 2) return;
+    setCurrentImageIndex((current) =>
+      (current + direction + galleryImages.length) % galleryImages.length
+    );
+  };
+
+  useEffect(() => {
+    setCurrentImageIndex(0);
+    setIsImageViewerOpen(false);
+  }, [selectedOption?.id]);
+
+  useEffect(() => {
+    if (galleryImages.length < 2 || isImageViewerOpen) return;
+    if (window.matchMedia("(max-width: 767px)").matches) return;
+
+    const interval = window.setInterval(() => {
+      setCurrentImageIndex((current) => (current + 1) % galleryImages.length);
+    }, 6000);
+
+    return () => window.clearInterval(interval);
+  }, [galleryImages.length, isImageViewerOpen, selectedOption?.id]);
+
+  useEffect(() => {
+    if (!isImageViewerOpen) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsImageViewerOpen(false);
+      if (event.key === "ArrowLeft") {
+        setCurrentImageIndex((current) =>
+          (current - 1 + galleryImages.length) % galleryImages.length
+        );
+      }
+      if (event.key === "ArrowRight") {
+        setCurrentImageIndex((current) => (current + 1) % galleryImages.length);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isImageViewerOpen, galleryImages.length]);
+
+  useEffect(() => {
+    if (!isImageViewerOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isImageViewerOpen]);
 
   if (!combo || !selectedOption) {
     return (
@@ -214,11 +279,44 @@ export default function ComboDetailPage() {
           <div className="lg:col-span-6 space-y-6">
             <div className="rounded-2xl overflow-hidden border border-outline-variant bg-surface-container-lowest shadow-sm">
               <div className="relative aspect-[4/3] w-full bg-surface-container overflow-hidden">
-                <img
-                  src={selectedOption.img}
-                  alt={`${combo.name} — ${displayOptionTitle}`}
-                  className="w-full h-full object-contain bg-[#FAF6EE]"
-                />
+                <button
+                  type="button"
+                  onClick={() => setIsImageViewerOpen(true)}
+                  aria-label="Open combo image in full screen"
+                  className="group relative block w-full h-full cursor-zoom-in"
+                >
+                  <img
+                    src={galleryImages[currentImageIndex] ?? selectedOption.img}
+                    alt={`${combo.name} — ${displayOptionTitle}, image ${currentImageIndex + 1}`}
+                    className="w-full h-full object-contain bg-[#FAF6EE]"
+                  />
+                  <span className="absolute bottom-3 right-3 rounded-full bg-black/60 px-3 py-1.5 text-[11px] font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100">
+                    Click to enlarge
+                  </span>
+                </button>
+                {galleryImages.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => changeGalleryImage(-1)}
+                      aria-label="Previous combo image"
+                      className="absolute left-3 top-1/2 -translate-y-1/2 z-10 grid h-10 w-10 place-items-center rounded-full bg-black/55 text-white shadow-lg transition hover:bg-black/75"
+                    >
+                      <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => changeGalleryImage(1)}
+                      aria-label="Next combo image"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 z-10 grid h-10 w-10 place-items-center rounded-full bg-black/55 text-white shadow-lg transition hover:bg-black/75"
+                    >
+                      <ChevronRight className="h-5 w-5" aria-hidden="true" />
+                    </button>
+                    <span className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-3 py-1 text-[11px] font-semibold text-white">
+                      {currentImageIndex + 1} / {galleryImages.length}
+                    </span>
+                  </>
+                )}
               </div>
               <div className="px-5 py-3 bg-surface-container-low border-t border-outline-variant flex items-center justify-between gap-2">
                 <span className="font-label text-xs font-semibold text-primary">
@@ -539,6 +637,91 @@ export default function ComboDetailPage() {
           </div>
         </div>
       </section>
+
+      {isImageViewerOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${combo.name} image viewer`}
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/95 p-3 sm:p-6"
+          onClick={() => setIsImageViewerOpen(false)}
+        >
+          <button
+            type="button"
+            onClick={() => setIsImageViewerOpen(false)}
+            aria-label="Close full-screen image viewer"
+            className="absolute right-4 top-4 z-20 grid h-11 w-11 place-items-center rounded-full bg-white/15 text-white transition hover:bg-white/25"
+          >
+            <X className="h-6 w-6" aria-hidden="true" />
+          </button>
+
+          {galleryImages.length > 1 && (
+            <>
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  changeGalleryImage(-1);
+                }}
+                aria-label="Previous image"
+                className="absolute left-3 sm:left-6 top-1/2 z-20 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white/15 text-white transition hover:bg-white/25"
+              >
+                <ChevronLeft className="h-6 w-6" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  changeGalleryImage(1);
+                }}
+                aria-label="Next image"
+                className="absolute right-3 sm:right-6 top-1/2 z-20 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white/15 text-white transition hover:bg-white/25"
+              >
+                <ChevronRight className="h-6 w-6" aria-hidden="true" />
+              </button>
+            </>
+          )}
+
+          <div
+            className="flex h-full w-full max-w-6xl flex-col items-center justify-center gap-3"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div
+              className="flex min-h-0 flex-1 w-full items-center justify-center"
+              onTouchStart={(event) => {
+                touchStartX.current = event.touches[0]?.clientX ?? null;
+              }}
+              onTouchEnd={(event) => {
+                if (touchStartX.current === null) return;
+                const endX = event.changedTouches[0]?.clientX ?? touchStartX.current;
+                const distance = endX - touchStartX.current;
+                if (Math.abs(distance) > 50) {
+                  changeGalleryImage(distance < 0 ? 1 : -1);
+                }
+                touchStartX.current = null;
+              }}
+            >
+              <img
+                src={galleryImages[currentImageIndex] ?? selectedOption.img}
+                alt={`${combo.name} — ${displayOptionTitle}, image ${currentImageIndex + 1}`}
+                className="max-h-full max-w-full select-none object-contain"
+                draggable={false}
+              />
+            </div>
+            <div className="pb-2 text-center text-xs font-medium text-white/80">
+              {displayOptionTitle}
+              {galleryImages.length > 1 && (
+                <span className="ml-2 text-white/60">
+                  {currentImageIndex + 1} / {galleryImages.length}
+                </span>
+              )}
+              <span className="ml-3 hidden sm:inline text-white/50">
+                Use ← → to navigate · Esc to close
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }
