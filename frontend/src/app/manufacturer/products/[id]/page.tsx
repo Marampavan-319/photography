@@ -283,7 +283,7 @@ export default function ManufacturerProductDetailPage() {
               <ul className="space-y-1.5 text-sm text-[#34312E]">
                 {product.includedItems.map((line) => (
                   <li key={line} className="flex items-start gap-2">
-                    <span className="text-tertiary font-bold">•</span>
+                    <span className="text-[#756B63] font-bold">•</span>
                     <span>{line}</span>
                   </li>
                 ))}
@@ -335,7 +335,7 @@ export default function ManufacturerProductDetailPage() {
                     units === 0
                       ? "bg-error-container text-error"
                       : units <= 5
-                      ? "bg-tertiary-container text-on-tertiary-container"
+                      ? "bg-[#EFEBE6]-container text-on-tertiary-container"
                       : "bg-[#EFEBE6] text-[#34312E]"
                   }`}
                 >
