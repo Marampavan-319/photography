@@ -16,7 +16,7 @@ import {
   type AmbassadorSession,
   getAmbassadorSession,
 } from "@/lib/ambassador-demo";
-import { comboOptionStockKey, PAUSED_PRODUCTS_KEY, readProductStock } from "@/lib/portal-data";
+import { comboOptionStockKey, PAUSED_PRODUCTS_KEY, readProductStock, productVariantStockKeys } from "@/lib/portal-data";
 import { AmbassadorShell } from "@/components/AmbassadorShell";
 
 export default function AmbassadorShowcasePage() {
@@ -81,7 +81,7 @@ export default function AmbassadorShowcasePage() {
     const filtered = PRODUCTS.filter(
       (product) =>
         !pausedProductIds.includes(product.id) &&
-        (productStock[product.id] ?? 0) > 0 &&
+        productVariantStockKeys(product.id, product.optionGroups).some((key) => (productStock[key] ?? 0) > 0) &&
         (category === "All" || product.category === category) &&
         (!term ||
           product.name.toLowerCase().includes(term) ||
