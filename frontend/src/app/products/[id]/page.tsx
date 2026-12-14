@@ -6,6 +6,8 @@ import { useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Heart,
   Minus,
   Plus,
@@ -130,6 +132,26 @@ function ProductDetailsInner({
 
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
   const [qty, setQty] = useState(1);
+
+  const galleryImages = product.gallery.length > 0 ? product.gallery : [product.img];
+
+  useEffect(() => {
+    if (galleryImages.length <= 1) return;
+    const slideTimer = window.setInterval(() => {
+      setSelectedImageIdx((current) => (current + 1) % galleryImages.length);
+    }, 3500);
+    return () => window.clearInterval(slideTimer);
+  }, [galleryImages.length]);
+
+  function showPreviousImage() {
+    setSelectedImageIdx((current) =>
+      (current - 1 + galleryImages.length) % galleryImages.length
+    );
+  }
+
+  function showNextImage() {
+    setSelectedImageIdx((current) => (current + 1) % galleryImages.length);
+  }
   const [monogram, setMonogram] = useState("");
   const [uploadedPhoto, setUploadedPhoto] =
     useState<UploadedCustomerPhoto | null>(null);
@@ -164,9 +186,6 @@ function ProductDetailsInner({
   );
 
   const saved = hydrated ? isWishlisted(product.id) : false;
-  const activeImage =
-    product.gallery[selectedImageIdx] ?? product.gallery[0] ?? product.img;
-
   const productReviews = reviews.filter((r) => r.productId === product.id);
   const relatedProducts = PRODUCTS.filter(
     (p) => p.id !== product.id && p.category === product.category
@@ -229,34 +248,67 @@ function ProductDetailsInner({
 
       {/* Main Product Split Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
-        {/* Left Gallery & Size Selection Buttons Below Image */}
+        {/* Product Image Slider & Size Selection */}
         <div className="lg:col-span-7 flex flex-col gap-4">
-          <div className="rounded-xl overflow-hidden border border-outline-variant bg-[#FAF6EE] shadow-sm">
-            <img
-              src={activeImage}
-              alt={product.name}
-              className="w-full h-80 sm:h-96 md:h-[480px] object-contain"
-            />
-          </div>
-          {product.gallery.length > 1 && (
-            <div className="grid grid-cols-3 sm:grid-cols-4 gap-4">
-              {product.gallery.map((imgUrl, idx) => (
+          <div className="relative rounded-xl overflow-hidden border border-outline-variant bg-[#FAF6EE] shadow-sm">
+            <div className="w-full h-80 sm:h-96 md:h-[480px] overflow-hidden">
+              <div
+                className="flex h-full transition-transform duration-500 ease-in-out"
+                style={{ transform: `translateX(-${selectedImageIdx * 100}%)` }}
+              >
+                {galleryImages.map((imgUrl, idx) => (
+                  <div
+                    key={`${imgUrl}-${idx}`}
+                    className="w-full h-full shrink-0 flex items-center justify-center"
+                    aria-hidden={selectedImageIdx !== idx}
+                  >
+                    <img
+                      src={imgUrl}
+                      alt={`${product.name} image ${idx + 1}`}
+                      className="w-full h-full object-contain"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {galleryImages.length > 1 && (
+              <>
                 <button
-                  key={`${imgUrl}-${idx}`}
+                  type="button"
+                  onClick={showPreviousImage}
+                  aria-label="Show previous product image"
+                  className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 text-primary shadow-md inline-flex items-center justify-center hover:bg-white transition-colors"
+                >
+                  <ChevronLeft className="w-5 h-5" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={showNextImage}
+                  aria-label="Show next product image"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 text-primary shadow-md inline-flex items-center justify-center hover:bg-white transition-colors"
+                >
+                  <ChevronRight className="w-5 h-5" aria-hidden="true" />
+                </button>
+              </>
+            )}
+          </div>
+
+          {galleryImages.length > 1 && (
+            <div className="flex items-center justify-center gap-2" aria-label="Product image slides">
+              {galleryImages.map((_, idx) => (
+                <button
+                  key={idx}
                   type="button"
                   onClick={() => setSelectedImageIdx(idx)}
-                  className={`rounded-lg overflow-hidden border-2 bg-[#FAF6EE] transition-all cursor-pointer ${
+                  aria-label={`Go to product image ${idx + 1}`}
+                  aria-current={selectedImageIdx === idx ? "true" : undefined}
+                  className={`h-2.5 rounded-full transition-all ${
                     selectedImageIdx === idx
-                      ? "border-primary ring-2 ring-tertiary/60"
-                      : "border-outline-variant hover:border-tertiary"
+                      ? "w-7 bg-primary"
+                      : "w-2.5 bg-outline-variant hover:bg-tertiary"
                   }`}
-                >
-                  <img
-                    src={imgUrl}
-                    alt={`${product.name} preview ${idx + 1}`}
-                    className="w-full h-24 object-contain"
-                  />
-                </button>
+                />
               ))}
             </div>
           )}
