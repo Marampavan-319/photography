@@ -20,6 +20,7 @@ export type MfgTab =
   | "products"
   | "orders"
   | "ambassadors"
+  | "payouts"
   | "support"
   | "profile";
 
@@ -34,6 +35,7 @@ export const MANUFACTURER_NAV_ITEMS: {
   { key: "products", label: "Products", icon: Package },
   { key: "orders", label: "Orders & Production", icon: ClipboardList },
   { key: "ambassadors", label: "Ambassador Applications", icon: Users },
+  { key: "payouts", label: "Ambassador Payouts", icon: ClipboardList },
   { key: "support", label: "Customer Support", icon: MessageSquareText },
   { key: "profile", label: "Manufacturer Profile", icon: UserRound },
 ];
