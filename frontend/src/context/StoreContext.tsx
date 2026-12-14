@@ -81,6 +81,30 @@ const EMPTY_CUSTOMER_PROFILE: CustomerProfile = {
   registeredAt: "",
 };
 
+function normalizeReferralCode(input: string): string {
+  const value = input.trim();
+  if (!value) return "";
+
+  try {
+    const parsed = new URL(value);
+    const referralFromUrl = parsed.searchParams.get("ref");
+    if (referralFromUrl) return referralFromUrl.trim();
+  } catch {
+    // Also accept a query fragment such as ?ref=CODE without a full URL.
+  }
+
+  const queryMatch = value.match(/[?&]ref=([^&#]+)/i);
+  if (queryMatch?.[1]) {
+    try {
+      return decodeURIComponent(queryMatch[1].replace(/\+/g, " ")).trim();
+    } catch {
+      return queryMatch[1].trim();
+    }
+  }
+
+  return value;
+}
+
 function accountStorageKey(key: string, email: string | null): string {
   const account = email ? encodeURIComponent(email.trim().toLowerCase()) : "guest";
   return `${key}:${account}`;
@@ -698,7 +722,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         year: "numeric",
       });
       const pendingReferral = window.localStorage.getItem("mp_pending_referral_v1") || "";
-      const enteredReferral = (data.referralCode || "").trim() || pendingReferral.trim();
+      const referralInput = (data.referralCode || "").trim() || pendingReferral.trim();
+      const enteredReferral = normalizeReferralCode(referralInput);
       const referringAmbassador = enteredReferral
         ? readApprovedAmbassadors().find(
             (account) =>
