@@ -51,25 +51,27 @@ export function ComboCollectionSection() {
               key={combo.slug}
               className="group relative bg-surface-container-lowest rounded-2xl border border-outline-variant overflow-hidden flex flex-col shadow-sm hover:shadow-md hover:border-tertiary transition-all"
             >
-              <Link
-                href={`/combos/${combo.slug}`}
-                className="relative block h-28 sm:h-32 lg:h-36 w-full overflow-hidden bg-surface-container border-b border-outline-variant"
-              >
-                <img
-                  src={combo.coverImg}
-                  alt={combo.name}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                />
-              </Link>
-              <button
-                type="button"
-                onClick={() => toggleWishlist(`combo:${combo.slug}`)}
-                aria-label={hydrated && isWishlisted(`combo:${combo.slug}`) ? `Remove ${combo.name} from favourites` : `Add ${combo.name} to favourites`}
-                aria-pressed={hydrated && isWishlisted(`combo:${combo.slug}`)}
-                className={`absolute right-2.5 top-2.5 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/95 shadow-md transition-colors hover:bg-white ${hydrated && isWishlisted(`combo:${combo.slug}`) ? "text-rose-600" : "text-primary"}`}
-              >
-                <Heart className={`h-4 w-4 ${hydrated && isWishlisted(`combo:${combo.slug}`) ? "fill-current" : ""}`} aria-hidden="true" />
-              </button>
+              <div className="relative h-28 sm:h-32 lg:h-36 w-full overflow-hidden bg-surface-container border-b border-outline-variant">
+                <Link
+                  href={`/combos/${combo.slug}`}
+                  className="block h-full w-full"
+                >
+                  <img
+                    src={combo.coverImg}
+                    alt={combo.name}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  />
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => toggleWishlist(`combo:${combo.slug}`)}
+                  aria-label={hydrated && isWishlisted(`combo:${combo.slug}`) ? `Remove ${combo.name} from favourites` : `Add ${combo.name} to favourites`}
+                  aria-pressed={hydrated && isWishlisted(`combo:${combo.slug}`)}
+                  className={`absolute right-2.5 top-2.5 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/95 shadow-md transition-colors hover:bg-white ${hydrated && isWishlisted(`combo:${combo.slug}`) ? "text-rose-600" : "text-primary"}`}
+                >
+                  <Heart className={`h-4 w-4 ${hydrated && isWishlisted(`combo:${combo.slug}`) ? "fill-current" : ""}`} aria-hidden="true" />
+                </button>
+              </div>
 
               <div className="p-3 sm:p-3.5 flex-1 flex flex-col justify-between gap-3">
                 <div>
