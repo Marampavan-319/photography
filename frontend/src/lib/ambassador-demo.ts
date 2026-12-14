@@ -22,45 +22,36 @@ export type AmbassadorSession = {
   signedInAt: string;
 };
 
+export type AmbassadorNotification = {
+  id: string;
+  title: string;
+  message: string;
+  createdAt: string;
+  read: boolean;
+};
+
+export type AmbassadorProfileRecord = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  city: string;
+  social: string;
+  bio: string;
+  referralCode: string;
+};
+
 export type AmbassadorWorkspace = {
+  profile: AmbassadorProfileRecord;
   ambassadorId: string;
   customers: ManufacturerCustomer[];
   orders: ManufacturerOrder[];
   commissions: unknown[];
-  notifications: unknown[];
+  notifications: AmbassadorNotification[];
 };
 
 export const AMBASSADOR_SESSION_KEY = "mp_ambassador_session_v1";
-export const AMBASSADOR_ACCOUNTS: AmbassadorAccount[] = [
-  {
-    id: "AMB-0001",
-    name: "Pavan Divyesh",
-    email: "pavandivyesh143@gmail.com",
-    password: "Pavan@1092",
-    referralCode: "PAVAN-0001",
-  },
-  {
-    id: "AMB-0002",
-    name: "Demo Ambassador Two",
-    email: "ambassador.two@demo.local",
-    password: "DemoAmb@2026",
-    referralCode: "AMB-TWO-0002",
-  },
-  {
-    id: "AMB-0003",
-    name: "Demo Ambassador Three",
-    email: "ambassador.three@demo.local",
-    password: "DemoAmb@2026",
-    referralCode: "AMB-THREE-0003",
-  },
-  {
-    id: "AMB-0004",
-    name: "Meera Kapoor",
-    email: "meera.kapoor@demo.mindfulphoto.in",
-    password: "DemoAmb@2026",
-    referralCode: "MP-DEMO-004",
-  },
-];
+export const AMBASSADOR_ACCOUNTS: AmbassadorAccount[] = [];
 
 export function getAmbassadorAccounts(): AmbassadorAccount[] {
   const approved = typeof window === "undefined" ? [] : readApprovedAmbassadors();
@@ -111,6 +102,63 @@ export function getAmbassadorSession(): AmbassadorSession | null {
   }
 }
 
+export function getAmbassadorProfile(ambassadorId: string): AmbassadorProfileRecord | null {
+  const account = getAmbassadorAccounts().find((item) => item.id === ambassadorId);
+  if (!account) return null;
+  let profiles: Array<Record<string, unknown>> = [];
+  try {
+    profiles = JSON.parse(window.localStorage.getItem("mp_ambassadors_v1") || "[]") as Array<Record<string, unknown>>;
+  } catch {
+    profiles = [];
+  }
+  const saved = profiles.find((item) => item.id === account.id || String(item.email || "").toLowerCase() === account.email.toLowerCase());
+  return {
+    id: account.id,
+    name: String(saved?.name || account.name),
+    email: account.email,
+    phone: String(saved?.phone || ""),
+    city: String(saved?.city || ""),
+    social: String(saved?.social || ""),
+    bio: String(saved?.bio || ""),
+    referralCode: account.referralCode,
+  };
+}
+
+export function updateAmbassadorAccountProfile(
+  ambassadorId: string,
+  updates: Pick<AmbassadorProfileRecord, "name" | "phone" | "city" | "social" | "bio">
+): { ok: boolean; error?: string } {
+  const current = getAmbassadorProfile(ambassadorId);
+  if (!current) return { ok: false, error: "Ambassador account not found." };
+  const name = updates.name.trim();
+  if (name.length < 2) return { ok: false, error: "Enter a name with at least two characters." };
+  if (updates.phone.trim() && updates.phone.trim().length < 7) {
+    return { ok: false, error: "Enter a valid phone number." };
+  }
+  const next = { ...current, ...updates, name, phone: updates.phone.trim(), city: updates.city.trim(), social: updates.social.trim(), bio: updates.bio.trim() };
+  const profiles = (() => {
+    try { return JSON.parse(window.localStorage.getItem("mp_ambassadors_v1") || "[]") as Array<Record<string, unknown>>; }
+    catch { return []; }
+  })();
+  const exists = profiles.some((item) => item.id === ambassadorId || String(item.email || "").toLowerCase() === current.email.toLowerCase());
+  const updatedProfiles = exists
+    ? profiles.map((item) => item.id === ambassadorId || String(item.email || "").toLowerCase() === current.email.toLowerCase() ? { ...item, ...next } : item)
+    : [{ ...next, status: "Active", tier: "Commission rate not configured", registeredAt: new Date().toISOString() }, ...profiles];
+  window.localStorage.setItem("mp_ambassadors_v1", JSON.stringify(updatedProfiles));
+
+  const approved = readApprovedAmbassadors().map((item) =>
+    item.id === ambassadorId ? { ...item, name } : item
+  );
+  window.localStorage.setItem("mp_approved_ambassadors_v1", JSON.stringify(approved));
+
+  const session = getAmbassadorSession();
+  if (session?.ambassadorId === ambassadorId) {
+    window.localStorage.setItem(AMBASSADOR_SESSION_KEY, JSON.stringify({ ...session, name }));
+  }
+  window.dispatchEvent(new Event("mp-portal-data-updated"));
+  return { ok: true };
+}
+
 export function getAmbassadorWorkspace(ambassadorId: string): AmbassadorWorkspace {
   const account = getAmbassadorAccounts().find((item) => item.id === ambassadorId);
   if (!account) throw new Error("Unknown Ambassador account");
@@ -123,19 +171,67 @@ export function getAmbassadorWorkspace(ambassadorId: string): AmbassadorWorkspac
       const parsed = JSON.parse(raw) as AmbassadorWorkspace;
       if (parsed.ambassadorId === ambassadorId) saved = parsed;
     } catch {
-      // Recreate an invalid demo workspace below.
+      // Ignore malformed legacy workspace data.
     }
   }
 
   const referralCode = account.referralCode;
+  const profile = getAmbassadorProfile(ambassadorId) || {
+    id: account.id, name: account.name, email: account.email, phone: "", city: "", social: "", bio: "", referralCode,
+  };
   const customers = listManufacturerCustomers().filter((customer) => customer.referredBy === referralCode);
   const orders = listManufacturerOrders().filter((order) => order.referralCode === referralCode);
+  const previousCustomers = saved?.customers ?? [];
+  const previousOrders = saved?.orders ?? [];
+  const notifications = saved?.notifications ?? [];
+  const generated: AmbassadorNotification[] = [];
+
+  customers.forEach((customer) => {
+    if (!previousCustomers.some((item) => item.email.toLowerCase() === customer.email.toLowerCase())) {
+      generated.push({
+        id: `customer-${customer.email.toLowerCase()}`,
+        title: "New referred customer",
+        message: `${customer.name} registered using your referral identity.`,
+        createdAt: new Date().toISOString(),
+        read: false,
+      });
+    }
+  });
+
+  orders.forEach((order) => {
+    const previous = previousOrders.find((item) => item.id === order.id);
+    if (!previous) {
+      generated.push({
+        id: `order-${order.id}-created`,
+        title: "New referred order",
+        message: `Order ${order.orderNumber} was placed by a customer referred by you.`,
+        createdAt: new Date().toISOString(),
+        read: false,
+      });
+    } else if (previous.status !== order.status) {
+      generated.push({
+        id: `order-${order.id}-${order.status}`,
+        title: "Referred order updated",
+        message: `Order ${order.orderNumber} moved to ${order.status}.`,
+        createdAt: new Date().toISOString(),
+        read: false,
+      });
+    }
+  });
+
+  const existingNotificationIds = new Set(notifications.map((item) => item.id));
+  const mergedNotifications = [
+    ...generated.filter((item) => !existingNotificationIds.has(item.id)),
+    ...notifications,
+  ].slice(0, 100);
+
   const workspace: AmbassadorWorkspace = {
     ambassadorId,
+    profile,
     customers,
     orders,
     commissions: saved?.commissions ?? [],
-    notifications: saved?.notifications ?? [],
+    notifications: mergedNotifications,
   };
   window.localStorage.setItem(key, JSON.stringify(workspace));
   return workspace;

@@ -85,6 +85,8 @@ export interface ComboOption {
   tierLabel: string;
   comboTitle: string;
   img: string;
+  /** Additional images for this specific combo option; falls back to img when empty. */
+  gallery?: string[];
   includedItems: ComboIncludedItem[];
   price: number;
   priceOnRequest?: boolean;
@@ -206,7 +208,8 @@ export type OrderStage =
   | "Quality Check"
   | "Packaging"
   | "Dispatch"
-  | "Delivery";
+  | "Delivery"
+  | "Delivered";
 
 export interface OrderItemSummary {
   productId: string;
@@ -234,7 +237,7 @@ export interface CustomerOrder {
   customerName?: string;
   date: string;
   status: OrderStage;
-  stageIndex: number; // 0 to 7
+  stageIndex: number; // 0 to 8
   stageHistory?: Record<number, string>;
   items: OrderItemSummary[];
   subtotal: number;
@@ -245,6 +248,8 @@ export interface CustomerOrder {
   deliveryNotes?: string;
   estimatedDispatch: string;
   referralCode?: string;
+  paymentStatus?: "Pending" | "Confirmed" | "Failed" | "Refunded";
+  paymentConfirmedAt?: string;
 }
 
 export interface ProductReview {
@@ -267,5 +272,5 @@ export interface SupportTicket {
   orderId?: string;
   message: string;
   createdAt: string;
-  status: "Received" | "In Review";
+  status: "Received" | "In Review" | "Resolved";
 }

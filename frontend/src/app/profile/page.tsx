@@ -426,7 +426,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
                   <div className="py-5">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
                       <p className="font-label text-xs font-semibold text-secondary uppercase tracking-wider">
-                        8-Stage Studio Production &amp; Delivery Tracking
+                        9-Stage Studio Production &amp; Delivery Tracking
                       </p>
                       <span className="inline-flex items-center gap-1.5 text-xs text-on-surface-variant">
                         <Clock className="w-3.5 h-3.5" aria-hidden="true" />
@@ -434,7 +434,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
                       </span>
                     </div>
 
-                    <ol className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
+                    <ol className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-9 gap-2">
                       {ORDER_STAGES.map((stageName, idx) => {
                         const completed = idx < order.stageIndex;
                         const active = idx === order.stageIndex;
@@ -1190,7 +1190,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
       <ConfirmDialog
         open={confirmLogoutOpen}
         title="Sign Out of Your Account?"
-        message="You will be signed out of the demo customer session. Your cart, wishlist, and orders remain saved in this browser."
+        message="You will be signed out of your customer account."
         confirmLabel="Logout"
         onConfirm={() => {
           setConfirmLogoutOpen(false);

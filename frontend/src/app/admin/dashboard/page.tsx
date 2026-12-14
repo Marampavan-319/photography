@@ -1,0 +1,186 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import {
+  Package, Users, ShoppingBag, CreditCard, UserRoundCheck, Store,
+  ArrowUpRight, Activity, Boxes, Clock3, CheckCircle2, Wallet,
+} from "lucide-react";
+import { PRODUCTS } from "@/data/catalogue";
+import { COMBO_COLLECTIONS } from "@/data/combos";
+import {
+  listManufacturerCustomers,
+  listManufacturerOrders,
+  readApprovedAmbassadors,
+  readManufacturerAccounts,
+  readApplications,
+  listAmbassadorPayouts,
+  listPortalActivity,
+  readProductStock,
+  listStockMovements,
+} from "@/lib/portal-data";
+
+type DashboardSnapshot = {
+  customers: number;
+  orders: number;
+  ambassadors: number;
+  pendingApplications: number;
+  products: number;
+  combos: number;
+  manufacturers: number | null;
+  confirmedRevenue: number;
+  pendingCustomerPayments: number;
+  pendingAmbassadorPayouts: number;
+  deliveredOrders: number;
+  stockUnits: number;
+  stockMovements: number;
+  recentActivity: ReturnType<typeof listPortalActivity>;
+};
+
+const emptySnapshot: DashboardSnapshot = {
+  customers: 0, orders: 0, ambassadors: 0, pendingApplications: 0,
+  products: 0, combos: 0, manufacturers: null, confirmedRevenue: 0,
+  pendingCustomerPayments: 0, pendingAmbassadorPayouts: 0,
+  deliveredOrders: 0, stockUnits: 0, stockMovements: 0, recentActivity: [],
+};
+
+const modules = [
+  { title: "Products & Combos", description: "Browse the active product catalogue and combo collections.", href: "/admin/dashboard/products", icon: Package },
+  { title: "Customers", description: "Review registered customers, profiles and order history.", href: "/admin/dashboard/customers", icon: Users },
+  { title: "Orders", description: "Monitor customer orders and fulfilment progress.", href: "/admin/dashboard/orders", icon: ShoppingBag },
+  { title: "Payments", description: "Review customer payments and Ambassador payout requests.", href: "/admin/dashboard/payments-alerts", icon: CreditCard },
+  { title: "Ambassadors", description: "Manage applications, referrals and commissions.", href: "/admin/dashboard/ambassadors", icon: UserRoundCheck },
+  { title: "Manufacturers", description: "Review manufacturer account and production management availability.", href: "/admin/dashboard/manufacturers", icon: Store },
+];
+
+function formatINR(value: number): string {
+  return value.toLocaleString("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
+}
+
+function StatCard({ label, value, hint, href, icon: Icon }: {
+  label: string; value: string; hint: string; href?: string; icon: typeof Package;
+}) {
+  const content = <>
+    <div className="flex items-start justify-between gap-3">
+      <p className="text-xs font-medium text-[#77736D]">{label}</p>
+      <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#EFEBE6] text-[#756B63]"><Icon size={16}/></span>
+    </div>
+    <p className="mt-3 text-2xl font-semibold tracking-tight text-[#34312E]">{value}</p>
+    <p className="mt-1 text-[11px] text-[#99938B]">{hint}</p>
+  </>;
+  return href
+    ? <Link href={href} className="admin-card block p-4 transition hover:border-[#CFC8BF]">{content}</Link>
+    : <article className="admin-card p-4">{content}</article>;
+}
+
+export default function AdminDashboardPage() {
+  const [snapshot, setSnapshot] = useState<DashboardSnapshot>(emptySnapshot);
+
+  const refresh = useCallback(() => {
+    const customers = listManufacturerCustomers();
+    const orders = listManufacturerOrders();
+    const ambassadors = readApprovedAmbassadors();
+    const applications = readApplications();
+    const payouts = listAmbassadorPayouts();
+    const stock = readProductStock();
+    const movements = listStockMovements();
+    const activity = listPortalActivity().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+    setSnapshot({
+      customers: customers.length,
+      orders: orders.length,
+      ambassadors: ambassadors.length,
+      pendingApplications: applications.filter(item => item.status === "Pending").length,
+      products: PRODUCTS.length,
+      combos: COMBO_COLLECTIONS.length,
+      manufacturers: readManufacturerAccounts().filter(account => account.active).length,
+      confirmedRevenue: orders.filter(order => order.paymentStatus === "Confirmed").reduce((sum, order) => sum + (Number(order.total) || 0), 0),
+      pendingCustomerPayments: orders.filter(order => !order.paymentStatus || order.paymentStatus === "Pending").length,
+      pendingAmbassadorPayouts: payouts.filter(item => item.status === "Requested").length,
+      deliveredOrders: orders.filter(order => order.status === "Delivered").length,
+      stockUnits: Object.values(stock).reduce((sum, quantity) => sum + (Number(quantity) || 0), 0),
+      stockMovements: movements.length,
+      recentActivity: activity.slice(0, 8),
+    });
+  }, []);
+
+  useEffect(() => {
+    refresh();
+    window.addEventListener("mp-portal-data-updated", refresh);
+    window.addEventListener("mp-catalogue-updated", refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      window.removeEventListener("mp-portal-data-updated", refresh);
+      window.removeEventListener("mp-catalogue-updated", refresh);
+      window.removeEventListener("storage", refresh);
+    };
+  }, [refresh]);
+
+  const metrics = [
+    { label: "Customers", value: snapshot.customers.toLocaleString("en-IN"), hint: "Registered customer accounts", href: "/admin/dashboard/customers", icon: Users },
+    { label: "Orders", value: snapshot.orders.toLocaleString("en-IN"), hint: `${snapshot.deliveredOrders} delivered`, href: "/admin/dashboard/orders", icon: ShoppingBag },
+    { label: "Products", value: snapshot.products.toLocaleString("en-IN"), hint: "Active catalogue products", href: "/admin/dashboard/products", icon: Package },
+    { label: "Combo collections", value: snapshot.combos.toLocaleString("en-IN"), hint: "Published themed collections", href: "/admin/dashboard/products", icon: Boxes },
+    { label: "Ambassadors", value: snapshot.ambassadors.toLocaleString("en-IN"), hint: `${snapshot.pendingApplications} applications awaiting review`, href: "/admin/dashboard/ambassadors", icon: UserRoundCheck },
+    { label: "Manufacturers", value: snapshot.manufacturers === null ? "—" : snapshot.manufacturers.toLocaleString("en-IN"), hint: "Active manufacturer accounts", href: "/admin/dashboard/manufacturers", icon: Store },
+    { label: "Confirmed revenue", value: formatINR(snapshot.confirmedRevenue), hint: "Orders with confirmed customer payment", href: "/admin/dashboard/payments-alerts", icon: Wallet },
+    { label: "Payments to review", value: (snapshot.pendingCustomerPayments + snapshot.pendingAmbassadorPayouts).toLocaleString("en-IN"), hint: `${snapshot.pendingCustomerPayments} customer · ${snapshot.pendingAmbassadorPayouts} Ambassador payouts`, href: "/admin/dashboard/payments-alerts", icon: CreditCard },
+    { label: "Stock units", value: snapshot.stockUnits.toLocaleString("en-IN"), hint: `${snapshot.stockMovements} recorded stock movements`, href: "/admin/dashboard/stock", icon: Boxes },
+  ];
+
+  return <div className="space-y-7">
+    <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#8B8178]">Overview</p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#34312E]">Dashboard</h1>
+        <p className="mt-1 text-sm text-[#77736D]">Live counts and activity from the records currently available across the portals.</p>
+      </div>
+      <span className="inline-flex w-fit items-center gap-2 rounded-full border border-[#E6E2DC] bg-white px-3 py-1.5 text-xs text-[#77736D]">
+        <Activity size={13}/> Updates automatically
+      </span>
+    </header>
+
+    <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      {metrics.map(metric => <StatCard key={metric.label} {...metric}/>)}
+    </section>
+
+    <section>
+      <div className="mb-3">
+        <h2 className="font-semibold text-[#34312E]">Portal management</h2>
+        <p className="mt-1 text-xs text-[#77736D]">Open a module to inspect and manage its current records.</p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {modules.map(({ title, description, href, icon: Icon }) => <Link key={title} href={href} className="admin-card flex items-center gap-3 p-4 transition hover:border-[#CFC8BF]">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#EFEBE6] text-[#756B63]"><Icon size={19}/></span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold text-[#34312E]">{title}</span>
+            <span className="mt-1 block text-xs text-[#77736D]">{description}</span>
+          </span>
+          <ArrowUpRight size={16} className="text-[#99938B]"/>
+        </Link>)}
+      </div>
+    </section>
+
+    <section className="admin-card p-5 sm:p-6">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h2 className="font-semibold text-[#34312E]">Recent activity</h2>
+          <p className="mt-1 text-xs text-[#77736D]">Latest recorded changes from customer, Ambassador, Manufacturer and Admin workflows.</p>
+        </div>
+        <Link href="/admin/dashboard/histories" className="text-xs font-semibold text-[#756B63] hover:underline">View history</Link>
+      </div>
+      {snapshot.recentActivity.length ? <div className="mt-4 divide-y divide-[#EEEAE5]">
+        {snapshot.recentActivity.map(item => <div key={item.id} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-[#34312E]">{item.action}</p>
+            <p className="mt-1 text-xs text-[#77736D]">{item.details}</p>
+            <p className="mt-1 text-[11px] text-[#99938B]">{item.portal} · {item.actor} · {item.recordId}</p>
+          </div>
+          <time className="shrink-0 text-[11px] text-[#99938B]">{new Date(item.createdAt).toLocaleString("en-IN")}</time>
+        </div>)}
+      </div> : <div className="mt-4 rounded-xl bg-[#F7F6F3] p-4 text-sm text-[#77736D]">
+        <Clock3 size={16} className="mb-2"/>No activity has been recorded yet. New registrations, orders, delivery updates, stock changes and payout events will appear here when recorded.
+      </div>}
+    </section>
+  </div>;
+}

@@ -20,10 +20,14 @@ import {
 } from "@/data/catalogue";
 import {
   APPROVED_AMBASSADORS_KEY,
+  adjustProductStock,
   isProductPaused,
   listManufacturerCustomers,
   readApprovedAmbassadors,
   readProductStock,
+  comboOptionStockKey,
+  productVariantStockKey,
+  recordPortalActivity,
 } from "@/lib/portal-data";
 import { seedDemoDataset } from "@/lib/demo-seed";
 import type {
@@ -77,6 +81,30 @@ const EMPTY_CUSTOMER_PROFILE: CustomerProfile = {
   status: "Active",
   registeredAt: "",
 };
+
+function normalizeReferralCode(input: string): string {
+  const value = input.trim();
+  if (!value) return "";
+
+  try {
+    const parsed = new URL(value);
+    const referralFromUrl = parsed.searchParams.get("ref");
+    if (referralFromUrl) return referralFromUrl.trim();
+  } catch {
+    // Also accept a query fragment such as ?ref=CODE without a full URL.
+  }
+
+  const queryMatch = value.match(/[?&]ref=([^&#]+)/i);
+  if (queryMatch?.[1]) {
+    try {
+      return decodeURIComponent(queryMatch[1].replace(/\+/g, " ")).trim();
+    } catch {
+      return queryMatch[1].trim();
+    }
+  }
+
+  return value;
+}
 
 function accountStorageKey(key: string, email: string | null): string {
   const account = email ? encodeURIComponent(email.trim().toLowerCase()) : "guest";
@@ -177,6 +205,7 @@ interface StoreContextValue {
     email: string;
     phone: string;
     password: string;
+    referralCode?: string;
   }) => { ok: boolean; error?: string };
   logout: () => void;
   updateProfile: (updated: Partial<CustomerProfile>) => void;
@@ -267,7 +296,7 @@ interface StoreContextValue {
     deliveryAddress: string;
     deliveryNotes?: string;
     paymentMethod: string;
-  }) => CustomerOrder;
+  }) => CustomerOrder | null;
   advanceOrderStage: (orderId: string) => void;
   addReview: (review: {
     productId: string;
@@ -430,7 +459,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             social: "@mindfulpartner",
             bio: "Approved Mindful Photography Partner.",
             referralCode: a.referralCode,
-            tier: "Gold Studio Partner (10% Commission)",
+            tier: "Commission rate not configured",
             status: a.active === false ? "Inactive" : "Active",
             registeredAt: "01 Dec 2026",
             referredCustomersCount: 0,
@@ -461,17 +490,84 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [loadCustomerData]);
 
   useEffect(() => {
-    if (!accountEmail) return;
-    const refreshOrders = () => {
-      setOrders(readLS<CustomerOrder[]>(accountStorageKey(STORAGE_KEYS.ORDERS, accountEmail), []));
+    const refreshCustomerData = () => {
+      if (accountEmail) {
+        const storedProfile = readLS<CustomerProfile>(
+          accountStorageKey(STORAGE_KEYS.PROFILE, accountEmail),
+          EMPTY_CUSTOMER_PROFILE
+        );
+        if (storedProfile.status === "Inactive") {
+          setIsLoggedIn(false);
+          setAccountEmail(null);
+          window.localStorage.removeItem(STORAGE_KEYS.SESSION);
+          loadCustomerData(null);
+          return;
+        }
+        setProfile(storedProfile);
+        setOrders(readLS<CustomerOrder[]>(accountStorageKey(STORAGE_KEYS.ORDERS, accountEmail), []));
+      }
+      setTickets(readLS<SupportTicket[]>(accountStorageKey(STORAGE_KEYS.TICKETS, accountEmail), []));
     };
-    window.addEventListener("mp-portal-data-updated", refreshOrders);
-    window.addEventListener("storage", refreshOrders);
+    window.addEventListener("mp-portal-data-updated", refreshCustomerData);
+    window.addEventListener("storage", refreshCustomerData);
     return () => {
-      window.removeEventListener("mp-portal-data-updated", refreshOrders);
-      window.removeEventListener("storage", refreshOrders);
+      window.removeEventListener("mp-portal-data-updated", refreshCustomerData);
+      window.removeEventListener("storage", refreshCustomerData);
     };
-  }, [accountEmail]);
+  }, [accountEmail, loadCustomerData]);
+
+  useEffect(() => {
+    const refreshSharedAccounts = () => {
+      const rawApps = readLS<unknown[]>(
+        STORAGE_KEYS.AMB_APPLICATIONS,
+        DEFAULT_AMBASSADOR_APPLICATIONS
+      );
+      setAmbassadorApplications(
+        Array.isArray(rawApps) ? rawApps.map(normalizeApplicationRecord) : DEFAULT_AMBASSADOR_APPLICATIONS
+      );
+      setCustomerNotifications(
+        readLS<CustomerNotification[]>(STORAGE_KEYS.NOTIFICATIONS, [])
+      );
+
+      const stored = readLS<AmbassadorProfile[]>(
+        STORAGE_KEYS.AMBASSADORS,
+        DEFAULT_AMBASSADORS
+      );
+      const merged = [...stored];
+      readApprovedAmbassadors().forEach((account) => {
+        const existingIndex = merged.findIndex(
+          (item) => item.id === account.id || item.email.toLowerCase() === account.email.toLowerCase()
+        );
+        const current = existingIndex >= 0 ? merged[existingIndex] : undefined;
+        const nextProfile: AmbassadorProfile = {
+          id: account.id,
+          name: account.name,
+          email: account.email.toLowerCase(),
+          phone: current?.phone || "",
+          city: current?.city || "",
+          social: current?.social || "",
+          bio: current?.bio || "Approved Mindful Photography Partner.",
+          referralCode: account.referralCode,
+          tier: current?.tier || "Commission rate not configured",
+          status: account.active === false ? "Inactive" : "Active",
+          registeredAt: current?.registeredAt || account.approvedAt,
+          referredCustomersCount: current?.referredCustomersCount || 0,
+          referredOrdersCount: current?.referredOrdersCount || 0,
+          totalCommissionEarned: current?.totalCommissionEarned || 0,
+        };
+        if (existingIndex >= 0) merged[existingIndex] = { ...current, ...nextProfile };
+        else merged.push(nextProfile);
+      });
+      setAmbassadors(merged);
+    };
+
+    window.addEventListener("mp-portal-data-updated", refreshSharedAccounts);
+    window.addEventListener("storage", refreshSharedAccounts);
+    return () => {
+      window.removeEventListener("mp-portal-data-updated", refreshSharedAccounts);
+      window.removeEventListener("storage", refreshSharedAccounts);
+    };
+  }, []);
 
   const showToast = useCallback(
     (message: string, tone: "success" | "error" | "info" = "success") => {
@@ -601,7 +697,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [customers, loadCustomerData, showToast, upsertCustomerRecord]);
 
   const registerCustomer = useCallback(
-    (data: { name: string; email: string; phone: string; password: string }) => {
+    (data: { name: string; email: string; phone: string; password: string; referralCode?: string }) => {
       const name = data.name.trim();
       const email = data.email.trim().toLowerCase();
       const phone = data.phone.trim();
@@ -626,7 +722,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         month: "short",
         year: "numeric",
       });
-      const pendingReferral = window.localStorage.getItem("mp_pending_referral_v1") || undefined;
+      const pendingReferral = window.localStorage.getItem("mp_pending_referral_v1") || "";
+      const referralInput = (data.referralCode || "").trim() || pendingReferral.trim();
+      const enteredReferral = normalizeReferralCode(referralInput);
+      const referringAmbassador = enteredReferral
+        ? readApprovedAmbassadors().find(
+            (account) =>
+              account.active !== false &&
+              account.referralCode.trim().toLowerCase() === enteredReferral.toLowerCase()
+          )
+        : undefined;
+      if (enteredReferral && !referringAmbassador) {
+        return {
+          ok: false,
+          error: "This referral code is invalid or inactive. Please check the code with your Ambassador.",
+        };
+      }
       const nextProfile: CustomerProfile = {
         id: "cust-" + Date.now(),
         name,
@@ -635,7 +746,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         city: "Bengaluru, Karnataka",
         status: "Active",
         registeredAt: today,
-        referredBy: pendingReferral,
+        referredBy: referringAmbassador?.referralCode,
       };
       setAccountEmail(email);
       setIsLoggedIn(true);
@@ -645,6 +756,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setProfile(nextProfile);
       upsertCustomerRecord(nextProfile);
       if (pendingReferral) window.localStorage.removeItem("mp_pending_referral_v1");
+      recordPortalActivity({ actor: "Customer", portal: "Customer", action: "Customer registered", recordId: nextProfile.id, details: `${nextProfile.email} created a customer account.` });
+      window.dispatchEvent(new Event("mp-portal-data-updated"));
       showToast(`Account created! Welcome, ${name}.`);
       return { ok: true };
     },
@@ -670,6 +783,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         upsertCustomerRecord(next);
         return next;
       });
+      recordPortalActivity({ actor: "Customer", portal: "Customer", action: "Customer profile updated", recordId: accountEmail || "customer", details: `${accountEmail || "Customer"} updated profile details.` });
+      window.dispatchEvent(new Event("mp-portal-data-updated"));
       showToast("Profile details updated.");
     },
     [accountEmail, showToast, upsertCustomerRecord]
@@ -963,6 +1078,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           loadCustomerData(null);
         }
       }
+      recordPortalActivity({ actor: "Manufacturer", portal: "Manufacturer", action: nextStatus === "Active" ? "Customer reactivated" : "Customer deactivated", recordId: customerId, details: `Customer account ${targetEmail || customerId} marked ${nextStatus}.` });
+      window.dispatchEvent(new Event("mp-portal-data-updated"));
       showToast(`Customer account marked ${nextStatus}.`);
       return { ok: true };
     },
@@ -990,6 +1107,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         writeLS(STORAGE_KEYS.AMBASSADORS, next);
         return next;
       });
+      const approvedAccounts = readApprovedAmbassadors().map((account) =>
+        account.id === ambassadorId ? { ...account, active: nextStatus === "Active" } : account
+      );
+      window.localStorage.setItem(APPROVED_AMBASSADORS_KEY, JSON.stringify(approvedAccounts));
       if (
         targetEmail &&
         ambassadorProfile.email.toLowerCase() === targetEmail.toLowerCase()
@@ -1004,6 +1125,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           writeLS(STORAGE_KEYS.AMB_SESSION, false);
         }
       }
+      recordPortalActivity({ actor: "Manufacturer", portal: "Manufacturer", action: nextStatus === "Active" ? "Ambassador reactivated" : "Ambassador deactivated", recordId: ambassadorId, details: `Ambassador account marked ${nextStatus}.` });
+      window.dispatchEvent(new Event("mp-portal-data-updated"));
       showToast(`Ambassador account marked ${nextStatus}.`);
       return { ok: true };
     },
@@ -1091,6 +1214,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return next;
       });
 
+      recordPortalActivity({ actor: "Customer", portal: "Customer", action: "Ambassador application submitted", recordId: app.id, details: `${app.fullName} submitted an application for review.` });
+      window.dispatchEvent(new Event("mp-portal-data-updated"));
       showToast(
         "Ambassador application submitted to the Manufacturer Team for review."
       );
@@ -1149,7 +1274,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           social: target.socialLinks,
           bio: target.reason,
           referralCode: `${firstToken}-MP10`,
-          tier: "Gold Studio Partner (10% Commission)",
+          tier: "Commission rate not configured",
           avatarUrl: target.avatarUrl,
           status: "Active",
           registeredAt: today,
@@ -1226,6 +1351,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         showToast(`Application for ${target.fullName} marked Rejected.`, "info");
       }
 
+      recordPortalActivity({ actor: "Manufacturer", portal: "Manufacturer", action: decision === "Approved" ? "Ambassador application approved" : "Ambassador application rejected", recordId: applicationId, details: `${target.fullName} application ${decision.toLowerCase()}.${notes ? ` Review note: ${notes}` : ""}` });
+      window.dispatchEvent(new Event("mp-portal-data-updated"));
       return { ok: true };
     },
     [ambassadorApplications, isManufacturerLoggedIn, showToast]
@@ -1319,27 +1446,38 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       monogram?: string,
       uploadedPhoto?: UploadedCustomerPhoto
     ): { ok: boolean; error?: string } => {
-      if (isProductPaused(product.id)) {
-        const error = "This product is temporarily unavailable. Please choose another product."; 
+      const resolvedOptions: Record<string, string> = options ? { ...options } : {};
+      if (!options) {
+        product.optionGroups.forEach((grp) => {
+          resolvedOptions[grp.label] = grp.choices[0];
+        });
+      }
+      const stockKey = productVariantStockKey(product.id, resolvedOptions);
+      if (isProductPaused(product.id) || isProductPaused(stockKey)) {
+        const error = "This product variant is temporarily unavailable. Please choose another option.";
         showToast(error, "error");
         return { ok: false, error };
       }
 
-      // Check inventory for every add-to-cart entry point, including the quick-order modal.
-      const availableStock = readProductStock()[product.id] ?? 0;
+      // Inventory is tracked independently for each exact option combination.
+      const availableStock = readProductStock()[stockKey] ?? 0;
       const alreadyInCart = cart
-        .filter((item) => item.productId === product.id)
+        .filter((item) =>
+          !item.isCombo &&
+          item.productId === product.id &&
+          productVariantStockKey(item.productId, item.options ?? {}) === stockKey
+        )
         .reduce((total, item) => total + item.qty, 0);
       if (availableStock <= 0) {
-        const error = "This product is currently out of stock."; 
+        const error = "This product variant is currently out of stock.";
         showToast(error, "error");
         return { ok: false, error };
       }
       if (!Number.isInteger(qty) || qty < 1 || alreadyInCart + qty > availableStock) {
         const remaining = Math.max(0, availableStock - alreadyInCart);
         const error = remaining > 0
-          ? "Only " + remaining + " more unit(s) can be added to your cart."
-          : "You already have the available stock quantity in your cart."; 
+          ? "Only " + remaining + " more unit(s) of this variant can be added to your cart."
+          : "You already have the available stock quantity for this variant in your cart.";
         showToast(error, "error");
         return { ok: false, error };
       }
@@ -1351,12 +1489,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, error };
       }
 
-      const resolvedOptions: Record<string, string> = options ?? {};
-      if (!options) {
-        product.optionGroups.forEach((grp) => {
-          resolvedOptions[grp.label] = grp.choices[0];
-        });
-      }
       const priceInfo = resolveProductPrice(
         product,
         resolvedOptions["Size"],
@@ -1430,15 +1562,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       uploadedPhotos: UploadedPhotoGroup[];
       qty?: number;
     }): { ok: boolean; error?: string } => {
-      const comboStockKey = `combo-${combo.slug}`;
+      const comboStockKey = comboOptionStockKey(combo.slug, option.id);
       if (isProductPaused(comboStockKey)) {
-        const error =
-          "This combo is temporarily unavailable. Please choose another collection.";
+        const error = "This combo variant is temporarily unavailable. Please choose another option.";
         showToast(error, "error");
         return { ok: false, error };
       }
-      if ((readProductStock()[comboStockKey] ?? 0) <= 0) {
-        const error = "This combo is currently out of stock.";
+      const availableStock = readProductStock()[comboStockKey] ?? 0;
+      const alreadyInCart = cart.filter((item) => item.isCombo && item.comboSlug === combo.slug && item.comboOptionId === option.id).reduce((sum, item) => sum + item.qty, 0);
+      if (availableStock <= 0 || alreadyInCart + qty > availableStock) {
+        const error = availableStock <= 0
+          ? "This combo variant is currently out of stock."
+          : `Only ${Math.max(0, availableStock - alreadyInCart)} bundle(s) remain available for this variant.`;
         showToast(error, "error");
         return { ok: false, error };
       }
@@ -1514,7 +1649,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       showToast(`Added ${displayTitle} with all required photos to Cart.`);
       return { ok: true };
     },
-    [accountEmail, showToast]
+    [accountEmail, cart, showToast]
   );
 
   const moveWishlistToCart = useCallback(
@@ -1647,13 +1782,50 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       deliveryAddress: string;
       deliveryNotes?: string;
       paymentMethod: string;
-    }): CustomerOrder => {
+    }): CustomerOrder | null => {
       const code = Math.floor(1000 + Math.random() * 9000);
       const today = new Date().toLocaleDateString("en-GB", {
         day: "2-digit",
         month: "short",
         year: "numeric",
       });
+      const comboQuantities = new Map<string, number>();
+      const productQuantities = new Map<string, number>();
+      for (const item of cart) {
+        if (item.isCombo && item.comboSlug && item.comboOptionId) {
+          const stockKey = comboOptionStockKey(item.comboSlug, item.comboOptionId);
+          comboQuantities.set(stockKey, (comboQuantities.get(stockKey) ?? 0) + item.qty);
+        } else {
+          const stockKey = productVariantStockKey(item.productId, item.options ?? {});
+          productQuantities.set(stockKey, (productQuantities.get(stockKey) ?? 0) + item.qty);
+        }
+      }
+      const currentStock = readProductStock();
+      if (cart.some((item) => !item.isCombo && isProductPaused(item.productId))) {
+        showToast("A product in your cart has been paused. Please remove it or choose another product.", "error");
+        return null;
+      }
+      for (const [stockKey, requested] of productQuantities) {
+        const available = currentStock[stockKey] ?? 0;
+        if (isProductPaused(stockKey) || requested > available) {
+          const message = isProductPaused(stockKey)
+            ? "A product variant in your cart has been paused. Please remove it or choose another variant."
+            : "A product variant in your cart now has only " + available + " unit(s) available. Update your cart before confirming.";
+          showToast(message, "error");
+          return null;
+        }
+      }
+      for (const [stockKey, requested] of comboQuantities) {
+        const available = currentStock[stockKey] ?? 0;
+        if (isProductPaused(stockKey) || requested > available) {
+          const message = isProductPaused(stockKey)
+            ? "A combo variant in your cart has been paused. Please remove it or choose another variant."
+            : "A combo variant in your cart now has only " + available + " bundle(s) available. Update your cart before confirming.";
+          showToast(message, "error");
+          return null;
+        }
+      }
+
       const subtotal = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
       const gst = Math.round(subtotal * 0.12);
       const total = subtotal + gst;
@@ -1698,6 +1870,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         referralCode: profile.referredBy,
       };
 
+      for (const [stockKey, requested] of productQuantities) {
+        adjustProductStock(stockKey, -requested, "Customer order " + newOrder.orderNumber, "Customer");
+      }
+      for (const [stockKey, requested] of comboQuantities) {
+        adjustProductStock(stockKey, -requested, "Customer order " + newOrder.orderNumber, "Customer");
+      }
+
       setOrders((prev) => {
         const next = [newOrder, ...prev];
         writeLS(accountStorageKey(STORAGE_KEYS.ORDERS, accountEmail), next);
@@ -1705,6 +1884,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
       setCart([]);
       writeLS(accountStorageKey(STORAGE_KEYS.CART, accountEmail), []);
+      recordPortalActivity({ actor: "Customer", portal: "Customer", action: "Order placed", recordId: newOrder.id, details: `${newOrder.orderNumber} placed by ${newOrder.customerEmail || newOrder.customerName}.` });
+      window.dispatchEvent(new Event("mp-portal-data-updated"));
       showToast(`Order #${newOrder.orderNumber} confirmed!`);
       return newOrder;
     },
@@ -1726,6 +1907,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         writeLS(accountStorageKey(STORAGE_KEYS.ORDERS, accountEmail), next);
         return next;
       });
+      window.dispatchEvent(new Event("mp-portal-data-updated"));
       showToast("Order tracking stage updated.");
     },
     [accountEmail, showToast]
@@ -1754,16 +1936,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         rating: review.rating,
         comment: review.comment.trim(),
         date: today,
-        verified: true,
+        verified: orders.some((order) => order.items.some((item) => item.productId === review.productId)),
       };
       setReviews((prev) => {
         const next = [newRev, ...prev];
         writeLS(STORAGE_KEYS.REVIEWS, next);
         return next;
       });
-      showToast("Thank you! Your review has been published.");
+      recordPortalActivity({ actor: "Customer", portal: "Customer", action: "Product review submitted", recordId: newRev.id, details: `Review submitted for ${newRev.productName}.` });
+      window.dispatchEvent(new Event("mp-portal-data-updated"));
+      showToast(newRev.verified ? "Thank you! Your verified-order review has been published." : "Review submitted. It is not marked as a verified order yet.", newRev.verified ? "success" : "info");
     },
-    [profile.name, showToast]
+    [orders, profile.name, showToast]
   );
 
   const addSupportTicket = useCallback(
@@ -1794,6 +1978,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         writeLS(accountStorageKey(STORAGE_KEYS.TICKETS, accountEmail), next);
         return next;
       });
+      recordPortalActivity({ actor: "Customer", portal: "Customer", action: "Support ticket created", recordId: newTicket.id, details: `Support request submitted: ${newTicket.subject}.` });
+      window.dispatchEvent(new Event("mp-portal-data-updated"));
       showToast(`Support ticket #${newTicket.id} received. Studio Care will reply shortly.`);
       return newTicket;
     },

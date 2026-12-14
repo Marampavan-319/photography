@@ -1,10 +1,7 @@
 import type { Metadata } from "next";
 import { Bodoni_Moda, Raleway, Source_Code_Pro } from "next/font/google";
 import "./globals.css";
-import { StoreProvider } from "@/context/StoreContext";
-import { Navbar } from "@/components/Navbar";
-import { Footer } from "@/components/Footer";
-import { ToastBanner } from "@/components/ToastBanner";
+import { PortalShell } from "@/components/PortalShell";
 
 const bodoniModa = Bodoni_Moda({
   subsets: ["latin"],
@@ -30,7 +27,7 @@ const sourceCodePro = Source_Code_Pro({
 export const metadata: Metadata = {
   title: "Mindful Photography — Heirloom Prints, Albums & Frames",
   description:
-    "Bengaluru fine-art print studio crafting mulberry silk wedding albums, solid walnut frames, archival cotton rag prints, and bespoke photo calendars.",
+    "Mindful Photography crafts photo keepsakes, albums, frames, calendars and bespoke collections.",
 };
 
 export default function RootLayout({
@@ -44,12 +41,7 @@ export default function RootLayout({
       className={`${bodoniModa.variable} ${raleway.variable} ${sourceCodePro.variable} h-full antialiased`}
     >
       <body className="min-h-screen flex flex-col bg-surface text-on-surface font-body">
-        <StoreProvider>
-          <Navbar />
-          <div className="flex-1 flex flex-col">{children}</div>
-          <Footer />
-          <ToastBanner />
-        </StoreProvider>
+        <PortalShell>{children}</PortalShell>
       </body>
     </html>
   );

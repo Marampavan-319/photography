@@ -70,14 +70,14 @@ export function AmbassadorShell({
   }
 
   return (
-    <div className="min-h-screen bg-surface text-on-surface">
-      <header className="sticky top-0 z-30 h-[76px] border-b-4 border-tertiary border-gold-frame bg-surface-container-lowest">
-        <div className="box-border flex h-full w-full min-w-0 items-center justify-between gap-4 pl-4 pr-8 md:pl-8 md:pr-12 lg:pl-8 lg:pr-16">
+    <div className="admin-shell min-h-screen">
+      <header className="fixed left-0 right-0 top-0 z-30 flex h-16 items-center justify-between border-b border-[#E6E2DC] bg-white px-4 text-[#45413D] shadow-sm sm:px-5 md:left-[256px] md:px-8">
+        <div className="flex w-full items-center justify-between gap-4">
           <div>
-            <p className="font-headline text-xl font-semibold text-primary">
+            <p className="text-sm font-semibold text-[#45413D]">
               Mindful Photography
             </p>
-            <p className="text-base font-semibold text-secondary">
+            <p className="text-xs text-[#77736D]">
               Ambassador Workspace
             </p>
           </div>
@@ -85,9 +85,9 @@ export function AmbassadorShell({
             type="button"
             onClick={() => router.push("/ambassador/dashboard?section=profile")}
             aria-label="Open my profile"
-            className="flex shrink-0 items-center gap-2 rounded-full border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm font-semibold text-primary transition-colors hover:bg-primary-container sm:px-4 sm:text-base cursor-pointer"
+            className="flex shrink-0 items-center gap-2 rounded-full border border-[#E6E2DC] bg-white px-3 py-2 text-sm font-semibold text-[#45413D] transition-colors hover:bg-[#EFEBE6] sm:px-4"
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-container text-primary">
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#EFEBE6] text-[#756B63]">
               <UserRound className="h-4 w-4" aria-hidden="true" />
             </span>
             <span className="max-w-[120px] truncate sm:max-w-none">
@@ -97,13 +97,13 @@ export function AmbassadorShell({
         </div>
       </header>
 
-      <div className="mx-auto max-w-7xl px-4 pt-5 md:px-8 lg:hidden">
+      <div className="fixed left-4 top-20 z-20 md:hidden">
         <button
           type="button"
           onClick={() => setMobileNavOpen(true)}
           aria-expanded={mobileNavOpen}
           aria-controls="ambassador-main-menu"
-          className="inline-flex items-center gap-2 rounded-xl border border-outline-variant bg-surface-container-lowest px-4 py-3 text-base font-semibold text-primary shadow-sm cursor-pointer"
+          className="inline-flex items-center gap-2 rounded-lg border border-[#E6E2DC] bg-white px-3 py-2 text-sm font-semibold text-[#45413D] shadow-sm"
         >
           <Menu className="h-5 w-5" aria-hidden="true" />
           Open Main Menu
@@ -115,33 +115,33 @@ export function AmbassadorShell({
           type="button"
           aria-label="Close main menu overlay"
           onClick={() => setMobileNavOpen(false)}
-          className="fixed inset-0 z-40 bg-black/40 lg:hidden"
+          className="fixed inset-0 z-40 bg-black/40 md:hidden"
         />
       )}
 
-      <div className="grid w-full min-w-0 max-w-none grid-cols-1 gap-6 overflow-x-hidden px-4 py-6 md:px-8 lg:ml-[300px] lg:w-[calc(100%-300px)] lg:px-8 xl:px-10 2xl:px-14">
+      <div className="min-w-0 md:ml-[256px]">
         <aside
           id="ambassador-main-menu"
-          className={`fixed inset-y-0 left-0 z-50 w-[min(20rem,85vw)] overflow-y-auto rounded-r-2xl border-r border-outline-variant bg-surface-container-lowest p-3 shadow-xl transition-transform duration-300 ease-in-out lg:fixed lg:top-[76px] lg:bottom-0 lg:left-0 lg:z-40 lg:h-[calc(100vh-76px)] lg:w-[300px] lg:translate-x-0 lg:rounded-none lg:border-y-0 lg:border-l-0 lg:shadow-none ${
+          className={`admin-sidebar fixed left-0 top-0 z-50 flex h-screen w-64 shrink-0 flex-col overflow-y-auto p-4 transition-transform duration-300 ease-in-out md:translate-x-0 ${
             mobileNavOpen
               ? "translate-x-0"
-              : "-translate-x-full lg:translate-x-0"
+              : "-translate-x-full md:translate-x-0"
           }`}
         >
-          <div className="flex items-center justify-between px-3 py-3">
-            <p className="text-base font-semibold uppercase tracking-wider text-on-surface-variant">
+          <div className="mb-8 flex items-center justify-between gap-2 px-2 pt-2">
+            <p className="text-sm font-bold text-[#34312E]">
               Main menu
             </p>
             <button
               type="button"
               onClick={() => setMobileNavOpen(false)}
               aria-label="Close main menu"
-              className="rounded-lg p-2 text-primary hover:bg-primary-container lg:hidden"
+              className="rounded-lg p-2 text-[#77736D] hover:bg-[#EFEBE6] md:hidden"
             >
               <ArrowLeft className="h-5 w-5" aria-hidden="true" />
             </button>
           </div>
-          <nav className="grid gap-3" aria-label="Ambassador menu">
+          <nav className="flex flex-col gap-1" aria-label="Ambassador menu">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const active = activeNav === item.id;
@@ -151,10 +151,10 @@ export function AmbassadorShell({
                   type="button"
                   onClick={() => handleNavClick(item.id)}
                   aria-current={active ? "page" : undefined}
-                  className={`flex w-full items-center gap-3 rounded-xl px-3 py-4 text-left text-base font-semibold transition-colors cursor-pointer ${
+                  className={`admin-nav-link w-full text-left ${
                     active
-                      ? "bg-primary text-on-primary shadow-sm"
-                      : "text-on-surface-variant hover:bg-primary-container hover:text-primary"
+                      ? "admin-nav-link-active"
+                      : "text-[#77736D] hover:bg-[#EFEBE6] hover:text-[#34312E]"
                   }`}
                 >
                   <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -163,11 +163,11 @@ export function AmbassadorShell({
               );
             })}
           </nav>
-          <div className="mt-6 border-t border-outline-variant pt-4">
+          <div className="mt-auto border-t border-[#E6E2DC] pt-4">
             <button
               type="button"
               onClick={handleLogout}
-              className="flex w-full items-center gap-3 rounded-xl px-3 py-4 text-left text-base font-semibold text-on-surface-variant transition-colors hover:bg-primary-container hover:text-primary cursor-pointer"
+              className="admin-nav-link w-full text-left"
             >
               <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
               Sign Out
@@ -175,15 +175,15 @@ export function AmbassadorShell({
           </div>
         </aside>
 
-        <main className="w-full min-w-0">
+        <div aria-hidden="true" className="h-16" /><main className="mx-auto max-w-7xl p-4 pt-8 sm:p-5 md:p-8">
           <div className="mb-6">
-            <p className="text-base font-semibold uppercase tracking-wider text-secondary">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#8B8178]">
               Ambassador Portal
             </p>
-            <h1 className="mt-1 font-headline text-4xl font-semibold text-primary">
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#34312E]">
               {title}
             </h1>
-            <p className="mt-2 text-base text-on-surface-variant">{subtitle}</p>
+            <p className="mt-1 text-sm text-[#77736D]">{subtitle}</p>
           </div>
 
           {children}

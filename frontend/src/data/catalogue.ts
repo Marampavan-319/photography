@@ -119,7 +119,7 @@ export const PRODUCTS: Product[] = [
     id: "mp-frames-01",
     name: "Studio Photo Frame",
     category: "Frames",
-    price: 399,
+    price: 299,
     img: "/images/catalogue/frame_12x8.jpg",
     gallery: [
       "/images/catalogue/frame_12x8.jpg",
@@ -128,7 +128,7 @@ export const PRODUCTS: Product[] = [
     description:
       "Your Beautiful Memories Deserve a Special Place. Ready-to-hang wall photo frame available in 12 × 8 Frame and 12 × 18 Frame sizes.",
     includedItems: [
-      "12 × 8 Frame — ₹399",
+      "12 × 8 Frame — ₹299",
       "12 × 18 Frame — ₹599",
     ],
     availability: "In Stock",
@@ -138,7 +138,7 @@ export const PRODUCTS: Product[] = [
     dimensionsLabel: "Available Size",
     materialLabel: "Finish",
     sizeOptions: [
-      { label: "12 × 8", price: 399 },
+      { label: "12 × 8", price: 299 },
       { label: "12 × 18", price: 599 },
     ],
     optionGroups: [
@@ -295,338 +295,26 @@ export const ORDER_STAGES: OrderStage[] = [
   "Packaging",
   "Dispatch",
   "Delivery",
+  "Delivered",
 ];
 
 export const DEFAULT_CUSTOMER_PROFILE: CustomerProfile = {
-  id: "cust-ananya-01",
-  name: "Ananya Sharma",
-  email: "ananya.sharma@example.in",
-  phone: "+91 98450 11234",
-  city: "Bengaluru, Karnataka",
-  status: "Active",
-  registeredAt: "14 Oct 2026",
+  id: "", name: "", email: "", phone: "", city: "", status: "Active", registeredAt: "",
 };
-
-export const DEMO_CUSTOMER_PROFILE: CustomerProfile = {
-  id: "cust-meera-01",
-  name: "Meera Nair",
-  email: "meera.nair@mindfulphoto.in",
-  phone: "+91 98450 22991",
-  city: "Bengaluru, Karnataka",
-  status: "Active",
-  registeredAt: "02 Nov 2026",
-};
-
-export const DEFAULT_CUSTOMERS: CustomerProfile[] = [
-  DEMO_CUSTOMER_PROFILE,
-  DEFAULT_CUSTOMER_PROFILE,
-  {
-    id: "cust-rohan-01",
-    name: "Rohan Deshmukh",
-    email: "rohan.d@example.in",
-    phone: "+91 97650 11234",
-    city: "Pune, Maharashtra",
-    status: "Active",
-    registeredAt: "18 Nov 2026",
-  },
-  {
-    id: "cust-priya-01",
-    name: "Priya Kulkarni",
-    email: "priya.k@example.in",
-    phone: "+91 98201 77610",
-    city: "Mumbai, Maharashtra",
-    status: "Active",
-    registeredAt: "24 Nov 2026",
-  },
-];
-
+export const DEMO_CUSTOMER_PROFILE: CustomerProfile = DEFAULT_CUSTOMER_PROFILE;
+export const DEFAULT_CUSTOMERS: CustomerProfile[] = [];
 export const DEFAULT_AMBASSADOR_PROFILE: AmbassadorProfile = {
-  id: "amb-ananya-rao",
-  name: "Ananya Rao",
-  email: "ananya.rao@mindfulphoto.in",
-  phone: "+91 98801 44520",
-  city: "Bengaluru, Karnataka",
-  social: "@ananyarao.frames",
-  bio: "Fine-art wedding storyteller & Mindful Photography studio partner in Bengaluru.",
-  referralCode: "ANANYA-MP10",
-  tier: "Gold Studio Partner (10% Commission)",
-  status: "Active",
-  registeredAt: "15 Oct 2026",
-  referredCustomersCount: 14,
-  referredOrdersCount: 18,
-  totalCommissionEarned: 4850,
+  id: "", name: "", email: "", phone: "", city: "", social: "", bio: "",
+  referralCode: "", tier: "", status: "Inactive", registeredAt: "",
+  referredCustomersCount: 0, referredOrdersCount: 0, totalCommissionEarned: 0,
 };
-
-export const DEFAULT_AMBASSADORS: AmbassadorProfile[] = [
-  DEFAULT_AMBASSADOR_PROFILE,
-  {
-    id: "amb-vikram-01",
-    name: "Vikram Sen",
-    email: "vikram.sen@mindfulphoto.in",
-    phone: "+91 98301 66712",
-    city: "Kolkata, West Bengal",
-    social: "@vikramsen.weddings",
-    bio: "Fine-art destination wedding photographer and archival print curator.",
-    referralCode: "VIKRAM-MP10",
-    tier: "Gold Studio Partner (10% Commission)",
-    status: "Active",
-    registeredAt: "29 Oct 2026",
-    referredCustomersCount: 9,
-    referredOrdersCount: 12,
-    totalCommissionEarned: 3420,
-  },
-  {
-    id: "amb-kavya-01",
-    name: "Kavya Menon",
-    email: "kavya.menon@mindfulphoto.in",
-    phone: "+91 98950 22314",
-    city: "Kochi, Kerala",
-    social: "@kavyamenon.stories",
-    bio: "Editorial portrait artist and bespoke wedding album consultant.",
-    referralCode: "KAVYA-MP10",
-    tier: "Silver Studio Partner (10% Commission)",
-    status: "Inactive",
-    registeredAt: "04 Nov 2026",
-    referredCustomersCount: 4,
-    referredOrdersCount: 5,
-    totalCommissionEarned: 1180,
-  },
-];
-
-export const DEFAULT_AMBASSADOR_APPLICATIONS: AmbassadorApplication[] = [
-  {
-    id: "app-1001",
-    customerId: "cust-rohan-01",
-    fullName: "Rohan Deshmukh",
-    email: "rohan.d@example.in",
-    phone: "+91 97650 11234",
-    socialLinks: "https://instagram.com/rohan.frames · @rohandeshmukh",
-    reason:
-      "I lead a college photography collective in Pune and frequently recommend Mindful Photography layflat albums to graduating students and families.",
-    experience: "3 years organizing campus photo exhibitions and portrait drives.",
-    status: "Pending",
-    submittedAt: "08 Dec 2026",
-  },
-  {
-    id: "app-1002",
-    customerId: "cust-priya-01",
-    fullName: "Priya Kulkarni",
-    email: "priya.k@example.in",
-    phone: "+91 98201 77610",
-    socialLinks: "https://instagram.com/priyakulkarni.studio",
-    reason:
-      "I style family portrait walls in Mumbai and want to share solid walnut frames and cotton rag print sets with my interior clients.",
-    experience: "Interior stylist collaborating with boutique portrait studios.",
-    status: "Pending",
-    submittedAt: "07 Dec 2026",
-  },
-  {
-    id: "app-0998",
-    customerId: "cust-ananya-rao",
-    fullName: "Ananya Rao",
-    email: "ananya.rao@mindfulphoto.in",
-    phone: "+91 98801 44520",
-    socialLinks: "@ananyarao.frames (Instagram · 24.5K)",
-    reason:
-      "Wedding & lifestyle storyteller partnering with families across South India.",
-    experience: "5 years as lead wedding photographer in Bengaluru.",
-    status: "Approved",
-    submittedAt: "12 Oct 2026",
-    reviewedAt: "15 Oct 2026",
-    reviewNotes: "Strong portfolio alignment and verified Bengaluru studio referrals.",
-  },
-];
-
-export const DEFAULT_ADDRESSES: SavedAddress[] = [
-  {
-    id: "addr-1",
-    label: "Home · Indiranagar",
-    recipientName: "Ananya Sharma",
-    street: "14, 12th Main Road, HAL 2nd Stage, Indiranagar",
-    city: "Bengaluru",
-    state: "Karnataka",
-    pincode: "560008",
-    phone: "+91 98450 11234",
-    isDefault: true,
-  },
-  {
-    id: "addr-2",
-    label: "Studio · Koramangala",
-    recipientName: "Ananya Sharma",
-    street: "88, 4th Block, Koramangala",
-    city: "Bengaluru",
-    state: "Karnataka",
-    pincode: "560034",
-    phone: "+91 98450 11234",
-    isDefault: false,
-  },
-];
-
-export const DEFAULT_WISHLIST_IDS: string[] = ["mp-albums-01", "mp-frames-01"];
-
-export const DEFAULT_CART_ITEMS: CartItem[] = [
-  {
-    cartItemId: "seed-1",
-    productId: "mp-albums-01",
-    name: "Studio Photo Album",
-    category: "Albums" as CategoryName,
-    price: 2199,
-    qty: 1,
-    img: "/images/cat_photo_albums.jpg",
-    meta: "A4 · 80 Photos",
-    options: {
-      Size: "A4",
-      "Photo Capacity": "80 Photos",
-    },
-    uploadedPhoto: {
-      dataUrl: "/images/cat_photo_albums.jpg",
-      fileName: "family_album_cover_sample.jpg",
-      fileSize: 695556,
-      mimeType: "image/jpeg",
-    },
-  },
-  {
-    cartItemId: "seed-2",
-    productId: "mp-polaroids-01",
-    name: "Polaroid Photos",
-    category: "Polaroids" as CategoryName,
-    price: 99,
-    qty: 2,
-    img: "/images/cat_photo_prints.jpg",
-    meta: "10 Photos Package",
-    options: {
-      Size: "10 Photos Package",
-    },
-    uploadedPhoto: {
-      dataUrl: "/images/cat_photo_prints.jpg",
-      fileName: "polaroid_series_sample.jpg",
-      fileSize: 712942,
-      mimeType: "image/jpeg",
-    },
-  },
-];
-
-export const DEFAULT_ORDERS: CustomerOrder[] = [
-  {
-    id: "ord-8410",
-    orderNumber: "MP-2026-8410",
-    customerId: "cust-meera-01",
-    customerEmail: "meera.nair@mindfulphoto.in",
-    customerName: "Meera Nair",
-    date: "05 Dec 2026",
-    status: "Quality Check",
-    stageIndex: 4, // 0..7 => Quality Check
-    items: [
-      {
-        productId: "mp-albums-01",
-        name: "Studio Photo Album",
-        category: "Albums",
-        img: "/images/cat_photo_albums.jpg",
-        qty: 1,
-        price: 2399,
-        meta: "A4 · 100 Photos",
-        uploadedPhoto: {
-          dataUrl: "/images/cat_photo_albums.jpg",
-          fileName: "family_album_cover_photo.jpg",
-          fileSize: 695556,
-          mimeType: "image/jpeg",
-        },
-      },
-    ],
-    subtotal: 2399,
-    gst: 288,
-    total: 2687,
-    paymentMethod: "UPI / QR (GPay)",
-    deliveryAddress:
-      "Home · Indiranagar — 14, 12th Main Road, HAL 2nd Stage, Bengaluru 560008, Karnataka",
-    estimatedDispatch: "10 Dec 2026",
-  },
-  {
-    id: "ord-7902",
-    orderNumber: "MP-2026-7902",
-    customerId: "cust-ananya-01",
-    customerEmail: "ananya.sharma@example.in",
-    customerName: "Ananya Sharma",
-    date: "14 Nov 2026",
-    status: "Delivery",
-    stageIndex: 7, // Delivered
-    items: [
-      {
-        productId: "mp-frames-01",
-        name: "Studio Photo Frame",
-        category: "Frames",
-        img: "/images/cat_photo_frames.jpg",
-        qty: 1,
-        price: 599,
-        meta: "12 × 18",
-        uploadedPhoto: {
-          dataUrl: "/images/cat_photo_frames.jpg",
-          fileName: "family_landscape_frame.jpg",
-          fileSize: 705372,
-          mimeType: "image/jpeg",
-        },
-      },
-    ],
-    subtotal: 599,
-    gst: 72,
-    total: 671,
-    paymentMethod: "Credit Card (Visa)",
-    deliveryAddress:
-      "Studio · Koramangala — 88, 4th Block, Koramangala, Bengaluru 560034, Karnataka",
-    estimatedDispatch: "Delivered on 18 Nov 2026",
-  },
-];
-
-export const DEFAULT_REVIEWS: ProductReview[] = [
-  {
-    id: "rev-1",
-    productId: "mp-albums-01",
-    productName: "Studio Photo Album",
-    author: "Meera & Karthik Nair",
-    city: "Bengaluru",
-    rating: 5,
-    comment:
-      "Our Signature album arrived beautifully finished and every print spread feels crisp and timeless.",
-    date: "02 Dec 2026",
-    verified: true,
-  },
-  {
-    id: "rev-2",
-    productId: "mp-frames-01",
-    productName: "Studio Photo Frame",
-    author: "Priya Kulkarni",
-    city: "Mumbai",
-    rating: 5,
-    comment:
-      "Ordered the 12 × 18 frame for our living room portrait—clean finish and sturdy mounting.",
-    date: "27 Nov 2026",
-    verified: true,
-  },
-  {
-    id: "rev-3",
-    productId: "mp-calendars-01",
-    productName: "Wall Calendar",
-    author: "Rohan Deshmukh",
-    city: "Pune",
-    rating: 5,
-    comment:
-      "The 6-Page Wall Calendar print clarity is sharp and made a wonderful gift for grandparents.",
-    date: "21 Nov 2026",
-    verified: true,
-  },
-  {
-    id: "rev-4",
-    productId: "mp-polaroids-01",
-    productName: "Polaroid Photos",
-    author: "Kavya Menon",
-    city: "Kochi",
-    rating: 5,
-    comment:
-      "The 10 Photos Package has warm colour tones and crisp borders—looks great on our memory wall.",
-    date: "16 Nov 2026",
-    verified: true,
-  },
-];
+export const DEFAULT_AMBASSADORS: AmbassadorProfile[] = [];
+export const DEFAULT_AMBASSADOR_APPLICATIONS: AmbassadorApplication[] = [];
+export const DEFAULT_ADDRESSES: SavedAddress[] = [];
+export const DEFAULT_WISHLIST_IDS: string[] = [];
+export const DEFAULT_CART_ITEMS: CartItem[] = [];
+export const DEFAULT_ORDERS: CustomerOrder[] = [];
+export const DEFAULT_REVIEWS: ProductReview[] = [];
 
 export function formatINR(amount: number): string {
   return "₹" + Math.round(amount).toLocaleString("en-IN");
@@ -670,4 +358,20 @@ export function resolveProductPrice(
 
 export function getProductById(id: string): Product | undefined {
   return PRODUCTS.find((p) => p.id === id);
+}
+
+/** Update the shared in-memory catalogue without changing the stable product ID. */
+export function updateProductCatalogue(updated: Product): { ok: true } | { ok: false; error: string } {
+  const index = PRODUCTS.findIndex((product) => product.id === updated.id);
+  if (index < 0) return { ok: false, error: "This product no longer exists in the catalogue." };
+  if (!updated.name?.trim() || !updated.img?.trim() || !updated.category || !Array.isArray(updated.gallery) || !Array.isArray(updated.sizeOptions)) {
+    return { ok: false, error: "Product name, category, main image, gallery and size options are required." };
+  }
+  if (!Number.isFinite(updated.price) || updated.price < 0 || updated.sizeOptions.some((option) => !Number.isFinite(option.price) || option.price < 0)) {
+    return { ok: false, error: "Product prices must be valid non-negative numbers." };
+  }
+  PRODUCTS[index] = { ...updated };
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("mp-catalogue-updated"));
+  window.dispatchEvent(new Event("mp-portal-data-updated"));
+  return { ok: true };
 }

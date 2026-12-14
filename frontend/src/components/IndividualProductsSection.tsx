@@ -1,6 +1,6 @@
 import React from "react";
 import Link from "next/link";
-import { CATEGORIES, PRODUCTS } from "@/data/catalogue";
+import { CATEGORIES } from "@/data/catalogue";
 
 export function IndividualProductsSection() {
   return (
@@ -11,17 +11,14 @@ export function IndividualProductsSection() {
       <div className="max-w-7xl mx-auto px-4 md:px-8">
         <div className="mb-6">
           <h2 className="font-headline text-3xl md:text-4xl font-semibold text-primary">
-            Individual Products
+            Studio Product Catalogue
           </h2>
         </div>
 
         {/* Single Horizontal Row Across All Viewports (Horizontally Scrollable on Narrow Screens) */}
-        <div className="grid grid-flow-col auto-cols-[minmax(190px,1fr)] lg:grid-cols-6 gap-4 overflow-x-auto pb-2">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 md:gap-4">
           {CATEGORIES.map((cat) => {
-            const product = PRODUCTS.find((p) => p.category === cat.name);
-            const href = product
-              ? `/products/${product.id}`
-              : `/products?category=${encodeURIComponent(cat.name)}`;
+            const href = `/products?category=${encodeURIComponent(cat.name)}`;
 
             return (
               <Link
@@ -36,8 +33,8 @@ export function IndividualProductsSection() {
                     className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
                   />
                 </div>
-                <div className="p-3.5 flex-1 flex flex-col">
-                  <h3 className="font-headline text-base md:text-lg font-semibold text-primary group-hover:text-secondary transition-colors">
+                <div className="p-3 flex-1 flex flex-col">
+                  <h3 className="font-headline text-sm md:text-base font-semibold text-primary group-hover:text-secondary transition-colors">
                     {cat.name}
                   </h3>
                   <p className="text-xs text-on-surface-variant mt-1 line-clamp-2">

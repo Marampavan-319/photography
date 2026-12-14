@@ -10,7 +10,7 @@ import {
   type AmbassadorSession,
   getAmbassadorSession,
 } from "@/lib/ambassador-demo";
-import { isProductPaused, isProductOutOfStock } from "@/lib/portal-data";
+import { isProductPaused, readProductStock, productVariantStockKey, type ProductStock } from "@/lib/portal-data";
 import { AmbassadorShell } from "@/components/AmbassadorShell";
 
 export default function AmbassadorShowcaseProductPage() {
@@ -37,7 +37,7 @@ function AmbassadorShowcaseProductInner() {
   const [ready, setReady] = useState(false);
   const [selectedImage, setSelectedImage] = useState(0);
   const [paused, setPaused] = useState(false);
-  const [outOfStock, setOutOfStock] = useState(false);
+  const [stockMap, setStockMap] = useState<ProductStock>({});
   const [availabilityReady, setAvailabilityReady] = useState(false);
 
   const product = getProductById(params.id);
@@ -65,7 +65,7 @@ function AmbassadorShowcaseProductInner() {
   useEffect(() => {
     const refreshAvailability = () => {
       setPaused(isProductPaused(params.id));
-      setOutOfStock(isProductOutOfStock(params.id));
+      setStockMap(readProductStock());
     };
     const timer = window.setTimeout(() => {
       refreshAvailability();
@@ -123,21 +123,17 @@ function AmbassadorShowcaseProductInner() {
     );
   }
 
-  if (paused || outOfStock) {
+  if (paused) {
     return (
       <AmbassadorShell
         session={session}
         activeNav="showcase"
-        title={
-          outOfStock ? "Product Out of Stock" : "Product Temporarily Unavailable"
-        }
+        title="Product Temporarily Unavailable"
         subtitle="This product is hidden from live ordering until Manufacturer availability resumes."
       >
         <div className="rounded-2xl border border-outline-variant bg-surface-container-lowest px-6 py-12 text-center">
           <p className="text-sm text-on-surface-variant">
-            {outOfStock
-              ? "This product is currently out of stock and cannot be recommended until inventory is replenished."
-              : "This product has been paused by the Manufacturer."}
+            This product has been paused by the Manufacturer.
           </p>
           <Link
             href="/ambassador/showcase"
@@ -160,6 +156,8 @@ function AmbassadorShowcaseProductInner() {
     selectedSize,
     selectedOptions["Photo Capacity"]
   );
+  const selectedStockKey = productVariantStockKey(product.id, selectedOptions);
+  const selectedStock = stockMap[selectedStockKey] ?? 0;
 
   return (
     <AmbassadorShell
@@ -268,6 +266,9 @@ function AmbassadorShowcaseProductInner() {
               </h2>
               <p className="mt-3 font-headline text-3xl font-bold text-primary tabular-nums">
                 {priceInfo.display}
+              </p>
+              <p className={`mt-2 text-sm font-semibold ${selectedStock > 0 ? "text-emerald-700" : "text-error"}`}>
+                {selectedStock > 0 ? `${selectedStock} units available for this variant` : "This variant is currently out of stock"}
               </p>
             </div>
 

@@ -27,8 +27,7 @@ export default function AmbassadorAuthPage() {
     event.preventDefault();
     setNotice("");
 
-    // Frontend-only demo authentication. Each approved demo account has
-    // its own identity and isolated workspace until backend auth is added.
+    // Credentials are checked against approved Ambassador records.
     const account = authenticateAmbassador(email, password);
     if (!account) {
       setNotice("Invalid email address or password.");
@@ -56,24 +55,24 @@ export default function AmbassadorAuthPage() {
   }
 
   return (
-    <main className="flex-1 w-full px-4 pt-2 pb-12 border-b-4 border-tertiary border-gold-frame">
-      <div className="max-w-2xl mx-auto">
+    <main className="min-h-screen w-full bg-[#F7F6F3] px-4 py-10">
+      <div className="mx-auto max-w-2xl">
       <div className="mb-7 text-center">
-        <h1 className="font-headline text-3xl md:text-4xl font-semibold text-primary mt-1">
+        <h1 className="font-sans text-3xl md:text-4xl font-semibold text-[#34312E] mt-1">
           Welcome Back
         </h1>
-        <p className="text-sm text-on-surface-variant mt-2">
+        <p className="text-sm text-[#77736D] mt-2">
           Sign in to manage your referrals, promotional activity and commissions.
         </p>
       </div>
 
-      <section className="bg-surface-container-lowest rounded-xl border border-outline-variant shadow-sm p-6 sm:p-8">
+      <section className="bg-white rounded-xl border border-[#E6E2DC] shadow-sm p-6 sm:p-8">
         <div className="flex flex-col gap-5">
           <div>
-            <h2 className="font-headline text-2xl font-semibold text-primary">
+            <h2 className="font-sans text-2xl font-semibold text-[#34312E]">
               Ambassador Sign In
             </h2>
-            <p className="text-sm text-on-surface-variant mt-1">
+            <p className="text-sm text-[#77736D] mt-1">
               Sign in to access your approved Ambassador workspace.
             </p>
           </div>
@@ -84,14 +83,14 @@ export default function AmbassadorAuthPage() {
               {notice && (
                 <div
                   role="status"
-                  className="p-3 rounded-lg bg-primary-container/35 border border-outline-variant text-primary text-xs font-semibold"
+                  className="p-3 rounded-lg bg-[#EFEBE6]/35 border border-[#E6E2DC] text-[#34312E] text-xs font-semibold"
                 >
                   {notice}
                 </div>
               )}
 
               <label className="flex flex-col gap-1.5">
-                <span className="font-label text-xs font-semibold text-primary">
+                <span className="font-sans text-xs font-semibold text-[#34312E]">
                   Email Address
                 </span>
                 <input
@@ -101,12 +100,12 @@ export default function AmbassadorAuthPage() {
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                   placeholder="you@example.com"
-                  className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                  className="rounded-md border border-[#E6E2DC] bg-[#F7F6F3] px-3.5 py-3 text-sm text-[#34312E] focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                 />
               </label>
 
               <label className="flex flex-col gap-1.5">
-                <span className="font-label text-xs font-semibold text-primary">
+                <span className="font-sans text-xs font-semibold text-[#34312E]">
                   Password
                 </span>
                 <input
@@ -116,7 +115,7 @@ export default function AmbassadorAuthPage() {
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   placeholder="Enter your password"
-                  className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                  className="rounded-md border border-[#E6E2DC] bg-[#F7F6F3] px-3.5 py-3 text-sm text-[#34312E] focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                 />
               </label>
 
@@ -129,7 +128,7 @@ export default function AmbassadorAuthPage() {
                     setForgotError("");
                     setForgotEmail(email);
                   }}
-                  className="text-xs font-label font-semibold text-secondary hover:text-primary underline cursor-pointer"
+                  className="text-xs font-sans font-semibold text-[#77736D] hover:text-[#34312E] underline cursor-pointer"
                 >
                   Forgot Password?
                 </button>
@@ -137,14 +136,14 @@ export default function AmbassadorAuthPage() {
 
               <button
                 type="submit"
-                className="mt-1 py-3 px-6 rounded-full bg-primary text-on-primary font-label text-sm font-semibold hover:bg-secondary transition-colors cursor-pointer"
+                className="mt-1 py-3 px-6 rounded-full bg-[#8B8178] text-on-primary font-sans text-sm font-semibold hover:bg-[#756B63] transition-colors cursor-pointer"
               >
                 Sign In
               </button>
             </form>
-            <div className="rounded-xl border border-outline-variant bg-surface p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-secondary">Frontend demo accounts</p>
-              <p className="mt-1 text-xs text-on-surface-variant">Choose an account to fill its sign-in details. Each account opens a separate workspace.</p>
+            <div className="rounded-xl border border-[#E6E2DC] bg-[#F7F6F3] p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-[#77736D]">Approved Ambassador accounts</p>
+              <p className="mt-1 text-xs text-[#77736D]">Only approved Ambassador accounts can sign in.</p>
               <div className="mt-3 grid gap-2 sm:grid-cols-3">
                 {accounts.map((account) => (
                   <button
@@ -155,11 +154,11 @@ export default function AmbassadorAuthPage() {
                       setPassword(account.password);
                       setNotice("");
                     }}
-                    className="rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-3 text-left transition-colors hover:border-primary hover:bg-primary-container"
+                    className="rounded-lg border border-[#E6E2DC] bg-white px-3 py-3 text-left transition-colors hover:border-[#8B8178] hover:bg-[#EFEBE6]"
                   >
-                    <span className="block text-xs font-semibold text-primary">{account.id}</span>
-                    <span className="mt-1 block text-xs text-on-surface-variant">{account.name}</span>
-                    <span className="mt-1 block break-all text-[11px] text-on-surface-variant">{account.email}</span>
+                    <span className="block text-xs font-semibold text-[#34312E]">{account.id}</span>
+                    <span className="mt-1 block text-xs text-[#77736D]">{account.name}</span>
+                    <span className="mt-1 block break-all text-[11px] text-[#77736D]">{account.email}</span>
                   </button>
                 ))}
               </div>
@@ -168,16 +167,16 @@ export default function AmbassadorAuthPage() {
           ) : (
             <form
               onSubmit={handleForgotSubmit}
-              className="flex flex-col gap-4 bg-primary-container/35 p-4 rounded-xl border border-outline-variant"
+              className="flex flex-col gap-4 bg-[#EFEBE6]/35 p-4 rounded-xl border border-[#E6E2DC]"
             >
-              <div className="flex items-center gap-2 text-primary">
+              <div className="flex items-center gap-2 text-[#34312E]">
                 <KeyRound className="w-4 h-4" aria-hidden="true" />
-                <h3 className="font-headline text-lg font-semibold">
-                  Reset Password (Demo)
+                <h3 className="font-sans text-lg font-semibold">
+                  Reset Password
                 </h3>
               </div>
-              <p className="text-xs text-on-surface-variant">
-                Enter your ambassador email to preview the password recovery flow. Actual recovery will be enabled with backend authentication.
+              <p className="text-xs text-[#77736D]">
+                Password recovery will be available after account services are connected.
               </p>
 
               {forgotError && (
@@ -190,18 +189,18 @@ export default function AmbassadorAuthPage() {
               )}
 
               {forgotSent ? (
-                <div className="p-3 rounded-lg bg-surface-container-lowest border border-tertiary flex items-start gap-2 text-xs text-primary font-semibold">
+                <div className="p-3 rounded-lg bg-white border border-[#E6E2DC] flex items-start gap-2 text-xs text-[#34312E] font-semibold">
                   <CheckCircle2
-                    className="w-4 h-4 text-primary shrink-0 mt-0.5"
+                    className="w-4 h-4 text-[#34312E] shrink-0 mt-0.5"
                     aria-hidden="true"
                   />
                   <span>
-                    The demo recovery request is ready for {forgotEmail}. Actual password reset is not connected yet.
+                    Password recovery will be available after account services are connected.
                   </span>
                 </div>
               ) : (
                 <label className="flex flex-col gap-1">
-                  <span className="font-label text-xs font-semibold text-primary">
+                  <span className="font-sans text-xs font-semibold text-[#34312E]">
                     Registered Email
                   </span>
                   <input
@@ -210,7 +209,7 @@ export default function AmbassadorAuthPage() {
                     value={forgotEmail}
                     onChange={(event) => setForgotEmail(event.target.value)}
                     placeholder="you@example.com"
-                    className="rounded-md border border-outline-variant bg-surface-container-lowest px-3.5 py-3 text-sm text-on-surface"
+                    className="rounded-md border border-[#E6E2DC] bg-white px-3.5 py-3 text-sm text-[#34312E]"
                   />
                 </label>
               )}
@@ -219,7 +218,7 @@ export default function AmbassadorAuthPage() {
                 {!forgotSent && (
                   <button
                     type="submit"
-                    className="flex-1 py-2.5 px-4 rounded-full bg-primary text-on-primary font-label text-xs font-semibold hover:bg-secondary cursor-pointer"
+                    className="flex-1 py-2.5 px-4 rounded-full bg-[#8B8178] text-on-primary font-sans text-xs font-semibold hover:bg-[#756B63] cursor-pointer"
                   >
                     Send Reset Link
                   </button>
@@ -227,7 +226,7 @@ export default function AmbassadorAuthPage() {
                 <button
                   type="button"
                   onClick={() => setShowForgot(false)}
-                  className="px-4 py-2.5 rounded-full border border-outline-variant text-primary font-label text-xs font-semibold hover:bg-surface-container-lowest cursor-pointer"
+                  className="px-4 py-2.5 rounded-full border border-[#E6E2DC] text-[#34312E] font-sans text-xs font-semibold hover:bg-white cursor-pointer"
                 >
                   Back to Sign In
                 </button>
@@ -237,9 +236,9 @@ export default function AmbassadorAuthPage() {
 
         </div>
 
-        <div className="mt-6 pt-4 border-t border-outline-variant flex items-center justify-center gap-2 text-xs text-on-surface-variant">
-          <ShieldCheck className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-          <span>Demo Ambassador access. This browser-only sign-in will be replaced by secure backend authentication.</span>
+        <div className="mt-6 pt-4 border-t border-[#E6E2DC] flex items-center justify-center gap-2 text-xs text-[#77736D]">
+          <ShieldCheck className="w-4 h-4 text-[#34312E] shrink-0" aria-hidden="true" />
+          <span>Frontend-only account flow. Secure authentication and shared data persistence will be connected by the backend.</span>
         </div>
       </section>
       </div>

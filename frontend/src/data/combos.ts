@@ -1104,3 +1104,19 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
 export function getComboBySlug(slug: string): ComboCollection | undefined {
   return COMBO_COLLECTIONS.find((c) => c.slug === slug);
 }
+
+/** Update the shared in-memory combo catalogue without changing the stable slug. */
+export function updateComboCatalogue(updated: ComboCollection): { ok: true } | { ok: false; error: string } {
+  const index = COMBO_COLLECTIONS.findIndex((combo) => combo.slug === updated.slug);
+  if (index < 0) return { ok: false, error: "This combo no longer exists in the catalogue." };
+  if (!updated.name?.trim() || !updated.coverImg?.trim() || !Array.isArray(updated.options) || updated.options.length === 0) {
+    return { ok: false, error: "Combo name, cover image and at least one option are required." };
+  }
+  if (updated.options.some((option) => !option.id || !option.img?.trim() || !Number.isFinite(option.price) || option.price < 0 || !Array.isArray(option.includedItems) || !Array.isArray(option.photoRequirements))) {
+    return { ok: false, error: "Every combo option needs an ID, image, valid price, included items and photo requirements." };
+  }
+  COMBO_COLLECTIONS[index] = { ...updated };
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("mp-catalogue-updated"));
+  window.dispatchEvent(new Event("mp-portal-data-updated"));
+  return { ok: true };
+}

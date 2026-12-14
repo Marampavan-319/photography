@@ -61,9 +61,9 @@ function CheckoutInner() {
   const [payMethod, setPayMethod] = useState<
     "UPI / QR (GPay, PhonePe, BHIM)" | "Credit or Debit Card" | "Net Banking"
   >("UPI / QR (GPay, PhonePe, BHIM)");
-  const [upiId, setUpiId] = useState("ananya@okhdfcbank");
-  const [cardLast4, setCardLast4] = useState("4242");
-  const [bankName, setBankName] = useState("HDFC Bank");
+  const [upiId, setUpiId] = useState("");
+  const [cardLast4, setCardLast4] = useState("");
+  const [bankName, setBankName] = useState("");
   const [isPlacing, setIsPlacing] = useState(false);
 
   const [confirmedOrder, setConfirmedOrder] = useState<CustomerOrder | null>(
@@ -139,8 +139,12 @@ function CheckoutInner() {
         deliveryNotes,
         paymentMethod: payMethod,
       });
-      setConfirmedOrder(order);
       setIsPlacing(false);
+      if (!order) {
+        setStepError("Stock changed while you were checking out. Please review your cart and try again.");
+        return;
+      }
+      setConfirmedOrder(order);
       setStep(5);
     }, 500);
   }
@@ -560,15 +564,14 @@ function CheckoutInner() {
             </section>
           )}
 
-          {/* Step 4: Sample Payment Options */}
+          {/* Step 4: Payment Options */}
           {step === 4 && (
             <section className="bg-surface-container-lowest rounded-xl border border-outline-variant p-6 md:p-8 shadow-sm">
               <h2 className="font-headline text-2xl font-semibold text-primary mb-1">
-                4. Payment Method (Demo)
+                4. Payment Method
               </h2>
               <p className="text-sm text-on-surface-variant mb-6">
-                Choose a sample payment option for storefront demonstration. No
-                real payment is charged.
+                Choose a payment method. No real payment will be charged in this frontend preview.
               </p>
 
               <div className="flex flex-col gap-3">
@@ -604,7 +607,7 @@ function CheckoutInner() {
                 {payMethod === "UPI / QR (GPay, PhonePe, BHIM)" && (
                   <div className="px-4 pb-2">
                     <label className="block text-xs font-label font-semibold text-primary mb-1">
-                      Sample UPI ID
+                      UPI ID
                     </label>
                     <input
                       type="text"
@@ -635,7 +638,7 @@ function CheckoutInner() {
                         Credit or Debit Card
                       </span>
                       <span className="block text-xs text-on-surface-variant">
-                        Visa, Mastercard, RuPay (Demo Simulation)
+                        Visa, Mastercard, RuPay
                       </span>
                     </span>
                   </span>
@@ -649,7 +652,7 @@ function CheckoutInner() {
                   <div className="px-4 pb-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs font-label font-semibold text-primary mb-1">
-                        Demo Card Ending
+                        Last 4 Digits
                       </label>
                       <input
                         type="text"
@@ -665,7 +668,7 @@ function CheckoutInner() {
                       </label>
                       <input
                         type="text"
-                        defaultValue="09/29"
+                        placeholder="MM/YY"
                         className="w-full rounded-md border border-outline-variant bg-surface px-3 py-2 text-sm font-mono"
                       />
                     </div>

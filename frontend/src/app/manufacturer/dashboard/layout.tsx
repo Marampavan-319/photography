@@ -1,14 +1,5 @@
-import { redirect } from "next/navigation";
-import { isManufacturerAuthenticated } from "@/lib/manufacturer-auth";
+import { ManufacturerAuthGate } from "@/components/ManufacturerAuthGate";
 
-export default async function ManufacturerDashboardLayout({
-  children,
-}: Readonly<{ children: React.ReactNode }>) {
-  const authenticated = await isManufacturerAuthenticated();
-
-  if (!authenticated) {
-    redirect("/manufacturer/login");
-  }
-
-  return children;
+export default function ManufacturerPortalLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return <ManufacturerAuthGate>{children}</ManufacturerAuthGate>;
 }

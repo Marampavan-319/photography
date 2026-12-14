@@ -23,7 +23,7 @@ export default function CustomerAuthPage() {
     isLoggedIn,
     profile,
     login,
-    loginDemo,
+
     registerCustomer,
     logout,
     showToast,
@@ -31,8 +31,8 @@ export default function CustomerAuthPage() {
 
   const [authView, setAuthView] = useState<AuthView>("login");
 
-  const [loginEmail, setLoginEmail] = useState("meera.nair@mindfulphoto.in");
-  const [loginPass, setLoginPass] = useState("mindful2026");
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPass, setLoginPass] = useState("");
   const [loginError, setLoginError] = useState("");
   const [isSubmittingLogin, setIsSubmittingLogin] = useState(false);
 
@@ -44,6 +44,7 @@ export default function CustomerAuthPage() {
   const [regName, setRegName] = useState("");
   const [regEmail, setRegEmail] = useState("");
   const [regPhone, setRegPhone] = useState("");
+  const [regReferralCode, setRegReferralCode] = useState("");
   const [regPass, setRegPass] = useState("");
   const [regConfirm, setRegConfirm] = useState("");
   const [regError, setRegError] = useState("");
@@ -73,11 +74,6 @@ export default function CustomerAuthPage() {
     }, 250);
   }
 
-  function handleDemoLogin() {
-    loginDemo();
-    router.replace("/");
-  }
-
   function handleForgotSubmit(e: React.FormEvent) {
     e.preventDefault();
     setForgotError("");
@@ -87,7 +83,7 @@ export default function CustomerAuthPage() {
       return;
     }
     setForgotSent(true);
-    showToast(`Password reset instructions sent to ${email}.`, "info");
+    showToast("Password recovery will be available after account services are connected.", "info");
   }
 
   function handleRegister(e: React.FormEvent) {
@@ -104,6 +100,7 @@ export default function CustomerAuthPage() {
         email: regEmail,
         phone: regPhone,
         password: regPass,
+        referralCode: regReferralCode,
       });
       setIsSubmittingReg(false);
       if (!res.ok) {
@@ -125,10 +122,8 @@ export default function CustomerAuthPage() {
             Signed In as {profile.name}
           </h1>
           <p className="text-sm text-on-surface-variant max-w-md">
-            Active demo session for{" "}
-            <strong className="text-primary">{profile.email}</strong>. Your
-            saved addresses, wishlist, shopping cart, and orders are synced in
-            LocalStorage.
+            Signed-in account for{" "}
+            <strong className="text-primary">{profile.email}</strong>. Your account details and activity are available in this session.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <Link
@@ -245,22 +240,16 @@ export default function CustomerAuthPage() {
                 >
                   {isSubmittingLogin ? "Signing In..." : "Sign In"}
                 </button>
-                <button
-                  type="button"
-                  onClick={handleDemoLogin}
-                  className="py-3 px-6 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold hover:opacity-95 transition-opacity cursor-pointer"
-                >
-                  Demo Customer Login (Meera Nair)
-                </button>
+
               </form>
             ) : (
               <form onSubmit={handleForgotSubmit} className="flex flex-col gap-4 bg-primary-container/35 p-4 rounded-xl border border-outline-variant">
                 <div className="flex items-center gap-2 text-primary">
                   <KeyRound className="w-4 h-4" aria-hidden="true" />
-                  <h3 className="font-headline text-lg font-semibold">Reset Password (Demo)</h3>
+                  <h3 className="font-headline text-lg font-semibold">Reset Password</h3>
                 </div>
                 <p className="text-xs text-on-surface-variant">
-                  Enter your customer email and we will simulate sending a recovery link.
+                  Password recovery will be available after account services are connected.
                 </p>
                 {forgotError && (
                   <div role="alert" className="p-2.5 rounded-lg bg-error-container text-on-error-container text-xs font-semibold">
@@ -270,7 +259,7 @@ export default function CustomerAuthPage() {
                 {forgotSent ? (
                   <div className="p-3 rounded-lg bg-surface-container-lowest border border-tertiary flex items-start gap-2 text-xs text-primary font-semibold">
                     <CheckCircle2 className="w-4 h-4 text-primary shrink-0 mt-0.5" aria-hidden="true" />
-                    <span>Demo recovery instructions prepared for {forgotEmail}. You can continue using the Demo Customer Login below.</span>
+                    <span>Password recovery will be available after account services are connected.</span>
                   </div>
                 ) : (
                   <label className="flex flex-col gap-1">
@@ -280,7 +269,7 @@ export default function CustomerAuthPage() {
                       required
                       value={forgotEmail}
                       onChange={(e) => setForgotEmail(e.target.value)}
-                      placeholder="meera.nair@mindfulphoto.in"
+                      placeholder="you@example.com"
                       className="rounded-md border border-outline-variant bg-surface-container-lowest px-3.5 py-3 text-sm text-on-surface"
                     />
                   </label>
@@ -331,6 +320,18 @@ export default function CustomerAuthPage() {
                 <span className="font-label text-xs font-semibold text-primary">Phone Number</span>
                 <input type="tel" required value={regPhone} onChange={(e) => setRegPhone(e.target.value)} placeholder="+91 98450 00000" className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
               </label>
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-xs font-semibold text-primary">Ambassador Referral Code <span className="font-normal text-on-surface-variant">(Optional)</span></span>
+                <input
+                  type="text"
+                  value={regReferralCode}
+                  onChange={(e) => setRegReferralCode(e.target.value)}
+                  placeholder="Enter the code shared by your Ambassador"
+                  autoComplete="off"
+                  className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                />
+                <span className="text-xs text-on-surface-variant">Have a referral code? Enter it to connect your account with that Ambassador.</span>
+              </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="flex flex-col gap-1">
                   <span className="font-label text-xs font-semibold text-primary">Password</span>
@@ -356,7 +357,7 @@ export default function CustomerAuthPage() {
 
         <div className="mt-6 pt-4 border-t border-outline-variant flex items-center justify-center gap-2 text-xs text-on-surface-variant">
           <ShieldCheck className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-          <span>Frontend demonstration authentication stored in LocalStorage.</span>
+          <span>Frontend-only account flow. Secure authentication and shared data persistence will be connected by the backend.</span>
         </div>
       </section>
     </main>

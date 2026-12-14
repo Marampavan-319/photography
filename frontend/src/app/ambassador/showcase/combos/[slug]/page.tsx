@@ -19,6 +19,7 @@ import {
   getAmbassadorSession,
 } from "@/lib/ambassador-demo";
 import { AmbassadorShell } from "@/components/AmbassadorShell";
+import { comboOptionStockKey, isProductPaused, readProductStock } from "@/lib/portal-data";
 
 export default function AmbassadorShowcaseComboPage() {
   const router = useRouter();
@@ -31,6 +32,16 @@ export default function AmbassadorShowcaseComboPage() {
     combo?.options[0]?.id ?? ""
   );
   const [upgradeSelected, setUpgradeSelected] = useState(false);
+  const [stockMap, setStockMap] = useState<Record<string, number>>({});
+  const [, setInventoryVersion] = useState(0);
+
+  useEffect(() => {
+    const refreshInventory = () => { setStockMap(readProductStock()); setInventoryVersion((v) => v + 1); };
+    refreshInventory();
+    window.addEventListener("mp-portal-data-updated", refreshInventory);
+    window.addEventListener("storage", refreshInventory);
+    return () => { window.removeEventListener("mp-portal-data-updated", refreshInventory); window.removeEventListener("storage", refreshInventory); };
+  }, []);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -82,6 +93,10 @@ export default function AmbassadorShowcaseComboPage() {
       </AmbassadorShell>
     );
   }
+
+  const selectedStockKey = comboOptionStockKey(combo.slug, selectedOption.id);
+  const selectedStock = stockMap[selectedStockKey] ?? 0;
+  const selectedPaused = isProductPaused(selectedStockKey);
 
   const displayOptionTitle =
     selectedOption.comboTitle &&
@@ -172,9 +187,8 @@ export default function AmbassadorShowcaseComboPage() {
                         >
                           {opt.tierLabel}
                         </span>
-                        <span className="block font-headline text-lg font-semibold mt-0.5 truncate">
-                          {subLabel}
-                        </span>
+                        <span className="block font-headline text-lg font-semibold mt-0.5 truncate">{subLabel}</span>
+                        <span className={`mt-1 block text-[11px] font-semibold ${(stockMap[comboOptionStockKey(combo.slug, opt.id)] ?? 0) > 0 && !isProductPaused(comboOptionStockKey(combo.slug, opt.id)) ? "text-emerald-700" : "text-error"}`}>{isProductPaused(comboOptionStockKey(combo.slug, opt.id)) ? "Paused" : (stockMap[comboOptionStockKey(combo.slug, opt.id)] ?? 0) > 0 ? `${stockMap[comboOptionStockKey(combo.slug, opt.id)]} bundles available` : "Out of stock"}</span>
                       </div>
                       {isActive && (
                         <CheckCircle2
@@ -241,6 +255,7 @@ export default function AmbassadorShowcaseComboPage() {
               </div>
 
               <div className="rounded-xl bg-primary-container/55 border border-outline-variant p-4">
+                <div className={`mb-3 rounded-lg px-3 py-2 text-xs font-semibold ${selectedStock > 0 && !selectedPaused ? "bg-primary-container text-primary" : "bg-error-container text-error"}`}>{selectedPaused ? "This variant is paused" : selectedStock > 0 ? `${selectedStock} bundles available` : "This variant is out of stock"}</div>
                 {selectedOption.priceOnRequest ? (
                   <div>
                     <p className="font-headline text-2xl font-semibold text-secondary">

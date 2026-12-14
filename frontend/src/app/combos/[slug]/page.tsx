@@ -1,29 +1,33 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Camera,
   Check,
+  ChevronLeft,
+  ChevronRight,
   CheckCircle2,
-  Package,
+  Heart,
   PhoneCall,
   ShoppingBag,
   Sparkles,
+  X,
 } from "lucide-react";
 import { getComboBySlug } from "@/data/combos";
 import { formatINR } from "@/data/catalogue";
 import { MultiPhotoUploadField } from "@/components/MultiPhotoUploadField";
 import { useStore } from "@/context/StoreContext";
 import type { UploadedCustomerPhoto, UploadedPhotoGroup } from "@/types/store";
+import { comboOptionStockKey, isProductPaused, readProductStock } from "@/lib/portal-data";
 
 export default function ComboDetailPage() {
   const params = useParams<{ slug: string }>();
   const router = useRouter();
   const combo = getComboBySlug(params.slug);
-  const { addComboToCart } = useStore();
+  const { addComboToCart, toggleWishlist, isWishlisted, hydrated } = useStore();
 
   const [selectedOptionId, setSelectedOptionId] = useState<string>(
     combo?.options[0]?.id ?? ""
@@ -35,6 +39,20 @@ export default function ComboDetailPage() {
   >({});
   const [formError, setFormError] = useState("");
   const [justAdded, setJustAdded] = useState(false);
+  const [stockMap, setStockMap] = useState<Record<string, number>>({});
+  const [, setPausedVersion] = useState(0);
+  const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const [isImageViewerOpen, setIsImageViewerOpen] = useState(false);
+  const [isProductDetailsOpen, setIsProductDetailsOpen] = useState(false);
+  const touchStartX = useRef<number | null>(null);
+
+  useEffect(() => {
+    const refresh = () => { setStockMap(readProductStock()); setPausedVersion((v) => v + 1); };
+    refresh();
+    window.addEventListener("mp-portal-data-updated", refresh);
+    window.addEventListener("storage", refresh);
+    return () => { window.removeEventListener("mp-portal-data-updated", refresh); window.removeEventListener("storage", refresh); };
+  }, []);
 
   const selectedOption = useMemo(() => {
     if (!combo) return undefined;
@@ -43,6 +61,65 @@ export default function ComboDetailPage() {
       combo.options[0]
     );
   }, [combo, selectedOptionId]);
+
+  // Each combo option owns its own gallery. Until more images are supplied,
+  // the existing option image is used as the single-image fallback.
+  const galleryImages = selectedOption?.gallery?.length
+    ? selectedOption.gallery
+    : selectedOption?.img
+      ? [selectedOption.img]
+      : [];
+
+  const changeGalleryImage = (direction: number) => {
+    if (galleryImages.length < 2) return;
+    setCurrentImageIndex((current) =>
+      (current + direction + galleryImages.length) % galleryImages.length
+    );
+  };
+
+  useEffect(() => {
+    setCurrentImageIndex(0);
+    setIsImageViewerOpen(false);
+  }, [selectedOption?.id]);
+
+  useEffect(() => {
+    if (galleryImages.length < 2 || isImageViewerOpen) return;
+    if (window.matchMedia("(max-width: 767px)").matches) return;
+
+    const interval = window.setInterval(() => {
+      setCurrentImageIndex((current) => (current + 1) % galleryImages.length);
+    }, 6000);
+
+    return () => window.clearInterval(interval);
+  }, [galleryImages.length, isImageViewerOpen, selectedOption?.id]);
+
+  useEffect(() => {
+    if (!isImageViewerOpen) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsImageViewerOpen(false);
+      if (event.key === "ArrowLeft") {
+        setCurrentImageIndex((current) =>
+          (current - 1 + galleryImages.length) % galleryImages.length
+        );
+      }
+      if (event.key === "ArrowRight") {
+        setCurrentImageIndex((current) => (current + 1) % galleryImages.length);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isImageViewerOpen, galleryImages.length]);
+
+  useEffect(() => {
+    if (!isImageViewerOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isImageViewerOpen]);
 
   if (!combo || !selectedOption) {
     return (
@@ -68,6 +145,7 @@ export default function ComboDetailPage() {
 
   const handleSelectOption = (nextOptionId: string) => {
     setSelectedOptionId(nextOptionId);
+    setQty(1);
     setUpgradeSelected(false);
     setPhotoMap({});
     setFormError("");
@@ -102,6 +180,11 @@ export default function ComboDetailPage() {
   const allPhotosComplete =
     completedProductsCount === selectedOption.photoRequirements.length;
 
+  const selectedStockKey = comboOptionStockKey(combo.slug, selectedOption.id);
+  const selectedStock = stockMap[selectedStockKey] ?? 0;
+  const selectedPaused = isProductPaused(selectedStockKey);
+  const selectedAvailable = selectedStock > 0 && !selectedPaused;
+
   const unitPrice =
     selectedOption.price +
     (upgradeSelected && selectedOption.upgradeOption
@@ -109,6 +192,8 @@ export default function ComboDetailPage() {
       : 0);
 
   const handleAddToCart = () => {
+    if (!selectedAvailable) { setFormError(selectedPaused ? "This combo variant is temporarily unavailable." : "This combo variant is currently out of stock."); return; }
+    if (qty > selectedStock) { setFormError(`Only ${selectedStock} bundle(s) are available for this variant.`); return; }
     if (selectedOption.priceOnRequest) {
       router.push("/support");
       return;
@@ -190,16 +275,81 @@ export default function ComboDetailPage() {
       </div>
 
       <section className="max-w-7xl mx-auto px-4 md:px-8 py-10 md:py-12">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 xl:gap-10 items-start">
           {/* LEFT SIDE: Catalogue Image + Below-Image Combo Selection & Upgrades */}
-          <div className="lg:col-span-6 space-y-6">
-            <div className="rounded-2xl overflow-hidden border border-outline-variant bg-surface-container-lowest shadow-sm">
-              <div className="relative aspect-[4/3] w-full bg-surface-container overflow-hidden">
-                <img
-                  src={selectedOption.img}
-                  alt={`${combo.name} — ${displayOptionTitle}`}
-                  className="w-full h-full object-contain bg-[#FAF6EE]"
-                />
+          <div className="lg:col-span-7 flex flex-col gap-4 w-full">
+            <section className="w-full max-w-[560px] px-0 pt-1 flex flex-col gap-3">
+              <h1 className="font-headline text-2xl sm:text-3xl font-semibold text-primary leading-tight">
+                {combo.name}
+              </h1>
+              <p className="text-sm sm:text-base text-on-surface-variant leading-relaxed">
+                {combo.tagline}
+              </p>
+            </section>
+
+              {/* Product Details button opens the complete included-products list */}
+              <div className="mt-4 w-full max-w-[560px]">
+                <button
+                  type="button"
+                  onClick={() => setIsProductDetailsOpen(true)}
+                  className="inline-flex items-center justify-center gap-2 rounded-full border border-primary bg-white px-5 py-3 font-label text-sm font-semibold text-primary shadow-sm transition-colors hover:bg-primary hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                  aria-haspopup="dialog"
+                  aria-expanded={isProductDetailsOpen}
+                >
+                  Product Details
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+
+            <div className="w-full max-w-[560px] rounded-xl overflow-hidden border border-outline-variant bg-surface-container-lowest shadow-sm">
+              <div className="relative w-full h-72 sm:h-80 md:h-[420px] bg-surface-container overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => toggleWishlist(`combo:${combo.slug}`)}
+                  aria-label={hydrated && isWishlisted(`combo:${combo.slug}`) ? "Remove combo from favourites" : "Add combo to favourites"}
+                  aria-pressed={hydrated && isWishlisted(`combo:${combo.slug}`)}
+                  className={`absolute top-3 right-3 z-20 inline-flex h-11 w-11 items-center justify-center rounded-full bg-white/95 shadow-md transition-colors hover:bg-white ${hydrated && isWishlisted(`combo:${combo.slug}`) ? "text-rose-600" : "text-primary"}`}
+                >
+                  <Heart className={`h-5 w-5 ${hydrated && isWishlisted(`combo:${combo.slug}`) ? "fill-current" : ""}`} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsImageViewerOpen(true)}
+                  aria-label="Open combo image in full screen"
+                  className="group relative block w-full h-full cursor-zoom-in"
+                >
+                  <img
+                    src={galleryImages[currentImageIndex] ?? selectedOption.img}
+                    alt={`${combo.name} — ${displayOptionTitle}, image ${currentImageIndex + 1}`}
+                    className="w-full h-full object-contain bg-[#FAF6EE]"
+                  />
+                  <span className="absolute bottom-3 right-3 rounded-full bg-black/60 px-3 py-1.5 text-[11px] font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100">
+                    Click to enlarge
+                  </span>
+                </button>
+                {galleryImages.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => changeGalleryImage(-1)}
+                      aria-label="Previous combo image"
+                      className="absolute left-3 top-1/2 -translate-y-1/2 z-10 grid h-10 w-10 place-items-center rounded-full bg-black/55 text-white shadow-lg transition hover:bg-black/75"
+                    >
+                      <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => changeGalleryImage(1)}
+                      aria-label="Next combo image"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 z-10 grid h-10 w-10 place-items-center rounded-full bg-black/55 text-white shadow-lg transition hover:bg-black/75"
+                    >
+                      <ChevronRight className="h-5 w-5" aria-hidden="true" />
+                    </button>
+                    <span className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-3 py-1 text-[11px] font-semibold text-white">
+                      {currentImageIndex + 1} / {galleryImages.length}
+                    </span>
+                  </>
+                )}
               </div>
               <div className="px-5 py-3 bg-surface-container-low border-t border-outline-variant flex items-center justify-between gap-2">
                 <span className="font-label text-xs font-semibold text-primary">
@@ -211,58 +361,34 @@ export default function ComboDetailPage() {
               </div>
             </div>
 
-            {/* Combo Option Selection Buttons Below Image */}
-            <div className="rounded-2xl border border-outline-variant bg-surface-container-lowest p-5 shadow-sm">
-              <p className="font-label text-xs font-semibold uppercase tracking-wider text-primary mb-3">
-                Select Combo Option
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {/* Combo Option Selector Below the Images */}
+            <div className="mt-6 w-full max-w-[560px]">
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
                 {combo.options.map((opt) => {
                   const isActive = opt.id === selectedOption.id;
-                  const optLabel =
-                    opt.comboTitle && opt.comboTitle !== opt.tierLabel
-                      ? `${opt.tierLabel}`
-                      : opt.tierLabel;
-                  const subLabel =
+                  const optionName =
                     opt.comboTitle && opt.comboTitle !== opt.tierLabel
                       ? opt.comboTitle
-                      : `${opt.includedItems.length} item${
-                          opt.includedItems.length > 1 ? "s" : ""
-                        } included`;
+                      : opt.tierLabel;
 
                   return (
                     <button
                       key={opt.id}
                       type="button"
                       onClick={() => handleSelectOption(opt.id)}
-                      className={`text-left rounded-xl border p-3.5 transition-all cursor-pointer flex items-start justify-between gap-3 ${
+                      aria-pressed={isActive}
+                      className={`inline-flex items-center justify-center rounded-full border bg-white px-4 py-2 text-left font-label text-sm font-semibold shadow-sm transition-colors cursor-pointer ${
                         isActive
-                          ? "border-primary bg-primary text-on-primary shadow-sm ring-2 ring-primary/20"
-                          : "border-outline-variant bg-surface text-primary hover:border-tertiary hover:bg-primary-container/40"
+                          ? "border-primary text-primary"
+                          : "border-outline-variant text-on-surface-variant hover:border-primary hover:text-primary"
                       }`}
                     >
-                      <div className="min-w-0">
-                        <span
-                          className={`block font-label text-xs font-bold uppercase tracking-wider ${
-                            isActive ? "text-tertiary" : "text-secondary"
-                          }`}
-                        >
-                          {optLabel}
-                        </span>
-                        <span className="block font-headline text-lg font-semibold leading-snug mt-0.5 truncate">
-                          {subLabel}
-                        </span>
-                      </div>
-                      {isActive && (
-                        <CheckCircle2
-                          className="w-5 h-5 text-tertiary shrink-0 mt-0.5"
-                          aria-hidden="true"
-                        />
-                      )}
+                      {optionName}
                     </button>
                   );
                 })}
               </div>
+            </div>
 
               {selectedOption.upgradeOption && (
                 <div className="mt-4 pt-4 border-t border-outline-variant">
@@ -302,92 +428,100 @@ export default function ComboDetailPage() {
                   </button>
                 </div>
               )}
-            </div>
-          </div>
 
-          {/* RIGHT SIDE: Combo Details, Quantities, Pricing, Photo Uploads & Order */}
-          <div className="lg:col-span-6 space-y-6">
-            <div className="rounded-2xl border border-outline-variant bg-surface-container-lowest p-6 shadow-sm">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-container border border-outline-variant font-label text-xs font-semibold text-primary">
-                <Sparkles className="w-3.5 h-3.5 text-tertiary" aria-hidden="true" />
-                {combo.name}
-              </span>
-
-              <h1 className="font-headline text-3xl md:text-4xl font-semibold text-primary mt-3">
-                {displayOptionTitle}
-              </h1>
-              <p className="text-sm text-on-surface-variant mt-1">
-                {combo.tagline}
-              </p>
-
-              {/* Pricing Box */}
-              <div className="mt-5 rounded-xl bg-primary-container/55 border border-outline-variant p-4">
+              {/* Large price display below the combo image and option controls */}
+              <div className="mt-5 w-full max-w-[560px] rounded-xl border border-outline-variant bg-white px-5 py-5">
                 {selectedOption.priceOnRequest ? (
                   <div>
-                    <p className="font-headline text-2xl font-semibold text-secondary">
-                      Price on Request
+                    <p className="text-sm font-semibold text-black">
+                      {selectedOption.priceSubtitle ?? "Price on Request"}
                     </p>
-                    <p className="text-xs text-on-surface-variant mt-1">
-                      Includes custom Journey Book consultation. Contact our Bengaluru studio for bespoke pricing.
+                    <p className="mt-1 font-headline text-3xl sm:text-4xl font-bold text-black">
+                      Contact for Price
                     </p>
                   </div>
                 ) : (
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <div>
-                      {selectedOption.priceSubtitle && (
-                        <p className="font-label text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant">
-                          {selectedOption.priceSubtitle}
-                        </p>
-                      )}
-                      <p className="font-headline text-3xl font-bold text-primary tabular-nums mt-0.5">
-                        {formatINR(unitPrice)}
+                  <>
+                    <p className="text-sm sm:text-base font-semibold text-black">
+                      {selectedOption.priceSubtitle ?? "Combo Price"}
+                    </p>
+                    <p className="mt-1 font-headline text-4xl sm:text-5xl font-extrabold tracking-tight text-black tabular-nums">
+                      {formatINR(unitPrice)}
+                    </p>
+                    {selectedOption.extraNote && (
+                      <p className="mt-2 text-sm sm:text-base font-semibold text-black">
+                        {selectedOption.extraNote}
                       </p>
-                      {selectedOption.extraNote && (
-                        <p className="mt-1 inline-flex items-center px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 font-label text-[11px] font-semibold">
-                          {selectedOption.extraNote}
-                        </p>
-                      )}
-                    </div>
-                    {upgradeSelected && selectedOption.upgradeOption && (
-                      <span className="font-label text-xs font-semibold text-secondary">
-                        Includes +{formatINR(selectedOption.upgradeOption.extraPrice)} Album Upgrade
-                      </span>
                     )}
-                  </div>
+                    {upgradeSelected && selectedOption.upgradeOption && (
+                      <p className="mt-2 text-sm font-semibold text-black">
+                        Includes +{formatINR(selectedOption.upgradeOption.extraPrice)} Album Upgrade
+                      </p>
+                    )}
+                  </>
                 )}
               </div>
 
-              {/* Included Products Table */}
-              <div className="mt-6">
-                <h2 className="font-label text-xs font-semibold uppercase tracking-wider text-primary flex items-center gap-1.5 mb-3">
-                  <Package className="w-4 h-4 text-secondary" aria-hidden="true" />
-                  Included Products, Quantities &amp; Sizes
-                </h2>
-                <ul className="divide-y divide-outline-variant rounded-xl border border-outline-variant bg-surface overflow-hidden">
-                  {selectedOption.includedItems.map((item, idx) => (
-                    <li
-                      key={`${selectedOption.id}-item-${idx}`}
-                      className="px-4 py-3 flex items-center justify-between gap-3 text-sm"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="px-2 py-0.5 rounded-md bg-primary-container font-label text-xs font-bold text-primary shrink-0">
-                          {item.qty}
-                        </span>
-                        <span className="font-medium text-primary">
-                          {item.name}
-                        </span>
+              {isProductDetailsOpen && (
+                <div
+                  className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 p-4"
+                  onMouseDown={(event) => {
+                    if (event.target === event.currentTarget) setIsProductDetailsOpen(false);
+                  }}
+                  role="presentation"
+                >
+                  <section
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="combo-product-details-title"
+                    className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl"
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-wider text-secondary">Included in this combo</p>
+                        <h2 id="combo-product-details-title" className="mt-1 font-headline text-xl font-bold text-primary">
+                          Product Details
+                        </h2>
+                        <p className="mt-1 text-sm text-on-surface-variant">{displayOptionTitle}</p>
                       </div>
-                      {item.size && (
-                        <span className="font-label text-xs font-semibold text-secondary shrink-0">
-                          {item.size}
-                        </span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </div>
+                      <button
+                        type="button"
+                        onClick={() => setIsProductDetailsOpen(false)}
+                        className="rounded-full p-2 text-on-surface-variant hover:bg-surface-container-low hover:text-primary"
+                        aria-label="Close product details"
+                      >
+                        <X className="h-5 w-5" aria-hidden="true" />
+                      </button>
+                    </div>
+                    <ul className="mt-5 divide-y divide-outline-variant">
+                      {selectedOption.includedItems.map((item, idx) => (
+                        <li key={`${selectedOption.id}-included-${idx}`} className="flex items-center gap-3 py-3 first:pt-1 last:pb-1">
+                          <span className="shrink-0 rounded-md bg-surface-container-low px-3 py-1.5 text-sm font-bold text-primary">
+                            {item.qty}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-sm font-semibold text-black">{item.name}</span>
+                            {item.size && (
+                              <span className="mt-0.5 block text-sm text-on-surface-variant">{item.size}</span>
+                            )}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                    <button
+                      type="button"
+                      onClick={() => setIsProductDetailsOpen(false)}
+                      className="mt-6 w-full rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+                    >
+                      Close
+                    </button>
+                  </section>
+                </div>
+              )}
             </div>
 
+          {/* RIGHT SIDE: Combo Details, Photo Uploads & Order */}
+          <div className="lg:col-span-5 lg:-translate-x-4 space-y-6">
             {/* Separate Portrait / Frame vs Polaroid Photo Uploads */}
             <div className="rounded-2xl border border-outline-variant bg-surface-container-lowest p-6 shadow-sm space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -478,7 +612,8 @@ export default function ComboDetailPage() {
                     </span>
                     <button
                       type="button"
-                      onClick={() => setQty((q) => q + 1)}
+                      onClick={() => setQty((q) => Math.min(selectedStock, q + 1))}
+                      disabled={!selectedAvailable || qty >= selectedStock}
                       aria-label="Increase combo quantity"
                       className="w-9 h-9 rounded-full text-primary font-bold hover:bg-primary-container cursor-pointer"
                     >
@@ -489,6 +624,7 @@ export default function ComboDetailPage() {
                   <button
                     type="button"
                     onClick={handleAddToCart}
+                    disabled={!selectedAvailable || selectedOption.priceOnRequest}
                     className={`flex-1 inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full font-label text-sm font-semibold transition-all cursor-pointer shadow-sm ${
                       allPhotosComplete
                         ? "bg-primary text-on-primary hover:bg-secondary"
@@ -497,7 +633,7 @@ export default function ComboDetailPage() {
                   >
                     <ShoppingBag className="w-4 h-4" aria-hidden="true" />
                     <span>
-                      {allPhotosComplete
+                      {!selectedAvailable ? (selectedPaused ? "Variant Paused" : "Out of Stock") : allPhotosComplete
                         ? `Add Combo to Cart · ${formatINR(unitPrice * qty)}`
                         : `Complete ${
                             selectedOption.photoRequirements.length -
@@ -517,6 +653,91 @@ export default function ComboDetailPage() {
           </div>
         </div>
       </section>
+
+      {isImageViewerOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${combo.name} image viewer`}
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/95 p-3 sm:p-6"
+          onClick={() => setIsImageViewerOpen(false)}
+        >
+          <button
+            type="button"
+            onClick={() => setIsImageViewerOpen(false)}
+            aria-label="Close full-screen image viewer"
+            className="absolute right-4 top-4 z-20 grid h-11 w-11 place-items-center rounded-full bg-white/15 text-white transition hover:bg-white/25"
+          >
+            <X className="h-6 w-6" aria-hidden="true" />
+          </button>
+
+          {galleryImages.length > 1 && (
+            <>
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  changeGalleryImage(-1);
+                }}
+                aria-label="Previous image"
+                className="absolute left-3 sm:left-6 top-1/2 z-20 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white/15 text-white transition hover:bg-white/25"
+              >
+                <ChevronLeft className="h-6 w-6" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  changeGalleryImage(1);
+                }}
+                aria-label="Next image"
+                className="absolute right-3 sm:right-6 top-1/2 z-20 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white/15 text-white transition hover:bg-white/25"
+              >
+                <ChevronRight className="h-6 w-6" aria-hidden="true" />
+              </button>
+            </>
+          )}
+
+          <div
+            className="flex h-full w-full max-w-6xl flex-col items-center justify-center gap-3"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div
+              className="flex min-h-0 flex-1 w-full items-center justify-center"
+              onTouchStart={(event) => {
+                touchStartX.current = event.touches[0]?.clientX ?? null;
+              }}
+              onTouchEnd={(event) => {
+                if (touchStartX.current === null) return;
+                const endX = event.changedTouches[0]?.clientX ?? touchStartX.current;
+                const distance = endX - touchStartX.current;
+                if (Math.abs(distance) > 50) {
+                  changeGalleryImage(distance < 0 ? 1 : -1);
+                }
+                touchStartX.current = null;
+              }}
+            >
+              <img
+                src={galleryImages[currentImageIndex] ?? selectedOption.img}
+                alt={`${combo.name} — ${displayOptionTitle}, image ${currentImageIndex + 1}`}
+                className="max-h-full max-w-full select-none object-contain"
+                draggable={false}
+              />
+            </div>
+            <div className="pb-2 text-center text-xs font-medium text-white/80">
+              {displayOptionTitle}
+              {galleryImages.length > 1 && (
+                <span className="ml-2 text-white/60">
+                  {currentImageIndex + 1} / {galleryImages.length}
+                </span>
+              )}
+              <span className="ml-3 hidden sm:inline text-white/50">
+                Use ← → to navigate · Esc to close
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

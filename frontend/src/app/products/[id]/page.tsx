@@ -1,11 +1,13 @@
 "use client";
 
-import React, { Suspense, use, useEffect, useMemo, useState } from "react";
+import React, { Suspense, use, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Heart,
   Minus,
   Plus,
@@ -18,7 +20,7 @@ import { useStore } from "@/context/StoreContext";
 import { ProductCard } from "@/components/ProductCard";
 import { CustomerPhotoUpload } from "@/components/CustomerPhotoUpload";
 import type { Product, UploadedCustomerPhoto } from "@/types/store";
-import { isProductPaused, readProductStock } from "@/lib/portal-data";
+import { isProductPaused, readProductStock, productVariantStockKey, type ProductStock } from "@/lib/portal-data";
 
 export default function ProductDetailsPage({
   params,
@@ -45,20 +47,16 @@ function ProductDetailsResolver({
 }) {
   const { id } = use(params);
   const searchParams = useSearchParams();
-  const collectionLabel = searchParams.get("collection") || "";
   const initialSizeParam = searchParams.get("size") || "";
   const product = getProductById(id);
   const [paused, setPaused] = useState(false);
-  const [outOfStock, setOutOfStock] = useState(false);
-  const [availableStock, setAvailableStock] = useState(0);
+  const [stockMap, setStockMap] = useState<ProductStock>({});
   const [availabilityReady, setAvailabilityReady] = useState(false);
 
   useEffect(() => {
     const refreshAvailability = () => {
       setPaused(isProductPaused(id));
-      const stock = readProductStock()[id] ?? 0;
-      setAvailableStock(stock);
-      setOutOfStock(stock <= 0);
+      setStockMap(readProductStock());
     };
     const timer = window.setTimeout(() => {
       refreshAvailability();
@@ -96,11 +94,11 @@ function ProductDetailsResolver({
 
   if (!availabilityReady) return <main className="flex-1 grid place-items-center py-16 text-sm text-on-surface-variant">Checking product availability...</main>;
 
-  if (paused || outOfStock) {
+  if (paused) {
     return (
       <main className="flex-1 max-w-4xl mx-auto px-4 py-16 text-center">
-        <h1 className="font-headline text-3xl font-semibold text-primary">{outOfStock ? "Out of Stock" : "Currently Unavailable"}</h1>
-        <p className="mt-3 text-sm text-on-surface-variant">{outOfStock ? "This product is currently out of stock. Please check back after the Manufacturer updates inventory." : "This product is temporarily unavailable and cannot be ordered right now."}</p>
+        <h1 className="font-headline text-3xl font-semibold text-primary">Currently Unavailable</h1>
+        <p className="mt-3 text-sm text-on-surface-variant">This product is temporarily unavailable and cannot be ordered right now.</p>
         <Link href="/products" className="mt-6 inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-on-primary">Return to Catalogue</Link>
       </main>
     );
@@ -110,8 +108,7 @@ function ProductDetailsResolver({
     <ProductDetailsInner
       key={product.id}
       product={product}
-      availableStock={availableStock}
-      activeCollectionLabel={collectionLabel}
+      stockMap={stockMap}
       initialSize={initialSizeParam}
     />
   );
@@ -119,20 +116,60 @@ function ProductDetailsResolver({
 
 function ProductDetailsInner({
   product,
-  availableStock,
-  activeCollectionLabel,
+  stockMap,
   initialSize,
 }: {
   product: Product;
-  availableStock: number;
-  activeCollectionLabel: string;
+  stockMap: ProductStock;
   initialSize: string;
 }) {
   const { addToCart, toggleWishlist, isWishlisted, reviews, hydrated } =
     useStore();
 
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
+  const [isImageViewerOpen, setIsImageViewerOpen] = useState(false);
+  const touchStartX = useRef<number | null>(null);
   const [qty, setQty] = useState(1);
+
+  const galleryImages = product.gallery.length > 0 ? product.gallery : [product.img];
+
+  useEffect(() => {
+    // Pause the automatic slideshow whenever the customer opens the image viewer.
+    if (
+      isImageViewerOpen ||
+      galleryImages.length <= 1 ||
+      window.matchMedia("(max-width: 767px)").matches
+    ) return;
+    const slideTimer = window.setInterval(() => {
+      setSelectedImageIdx((current) => (current + 1) % galleryImages.length);
+    }, 6000);
+    return () => window.clearInterval(slideTimer);
+  }, [galleryImages.length, isImageViewerOpen]);
+
+  useEffect(() => {
+    if (!isImageViewerOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsImageViewerOpen(false);
+      if (event.key === "ArrowLeft") showPreviousImage();
+      if (event.key === "ArrowRight") showNextImage();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = "";
+    };
+  }, [isImageViewerOpen, galleryImages.length]);
+
+  function showPreviousImage() {
+    setSelectedImageIdx((current) =>
+      (current - 1 + galleryImages.length) % galleryImages.length
+    );
+  }
+
+  function showNextImage() {
+    setSelectedImageIdx((current) => (current + 1) % galleryImages.length);
+  }
   const [monogram, setMonogram] = useState("");
   const [uploadedPhoto, setUploadedPhoto] =
     useState<UploadedCustomerPhoto | null>(null);
@@ -154,6 +191,9 @@ function ProductDetailsInner({
   const [selectedOptions, setSelectedOptions] =
     useState<Record<string, string>>(initialOptions);
 
+  const selectedStockKey = productVariantStockKey(product.id, selectedOptions);
+  const availableStock = stockMap[selectedStockKey] ?? 0;
+
   const selectedSize =
     selectedOptions["Size"] || product.sizeOptions[0]?.label || "";
 
@@ -164,9 +204,6 @@ function ProductDetailsInner({
   );
 
   const saved = hydrated ? isWishlisted(product.id) : false;
-  const activeImage =
-    product.gallery[selectedImageIdx] ?? product.gallery[0] ?? product.img;
-
   const productReviews = reviews.filter((r) => r.productId === product.id);
   const relatedProducts = PRODUCTS.filter(
     (p) => p.id !== product.id && p.category === product.category
@@ -207,7 +244,7 @@ function ProductDetailsInner({
   }
 
   return (
-    <main className="flex-1 max-w-7xl mx-auto w-full px-4 md:px-8 py-10">
+    <main className="flex-1 w-full max-w-[1600px] mx-auto px-3 sm:px-5 lg:px-8 xl:px-10 py-6 sm:py-8">
       {/* Breadcrumb */}
       <nav
         aria-label="Breadcrumb"
@@ -228,137 +265,173 @@ function ProductDetailsInner({
       </nav>
 
       {/* Main Product Split Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
-        {/* Left Gallery & Size Selection Buttons Below Image */}
-        <div className="lg:col-span-7 flex flex-col gap-4">
-          <div className="rounded-xl overflow-hidden border border-outline-variant bg-[#FAF6EE] shadow-sm">
-            <img
-              src={activeImage}
-              alt={product.name}
-              className="w-full h-80 sm:h-96 md:h-[480px] object-contain"
-            />
-          </div>
-          {product.gallery.length > 1 && (
-            <div className="grid grid-cols-3 sm:grid-cols-4 gap-4">
-              {product.gallery.map((imgUrl, idx) => (
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 xl:gap-10 items-start">
+        {/* Product Information Above the Image Gallery */}
+        <div className="lg:col-span-7 flex flex-col gap-4 w-full">
+          <section className="w-full max-w-[560px] px-0 pt-1 flex flex-col gap-3">
+            <h1 className="font-headline text-2xl sm:text-3xl font-semibold text-primary leading-tight">
+              {product.name}
+            </h1>
+            <p className="text-sm sm:text-base text-on-surface-variant leading-relaxed">
+              {product.description}
+            </p>
+          </section>
+
+          <div className="relative w-full max-w-[560px] rounded-xl overflow-hidden border border-outline-variant bg-[#FAF6EE] shadow-sm">
+            <div className="w-full h-72 sm:h-80 md:h-[420px] overflow-hidden">
+              <div
+                className="flex h-full transition-transform duration-500 ease-in-out"
+                style={{ transform: `translateX(-${selectedImageIdx * 100}%)` }}
+              >
+                {galleryImages.map((imgUrl, idx) => (
+                  <div
+                    key={`${imgUrl}-${idx}`}
+                    className="w-full h-full shrink-0 flex items-center justify-center"
+                    aria-hidden={selectedImageIdx !== idx}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setIsImageViewerOpen(true)}
+                      className="w-full h-full cursor-zoom-in"
+                      aria-label={`Open product image ${idx + 1} in full-screen viewer`}
+                    >
+                      <img
+                        src={imgUrl}
+                        alt={`${product.name} image ${idx + 1}`}
+                        className="w-full h-full object-contain"
+                      />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {galleryImages.length > 1 && (
+              <>
                 <button
-                  key={`${imgUrl}-${idx}`}
+                  type="button"
+                  onClick={showPreviousImage}
+                  aria-label="Show previous product image"
+                  className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 text-primary shadow-md inline-flex items-center justify-center hover:bg-white transition-colors"
+                >
+                  <ChevronLeft className="w-5 h-5" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={showNextImage}
+                  aria-label="Show next product image"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 text-primary shadow-md inline-flex items-center justify-center hover:bg-white transition-colors"
+                >
+                  <ChevronRight className="w-5 h-5" aria-hidden="true" />
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => toggleWishlist(product.id)}
+              aria-label={saved ? "Remove from favorites" : "Add to favorites"}
+              aria-pressed={saved}
+              className={`absolute top-3 right-3 z-10 w-11 h-11 rounded-full bg-white/95 shadow-md inline-flex items-center justify-center transition-colors hover:bg-white ${saved ? "text-rose-600" : "text-primary"}`}
+            >
+              <Heart className={`w-5 h-5 ${saved ? "fill-current" : ""}`} aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="mt-4 w-full max-w-[560px] flex items-center justify-between gap-3">
+              <p className="font-headline text-3xl sm:text-4xl md:text-5xl font-bold text-black tabular-nums leading-none">
+                {priceInfo.display}
+              </p>
+              <a href="#product-reviews" className="inline-flex items-center gap-1.5 text-sm font-semibold text-secondary hover:underline">
+                <Star className="w-4 h-4 fill-tertiary text-tertiary" aria-hidden="true" />
+                <span className="tabular-nums">{product.rating.toFixed(1)}</span>
+                <span className="text-on-surface-variant font-normal">({product.reviewCount + productReviews.length} reviews)</span>
+              </a>
+          </div>
+
+          {galleryImages.length > 1 && (
+            <div className="w-full max-w-[560px] flex items-center justify-center gap-2" aria-label="Product image slides">
+              {galleryImages.map((_, idx) => (
+                <button
+                  key={idx}
                   type="button"
                   onClick={() => setSelectedImageIdx(idx)}
-                  className={`rounded-lg overflow-hidden border-2 bg-[#FAF6EE] transition-all cursor-pointer ${
+                  aria-label={`Go to product image ${idx + 1}`}
+                  aria-current={selectedImageIdx === idx ? "true" : undefined}
+                  className={`h-2.5 rounded-full transition-all ${
                     selectedImageIdx === idx
-                      ? "border-primary ring-2 ring-tertiary/60"
-                      : "border-outline-variant hover:border-tertiary"
+                      ? "w-7 bg-primary"
+                      : "w-2.5 bg-outline-variant hover:bg-tertiary"
                   }`}
-                >
-                  <img
-                    src={imgUrl}
-                    alt={`${product.name} preview ${idx + 1}`}
-                    className="w-full h-24 object-contain"
-                  />
-                </button>
+                />
               ))}
             </div>
           )}
 
-          {/* Available Size Selection Below Product Image */}
-          <div className="rounded-xl border border-outline-variant bg-surface-container-lowest p-5 shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <span className="font-label text-xs font-semibold uppercase tracking-wider text-secondary">
-                {product.dimensionsLabel || "Available Sizes"}
-              </span>
-              {activeCollectionLabel && (
-                <span className="px-2.5 py-0.5 rounded-full bg-primary-container text-primary font-label text-xs font-semibold">
-                  {activeCollectionLabel}
-                </span>
-              )}
-            </div>
+          {isImageViewerOpen && (
             <div
-              className="flex flex-wrap gap-2.5"
-              role="group"
-              aria-label={`Select size for ${product.name}`}
+              className="fixed inset-0 z-[100] bg-black/95 flex items-center justify-center p-3 sm:p-8"
+              role="dialog"
+              aria-modal="true"
+              aria-label={`Full-screen images of ${product.name}`}
+              onClick={() => setIsImageViewerOpen(false)}
+              onTouchStart={(event) => { touchStartX.current = event.touches[0]?.clientX ?? null; }}
+              onTouchEnd={(event) => {
+                if (touchStartX.current === null) return;
+                const delta = event.changedTouches[0].clientX - touchStartX.current;
+                if (Math.abs(delta) > 45) {
+                  if (delta < 0) showNextImage();
+                  else showPreviousImage();
+                }
+                touchStartX.current = null;
+              }}
             >
-              {product.sizeOptions.map((opt) => {
-                const isSelected = selectedSize === opt.label;
-                return (
-                  <button
-                    key={opt.label}
-                    type="button"
-                    onClick={() =>
-                      setSelectedOptions((prev) => ({
-                        ...prev,
-                        Size: opt.label,
-                      }))
-                    }
-                    aria-pressed={isSelected}
-                    className={`px-4 py-2 rounded-lg font-label text-sm font-semibold border transition-all cursor-pointer ${
-                      isSelected
-                        ? "bg-primary text-on-primary border-primary ring-2 ring-tertiary/60 shadow-sm"
-                        : "bg-surface text-primary border-outline-variant hover:border-tertiary hover:bg-primary-container"
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        {/* Right Details, Customization & Mandatory Customer Photo Upload Card */}
-        <div className="lg:col-span-5 bg-surface-container-lowest rounded-xl border border-outline-variant p-6 md:p-8 flex flex-col gap-4 shadow-sm">
-          <div className="flex items-center justify-between gap-2">
-            <span className="px-3 py-1 rounded-full bg-primary-container text-on-primary-container font-label text-xs font-semibold">
-              {product.category}
-            </span>
-            <span className="px-3 py-1 rounded-full bg-primary/10 text-primary font-label text-xs font-semibold">
-              {product.availability}
-            </span>
-          </div>
-
-          <h1 className="font-headline text-3xl md:text-4xl font-semibold text-primary leading-tight">
-            {product.name}
-          </h1>
-
-          <div className="flex items-center justify-between">
-            <p className="font-headline text-3xl font-semibold text-primary tabular-nums">
-              {priceInfo.display}
-            </p>
-            <a
-              href="#product-reviews"
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-secondary hover:underline"
-            >
-              <Star
-                className="w-4 h-4 fill-tertiary text-tertiary"
-                aria-hidden="true"
+              <button
+                type="button"
+                onClick={() => setIsImageViewerOpen(false)}
+                aria-label="Close full-screen image viewer"
+                className="absolute top-4 right-4 z-10 w-11 h-11 rounded-full bg-white/15 text-white text-2xl hover:bg-white/25"
+              >
+                ×
+              </button>
+              {galleryImages.length > 1 && (
+                <button
+                  type="button"
+                  onClick={(event) => { event.stopPropagation(); showPreviousImage(); }}
+                  aria-label="Previous full-screen product image"
+                  className="absolute left-3 sm:left-6 top-1/2 -translate-y-1/2 z-10 w-11 h-11 rounded-full bg-white/15 text-white inline-flex items-center justify-center hover:bg-white/25"
+                >
+                  <ChevronLeft className="w-6 h-6" aria-hidden="true" />
+                </button>
+              )}
+              <img
+                src={galleryImages[selectedImageIdx]}
+                alt={`${product.name} image ${selectedImageIdx + 1}`}
+                onClick={(event) => event.stopPropagation()}
+                className="max-w-full max-h-[88vh] object-contain select-none"
+                draggable={false}
               />
-              <span className="tabular-nums">{product.rating.toFixed(1)}</span>
-              <span className="text-on-surface-variant font-normal">
-                ({product.reviewCount + productReviews.length} reviews)
+              {galleryImages.length > 1 && (
+                <button
+                  type="button"
+                  onClick={(event) => { event.stopPropagation(); showNextImage(); }}
+                  aria-label="Next full-screen product image"
+                  className="absolute right-3 sm:right-6 top-1/2 -translate-y-1/2 z-10 w-11 h-11 rounded-full bg-white/15 text-white inline-flex items-center justify-center hover:bg-white/25"
+                >
+                  <ChevronRight className="w-6 h-6" aria-hidden="true" />
+                </button>
+              )}
+              <span className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-white/15 px-3 py-1 text-xs text-white tabular-nums">
+                {selectedImageIdx + 1} / {galleryImages.length}
               </span>
-            </a>
-          </div>
-
-          <p className="text-base text-on-surface-variant leading-relaxed">
-            {product.description}
-          </p>
-
-          {product.includedItems && product.includedItems.length > 0 && (
-            <div className="rounded-xl border border-outline-variant bg-surface p-3.5">
-              <p className="font-label text-[11px] font-semibold uppercase tracking-wider text-secondary mb-2">
-                Catalogue Details &amp; Included Options
-              </p>
-              <ul className="space-y-1 text-xs text-primary">
-                {product.includedItems.map((line) => (
-                  <li key={line} className="flex items-start gap-2">
-                    <span className="text-tertiary font-bold">•</span>
-                    <span>{line}</span>
-                  </li>
-                ))}
-              </ul>
             </div>
           )}
 
+
+
+        </div>
+
+        {/* Product Customization & Mandatory Customer Photo Upload */}
+        <div className="lg:col-span-5 lg:-translate-x-4 bg-surface-container-lowest rounded-xl border border-outline-variant p-6 md:p-8 flex flex-col gap-4 shadow-sm">
           {/* Customization Options */}
           <div className="flex flex-col gap-3 pt-2 border-t border-outline-variant">
             {product.optionGroups.map((group) => (
@@ -475,30 +548,6 @@ function ProductDetailsInner({
             )}
           </div>
 
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => toggleWishlist(product.id)}
-              className={`flex-1 inline-flex items-center justify-center gap-2 py-2.5 rounded-full border font-label text-sm font-semibold transition-colors cursor-pointer ${
-                saved
-                  ? "border-primary bg-primary-container text-primary"
-                  : "border-outline-variant text-primary hover:bg-primary-container"
-              }`}
-            >
-              <Heart
-                className={`w-4 h-4 ${saved ? "fill-primary text-primary" : ""}`}
-                aria-hidden="true"
-              />
-              <span>{saved ? "Saved in Wishlist" : "Add to Wishlist"}</span>
-            </button>
-            <Link
-              href="/cart"
-              className="px-5 py-2.5 rounded-full bg-primary text-on-primary font-label text-sm font-semibold hover:bg-secondary transition-colors"
-            >
-              View Cart
-            </Link>
-          </div>
-
           <div className="mt-2 p-3.5 rounded-lg bg-primary-container/60 border border-outline-variant flex items-start gap-2.5">
             <ShieldCheck
               className="w-5 h-5 text-primary shrink-0 mt-0.5"
@@ -546,28 +595,40 @@ function ProductDetailsInner({
             .
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {productReviews.map((rev) => (
-              <article
-                key={rev.id}
-                className="bg-surface-container-lowest rounded-xl border border-outline-variant p-5 shadow-sm"
+          <div className="space-y-4">
+            {(() => {
+              const rev = productReviews[0];
+              return (
+                <article
+                  key={rev.id}
+                  className="max-w-3xl bg-surface-container-lowest rounded-xl border border-outline-variant p-5 shadow-sm"
+                >
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <span className="font-label text-sm font-semibold text-primary">
+                      {rev.author} {rev.city ? `· ${rev.city}` : ""}
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-primary-container text-primary font-label text-xs font-semibold">
+                      {rev.rating.toFixed(1)} ★
+                    </span>
+                  </div>
+                  <p className="text-sm text-on-surface leading-relaxed">
+                    “{rev.comment}”
+                  </p>
+                  <p className="text-xs text-on-surface-variant mt-2">
+                    {rev.date} · {rev.verified ? "Verified Studio Order" : "Customer Review"}
+                  </p>
+                </article>
+              );
+            })()}
+            {productReviews.length > 1 && (
+              <Link
+                href={`/products/${product.id}/reviews`}
+                className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline"
               >
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="font-label text-sm font-semibold text-primary">
-                    {rev.author} {rev.city ? `· ${rev.city}` : ""}
-                  </span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-primary-container text-primary font-label text-xs font-semibold">
-                    {rev.rating.toFixed(1)} ★
-                  </span>
-                </div>
-                <p className="text-sm text-on-surface leading-relaxed">
-                  “{rev.comment}”
-                </p>
-                <p className="text-xs text-on-surface-variant mt-2">
-                  {rev.date} · Verified Studio Order
-                </p>
-              </article>
-            ))}
+                See more reviews ({productReviews.length - 1} more)
+                <span aria-hidden="true">→</span>
+              </Link>
+            )}
           </div>
         )}
       </section>
