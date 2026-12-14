@@ -1,10 +1,11 @@
-import type { CustomerOrder, CustomerProfile } from "@/types/store";
+import type { CustomerOrder, CustomerProfile, SupportTicket } from "@/types/store";
 
 export const AMBASSADOR_APPLICATIONS_KEY = "mp_ambassador_applications_v1";
 export const APPROVED_AMBASSADORS_KEY = "mp_approved_ambassadors_v1";
 export const PAUSED_PRODUCTS_KEY = "mp_paused_products_v1";
 export const CUSTOMER_PROFILE_PREFIX = "mp_customer_profile_v1:";
 export const CUSTOMER_ORDERS_PREFIX = "mp_orders_v1:";
+export const CUSTOMER_SUPPORT_PREFIX = "mp_support_tickets_v1:";
 
 export type ApplicationStatus = "Pending" | "Approved" | "Rejected";
 
@@ -45,6 +46,11 @@ export type ManufacturerOrder = CustomerOrder & {
   customerName: string;
   customerPhone: string;
   referralCode?: string;
+};
+
+export type ManufacturerSupportTicket = SupportTicket & {
+  customerEmail: string;
+  customerName: string;
 };
 
 function parseArray<T>(raw: string | null): T[] {
@@ -149,6 +155,57 @@ export function listManufacturerOrders(): ManufacturerOrder[] {
   }
 
   return orders.sort((a, b) => b.id.localeCompare(a.id));
+}
+
+export function listManufacturerSupportTickets(): ManufacturerSupportTicket[] {
+  if (typeof window === "undefined") return [];
+  const tickets: ManufacturerSupportTicket[] = [];
+  for (let index = 0; index < window.localStorage.length; index += 1) {
+    const key = window.localStorage.key(index);
+    if (!key?.startsWith(CUSTOMER_SUPPORT_PREFIX)) continue;
+    const encodedEmail = key.slice(CUSTOMER_SUPPORT_PREFIX.length);
+    const email = decodeURIComponent(encodedEmail);
+    const profileKey = `${CUSTOMER_PROFILE_PREFIX}${encodedEmail}`;
+    let profile: CustomerProfile | null = null;
+    try {
+      profile = JSON.parse(window.localStorage.getItem(profileKey) || "null") as CustomerProfile | null;
+    } catch {
+      profile = null;
+    }
+    parseArray<SupportTicket>(window.localStorage.getItem(key)).forEach((ticket) => {
+      tickets.push({
+        ...ticket,
+        customerEmail: email,
+        customerName: profile?.name || ticket.name,
+      });
+    });
+  }
+  return tickets.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export function updateManufacturerSupportTicket(
+  ticketId: string,
+  status: SupportTicket["status"]
+): { ok: boolean; error?: string } {
+  if (typeof window === "undefined") return { ok: false, error: "Support records are unavailable." };
+  for (let index = 0; index < window.localStorage.length; index += 1) {
+    const key = window.localStorage.key(index);
+    if (!key?.startsWith(CUSTOMER_SUPPORT_PREFIX)) continue;
+    const tickets = parseArray<SupportTicket>(window.localStorage.getItem(key));
+    if (!tickets.some((ticket) => ticket.id === ticketId)) continue;
+    const updated = tickets.map((ticket) => ticket.id === ticketId ? { ...ticket, status } : ticket);
+    window.localStorage.setItem(key, JSON.stringify(updated));
+    recordPortalActivity({
+      actor: "Manufacturer",
+      portal: "Manufacturer",
+      action: "Support ticket updated",
+      recordId: ticketId,
+      details: `Support ticket status changed to ${status}.`,
+    });
+    window.dispatchEvent(new Event("mp-portal-data-updated"));
+    return { ok: true };
+  }
+  return { ok: false, error: "Support ticket not found." };
 }
 
 export const MANUFACTURER_ORDER_STAGES: CustomerOrder["status"][] = [
