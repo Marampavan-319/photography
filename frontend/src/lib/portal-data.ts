@@ -98,6 +98,47 @@ export function readApprovedAmbassadors(): ApprovedAmbassador[] {
   );
 }
 
+export function createAdminAmbassadorAccount(input: { name: string; email: string; phone?: string }): { ok: boolean; error?: string; account?: ApprovedAmbassador; temporaryPassword?: string } {
+  if (typeof window === "undefined") return { ok: false, error: "Ambassador accounts are unavailable." };
+  const name = input.name.trim();
+  const email = input.email.trim().toLowerCase();
+  const phone = (input.phone || "").trim();
+  if (name.length < 2) return { ok: false, error: "Enter a name with at least two characters." };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: "Enter a valid email address." };
+  if (phone && phone.length < 7) return { ok: false, error: "Enter a valid phone number." };
+  const accounts = readApprovedAmbassadors();
+  if (accounts.some(item => item.email.trim().toLowerCase() === email)) return { ok: false, error: "An Ambassador account already exists for this email." };
+  const applications = readApplications();
+  if (applications.some(item => item.email === email && item.status === "Pending")) return { ok: false, error: "This email has a pending Ambassador application. Review that application instead." };
+  let referralCode = "";
+  do { referralCode = "MP-" + Math.random().toString(36).slice(2, 7).toUpperCase(); }
+  while (accounts.some(item => item.referralCode === referralCode));
+  const suffix = Math.random().toString(36).slice(2, 8).toUpperCase();
+  const temporaryPassword = "MP-" + suffix + "-2026";
+  const account: ApprovedAmbassador = {
+    id: "AMB-" + Date.now().toString().slice(-6),
+    name,
+    email,
+    password: temporaryPassword,
+    referralCode,
+    approvedAt: new Date().toISOString(),
+    applicationId: "ADMIN-CREATED",
+    active: true,
+  };
+  window.localStorage.setItem(APPROVED_AMBASSADORS_KEY, JSON.stringify([...accounts, account]));
+  const profiles = parseArray<Record<string, unknown>>(window.localStorage.getItem("mp_ambassadors_v1"));
+  window.localStorage.setItem("mp_ambassadors_v1", JSON.stringify([{
+    id: account.id, name, email, phone, city: "", social: "", bio: "",
+    referralCode, status: "Active", tier: "2% commission", registeredAt: account.approvedAt,
+  }, ...profiles]));
+  recordPortalActivity({
+    actor: "Admin", portal: "Admin", action: "Ambassador account created",
+    recordId: account.id, details: name + " added with referral code " + referralCode + ".",
+  });
+  window.dispatchEvent(new Event("mp-portal-data-updated"));
+  return { ok: true, account, temporaryPassword };
+}
+
 export function listManufacturerCustomers(): ManufacturerCustomer[] {
   if (typeof window === "undefined") return [];
   const customers: ManufacturerCustomer[] = [];
