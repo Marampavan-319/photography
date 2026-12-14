@@ -47,7 +47,6 @@ function ProductDetailsResolver({
 }) {
   const { id } = use(params);
   const searchParams = useSearchParams();
-  const collectionLabel = searchParams.get("collection") || "";
   const initialSizeParam = searchParams.get("size") || "";
   const product = getProductById(id);
   const [paused, setPaused] = useState(false);
@@ -110,7 +109,6 @@ function ProductDetailsResolver({
       key={product.id}
       product={product}
       stockMap={stockMap}
-      activeCollectionLabel={collectionLabel}
       initialSize={initialSizeParam}
     />
   );
@@ -119,12 +117,10 @@ function ProductDetailsResolver({
 function ProductDetailsInner({
   product,
   stockMap,
-  activeCollectionLabel,
   initialSize,
 }: {
   product: Product;
   stockMap: ProductStock;
-  activeCollectionLabel: string;
   initialSize: string;
 }) {
   const { addToCart, toggleWishlist, isWishlisted, reviews, hydrated } =
@@ -401,48 +397,6 @@ function ProductDetailsInner({
             </div>
           )}
 
-          {/* Available Size Selection Below Product Image */}
-          <div className="rounded-xl border border-outline-variant bg-surface-container-lowest p-5 shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <span className="font-label text-xs font-semibold uppercase tracking-wider text-secondary">
-                {product.dimensionsLabel || "Available Sizes"}
-              </span>
-              {activeCollectionLabel && (
-                <span className="px-2.5 py-0.5 rounded-full bg-primary-container text-primary font-label text-xs font-semibold">
-                  {activeCollectionLabel}
-                </span>
-              )}
-            </div>
-            <div
-              className="flex flex-wrap gap-2.5"
-              role="group"
-              aria-label={`Select size for ${product.name}`}
-            >
-              {product.sizeOptions.map((opt) => {
-                const isSelected = selectedSize === opt.label;
-                return (
-                  <button
-                    key={opt.label}
-                    type="button"
-                    onClick={() =>
-                      setSelectedOptions((prev) => ({
-                        ...prev,
-                        Size: opt.label,
-                      }))
-                    }
-                    aria-pressed={isSelected}
-                    className={`px-4 py-2 rounded-lg font-label text-sm font-semibold border transition-all cursor-pointer ${
-                      isSelected
-                        ? "bg-primary text-on-primary border-primary ring-2 ring-tertiary/60 shadow-sm"
-                        : "bg-surface text-primary border-outline-variant hover:border-tertiary hover:bg-primary-container"
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
         </div>
 
         {/* Right Details, Customization & Mandatory Customer Photo Upload Card */}
