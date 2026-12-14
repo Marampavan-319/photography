@@ -49,7 +49,7 @@ export function ComboCollectionSection() {
           {COMBO_COLLECTIONS.map((combo) => (
             <article
               key={combo.slug}
-              className="group bg-surface-container-lowest rounded-2xl border border-outline-variant overflow-hidden flex flex-col shadow-sm hover:shadow-md hover:border-tertiary transition-all"
+              className="group relative bg-surface-container-lowest rounded-2xl border border-outline-variant overflow-hidden flex flex-col shadow-sm hover:shadow-md hover:border-tertiary transition-all"
             >
               <Link
                 href={`/combos/${combo.slug}`}
