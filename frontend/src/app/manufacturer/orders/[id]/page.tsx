@@ -139,15 +139,22 @@ export default function ManufacturerOrderDetailPage() {
 
   function handleStageStep(direction: "advance" | "revert") {
     if (!order) return;
-    const updated =
-      direction === "advance"
-        ? advanceManufacturerOrder(order)
-        : revertManufacturerOrder(order);
+    let updated;
+    if (direction === "advance") {
+      updated = advanceManufacturerOrder(order);
+    } else {
+      const reason = window.prompt("Enter a reason for reverting this order stage:");
+      if (!reason?.trim()) {
+        setStatusNote("A reason is required. The order stage was not changed.");
+        return;
+      }
+      updated = revertManufacturerOrder(order, reason.trim());
+    }
     if (!updated) {
       setStatusNote(
         direction === "advance"
           ? "Order is already at the final production stage."
-          : "Order is already at the first stage."
+          : "The order could not be reverted. Check its current stage and try again."
       );
       return;
     }
