@@ -9,6 +9,20 @@ import {
   ShoppingBag, Users, Store, CreditCard, History, ChevronDown,
   ShieldCheck, AlertCircle, MoreHorizontal
 } from "lucide-react";
+import { formatINR } from "@/data/catalogue";
+import {
+  approveAmbassadorApplication,
+  listManufacturerCustomers,
+  listManufacturerOrders,
+  listPortalActivity,
+  MANUFACTURER_ORDER_STAGES,
+  readApplications,
+  readApprovedAmbassadors,
+  rejectAmbassadorApplication,
+  setAmbassadorAccountStatus,
+  setCustomerAccountStatus,
+  updateManufacturerOrderStage,
+} from "@/lib/portal-data";
 
 type ModuleKey = "products" | "stock" | "orders" | "customers" | "ambassadors" | "manufacturers" | "payments" | "histories";
 type Row = Record<string, string>;
@@ -18,14 +32,10 @@ function ProductThumbnail({ row }: { row: Row }) {
   return <span className="h-10 w-10 shrink-0 rounded-lg border border-[#E6E2DC] bg-[#F7F6F3]" aria-label={row.name} />;
 }
 const ordersSeed: Row[] = [];
-const customers: Row[] = [];
 const ambassadorsSeed: Row[] = [];
 const manufacturersSeed: Row[] = [];
 const stockHistory: Row[] = [];
 const paymentsSeed: Row[] = [];
-const histories: Record<string, Row[]> = {
-  Customers: [], Ambassadors: [], Manufacturers: [], Orders: [], Payments: [], Admin: [],
-};
 const config: Record<ModuleKey, { title:string; eyebrow:string; description:string; icon:ElementType }> = {
   products:{title:"Products & Combos",eyebrow:"Catalogue",description:"A read-only view of the shared catalogue, product variants, official prices and stock visibility.",icon:Package},
   stock:{title:"Stock Management",eyebrow:"Inventory",description:"Monitor stock quantities and stock history across every product and variant. Admin access is read-only.",icon:Package},
@@ -45,11 +55,8 @@ function Pill({value}:{value:string}) {
 }
 function Stat({label,value}:{label:string;value:string}) { return <div className="admin-card p-4"><p className="text-xs text-[#77736D]">{label}</p><p className="mt-2 text-2xl font-semibold text-[#34312E]">{value}</p></div>; }
 
-const ORDER_STAGES = ["Order placed","Order confirmed","In production","Production completed","Quality check","Ready for dispatch","Dispatched","Completed"];
-const stageIndexFor = (status: string) => {
-  if (status === "Delayed") return ORDER_STAGES.indexOf("In production");
-  return ORDER_STAGES.indexOf(status);
-};
+const ORDER_STAGES = MANUFACTURER_ORDER_STAGES;
+const stageIndexFor = (status: string) => ORDER_STAGES.indexOf(status as (typeof ORDER_STAGES)[number]);
 
 function OrderStageActions({ row, open, onToggle, onClose, onChange }: { row: Row; open: boolean; onToggle: () => void; onClose: () => void; onChange: (stage: string, mode: "advance" | "revert", reason?: string) => void }) {
   const [mode,setMode] = useState<"advance"|"revert"|null>(null);
@@ -99,6 +106,10 @@ function AdminModuleContent({ module }: { module: ModuleKey }) {
   const [query,setQuery] = useState("");
   const [filter,setFilter] = useState("All");
   const [orderRows,setOrderRows] = useState<Row[]>([]);
+  const [customerRows,setCustomerRows] = useState<Row[]>([]);
+  const [histories,setHistories] = useState<Record<string, Row[]>>({
+    Customers: [], Ambassadors: [], Manufacturers: [], Orders: [], Payments: [], Admin: [],
+  });
   const [ambassadorRows,setAmbassadorRows] = useState<Row[]>([]);
   const [manufacturerRows,setManufacturerRows] = useState<Row[]>([]);
   const [paymentRows,setPaymentRows] = useState<Row[]>([]);
@@ -110,6 +121,108 @@ function AdminModuleContent({ module }: { module: ModuleKey }) {
   const [selected,setSelected] = useState<Row|null>(null);
   const [notice,setNotice] = useState("");
   const [openOrderMenuId,setOpenOrderMenuId] = useState<string|null>(null);
+
+  function refreshRecords() {
+    const customers = listManufacturerCustomers().map((customer) => ({
+      id: customer.id,
+      name: customer.name,
+      email: customer.email,
+      phone: customer.phone || "",
+      city: customer.city || "",
+      orders: String(customer.orderCount),
+      spent: formatINR(customer.totalSpend),
+      status: customer.status || "Active",
+      deliveryAddress: "Saved addresses are private to the customer account.",
+    }));
+    setCustomerRows(customers);
+
+    const orders = listManufacturerOrders().map((order) => ({
+      id: order.id,
+      orderNumber: order.orderNumber,
+      customer: order.customerName,
+      customerEmail: order.customerEmail,
+      customerPhone: order.customerPhone || "",
+      item: order.items.map((item) => `${item.name} × ${item.qty}`).join(", "),
+      orderDate: order.date,
+      subtotal: formatINR(order.subtotal),
+      tax: formatINR(order.gst),
+      amount: formatINR(order.total),
+      paymentMethod: order.paymentMethod,
+      payment: "Demo · unverified",
+      manufacturer: "Not assigned",
+      status: order.status,
+      expected: order.estimatedDispatch,
+      deliveryAddress: order.deliveryAddress,
+    }));
+    setOrderRows(orders);
+
+    const accounts = readApprovedAmbassadors();
+    const applications = readApplications();
+    const profiles = (() => {
+      try { return JSON.parse(window.localStorage.getItem("mp_ambassadors_v1") || "[]") as Array<Record<string, unknown>>; }
+      catch { return []; }
+    })();
+    const accountRows: Row[] = accounts.map((account) => {
+      const profile = profiles.find((item) => item.id === account.id || String(item.email || "").toLowerCase() === account.email.toLowerCase());
+      return {
+        id: account.id,
+        name: account.name,
+        email: account.email,
+        phone: String(profile?.phone || ""),
+        social: String(profile?.social || ""),
+        about: String(profile?.bio || ""),
+        referralCode: account.referralCode,
+        status: account.active === false ? "Inactive" : "Active",
+        recordType: "account",
+      };
+    });
+    const applicationRows: Row[] = applications
+      .filter((application) => application.status !== "Approved")
+      .map((application) => ({
+        id: application.id,
+        name: application.name,
+        email: application.email,
+        phone: application.phone,
+        social: application.social,
+        about: application.about,
+        submittedAt: application.submittedAt,
+        reviewNotes: application.reviewNotes || "",
+        status: application.status === "Pending" ? "Pending application" : "Rejected",
+        recordType: "application",
+      }));
+    setAmbassadorRows([...accountRows, ...applicationRows]);
+
+    const activity = listPortalActivity();
+    const toRow = (entry: (typeof activity)[number]): Row => ({
+      id: entry.id,
+      actor: entry.actor,
+      portal: entry.portal,
+      action: entry.action,
+      recordId: entry.recordId,
+      details: entry.details,
+      createdAt: new Date(entry.createdAt).toLocaleString("en-IN"),
+    });
+    const activityRows = activity.map(toRow);
+    setHistories({
+      Customers: activityRows.filter((row) => /customer/i.test(row.action)),
+      Ambassadors: activityRows.filter((row) => /ambassador/i.test(row.action)),
+      Manufacturers: activityRows.filter((row) => /manufacturer|stock/i.test(row.action)),
+      Orders: activityRows.filter((row) => /order/i.test(row.action)),
+      Payments: activityRows.filter((row) => /payment|payout|commission/i.test(row.action)),
+      Admin: activityRows.filter((row) => row.portal === "Admin"),
+    });
+  }
+
+  useEffect(() => {
+    const refresh = () => refreshRecords();
+    refresh();
+    window.addEventListener("mp-portal-data-updated", refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      window.removeEventListener("mp-portal-data-updated", refresh);
+      window.removeEventListener("storage", refresh);
+    };
+  }, []);
   useEffect(() => {
     const handleOutsideClick = (event: PointerEvent) => {
       if (!(event.target as HTMLElement | null)?.closest("[data-order-action-menu]")) setOpenOrderMenuId(null);
@@ -124,18 +237,46 @@ function AdminModuleContent({ module }: { module: ModuleKey }) {
   }, []);
 
   const paymentPartyRows = paymentRows.filter(row=>row.type.startsWith(paymentParty==="Ambassadors"?"Ambassador":"Manufacturer"));
-  const rows = module==="products" ? products : module==="stock" ? (stockTab==="history" ? stockHistory : stock) : module==="orders" ? orderRows : module==="customers" ? customers : module==="ambassadors" ? ambassadorRows : module==="manufacturers" ? manufacturerRows : module==="payments" ? paymentPartyRows.filter(row=>paymentStatus==="All"||row.status===paymentStatus) : histories[historyTab];
+  const rows = module==="products" ? products : module==="stock" ? (stockTab==="history" ? stockHistory : stock) : module==="orders" ? orderRows : module==="customers" ? customerRows : module==="ambassadors" ? ambassadorRows : module==="manufacturers" ? manufacturerRows : module==="payments" ? paymentPartyRows.filter(row=>paymentStatus==="All"||row.status===paymentStatus) : histories[historyTab];
   const filtered = useMemo(()=>rows.filter(row=>Object.values(row).join(" ").toLowerCase().includes(query.toLowerCase()) && (filter==="All" || Object.values(row).includes(filter))),[rows,query,filter]);
-  const columns = rows.length ? Object.keys(rows[0]) : [];
-  const updateStatus = (setter: (rows:Row[])=>void, list:Row[], id:string, status:string) => { setter(list.map(r=>r.id===id?{...r,status}:r)); setNotice("No operational record is available to update."); };
-  const approve = (list:Row[],setter:(rows:Row[])=>void,id:string,decision:"Active"|"Rejected")=>updateStatus(setter,list,id,decision);
-  const actionButton = (row:Row) => {
-    if(module==="orders") return <OrderStageActions row={row} open={openOrderMenuId===row.id} onToggle={()=>setOpenOrderMenuId(current=>current===row.id?null:row.id)} onClose={()=>setOpenOrderMenuId(null)} onChange={(stage,mode,reason)=>{setOrderRows(current=>current.map(order=>order.id===row.id?{...order,status:stage}:order));setNotice("No order record is available to update.");}}/>;
-    if(module==="ambassadors" || module==="manufacturers") {
-      const list=module==="ambassadors"?ambassadorRows:manufacturerRows; const setter=module==="ambassadors"?setAmbassadorRows:setManufacturerRows;
-      if(row.status==="Pending application") return <div className="flex gap-1"><button onClick={()=>approve(list,setter,row.id,"Active")} className="rounded-lg bg-[#756B63] px-2.5 py-1.5 text-xs font-medium text-white">Approve</button><button onClick={()=>approve(list,setter,row.id,"Rejected")} className="rounded-lg border border-[#E6E2DC] px-2.5 py-1.5 text-xs">Reject</button></div>;
-      return <button onClick={()=>updateStatus(setter,list,row.id,row.status==="Active"?"Inactive":"Active")} className="rounded-lg border border-[#E6E2DC] px-2.5 py-1.5 text-xs">{row.status==="Active"?"Deactivate":"Activate"}</button>;
+  const columns = rows.length ? Object.keys(rows[0]).filter((key)=>key!=="recordType") : [];
+
+  const updateStatus = (row: Row, status: "Active" | "Inactive") => {
+    if (module === "customers") {
+      const result = setCustomerAccountStatus(row.email, status === "Active");
+      if (!result.ok) setNotice(result.error || "Customer status could not be updated.");
+      else setNotice(`Customer account ${status.toLowerCase()}. Existing orders and history were retained.`);
+    } else if (module === "ambassadors" && row.recordType === "account") {
+      setAmbassadorAccountStatus(row.id, status === "Active");
+      setNotice(`Ambassador access ${status.toLowerCase()}. Referral and commission history were retained.`);
     }
+    refreshRecords();
+  };
+
+  const decideApplication = (row: Row, decision: "Approved" | "Rejected") => {
+    if (decision === "Approved") {
+      const result = approveAmbassadorApplication(row.id);
+      if (!result.application) setNotice("This application is no longer pending or could not be approved.");
+      else setNotice(`Approved ${row.name}. Referral account ${result.account?.referralCode || ""} created.`);
+    } else {
+      rejectAmbassadorApplication(row.id);
+      setNotice(`Rejected ${row.name}. The application record was retained.`);
+    }
+    refreshRecords();
+  };
+
+  const actionButton = (row:Row) => {
+    if(module==="orders") return <OrderStageActions row={row} open={openOrderMenuId===row.id} onToggle={()=>setOpenOrderMenuId(current=>current===row.id?null:row.id)} onClose={()=>setOpenOrderMenuId(null)} onChange={(stage,mode,reason)=>{
+      const result=updateManufacturerOrderStage(row.id,stage as (typeof MANUFACTURER_ORDER_STAGES)[number],reason);
+      if(!result.ok) setNotice(result.error || "Order stage could not be updated.");
+      else setNotice(`Order ${row.orderNumber} updated to ${stage}.`);
+      refreshRecords();
+    }}/>;
+    if(module==="ambassadors") {
+      if(row.recordType==="application" && row.status==="Pending application") return <div className="flex gap-1"><button onClick={()=>decideApplication(row,"Approved")} className="rounded-lg bg-[#756B63] px-2.5 py-1.5 text-xs font-medium text-white">Approve</button><button onClick={()=>decideApplication(row,"Rejected")} className="rounded-lg border border-[#E6E2DC] px-2.5 py-1.5 text-xs">Reject</button></div>;
+      if(row.recordType==="account") return <button onClick={()=>updateStatus(row,row.status==="Active"?"Inactive":"Active")} className="rounded-lg border border-[#E6E2DC] px-2.5 py-1.5 text-xs">{row.status==="Active"?"Deactivate":"Reactivate"}</button>;
+    }
+    if(module==="customers") return <button onClick={()=>updateStatus(row,row.status==="Active"?"Inactive":"Active")} className="rounded-lg border border-[#E6E2DC] px-2.5 py-1.5 text-xs">{row.status==="Active"?"Deactivate":"Reactivate"}</button>;
     if(module==="payments" && row.status==="Pending") return null;
     return <button onClick={()=>setSelected(row)} className="inline-flex items-center gap-1 rounded-lg border border-[#E6E2DC] px-2.5 py-1.5 text-sm hover:bg-[#F4F1ED]"><Eye size={13}/> View</button>;
   };
@@ -143,21 +284,21 @@ function AdminModuleContent({ module }: { module: ModuleKey }) {
   return <div className="space-y-6">
     <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
       <div className="flex items-start gap-3"><span className="mt-1 grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#EFEBE6] text-[#756B63]"><meta.icon size={20}/></span><div><p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#8B8178]">{meta.eyebrow}</p><h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#34312E]">{meta.title}</h1><p className="mt-1 max-w-3xl text-sm leading-6 text-[#77736D]">{meta.description}</p></div></div>
-      <span className="w-fit rounded-full border border-[#E6E2DC] bg-white px-3 py-1.5 text-xs text-[#77736D]">No operational records</span>
+      <span className="w-fit rounded-full border border-[#E6E2DC] bg-white px-3 py-1.5 text-xs text-[#77736D]">{module==="manufacturers" ? "Staff directory not connected" : module==="payments" ? "Payment provider not connected" : "Live shared records"}</span>
     </div>
     {notice && <div className="flex items-start justify-between gap-3 rounded-xl border border-[#DED7CF] bg-[#F5F2EE] p-3 text-xs leading-5 text-[#625A53]"><span>{notice}</span><button onClick={()=>setNotice("")} aria-label="Dismiss"><X size={15}/></button></div>}
 
     {module==="products" && <><div className="grid gap-3 sm:grid-cols-3"><Stat label="Catalogue products" value="6"/><Stat label="Product categories" value="6"/><Stat label="Themed Studio Editions" value="10"/></div><div className="admin-card p-4"><h2 className="font-semibold text-[#34312E]">Catalogue permissions</h2><p className="mt-1 text-sm text-[#77736D]">Admin can inspect products, variants, official prices and availability. Adding products, editing catalogue details, changing prices or changing availability is not permitted in this view.</p></div></>}
     {module==="stock" && <><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Stat label="Total stock units" value="0"/><Stat label="Available variants" value="0"/><Stat label="Low-stock variants" value="0"/><Stat label="Out of stock" value="0"/></div><div className="admin-card p-4"><div className="flex items-start gap-2"><ShieldCheck size={18} className="mt-0.5 text-[#756B63]"/><div><h2 className="font-semibold text-[#34312E]">Read-only inventory monitoring</h2><p className="mt-1 text-sm text-[#77736D]">Manufacturers update stock using Add Stock and Remove Stock operations. Admin can inspect quantities and stock history but cannot change inventory. The same low-stock threshold applies to all variants.</p></div></div></div><div className="flex flex-wrap gap-2 border-b border-[#E6E2DC] pb-2"><button onClick={()=>{setStockTab("overview");setQuery("");setFilter("All");}} className={`rounded-lg border px-4 py-2 text-xs font-medium ${stockTab==="overview"?"border-[#B9AFA5] bg-[#EFEBE6] text-[#5E5751]":"border-[#E6E2DC] bg-white text-[#77736D] hover:bg-[#F7F6F3]"}`}>Stock Overview</button><button onClick={()=>{setStockTab("history");setQuery("");setFilter("All");}} className={`inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-xs font-medium ${stockTab==="history"?"border-[#B9AFA5] bg-[#EFEBE6] text-[#5E5751]":"border-[#E6E2DC] bg-white text-[#77736D] hover:bg-[#F7F6F3]"}`}><History size={14}/> Stock History</button></div></>}
     {module==="orders" && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Stat label="Total orders" value={orderRows.length.toLocaleString("en-IN")}/><Stat label="Pending" value={orderRows.filter((row)=>/pending|placed|confirmed/i.test(row.status||"")).length.toLocaleString("en-IN")}/><Stat label="In production" value={orderRows.filter((row)=>/production/i.test(row.status||"")).length.toLocaleString("en-IN")}/><Stat label="Need attention" value="0"/></div>}
-    {module==="customers" && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Stat label="Registered customers" value={customers.length.toLocaleString("en-IN")}/><Stat label="Active" value={customers.filter((row)=>row.status==="Active").length.toLocaleString("en-IN")}/><Stat label="Inactive" value={customers.filter((row)=>row.status==="Inactive").length.toLocaleString("en-IN")}/><Stat label="New this month" value="0"/></div>}
-    {module==="ambassadors" && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Stat label="Total ambassadors" value={ambassadorRows.length.toLocaleString("en-IN")}/><Stat label="Active" value={ambassadorRows.filter((row)=>row.status==="Active").length.toLocaleString("en-IN")}/><Stat label="Pending applications" value="0"/><Stat label="Rejected applications" value={ambassadorRows.filter((row)=>row.status==="Rejected").length.toLocaleString("en-IN")}/></div>}
-    {module==="manufacturers" && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Stat label="Total manufacturers" value="0"/><Stat label="Active" value="0"/><Stat label="Pending applications" value="0"/><Stat label="Inactive" value="0"/></div>}
+    {module==="customers" && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Stat label="Registered customers" value={customerRows.length.toLocaleString("en-IN")}/><Stat label="Active" value={customerRows.filter((row)=>row.status==="Active").length.toLocaleString("en-IN")}/><Stat label="Inactive" value={customerRows.filter((row)=>row.status==="Inactive").length.toLocaleString("en-IN")}/><Stat label="New this month" value="0"/></div>}
+    {module==="ambassadors" && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Stat label="Total ambassadors" value={ambassadorRows.length.toLocaleString("en-IN")}/><Stat label="Active" value={ambassadorRows.filter((row)=>row.status==="Active").length.toLocaleString("en-IN")}/><Stat label="Pending applications" value={ambassadorRows.filter((row)=>row.status==="Pending application").length.toLocaleString("en-IN")}/><Stat label="Rejected applications" value={ambassadorRows.filter((row)=>row.status==="Rejected").length.toLocaleString("en-IN")}/></div>}
+    {module==="manufacturers" && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Stat label="Total manufacturers" value={manufacturerRows.length.toLocaleString("en-IN")}/><Stat label="Active" value={manufacturerRows.filter((row)=>row.status==="Active").length.toLocaleString("en-IN")}/><Stat label="Pending applications" value={manufacturerRows.filter((row)=>row.status==="Pending application").length.toLocaleString("en-IN")}/><Stat label="Inactive" value={manufacturerRows.filter((row)=>row.status==="Inactive").length.toLocaleString("en-IN")}/></div>}
     {module==="payments" && <><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Stat label="Total tracked payments" value={paymentRows.reduce((sum,row)=>sum+Number(row.amount.replace(/[^0-9.]/g,"")),0).toLocaleString("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0})}/><Stat label="Needs payment" value={paymentRows.filter(row=>row.status==="Pending").reduce((sum,row)=>sum+Number(row.amount.replace(/[^0-9.]/g,"")),0).toLocaleString("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0})}/><Stat label="Completed" value={paymentRows.filter(row=>row.status==="Completed").reduce((sum,row)=>sum+Number(row.amount.replace(/[^0-9.]/g,"")),0).toLocaleString("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0})}/><Stat label="Failed" value={paymentRows.filter(row=>row.status==="Failed").reduce((sum,row)=>sum+Number(row.amount.replace(/[^0-9.]/g,"")),0).toLocaleString("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0})}/></div><div className="admin-card p-4"><div className="flex items-start gap-2"><AlertCircle size={18} className="mt-0.5 text-[#756B63]"/><div><h2 className="font-semibold text-[#34312E]">Payment alerts</h2><p className="mt-1 text-sm text-[#77736D]">Review outstanding ambassador commissions and manufacturer payouts separately. Failed payments remain visible for follow-up and must not be treated as completed.</p><div className="mt-3 flex flex-wrap gap-3 text-xs text-[#625A53]"><span>Ambassador payments due: <strong>{paymentRows.filter(row=>row.type.startsWith("Ambassador")&&row.status==="Pending").length}</strong></span><span>Manufacturer payouts due: <strong>{paymentRows.filter(row=>row.type.startsWith("Manufacturer")&&row.status==="Pending").length}</strong></span><span>Failed payments: <strong>{paymentRows.filter(row=>row.status==="Failed").length}</strong></span></div></div></div></div></>}
     {module==="histories" && <div className="admin-card p-4"><div className="mb-3 flex items-center gap-2"><History size={17} className="text-[#756B63]"/><h2 className="font-semibold text-[#34312E]">Choose a history section</h2></div><div className="flex flex-wrap gap-2">{Object.keys(histories).map(tab=><button key={tab} onClick={()=>{setHistoryTab(tab);setFilter("All");setQuery("");}} className={`rounded-lg border px-3 py-2 text-xs font-medium ${historyTab===tab?"border-[#B9AFA5] bg-[#EFEBE6] text-[#5E5751]":"border-[#E6E2DC] bg-white text-[#77736D] hover:bg-[#F7F6F3]"}`}>{tab} History</button>)}</div><p className="mt-3 text-xs text-[#77736D]">Each category has its own history. Records are read-only and retain the actor, portal, timestamp, related ID and change details.</p></div>}
 
-    {module==="ambassadors" && <div className="flex flex-wrap gap-2"><button onClick={()=>setNotice("Ambassador creation will be available after secure account provisioning is connected.")} className="inline-flex items-center gap-2 rounded-lg bg-[#756B63] px-3 py-2 text-xs font-semibold text-white"><UserPlus size={14}/> Add ambassador</button><button onClick={()=>setNotice("Account deactivation preserves referral, earnings and history records.")} className="rounded-lg border border-[#E6E2DC] px-3 py-2 text-xs text-[#625A53]">Removal policy</button></div>}
-    {module==="manufacturers" && <div className="flex flex-wrap gap-2"><button onClick={()=>setNotice("Manufacturer creation will be available after secure account provisioning is connected.")} className="inline-flex items-center gap-2 rounded-lg bg-[#756B63] px-3 py-2 text-xs font-semibold text-white"><UserPlus size={14}/> Add manufacturer</button><button onClick={()=>setNotice("Account deactivation preserves production, order, payment and activity history.")} className="rounded-lg border border-[#E6E2DC] px-3 py-2 text-xs text-[#625A53]">Removal policy</button></div>}
+    {module==="ambassadors" && <div className="flex flex-wrap gap-2"><button onClick={()=>setNotice("New Ambassador accounts are created by approving a submitted application. This keeps an application review record and assigns the official referral identity.")} className="inline-flex items-center gap-2 rounded-lg bg-[#756B63] px-3 py-2 text-xs font-semibold text-white"><UserPlus size={14}/> Add ambassador</button><button onClick={()=>setNotice("Removal policy: deactivate access instead of hard-deleting an Ambassador. Referral attribution, commissions, payout records and review history are retained.")} className="rounded-lg border border-[#E6E2DC] px-3 py-2 text-xs text-[#625A53]">Removal policy</button></div>}
+    {module==="manufacturers" && <div className="flex flex-wrap gap-2"><button onClick={()=>setNotice("Manufacturer account creation is not connected yet. The current sign-in flow has no multi-user staff directory, so adding a display-only account would not grant secure portal access.")} className="inline-flex items-center gap-2 rounded-lg bg-[#756B63] px-3 py-2 text-xs font-semibold text-white"><UserPlus size={14}/> Add manufacturer</button><button onClick={()=>setNotice("Removal policy: when manufacturer staff management is connected, disable staff access and retain assigned jobs, order history, payment records and audit history. Hard deletion is not available.")} className="rounded-lg border border-[#E6E2DC] px-3 py-2 text-xs text-[#625A53]">Removal policy</button></div>}
 
     {module==="payments" && <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div className="flex flex-wrap gap-2"><button onClick={()=>{setPaymentParty("Ambassadors");setPaymentStatus("All");setQuery("");setFilter("All");}} className={`rounded-lg border px-4 py-2 text-sm font-medium ${paymentParty==="Ambassadors"?"border-[#B9AFA5] bg-[#EFEBE6] text-[#5E5751]":"border-[#E6E2DC] bg-white text-[#77736D]"}`}>Ambassador Payments ({paymentRows.filter(row=>row.type.startsWith("Ambassador")).length})</button><button onClick={()=>{setPaymentParty("Manufacturers");setPaymentStatus("All");setQuery("");setFilter("All");}} className={`rounded-lg border px-4 py-2 text-sm font-medium ${paymentParty==="Manufacturers"?"border-[#B9AFA5] bg-[#EFEBE6] text-[#5E5751]":"border-[#E6E2DC] bg-white text-[#77736D]"}`}>Manufacturer Payments ({paymentRows.filter(row=>row.type.startsWith("Manufacturer")).length})</button></div><div className="flex flex-wrap gap-2">{(["All","Pending","Completed","Failed"] as const).map(status=><button key={status} onClick={()=>{setPaymentStatus(status);setFilter("All");}} className={`rounded-full border px-3 py-1.5 text-xs font-medium ${paymentStatus===status?"border-[#B9AFA5] bg-[#EFEBE6] text-[#5E5751]":"border-[#E6E2DC] bg-white text-[#77736D]"}`}>{status==="Pending"?"Needs payment":status}</button>)}</div></div>}
     <section className="admin-card overflow-hidden">
@@ -168,7 +309,7 @@ function AdminModuleContent({ module }: { module: ModuleKey }) {
           <label className="relative"><Filter size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#99938B]"/><select value={filter} onChange={e=>setFilter(e.target.value)} className="w-full appearance-none rounded-lg border border-[#E6E2DC] bg-white py-2 pl-9 pr-8 text-xs text-[#625A53] outline-none focus:border-[#B9AFA5] sm:w-40"><option value="All">All records</option>{Array.from(new Set(rows.flatMap(r=>Object.values(r)))).filter(v=>["Active","Inactive","Pending application","Available","Low stock","Out of stock","Completed","Pending","Failed","Paid","In production","Quality check","Dispatched","Rejected","Customer","Ambassador","Manufacturer","Admin","System"].includes(v)).map(v=><option key={v} value={v}>{v}</option>)}</select><ChevronDown size={13} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#99938B]"/></label>
         </div>
       </div>
-      <div className="overflow-x-auto"><table className="w-full min-w-[760px] border-collapse text-left"><thead><tr className="bg-[#FAF9F7]">{columns.map(col=><th key={col} className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[#99938B]">{col==="id"?"ID":col.replace(/([A-Z])/g," $1")}</th>)}<th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[#99938B]">Action</th></tr></thead><tbody className="divide-y divide-[#EEEAE5]">{filtered.map((row,i)=><tr key={row.id||i} onClick={module==="orders"?()=>router.push(`/admin/dashboard/orders/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`):module==="customers"?()=>router.push(`/admin/dashboard/customers/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`):module==="ambassadors"?()=>router.push(`/admin/dashboard/ambassadors/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`):module==="manufacturers"?()=>router.push(`/admin/dashboard/manufacturers/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`):undefined} onKeyDown={module==="orders"||module==="customers"||module==="ambassadors"||module==="manufacturers"?(event)=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();router.push(module==="orders"?`/admin/dashboard/orders/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`:module==="customers"?`/admin/dashboard/customers/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`:module==="ambassadors"?`/admin/dashboard/ambassadors/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`:`/admin/dashboard/manufacturers/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`);}}:undefined} tabIndex={module==="orders"||module==="customers"||module==="ambassadors"||module==="manufacturers"?0:undefined} role={module==="orders"||module==="customers"||module==="ambassadors"||module==="manufacturers"?"link":undefined} aria-label={module==="orders"?`View details for order ${row.id}`:module==="customers"?`View profile for ${row.name}`:module==="ambassadors"?`View ambassador profile for ${row.name}`:module==="manufacturers"?`View manufacturer profile for ${row.name}`:undefined} className={`hover:bg-[#FCFBFA] ${module==="orders"||module==="customers"||module==="ambassadors"||module==="manufacturers"?"cursor-pointer focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#B8A99A]":""}`}>{columns.map((col,colIndex)=><td key={col} className="max-w-[230px] px-4 py-3 text-sm text-[#625A53]">{col==="status"||col==="payment"?<Pill value={row[col]}/>:col==="id"&&(module==="products"||module==="stock"&&stockTab==="overview")?<div className="flex items-center gap-3"><ProductThumbnail row={row}/><span className="font-semibold text-[#45413D]">{row[col]}</span></div>:module==="orders"&&col==="id"?<button type="button" onClick={()=>router.push(`/admin/dashboard/orders/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`)} className="font-semibold text-[#625A53] underline decoration-[#C9BFB5] underline-offset-4 hover:text-[#34312E]">{row[col]}</button>:<span className={col==="id"?"font-semibold text-[#45413D]":""}>{row[col]}</span>}</td>)}<td className="px-4 py-3">{module==="orders"?<div className="flex items-center gap-2"><button onClick={()=>router.push(`/admin/dashboard/orders/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`)} className="inline-flex items-center gap-1 rounded-lg border border-[#E6E2DC] px-2.5 py-1.5 text-xs hover:bg-[#F4F1ED]"><Eye size={13}/> Details</button>{actionButton(row)}</div>:module==="customers"?<button onClick={()=>router.push(`/admin/dashboard/customers/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`)} className="inline-flex items-center gap-1 rounded-lg border border-[#E6E2DC] px-2.5 py-1.5 text-sm hover:bg-[#F4F1ED]"><Eye size={13}/> View profile</button>:module==="ambassadors"?<button onClick={()=>router.push(`/admin/dashboard/ambassadors/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`)} className="inline-flex items-center gap-1 rounded-lg border border-[#E6E2DC] px-2.5 py-1.5 text-sm hover:bg-[#F4F1ED]"><Eye size={13}/> View profile</button>:module==="manufacturers"?<button onClick={()=>router.push(`/admin/dashboard/manufacturers/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`)} className="inline-flex items-center gap-1 rounded-lg border border-[#E6E2DC] px-2.5 py-1.5 text-sm hover:bg-[#F4F1ED]"><Eye size={13}/> View profile</button>:module==="histories"||module==="products"||module==="stock"?<button onClick={()=>setSelected(row)} className="inline-flex items-center gap-1 rounded-lg border border-[#E6E2DC] px-2.5 py-1.5 text-sm hover:bg-[#F4F1ED]"><Eye size={13}/> Details</button>:actionButton(row)}</td></tr>)}{filtered.length===0&&<tr><td colSpan={columns.length+1} className="px-4 py-10 text-center text-sm text-[#99938B]">No matching records found.</td></tr>}</tbody></table></div>
+      <div className="overflow-x-auto"><table className="w-full min-w-[760px] border-collapse text-left"><thead><tr className="bg-[#FAF9F7]">{columns.map(col=><th key={col} className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[#99938B]">{col==="id"?"ID":col.replace(/([A-Z])/g," $1")}</th>)}<th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[#99938B]">Action</th></tr></thead><tbody className="divide-y divide-[#EEEAE5]">{filtered.map((row,i)=><tr key={row.id||i} onClick={module==="orders"?()=>router.push(`/admin/dashboard/orders/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`):module==="customers"?()=>router.push(`/admin/dashboard/customers/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`):module==="ambassadors"?()=>router.push(`/admin/dashboard/ambassadors/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`):module==="manufacturers"?()=>router.push(`/admin/dashboard/manufacturers/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`):undefined} onKeyDown={module==="orders"||module==="customers"||module==="ambassadors"||module==="manufacturers"?(event)=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();router.push(module==="orders"?`/admin/dashboard/orders/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`:module==="customers"?`/admin/dashboard/customers/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`:module==="ambassadors"?`/admin/dashboard/ambassadors/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`:`/admin/dashboard/manufacturers/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`);}}:undefined} tabIndex={module==="orders"||module==="customers"||module==="ambassadors"||module==="manufacturers"?0:undefined} role={module==="orders"||module==="customers"||module==="ambassadors"||module==="manufacturers"?"link":undefined} aria-label={module==="orders"?`View details for order ${row.id}`:module==="customers"?`View profile for ${row.name}`:module==="ambassadors"?`View ambassador profile for ${row.name}`:module==="manufacturers"?`View manufacturer profile for ${row.name}`:undefined} className={`hover:bg-[#FCFBFA] ${module==="orders"||module==="customers"||module==="ambassadors"||module==="manufacturers"?"cursor-pointer focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#B8A99A]":""}`}>{columns.map((col,colIndex)=><td key={col} className="max-w-[230px] px-4 py-3 text-sm text-[#625A53]">{col==="status"||col==="payment"?<Pill value={row[col]}/>:col==="id"&&(module==="products"||module==="stock"&&stockTab==="overview")?<div className="flex items-center gap-3"><ProductThumbnail row={row}/><span className="font-semibold text-[#45413D]">{row[col]}</span></div>:module==="orders"&&col==="id"?<button type="button" onClick={()=>router.push(`/admin/dashboard/orders/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`)} className="font-semibold text-[#625A53] underline decoration-[#C9BFB5] underline-offset-4 hover:text-[#34312E]">{row[col]}</button>:<span className={col==="id"?"font-semibold text-[#45413D]":""}>{row[col]}</span>}</td>)}<td className="px-4 py-3">{module==="orders"?<div className="flex items-center gap-2"><button onClick={()=>router.push(`/admin/dashboard/orders/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`)} className="inline-flex items-center gap-1 rounded-lg border border-[#E6E2DC] px-2.5 py-1.5 text-xs hover:bg-[#F4F1ED]"><Eye size={13}/> Details</button>{actionButton(row)}</div>:module==="customers"?<div className="flex items-center gap-2"><button onClick={()=>router.push(`/admin/dashboard/customers/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`)} className="inline-flex items-center gap-1 rounded-lg border border-[#E6E2DC] px-2.5 py-1.5 text-sm hover:bg-[#F4F1ED]"><Eye size={13}/> View</button>{actionButton(row)}</div>:module==="ambassadors"?<button onClick={()=>router.push(`/admin/dashboard/ambassadors/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`)} className="inline-flex items-center gap-1 rounded-lg border border-[#E6E2DC] px-2.5 py-1.5 text-sm hover:bg-[#F4F1ED]"><Eye size={13}/> View profile</button>:module==="manufacturers"?<button onClick={()=>router.push(`/admin/dashboard/manufacturers/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`)} className="inline-flex items-center gap-1 rounded-lg border border-[#E6E2DC] px-2.5 py-1.5 text-sm hover:bg-[#F4F1ED]"><Eye size={13}/> View profile</button>:module==="histories"||module==="products"||module==="stock"?<button onClick={()=>setSelected(row)} className="inline-flex items-center gap-1 rounded-lg border border-[#E6E2DC] px-2.5 py-1.5 text-sm hover:bg-[#F4F1ED]"><Eye size={13}/> Details</button>:actionButton(row)}</td></tr>)}{filtered.length===0&&<tr><td colSpan={columns.length+1} className="px-4 py-10 text-center text-sm text-[#99938B]">No matching records found.</td></tr>}</tbody></table></div>
       <div className="flex items-center justify-between border-t border-[#E6E2DC] px-4 py-3 text-[11px] text-[#99938B]"><span>Showing {filtered.length} of {rows.length} records</span><span>Operational records</span></div>
     </section>
 
