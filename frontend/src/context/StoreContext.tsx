@@ -430,7 +430,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             social: "@mindfulpartner",
             bio: "Approved Mindful Photography Partner.",
             referralCode: a.referralCode,
-            tier: "Gold Studio Partner (10% Commission)",
+            tier: "Commission rate not configured",
             status: a.active === false ? "Inactive" : "Active",
             registeredAt: "01 Dec 2026",
             referredCustomersCount: 0,
