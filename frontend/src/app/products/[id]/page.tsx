@@ -138,12 +138,17 @@ function ProductDetailsInner({
   const galleryImages = product.gallery.length > 0 ? product.gallery : [product.img];
 
   useEffect(() => {
-    if (galleryImages.length <= 1 || window.matchMedia("(max-width: 767px)").matches) return;
+    // Pause the automatic slideshow whenever the customer opens the image viewer.
+    if (
+      isImageViewerOpen ||
+      galleryImages.length <= 1 ||
+      window.matchMedia("(max-width: 767px)").matches
+    ) return;
     const slideTimer = window.setInterval(() => {
       setSelectedImageIdx((current) => (current + 1) % galleryImages.length);
     }, 6000);
     return () => window.clearInterval(slideTimer);
-  }, [galleryImages.length]);
+  }, [galleryImages.length, isImageViewerOpen]);
 
   useEffect(() => {
     if (!isImageViewerOpen) return;
