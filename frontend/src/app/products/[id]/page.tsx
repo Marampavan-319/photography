@@ -276,16 +276,6 @@ function ProductDetailsInner({
             <h1 className="font-headline text-2xl sm:text-3xl font-semibold text-primary leading-tight">
               {product.name}
             </h1>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="font-headline text-2xl sm:text-3xl font-semibold text-primary tabular-nums">
-                {priceInfo.display}
-              </p>
-              <a href="#product-reviews" className="inline-flex items-center gap-1.5 text-sm font-semibold text-secondary hover:underline">
-                <Star className="w-4 h-4 fill-tertiary text-tertiary" aria-hidden="true" />
-                <span className="tabular-nums">{product.rating.toFixed(1)}</span>
-                <span className="text-on-surface-variant font-normal">({product.reviewCount + productReviews.length} reviews)</span>
-              </a>
-            </div>
             <p className="text-sm sm:text-base text-on-surface-variant leading-relaxed">
               {product.description}
             </p>
@@ -349,6 +339,17 @@ function ProductDetailsInner({
             >
               <Heart className={`w-5 h-5 ${saved ? "fill-current" : ""}`} aria-hidden="true" />
             </button>
+          </div>
+
+          <div className="flex items-center justify-between gap-3">
+              <p className="font-headline text-2xl sm:text-3xl font-semibold text-primary tabular-nums">
+                {priceInfo.display}
+              </p>
+              <a href="#product-reviews" className="inline-flex items-center gap-1.5 text-sm font-semibold text-secondary hover:underline">
+                <Star className="w-4 h-4 fill-tertiary text-tertiary" aria-hidden="true" />
+                <span className="tabular-nums">{product.rating.toFixed(1)}</span>
+                <span className="text-on-surface-variant font-normal">({product.reviewCount + productReviews.length} reviews)</span>
+              </a>
           </div>
 
           {galleryImages.length > 1 && (
