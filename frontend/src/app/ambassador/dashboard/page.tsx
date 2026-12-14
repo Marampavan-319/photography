@@ -186,7 +186,7 @@ export default function AmbassadorDashboardPage() {
 
   return (
     <div className="admin-shell min-h-screen">
-      <header className="fixed left-0 right-0 top-0 z-30 flex h-16 items-center justify-between border-b border-[#E6E2DC] bg-white px-4 text-[#45413D] shadow-sm sm:px-5 md:left-64 md:px-8">
+      <header className="fixed left-0 right-0 top-0 z-30 flex h-16 items-center justify-between border-b border-[#E6E2DC] bg-white px-4 text-[#45413D] shadow-sm sm:px-5 md:left-[256px] md:px-8">
         <div className="flex w-full items-center justify-between gap-4">
           <div>
             <p className="text-sm font-semibold text-[#45413D]">Mindful Photography</p>
@@ -231,7 +231,7 @@ export default function AmbassadorDashboardPage() {
         />
       )}
 
-      <div className="min-w-0 md:ml-64">
+      <div className="min-w-0 md:ml-[256px]">
         <aside
           id="ambassador-main-menu"
           className={`admin-sidebar fixed left-0 top-0 z-50 flex h-screen w-64 shrink-0 flex-col overflow-y-auto p-4 transition-transform duration-300 ease-in-out md:translate-x-0 ${mobileNavOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}`}
