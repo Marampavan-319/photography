@@ -77,6 +77,11 @@ html {
   font-size: 17px;
 }
 
+/* Slightly larger typography for management portals; customer storefront stays unchanged. */
+html:has(.admin-shell) {
+  font-size: 18px;
+}
+
 .max-w-7xl.mx-auto {
   width: 100%;
   max-width: 90rem;
