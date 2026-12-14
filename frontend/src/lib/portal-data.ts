@@ -212,6 +212,13 @@ export function markAmbassadorPayoutPaid(payoutId: string, transactionReference:
   const payouts = readAmbassadorPayouts();
   const target = payouts.find(item => item.id === payoutId);
   if (!target || target.status !== "Requested") return { ok: false, error: "This payout is no longer awaiting payment." };
+  const currentCommission = getAmbassadorCommissionSummary(target.ambassadorId, target.referralCode);
+  const otherCommitted = payouts
+    .filter(item => item.ambassadorId === target.ambassadorId && item.id !== payoutId && (item.status === "Paid" || item.status === "Requested"))
+    .reduce((sum, item) => sum + item.amount, 0);
+  if (target.amount > Math.max(0, currentCommission.earnedCommission - otherCommitted)) {
+    return { ok: false, error: "This payout exceeds the Ambassador's currently eligible commission. Recheck refunded or changed orders before paying." };
+  }
   const updated = payouts.map(item => item.id === payoutId ? { ...item, status: "Paid" as const, processedAt: new Date().toISOString(), transactionReference: transactionReference.trim() } : item);
   window.localStorage.setItem(AMBASSADOR_PAYOUTS_KEY, JSON.stringify(updated));
   recordPortalActivity({ actor: "Manufacturer", portal: "Manufacturer", action: "Ambassador payout marked paid", recordId: payoutId, details: target.ambassadorName + ": " + target.amount + " INR. Reference: " + transactionReference.trim() + "." });
