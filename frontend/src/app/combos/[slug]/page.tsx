@@ -337,57 +337,37 @@ export default function ComboDetailPage() {
               </div>
             </div>
 
-            {/* Combo Option Selection Buttons Below Image */}
-            <div className="rounded-2xl border border-outline-variant bg-surface-container-lowest p-5 shadow-sm">
+            {/* Simple Combo Option Selector Below the Images */}
+            <div className="w-full max-w-[560px]">
               <p className="font-label text-xs font-semibold uppercase tracking-wider text-primary mb-3">
                 Select Combo Option
               </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
                 {combo.options.map((opt) => {
                   const isActive = opt.id === selectedOption.id;
-                  const optLabel =
-                    opt.comboTitle && opt.comboTitle !== opt.tierLabel
-                      ? `${opt.tierLabel}`
-                      : opt.tierLabel;
-                  const subLabel =
+                  const optionName =
                     opt.comboTitle && opt.comboTitle !== opt.tierLabel
                       ? opt.comboTitle
-                      : `${opt.includedItems.length} item${
-                          opt.includedItems.length > 1 ? "s" : ""
-                        } included`;
+                      : opt.tierLabel;
 
                   return (
                     <button
                       key={opt.id}
                       type="button"
                       onClick={() => handleSelectOption(opt.id)}
-                      className={`text-left rounded-xl border p-3.5 transition-all cursor-pointer flex items-start justify-between gap-3 ${
+                      aria-pressed={isActive}
+                      className={`pb-1 border-b-2 text-left font-headline text-base sm:text-lg font-semibold transition-colors cursor-pointer ${
                         isActive
-                          ? "border-primary bg-primary text-on-primary shadow-sm ring-2 ring-primary/20"
-                          : "border-outline-variant bg-surface text-primary hover:border-tertiary hover:bg-primary-container/40"
+                          ? "border-primary text-primary"
+                          : "border-transparent text-on-surface-variant hover:text-primary hover:border-outline"
                       }`}
                     >
-                      <div className="min-w-0">
-                        <span
-                          className={`block font-label text-xs font-bold uppercase tracking-wider ${
-                            isActive ? "text-tertiary" : "text-secondary"
-                          }`}
-                        >
-                          {optLabel}
-                        </span>
-                        <span className="block font-headline text-lg font-semibold leading-snug mt-0.5 truncate">{subLabel}</span>
-                        <span className={`mt-1 block text-[11px] font-semibold ${(stockMap[comboOptionStockKey(combo.slug, opt.id)] ?? 0) > 0 && !isProductPaused(comboOptionStockKey(combo.slug, opt.id)) ? "text-emerald-700" : "text-error"}`}>{isProductPaused(comboOptionStockKey(combo.slug, opt.id)) ? "Paused" : (stockMap[comboOptionStockKey(combo.slug, opt.id)] ?? 0) > 0 ? `${stockMap[comboOptionStockKey(combo.slug, opt.id)]} bundles available` : "Out of stock"}</span>
-                      </div>
-                      {isActive && (
-                        <CheckCircle2
-                          className="w-5 h-5 text-tertiary shrink-0 mt-0.5"
-                          aria-hidden="true"
-                        />
-                      )}
+                      {optionName}
                     </button>
                   );
                 })}
               </div>
+            </div>
 
               {selectedOption.upgradeOption && (
                 <div className="mt-4 pt-4 border-t border-outline-variant">
