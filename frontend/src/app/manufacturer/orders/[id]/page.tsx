@@ -12,14 +12,12 @@ import {
   Clock,
   CreditCard,
   Download,
-  ExternalLink,
   Mail,
   MapPin,
   Package,
   RotateCcw,
   Truck,
   UserCheck,
-  X,
 } from "lucide-react";
 import { formatINR, getProductById } from "@/data/catalogue";
 import { COMBO_COLLECTIONS } from "@/data/combos";
@@ -33,11 +31,9 @@ import {
 } from "@/lib/portal-data";
 import {
   downloadOrderPhotosZip,
-  downloadSingleUploadedPhoto,
   extractOrderPhotoGroups,
 } from "@/lib/orderPhotoZip";
 import { ManufacturerShell } from "@/components/ManufacturerShell";
-import type { UploadedCustomerPhoto } from "@/types/store";
 
 function resolveComboComponentImage(itemName: string, size?: string): string {
   const lower = `${itemName} ${size ?? ""}`.toLowerCase();
@@ -73,8 +69,6 @@ export default function ManufacturerOrderDetailPage() {
   const [loaded, setLoaded] = useState(false);
   const [downloadingZip, setDownloadingZip] = useState(false);
   const [zipProgress, setZipProgress] = useState(0);
-  const [lightboxPhoto, setLightboxPhoto] =
-    useState<UploadedCustomerPhoto | null>(null);
   const [statusNote, setStatusNote] = useState<string | null>(null);
 
   useEffect(() => {
@@ -196,15 +190,6 @@ export default function ManufacturerOrderDetailPage() {
     );
   }
 
-  async function handleDownloadSingle(photo: UploadedCustomerPhoto) {
-    const res = await downloadSingleUploadedPhoto(photo);
-    if (!res.ok) {
-      setStatusNote(res.error);
-    } else {
-      setStatusNote(`Downloaded ${photo.fileName || "customer photo"}.`);
-    }
-  }
-
   return (
     <ManufacturerShell
       activeTab="orders"
@@ -221,52 +206,6 @@ export default function ManufacturerOrderDetailPage() {
         </div>
         {order.paymentConfirmedAt && <p className="mt-2 text-xs text-[#77736D]">Confirmed {new Date(order.paymentConfirmedAt).toLocaleString("en-IN")}</p>}
       </section>
-      {/* Image Preview Modal */}
-      {lightboxPhoto && (
-        <div
-          className="fixed inset-0 z-[110] flex items-center justify-center bg-black/75 p-4"
-          role="dialog"
-          aria-modal="true"
-          onClick={() => setLightboxPhoto(null)}
-        >
-          <div
-            className="relative max-h-[90vh] max-w-4xl w-full rounded-2xl bg-white p-4 shadow-2xl border border-[#E6E2DC]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between gap-4 pb-3 border-b border-[#E6E2DC]">
-              <p className="font-sans text-sm font-semibold text-[#34312E] truncate">
-                {lightboxPhoto.fileName}
-              </p>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => handleDownloadSingle(lightboxPhoto)}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-gold-shimmer px-4 py-1.5 font-sans text-xs font-semibold text-on-tertiary cursor-pointer"
-                >
-                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Download Original</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLightboxPhoto(null)}
-                  aria-label="Close image preview"
-                  className="rounded-full p-1.5 text-[#77736D] hover:bg-[#EFEBE6] hover:text-[#34312E] cursor-pointer"
-                >
-                  <X className="h-5 w-5" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-            <div className="mt-3 flex items-center justify-center bg-[#FAF6EE] rounded-xl overflow-hidden max-h-[74vh]">
-              <img
-                src={lightboxPhoto.dataUrl}
-                alt={lightboxPhoto.fileName}
-                className="max-h-[72vh] w-auto object-contain"
-              />
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Top Navigation & Quick ZIP Action */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -523,93 +462,39 @@ export default function ManufacturerOrderDetailPage() {
             </div>
           </section>
 
-          {/* C. Customer Uploaded Images Grouped by Product */}
-          <section className="rounded-2xl border border-[#E6E2DC] bg-white p-6 shadow-sm space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-sans text-2xl font-semibold text-[#34312E] flex items-center gap-2">
-                <Camera className="w-5 h-5 text-[#77736D]" aria-hidden="true" />
-                Customer Uploaded Images
-              </h2>
-              <span className="rounded-full bg-[#EFEBE6] px-3 py-1 font-sans text-xs font-semibold text-[#34312E]">
-                {totalUploadedPhotos} Total Photo
-                {totalUploadedPhotos === 1 ? "" : "s"}
-              </span>
-            </div>
-
-            {photoGroups.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-[#E6E2DC] p-8 text-center">
-                <p className="text-sm font-semibold text-[#34312E]">
-                  No uploaded photos for this order
-                </p>
-                <p className="text-xs text-[#77736D] mt-1">
-                  This order does not contain customer-uploaded image files.
-                </p>
+          {/* C. Customer Uploaded Photos: ZIP download only; no image previews */}
+      <section className="rounded-2xl border border-[#E6E2DC] bg-white p-6 shadow-sm space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-sans text-2xl font-semibold text-[#34312E] flex items-center gap-2">
+              <Camera className="w-5 h-5 text-[#77736D]" aria-hidden="true" />
+              Customer Uploaded Photos
+            </h2>
+            <p className="mt-1 text-sm text-[#77736D]">Photos are grouped by ordered product and included in the ZIP download.</p>
+          </div>
+          <span className="rounded-full bg-[#EFEBE6] px-3 py-1 font-sans text-xs font-semibold text-[#34312E]">
+            {totalUploadedPhotos} Photo{totalUploadedPhotos === 1 ? "" : "s"}
+          </span>
+        </div>
+        {photoGroups.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-[#E6E2DC] p-8 text-center">
+            <p className="text-sm font-semibold text-[#34312E]">No uploaded photos for this order</p>
+            <p className="text-xs text-[#77736D] mt-1">This order does not contain customer-uploaded image files.</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {photoGroups.map((group) => (
+              <div key={group.folderName} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E6E2DC] bg-[#F7F6F3] p-4">
+                <div className="min-w-0">
+                  <h3 className="font-sans text-sm font-semibold text-[#34312E]">{group.productLabel}</h3>
+                  <p className="mt-1 text-xs text-[#77736D]">{group.photos.length} uploaded photo{group.photos.length === 1 ? "" : "s"}</p>
+                </div>
+                <span className="text-xs text-[#77736D]">Included in order ZIP</span>
               </div>
-            ) : (
-              <div className="space-y-5">
-                {photoGroups.map((group) => (
-                  <div
-                    key={group.folderName}
-                    className="rounded-xl border border-[#E6E2DC] bg-[#F7F6F3] p-4 space-y-3"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6E2DC] pb-2">
-                      <div>
-                        <h3 className="font-sans text-base font-semibold text-[#34312E]">
-                          {group.productLabel}
-                        </h3>
-                        <p className="font-mono text-[11px] text-[#77736D]">
-                          ZIP Folder: {group.folderName}/
-                        </p>
-                      </div>
-                      <span className="rounded-full bg-[#EFEBE6] px-2.5 py-0.5 font-sans text-xs font-semibold text-[#77736D]">
-                        {group.photos.length} Photo
-                        {group.photos.length === 1 ? "" : "s"}
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                      {group.photos.map((entry, pIdx) => (
-                        <div
-                          key={`${group.folderName}-${pIdx}-${entry.zipFileName}`}
-                          className="rounded-lg border border-[#E6E2DC] bg-white overflow-hidden flex flex-col"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => setLightboxPhoto(entry.photo)}
-                            className="relative aspect-square w-full bg-[#FAF6EE] overflow-hidden group cursor-pointer"
-                            title="Open full-size image"
-                          >
-                            <img
-                              src={entry.photo.dataUrl}
-                              alt={`${group.productLabel} #${pIdx + 1}`}
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                            />
-                            <span className="absolute bottom-1.5 right-1.5 rounded-full bg-black/65 text-white p-1 opacity-85 group-hover:opacity-100">
-                              <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                            </span>
-                          </button>
-
-                          <div className="p-2 flex flex-col gap-1.5">
-                            <p className="text-[11px] font-medium text-[#34312E] truncate">
-                              {entry.photo.fileName || entry.zipFileName}
-                            </p>
-                            <button
-                              type="button"
-                              onClick={() => handleDownloadSingle(entry.photo)}
-                              className="w-full inline-flex items-center justify-center gap-1 rounded-md border border-[#E6E2DC] bg-[#F7F6F3] px-2 py-1 font-sans text-[11px] font-semibold text-[#34312E] hover:bg-[#EFEBE6] cursor-pointer"
-                            >
-                              <Download className="w-3 h-3" aria-hidden="true" />
-                              <span>Download</span>
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
+            ))}
+          </div>
+        )}
+      </section>
         </div>
 
         {/* RIGHT COLUMN (5 cols): D. Production Timeline & E. Stage Status Controls */}
