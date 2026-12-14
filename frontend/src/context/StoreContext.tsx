@@ -476,6 +476,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
       setProfile(storedProfile);
       setOrders(readLS<CustomerOrder[]>(accountStorageKey(STORAGE_KEYS.ORDERS, accountEmail), []));
+      setTickets(readLS<SupportTicket[]>(accountStorageKey(STORAGE_KEYS.TICKETS, accountEmail), []));
     };
     window.addEventListener("mp-portal-data-updated", refreshCustomerData);
     window.addEventListener("storage", refreshCustomerData);
