@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   ArrowRight,
   ArrowUpDown,
+  Boxes,
   CheckCircle2,
   History,
   MoreVertical,
