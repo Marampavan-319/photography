@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { ManufacturerSupportTickets } from "@/components/ManufacturerSupportTickets";
 import { useRouter } from "next/navigation";
+import { formatINR } from "@/data/catalogue";
 import {
   ArrowRight,
   CheckCircle2,
