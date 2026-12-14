@@ -87,7 +87,15 @@ export default function ManufacturerProductsPage() {
   }
 
   useEffect(() => {
-    const timer = window.setTimeout(refreshInventory, 0);
+    const timer = window.setTimeout(() => {
+      const initializedKey = "mp_catalogue_test_stock_initialized_v1";
+      if (window.localStorage.getItem(initializedKey) !== "1") {
+        initializeTestingStock();
+        window.localStorage.setItem(initializedKey, "1");
+      } else {
+        refreshInventory();
+      }
+    }, 0);
     const onRefresh = () => refreshInventory();
     window.addEventListener("mp-portal-data-updated", onRefresh);
     window.addEventListener("storage", onRefresh);
