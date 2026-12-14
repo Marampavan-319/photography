@@ -5,7 +5,7 @@ import { ArrowLeft, History, Search, X } from "lucide-react";
 import { PRODUCTS, formatINR } from "@/data/catalogue";
 import { COMBO_COLLECTIONS } from "@/data/combos";
 import type { Product } from "@/types/store";
-import { listStockMovements, readProductStock, type ProductStock, type StockMovement } from "@/lib/portal-data";
+import { comboOptionStockKey, listStockMovements, readProductStock, type ProductStock, type StockMovement } from "@/lib/portal-data";
 
 type StockStatus = "Available" | "Low stock" | "Out of stock" | "Made to Order" | "Not configured";
 type StockRecord = {
@@ -63,19 +63,17 @@ function productQuantity(stock: ProductStock, productId: string): number | null 
   return Object.prototype.hasOwnProperty.call(stock, productId) ? stock[productId] : null;
 }
 
-function comboQuantity(stock: ProductStock, comboSlug: string): number | null {
-  const key = `combo-${comboSlug}`;
+function comboQuantity(stock: ProductStock, comboSlug: string, optionId: string): number | null {
+  const key = comboOptionStockKey(comboSlug, optionId);
   return Object.prototype.hasOwnProperty.call(stock, key) ? stock[key] : null;
 }
 
 function toStockRecords(movements: StockMovement[]): StockRecord[] {
   return movements.map((movement) => {
-    const comboSlug = movement.productId.startsWith("combo-")
-      ? movement.productId.slice("combo-".length)
-      : null;
-    const combo = comboSlug
-      ? COMBO_COLLECTIONS.find((item) => item.slug === comboSlug)
-      : undefined;
+    const combo = COMBO_COLLECTIONS.find((item) => movement.productId.startsWith(`combo-${item.slug}-`) || movement.productId === `combo-${item.slug}`);
+    const comboPrefix = combo ? `combo-${combo.slug}-` : "";
+    const optionId = combo && movement.productId.startsWith(comboPrefix) ? movement.productId.slice(comboPrefix.length) : "";
+    const option = combo?.options.find((item) => item.id === optionId);
     const product = combo ? undefined : PRODUCTS.find((item) => item.id === movement.productId);
     const changedAt = new Date(movement.createdAt);
     return {
@@ -83,7 +81,7 @@ function toStockRecords(movements: StockMovement[]): StockRecord[] {
       itemType: combo ? "Combo" : "Product",
       itemId: combo?.slug ?? movement.productId,
       itemName: combo?.name ?? product?.name ?? movement.productId,
-      variant: combo ? "All combo options" : "All product variants",
+      variant: option ? `${option.tierLabel}${option.comboTitle ? ` · ${option.comboTitle}` : ""}` : combo ? "Legacy collection-level stock" : "All product variants",
       previous: movement.previousQuantity,
       quantity: movement.newQuantity,
       change: movement.change,
@@ -187,7 +185,7 @@ export function AdminStockPage() {
             <div><h2 className="text-lg font-semibold text-[#34312E]">Combo variants and stock availability</h2><p className="mt-1 text-xs text-[#8B8178]">Inventory quantities will appear here when manufacturers add stock records.</p></div>
             <div className="grid gap-4 sm:grid-cols-2">
               {selectedCombo!.options.map((option, index) => {
-                const quantity = comboQuantity(stock, selectedCombo!.slug);
+                const quantity = comboQuantity(stock, selectedCombo!.slug, option.id);
                 const status = stockStatus(quantity);
                 return <article key={option.id} className="admin-card overflow-hidden">
                   <img src={option.img || selectedCombo!.coverImg} alt={option.comboTitle} className="h-48 w-full border-b border-[#EEEAE5] bg-[#F7F6F3] object-cover"/>
@@ -214,7 +212,7 @@ export function AdminStockPage() {
   }
 
   const trackedProductVariants = PRODUCTS.flatMap((item) => productVariants(item).map((variant) => ({ item, variant })));
-  const trackedComboVariants = COMBO_COLLECTIONS.flatMap((combo) => combo.options.map((option, index) => ({ combo, option, quantity: comboQuantity(stock, combo.slug) })));
+  const trackedComboVariants = COMBO_COLLECTIONS.flatMap((combo) => combo.options.map((option, index) => ({ combo, option, quantity: comboQuantity(stock, combo.slug, option.id) })));
   const trackedVariantsCount = trackedProductVariants.length + trackedComboVariants.length;
   const lowCount = trackedProductVariants.filter(({ variant }) => variant.status === "Low stock").length + trackedComboVariants.filter(({ quantity }) => stockStatus(quantity) === "Low stock").length;
   const outCount = trackedProductVariants.filter(({ variant }) => variant.status === "Out of stock").length + trackedComboVariants.filter(({ quantity }) => stockStatus(quantity) === "Out of stock").length;
