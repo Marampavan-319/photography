@@ -43,7 +43,7 @@ export function ComboCollectionSection() {
           </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-7">
+        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
           {COMBO_COLLECTIONS.map((combo) => (
             <article
               key={combo.slug}
@@ -51,7 +51,7 @@ export function ComboCollectionSection() {
             >
               <Link
                 href={`/combos/${combo.slug}`}
-                className="relative block aspect-[4/3] w-full overflow-hidden bg-surface-container border-b border-outline-variant"
+                className="relative block h-28 sm:h-32 lg:h-36 w-full overflow-hidden bg-surface-container border-b border-outline-variant"
               >
                 <img
                   src={combo.coverImg}
@@ -60,20 +60,20 @@ export function ComboCollectionSection() {
                 />
               </Link>
 
-              <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+              <div className="p-3 sm:p-3.5 flex-1 flex flex-col justify-between gap-3">
                 <div>
-                  <h3 className="font-headline text-xl md:text-2xl font-semibold text-primary">
+                  <h3 className="font-headline text-sm sm:text-base lg:text-lg font-semibold text-primary leading-tight">
                     {combo.name}
                   </h3>
                   <p className="text-xs text-on-surface-variant mt-1 line-clamp-2">
                     {combo.tagline}
                   </p>
 
-                  <div className="mt-3 flex flex-wrap gap-1.5">
+                  <div className="mt-2 flex flex-wrap gap-1">
                     {combo.options.map((opt) => (
                       <span
                         key={opt.id}
-                        className="inline-flex items-center px-2.5 py-1 rounded-full bg-primary-container/70 border border-outline-variant font-label text-[11px] font-semibold text-primary"
+                        className="inline-flex items-center px-2 py-1 rounded-full bg-primary-container/70 border border-outline-variant font-label text-[11px] font-semibold text-primary"
                       >
                         {opt.comboTitle && opt.comboTitle !== opt.tierLabel
                           ? `${opt.tierLabel} · ${opt.comboTitle}`
@@ -86,7 +86,7 @@ export function ComboCollectionSection() {
 
                 <Link
                   href={`/combos/${combo.slug}`}
-                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-primary text-on-primary font-label text-xs font-semibold hover:bg-secondary transition-colors shadow-sm"
+                  className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-full bg-primary text-on-primary font-label text-xs font-semibold hover:bg-secondary transition-colors shadow-sm"
                 >
                   <span>View Product</span>
                   <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
