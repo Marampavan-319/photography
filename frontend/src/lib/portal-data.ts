@@ -239,9 +239,33 @@ export function approveAmbassadorApplication(applicationId: string): {
     (item) => item.email.toLowerCase() === target.email.toLowerCase()
   );
   if (existing) {
+    const reactivated = { ...existing, active: true };
+    window.localStorage.setItem(
+      APPROVED_AMBASSADORS_KEY,
+      JSON.stringify(existingAccounts.map((item) => item.id === existing.id ? reactivated : item))
+    );
     const approved = { ...target, status: "Approved" as const, ambassadorAccountId: existing.id, referralCode: existing.referralCode };
     writeApplications(applications.map((item) => item.id === applicationId ? approved : item));
-    return { application: approved, account: existing };
+    const notificationKey = "mp_customer_notifications_v1";
+    const notifications = parseArray<Record<string, unknown>>(window.localStorage.getItem(notificationKey));
+    window.localStorage.setItem(notificationKey, JSON.stringify([{
+      id: `notif-${Date.now()}`,
+      recipientEmail: target.email.toLowerCase(),
+      title: "Ambassador Application Approved",
+      message: `Your application was approved. Your referral code is ${existing.referralCode}.`,
+      type: "approved",
+      createdAt: new Date().toISOString(),
+      read: false,
+    }, ...notifications]));
+    recordPortalActivity({
+      actor: "Manufacturer",
+      portal: "Manufacturer",
+      action: "Ambassador application approved",
+      recordId: applicationId,
+      details: `${target.name} approved; existing referral identity ${existing.referralCode} reactivated.`,
+    });
+    window.dispatchEvent(new Event("mp-portal-data-updated"));
+    return { application: approved, account: reactivated };
   }
 
   const suffix = Math.random().toString(36).slice(2, 7).toUpperCase();
