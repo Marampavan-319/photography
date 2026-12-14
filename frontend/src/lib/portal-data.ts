@@ -155,8 +155,10 @@ export function getManufacturerOrderById(idOrNumber: string): ManufacturerOrder 
 
 function stepManufacturerOrder(
   order: ManufacturerOrder,
-  delta: 1 | -1
+  delta: 1 | -1,
+  reason?: string
 ): CustomerOrder | null {
+  if (delta === -1 && !reason?.trim()) return null;
   const currentIndex = Math.max(
     0,
     Math.min(MANUFACTURER_ORDER_STAGES.length - 1, order.stageIndex)
@@ -187,6 +189,13 @@ function stepManufacturerOrder(
   });
   if (!updatedOrder) return null;
   window.localStorage.setItem(key, JSON.stringify(updated));
+  recordPortalActivity({
+    actor: "Manufacturer",
+    portal: "Manufacturer",
+    action: delta === 1 ? "Order stage advanced" : "Order stage reverted",
+    recordId: order.id,
+    details: `${order.orderNumber}: ${order.status} → ${updatedOrder.status}.${reason?.trim() ? ` Reason: ${reason.trim()}` : ""}`,
+  });
   window.dispatchEvent(new Event("mp-portal-data-updated"));
   return updatedOrder;
 }
@@ -195,8 +204,8 @@ export function advanceManufacturerOrder(order: ManufacturerOrder): CustomerOrde
   return stepManufacturerOrder(order, 1);
 }
 
-export function revertManufacturerOrder(order: ManufacturerOrder): CustomerOrder | null {
-  return stepManufacturerOrder(order, -1);
+export function revertManufacturerOrder(order: ManufacturerOrder, reason?: string): CustomerOrder | null {
+  return stepManufacturerOrder(order, -1, reason);
 }
 
 export function approveAmbassadorApplication(applicationId: string): {
