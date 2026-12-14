@@ -792,6 +792,17 @@ export function comboOptionStockKey(comboSlug: string, optionId: string): string
   return `combo-${comboSlug}-${optionId}`;
 }
 
+/** Stable inventory key for one exact standalone-product option combination. */
+export function productVariantStockKey(
+  productId: string,
+  options: Record<string, string> = {}
+): string {
+  const entries = Object.entries(options).filter(([, value]) => Boolean(value)).sort(([a], [b]) => a.localeCompare(b));
+  if (entries.length === 0) return productId;
+  const variant = entries.map(([label, value]) => `${encodeURIComponent(label)}=${encodeURIComponent(value)}`).join("&");
+  return `product-${productId}-${variant}`;
+}
+
 export function isComboOptionPaused(comboSlug: string, optionId: string): boolean {
   return isProductPaused(comboOptionStockKey(comboSlug, optionId));
 }
