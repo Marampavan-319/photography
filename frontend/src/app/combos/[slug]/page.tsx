@@ -274,11 +274,20 @@ export default function ComboDetailPage() {
       </div>
 
       <section className="max-w-7xl mx-auto px-4 md:px-8 py-10 md:py-12">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 xl:gap-10 items-start">
           {/* LEFT SIDE: Catalogue Image + Below-Image Combo Selection & Upgrades */}
-          <div className="lg:col-span-6 space-y-6">
-            <div className="rounded-2xl overflow-hidden border border-outline-variant bg-surface-container-lowest shadow-sm">
-              <div className="relative aspect-[4/3] w-full bg-surface-container overflow-hidden">
+          <div className="lg:col-span-7 flex flex-col gap-4 w-full">
+            <section className="w-full max-w-[560px] px-0 pt-1 flex flex-col gap-3">
+              <h1 className="font-headline text-2xl sm:text-3xl font-semibold text-primary leading-tight">
+                {combo.name}
+              </h1>
+              <p className="text-sm sm:text-base text-on-surface-variant leading-relaxed">
+                {combo.tagline}
+              </p>
+            </section>
+
+            <div className="w-full max-w-[560px] rounded-xl overflow-hidden border border-outline-variant bg-surface-container-lowest shadow-sm">
+              <div className="relative w-full h-72 sm:h-80 md:h-[420px] bg-surface-container overflow-hidden">
                 <button
                   type="button"
                   onClick={() => setIsImageViewerOpen(true)}
@@ -422,19 +431,11 @@ export default function ComboDetailPage() {
           </div>
 
           {/* RIGHT SIDE: Combo Details, Quantities, Pricing, Photo Uploads & Order */}
-          <div className="lg:col-span-6 space-y-6">
+          <div className="lg:col-span-5 lg:-translate-x-4 space-y-6">
             <div className="rounded-2xl border border-outline-variant bg-surface-container-lowest p-6 shadow-sm">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-container border border-outline-variant font-label text-xs font-semibold text-primary">
-                <Sparkles className="w-3.5 h-3.5 text-tertiary" aria-hidden="true" />
-                {combo.name}
-              </span>
-
-              <h1 className="font-headline text-3xl md:text-4xl font-semibold text-primary mt-3">
+              <h2 className="font-headline text-2xl md:text-3xl font-semibold text-primary">
                 {displayOptionTitle}
-              </h1>
-              <p className="text-sm text-on-surface-variant mt-1">
-                {combo.tagline}
-              </p>
+              </h2>
 
               <div className={`mt-3 rounded-lg px-3 py-2 text-xs font-semibold ${selectedAvailable ? "bg-primary-container text-primary" : "bg-error-container text-error"}`}>{selectedPaused ? "This variant is paused" : selectedStock > 0 ? `${selectedStock} bundles available` : "This variant is out of stock"}</div>
 
