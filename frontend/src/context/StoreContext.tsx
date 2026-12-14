@@ -645,6 +645,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setProfile(nextProfile);
       upsertCustomerRecord(nextProfile);
       if (pendingReferral) window.localStorage.removeItem("mp_pending_referral_v1");
+      window.dispatchEvent(new Event("mp-portal-data-updated"));
       showToast(`Account created! Welcome, ${name}.`);
       return { ok: true };
     },
@@ -670,6 +671,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         upsertCustomerRecord(next);
         return next;
       });
+      window.dispatchEvent(new Event("mp-portal-data-updated"));
       showToast("Profile details updated.");
     },
     [accountEmail, showToast, upsertCustomerRecord]
@@ -963,6 +965,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           loadCustomerData(null);
         }
       }
+      window.dispatchEvent(new Event("mp-portal-data-updated"));
       showToast(`Customer account marked ${nextStatus}.`);
       return { ok: true };
     },
@@ -990,6 +993,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         writeLS(STORAGE_KEYS.AMBASSADORS, next);
         return next;
       });
+      const approvedAccounts = readApprovedAmbassadors().map((account) =>
+        account.id === ambassadorId ? { ...account, active: nextStatus === "Active" } : account
+      );
+      window.localStorage.setItem(APPROVED_AMBASSADORS_KEY, JSON.stringify(approvedAccounts));
       if (
         targetEmail &&
         ambassadorProfile.email.toLowerCase() === targetEmail.toLowerCase()
@@ -1004,6 +1011,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           writeLS(STORAGE_KEYS.AMB_SESSION, false);
         }
       }
+      window.dispatchEvent(new Event("mp-portal-data-updated"));
       showToast(`Ambassador account marked ${nextStatus}.`);
       return { ok: true };
     },
@@ -1091,6 +1099,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return next;
       });
 
+      window.dispatchEvent(new Event("mp-portal-data-updated"));
       showToast(
         "Ambassador application submitted to the Manufacturer Team for review."
       );
@@ -1226,6 +1235,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         showToast(`Application for ${target.fullName} marked Rejected.`, "info");
       }
 
+      window.dispatchEvent(new Event("mp-portal-data-updated"));
       return { ok: true };
     },
     [ambassadorApplications, isManufacturerLoggedIn, showToast]
@@ -1705,6 +1715,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
       setCart([]);
       writeLS(accountStorageKey(STORAGE_KEYS.CART, accountEmail), []);
+      window.dispatchEvent(new Event("mp-portal-data-updated"));
       showToast(`Order #${newOrder.orderNumber} confirmed!`);
       return newOrder;
     },
@@ -1726,6 +1737,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         writeLS(accountStorageKey(STORAGE_KEYS.ORDERS, accountEmail), next);
         return next;
       });
+      window.dispatchEvent(new Event("mp-portal-data-updated"));
       showToast("Order tracking stage updated.");
     },
     [accountEmail, showToast]
@@ -1761,6 +1773,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         writeLS(STORAGE_KEYS.REVIEWS, next);
         return next;
       });
+      window.dispatchEvent(new Event("mp-portal-data-updated"));
       showToast("Thank you! Your review has been published.");
     },
     [profile.name, showToast]
@@ -1794,6 +1807,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         writeLS(accountStorageKey(STORAGE_KEYS.TICKETS, accountEmail), next);
         return next;
       });
+      window.dispatchEvent(new Event("mp-portal-data-updated"));
       showToast(`Support ticket #${newTicket.id} received. Studio Care will reply shortly.`);
       return newTicket;
     },
