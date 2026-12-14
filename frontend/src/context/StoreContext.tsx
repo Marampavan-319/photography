@@ -1841,7 +1841,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         rating: review.rating,
         comment: review.comment.trim(),
         date: today,
-        verified: true,
+        verified: orders.some((order) => order.items.some((item) => item.productId === review.productId)),
       };
       setReviews((prev) => {
         const next = [newRev, ...prev];
@@ -1850,9 +1850,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
       recordPortalActivity({ actor: "Customer", portal: "Customer", action: "Product review submitted", recordId: newRev.id, details: `Review submitted for ${newRev.productName}.` });
       window.dispatchEvent(new Event("mp-portal-data-updated"));
-      showToast("Thank you! Your review has been published.");
+      showToast(newRev.verified ? "Thank you! Your verified-order review has been published." : "Review submitted. It is not marked as a verified order yet.", newRev.verified ? "success" : "info");
     },
-    [profile.name, showToast]
+    [orders, profile.name, showToast]
   );
 
   const addSupportTicket = useCallback(
