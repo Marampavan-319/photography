@@ -67,25 +67,30 @@ export function readManufacturerAccounts(): ManufacturerAccount[] {
   return parseArray<ManufacturerAccount>(stored);
 }
 export function createManufacturerAccount(input: { name: string; email: string; phone?: string }): { ok: boolean; error?: string; account?: ManufacturerAccount; temporaryPassword?: string } {
-  if (typeof window === "undefined") return { ok: false, error: "Manufacturer accounts are unavailable." };
-  const name = input.name.trim();
-  const email = input.email.trim().toLowerCase();
-  const phone = (input.phone || "").trim();
-  if (name.length < 2) return { ok: false, error: "Enter a business or manufacturer name with at least two characters." };
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return { ok: false, error: "Enter a valid work email address." };
-  if (phone && phone.length < 7) return { ok: false, error: "Enter a valid phone number." };
-  const accounts = readManufacturerAccounts();
-  if (accounts.some(item => item.email.toLowerCase() === email)) return { ok: false, error: "A manufacturer account already exists for this email." };
-  const temporaryPassword = "MF-" + Math.random().toString(36).slice(2, 9).toUpperCase() + "-2026";
-  const account: ManufacturerAccount = {
-    id: "MFG-" + Date.now().toString().slice(-6),
-    name, email, phone, password: temporaryPassword, active: true,
-    createdAt: new Date().toISOString(),
-  };
-  window.localStorage.setItem(MANUFACTURER_ACCOUNTS_KEY, JSON.stringify([...accounts, account]));
-  recordPortalActivity({ actor: "Admin", portal: "Admin", action: "Manufacturer account created", recordId: account.id, details: name + " added as an active manufacturer." });
-  window.dispatchEvent(new Event("mp-portal-data-updated"));
-  return { ok: true, account, temporaryPassword };
+  if (typeof window === "undefined") return { ok: false, error: "Manufacturer accounts are unavailable in this environment." };
+  const name = String(input.name || "").trim();
+  const email = String(input.email || "").trim().toLowerCase();
+  const phone = String(input.phone || "").trim();
+  if (name.length < 2) return { ok: false, error: "Enter a manufacturer name with at least two characters." };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: "Enter a valid work email address." };
+  if (phone && phone.replace(/\D/g, "").length < 7) return { ok: false, error: "Enter a valid phone number." };
+  let accounts: ManufacturerAccount[];
+  try {
+    accounts = readManufacturerAccounts();
+    if (accounts.some(item => item.email.trim().toLowerCase() === email)) return { ok: false, error: "A manufacturer account already exists for this email." };
+    const temporaryPassword = "MF-" + Math.random().toString(36).slice(2, 10).toUpperCase() + "-2026";
+    const account: ManufacturerAccount = {
+      id: "MFG-" + Date.now().toString(36).toUpperCase() + "-" + Math.random().toString(36).slice(2, 5).toUpperCase(),
+      name, email, phone, password: temporaryPassword, active: true,
+      createdAt: new Date().toISOString(),
+    };
+    window.localStorage.setItem(MANUFACTURER_ACCOUNTS_KEY, JSON.stringify([...accounts, account]));
+    recordPortalActivity({ actor: "Admin", portal: "Admin", action: "Manufacturer account created", recordId: account.id, details: name + " added as an active manufacturer." });
+    window.dispatchEvent(new Event("mp-portal-data-updated"));
+    return { ok: true, account, temporaryPassword };
+  } catch {
+    return { ok: false, error: "The account could not be saved in this browser. Check browser storage permissions and try again." };
+  }
 }
 export function setManufacturerAccountStatus(manufacturerId: string, active: boolean): { ok: boolean; error?: string } {
   if (typeof window === "undefined") return { ok: false, error: "Manufacturer accounts are unavailable." };
