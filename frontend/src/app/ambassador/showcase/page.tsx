@@ -382,7 +382,7 @@ export default function AmbassadorShowcasePage() {
               </span>
             </div>
 
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-2 sm:grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
               {combos.map((combo) => {
                 const pricedOpts = combo.options.filter(
                   (o) => !o.priceOnRequest
@@ -403,7 +403,7 @@ export default function AmbassadorShowcasePage() {
                       <img
                         src={combo.coverImg}
                         alt={combo.name}
-                        className="h-56 w-full object-contain transition-transform duration-300 hover:scale-[1.02]"
+                        className="h-28 sm:h-32 xl:h-36 w-full object-contain transition-transform duration-300 hover:scale-[1.02]"
                       />
                     </Link>
 
