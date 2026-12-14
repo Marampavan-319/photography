@@ -139,7 +139,7 @@ export default function ManufacturerOrderDetailPage() {
 
   function handleStageStep(direction: "advance" | "revert") {
     if (!order) return;
-    let updated;
+    let updated: ReturnType<typeof advanceManufacturerOrder> = null;
     if (direction === "advance") {
       updated = advanceManufacturerOrder(order);
     } else {
