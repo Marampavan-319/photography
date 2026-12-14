@@ -90,8 +90,11 @@ export default function ManufacturerProductsPage() {
     const timer = window.setTimeout(() => {
       const initializedKey = "mp_catalogue_test_stock_initialized_v1";
       if (window.localStorage.getItem(initializedKey) !== "1") {
-        initializeTestingStock();
-        window.localStorage.setItem(initializedKey, "1");
+        if (initializeTestingStock()) {
+          window.localStorage.setItem(initializedKey, "1");
+        } else {
+          refreshInventory();
+        }
       } else {
         refreshInventory();
       }
@@ -228,7 +231,7 @@ export default function ManufacturerProductsPage() {
     standaloneVariantKeys.filter((key) => (stockMap[key] ?? 0) <= 5).length +
     COMBO_COLLECTIONS.reduce((sum, combo) => sum + combo.options.filter((option) => (stockMap[comboOptionStockKey(combo.slug, option.id)] ?? 0) <= 5).length, 0);
 
-  function initializeTestingStock() {
+  function initializeTestingStock(): boolean {
     const standaloneStockKeys = PRODUCTS.flatMap((item) => [
       item.id,
       ...productVariantStockKeys(item.id, item.optionGroups),
@@ -243,13 +246,14 @@ export default function ManufacturerProductsPage() {
     );
     if (!result.ok) {
       setStatusNote(result.error);
-      return;
+      return false;
     }
     setStockMap(result.stock);
     setMovements(listStockMovements());
     setStatusNote(
       `Testing stock set to 10 for every standalone product, each selectable product variant, and all ${COMBO_COLLECTIONS.reduce((sum, combo) => sum + combo.options.length, 0)} combo options. ${result.movements.length} stock records updated.`
     );
+    return true;
   }
 
   return (
