@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { ArrowUpDown, Search, SlidersHorizontal } from "lucide-react";
+import { Search } from "lucide-react";
 import { CATEGORIES, PRODUCTS } from "@/data/catalogue";
 import { ProductCard } from "@/components/ProductCard";
 import { PAUSED_PRODUCTS_KEY, readProductStock } from "@/lib/portal-data";
@@ -25,9 +25,6 @@ export function CatalogueBrowser({
 }: CatalogueBrowserProps) {
   const [internalCat, setInternalCat] = useState(initialCategory);
   const [searchQuery, setSearchQuery] = useState(initialQuery);
-  const [sortBy, setSortBy] = useState<
-    "featured" | "price-asc" | "price-desc"
-  >("featured");
   const [pausedProductIds, setPausedProductIds] = useState<string[]>([]);
   const [productStock, setProductStock] = useState<Record<string, number>>({});
 
@@ -78,14 +75,8 @@ export function CatalogueBrowser({
       return matchCat && matchSearch;
     });
 
-    if (sortBy === "price-asc") {
-      return [...list].sort((a, b) => a.price - b.price);
-    }
-    if (sortBy === "price-desc") {
-      return [...list].sort((a, b) => b.price - a.price);
-    }
     return list;
-  }, [selectedCategory, searchQuery, sortBy, pausedProductIds, productStock]);
+  }, [selectedCategory, searchQuery, pausedProductIds, productStock]);
 
   return (
     <section
@@ -136,52 +127,6 @@ export function CatalogueBrowser({
         ))}
       </div>
 
-      {/* Category Filter & Price Sorting Controls */}
-      <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-4 mb-6 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-end shadow-sm">
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex items-center">
-            <SlidersHorizontal
-              className="w-4 h-4 text-primary absolute left-3.5 pointer-events-none"
-              aria-hidden="true"
-            />
-            <select
-              value={selectedCategory}
-              onChange={(e) => handleCategoryUpdate(e.target.value)}
-              aria-label="Filter by category"
-              className="w-full sm:w-auto rounded-full border border-outline-variant bg-surface pl-9 pr-8 py-2 text-sm font-semibold text-primary focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
-            >
-              <option value="All">All Categories</option>
-              {CATEGORIES.map((cat) => (
-                <option key={cat.name} value={cat.name}>
-                  {cat.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="relative flex items-center">
-            <ArrowUpDown
-              className="w-4 h-4 text-primary absolute left-3.5 pointer-events-none"
-              aria-hidden="true"
-            />
-            <select
-              value={sortBy}
-              onChange={(e) =>
-                setSortBy(
-                  e.target.value as "featured" | "price-asc" | "price-desc"
-                )
-              }
-              aria-label="Sort products by price"
-              className="w-full sm:w-auto rounded-full border border-outline-variant bg-surface pl-9 pr-8 py-2 text-sm font-semibold text-primary focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
-            >
-              <option value="featured">Sort: Featured</option>
-              <option value="price-asc">Price: Low to High</option>
-              <option value="price-desc">Price: High to Low</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
       {/* Product Grid or Empty State */}
       {filteredProducts.length === 0 ? (
         <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-12 text-center flex flex-col items-center gap-3 shadow-sm">
@@ -190,7 +135,7 @@ export function CatalogueBrowser({
             No matching studio keepsakes found
           </h3>
           <p className="text-sm text-on-surface-variant max-w-md">
-            Try clearing your filter keyword or resetting category filters
+            Try selecting another category or resetting the category filter
             to browse all Mindful Photography products.
           </p>
           <button
@@ -198,7 +143,6 @@ export function CatalogueBrowser({
             onClick={() => {
               setSearchQuery("");
               handleCategoryUpdate("All");
-              setSortBy("featured");
             }}
             className="mt-2 px-6 py-2.5 rounded-full bg-primary text-on-primary font-label text-sm font-semibold hover:bg-secondary cursor-pointer"
           >
