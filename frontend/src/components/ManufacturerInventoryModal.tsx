@@ -134,7 +134,7 @@ export function ManufacturerInventoryModal({
         />
 
         <label className="mt-3 block text-xs font-semibold text-on-surface-variant">
-          Reason (Optional)
+          Reason {`(required when removing stock)`}
         </label>
         <input
           type="text"
