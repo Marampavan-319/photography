@@ -136,6 +136,24 @@ html:has(.admin-shell) {
   font-size: 14px;
   transition: background-color .16s ease, color .16s ease;
 }
+/* Explicitly enlarge sidebar and top-bar typography in management portals.
+   These rules override fixed-size Tailwind text utilities; customer pages are unaffected. */
+.admin-shell .admin-sidebar .admin-nav-link {
+  font-size: 16px;
+}
+.admin-shell .admin-sidebar .text-sm {
+  font-size: 1rem !important;
+}
+.admin-shell .admin-sidebar .text-xs {
+  font-size: 0.875rem !important;
+}
+.admin-shell header .text-sm {
+  font-size: 1rem !important;
+}
+.admin-shell header .text-xs {
+  font-size: 0.875rem !important;
+}
+
 .admin-nav-link:hover, .admin-nav-link-active {
   background: var(--admin-accent-soft);
   color: var(--admin-accent-dark);
