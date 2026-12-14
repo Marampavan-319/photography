@@ -572,6 +572,14 @@ export const STOCK_MOVEMENTS_KEY = "mp_stock_movements_v1";
 
 export type ProductStock = Record<string, number>;
 
+export function comboOptionStockKey(comboSlug: string, optionId: string): string {
+  return `combo-${comboSlug}-${optionId}`;
+}
+
+export function isComboOptionPaused(comboSlug: string, optionId: string): boolean {
+  return isProductPaused(comboOptionStockKey(comboSlug, optionId));
+}
+
 export type StockMovement = {
   id: string;
   productId: string;
