@@ -432,7 +432,7 @@ export default function AmbassadorShowcasePage() {
                           return (
                           <span
                             key={opt.id}
-                            className="inline-flex items-center px-2.5 py-1 rounded-full bg-surface border border-outline-variant font-label text-[11px] font-semibold text-primary"
+                            className={`inline-flex items-center px-2.5 py-1 rounded-full border font-label text-[11px] font-semibold ${available ? "bg-surface border-outline-variant text-primary" : "bg-error-container/40 border-error/30 text-error"}`}
                           >
                             {opt.comboTitle && opt.comboTitle !== opt.tierLabel
                               ? `${opt.tierLabel} · ${opt.comboTitle}`
