@@ -17,6 +17,7 @@ import { CATEGORIES, PRODUCTS, formatINR } from "@/data/catalogue";
 import { COMBO_COLLECTIONS } from "@/data/combos";
 import {
   listStockMovements,
+  comboOptionStockKey,
   PAUSED_PRODUCTS_KEY,
   readProductStock,
   type ProductStock,
@@ -208,13 +209,12 @@ export default function ManufacturerProductsPage() {
     }
   }
 
-  const totalUnitsAvailable = allItems.reduce(
-    (sum, item) => sum + (stockMap[item.id] ?? 0),
-    0
-  );
-  const lowOrOutCount = allItems.filter(
-    (item) => (stockMap[item.id] ?? 0) <= 5
-  ).length;
+  const totalUnitsAvailable =
+    PRODUCTS.reduce((sum, item) => sum + (stockMap[item.id] ?? 0), 0) +
+    COMBO_COLLECTIONS.reduce((sum, combo) => sum + combo.options.reduce((optionSum, option) => optionSum + (stockMap[comboOptionStockKey(combo.slug, option.id)] ?? 0), 0), 0);
+  const lowOrOutCount =
+    PRODUCTS.filter((item) => (stockMap[item.id] ?? 0) <= 5).length +
+    COMBO_COLLECTIONS.reduce((sum, combo) => sum + combo.options.filter((option) => (stockMap[comboOptionStockKey(combo.slug, option.id)] ?? 0) <= 5).length, 0);
 
   return (
     <ManufacturerShell
