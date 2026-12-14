@@ -121,17 +121,17 @@ html:has(.admin-shell) {
 }
 
 .admin-shell { min-height: 100vh; background: var(--admin-bg); color: var(--admin-ink); }
-/* Gold is reserved for primary management actions.
+/* Primary management actions use a clean white surface with dark labels.
    Dismiss links, category filters, tabs and status controls retain their own styling. */
 .admin-shell main button:not(.underline):not([aria-pressed]):not(.rounded-full):not([class*="rounded-full"]):not([class*="bg-red"]):not([class*="bg-rose"]):not([class*="bg-error"]):not([class*="bg-green"]):not([class*="bg-emerald"]):not([class*="bg-success"]) {
-  background-color: #D8B56D;
-  border-color: #B88D3D;
+  background-color: #FFFFFF;
+  border-color: #D1D5DB;
   color: #111111;
   font-weight: 650;
 }
 .admin-shell main button:not(.underline):not([aria-pressed]):not(.rounded-full):not([class*="rounded-full"]):not([class*="bg-red"]):not([class*="bg-rose"]):not([class*="bg-error"]):not([class*="bg-green"]):not([class*="bg-emerald"]):not([class*="bg-success"]):hover {
-  background-color: #C9A04E;
-  border-color: #A77B2F;
+  background-color: #F3F4F6;
+  border-color: #9CA3AF;
   color: #000000;
 }
 .admin-shell main button:disabled {
