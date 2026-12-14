@@ -121,15 +121,15 @@ html:has(.admin-shell) {
 }
 
 .admin-shell { min-height: 100vh; background: var(--admin-bg); color: var(--admin-ink); }
-/* Warm gold action-button surfaces contrast with black labels without using white.
-   Keep semantic danger/success/status buttons in their own colors. */
-.admin-shell main button:not([class*="bg-red"]):not([class*="bg-rose"]):not([class*="bg-error"]):not([class*="bg-green"]):not([class*="bg-emerald"]):not([class*="bg-success"]) {
+/* Gold is reserved for primary management actions.
+   Dismiss links, category filters, tabs and status controls retain their own styling. */
+.admin-shell main button:not(.underline):not([aria-pressed]):not(.rounded-full):not([class*="rounded-full"]):not([class*="bg-red"]):not([class*="bg-rose"]):not([class*="bg-error"]):not([class*="bg-green"]):not([class*="bg-emerald"]):not([class*="bg-success"]) {
   background-color: #D8B56D;
   border-color: #B88D3D;
   color: #111111;
   font-weight: 650;
 }
-.admin-shell main button:not([class*="bg-red"]):not([class*="bg-rose"]):not([class*="bg-error"]):not([class*="bg-green"]):not([class*="bg-emerald"]):not([class*="bg-success"]):hover {
+.admin-shell main button:not(.underline):not([aria-pressed]):not(.rounded-full):not([class*="rounded-full"]):not([class*="bg-red"]):not([class*="bg-rose"]):not([class*="bg-error"]):not([class*="bg-green"]):not([class*="bg-emerald"]):not([class*="bg-success"]):hover {
   background-color: #C9A04E;
   border-color: #A77B2F;
   color: #000000;
