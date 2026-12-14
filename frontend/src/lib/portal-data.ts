@@ -803,6 +803,21 @@ export function productVariantStockKey(
   return `product-${productId}-${variant}`;
 }
 
+/** Returns one inventory key for every selectable combination on a product. */
+export function productVariantStockKeys(
+  productId: string,
+  optionGroups: Array<{ label: string; choices: string[] }>
+): string[] {
+  if (!optionGroups.length) return [productId];
+  let combinations: Record<string, string>[] = [{}];
+  for (const group of optionGroups) {
+    combinations = combinations.flatMap((current) =>
+      group.choices.map((choice) => ({ ...current, [group.label]: choice }))
+    );
+  }
+  return combinations.map((options) => productVariantStockKey(productId, options));
+}
+
 export function isComboOptionPaused(comboSlug: string, optionId: string): boolean {
   return isProductPaused(comboOptionStockKey(comboSlug, optionId));
 }
