@@ -437,27 +437,32 @@ export default function ComboDetailPage() {
                 )}
               </div>
 
-              {/* Included combo products displayed directly below the price */}
-              <ul className="mt-4 w-full max-w-[560px] divide-y divide-outline-variant">
-                {selectedOption.includedItems.map((item, idx) => (
-                  <li
-                    key={`${selectedOption.id}-included-${idx}`}
-                    className="py-3 flex items-start gap-3 text-sm"
-                  >
-                    <span className="shrink-0 font-semibold text-black">
-                      {item.qty}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="font-semibold text-black">{item.name}</p>
-                      {item.size && (
-                        <p className="mt-0.5 text-sm text-on-surface-variant">
-                          {item.size}
-                        </p>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
+              {/* Product details card for the selected combo option */}
+              <section className="mt-4 w-full max-w-[560px] rounded-xl border border-outline-variant bg-white px-5 py-5 shadow-sm">
+                <h2 className="font-headline text-lg font-semibold text-primary">
+                  Product Details
+                </h2>
+                <ul className="mt-3 divide-y divide-outline-variant">
+                  {selectedOption.includedItems.map((item, idx) => (
+                    <li
+                      key={`${selectedOption.id}-included-${idx}`}
+                      className="py-3 flex items-start gap-3 text-sm first:pt-1 last:pb-1"
+                    >
+                      <span className="shrink-0 rounded-md bg-surface-container-low px-2.5 py-1 font-semibold text-primary">
+                        {item.qty}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="font-semibold text-black">{item.name}</p>
+                        {item.size && (
+                          <p className="mt-0.5 text-sm text-on-surface-variant">
+                            {item.size}
+                          </p>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             </div>
 
           {/* RIGHT SIDE: Combo Details, Photo Uploads & Order */}
