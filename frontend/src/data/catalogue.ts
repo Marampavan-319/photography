@@ -358,3 +358,18 @@ export function resolveProductPrice(
 export function getProductById(id: string): Product | undefined {
   return PRODUCTS.find((p) => p.id === id);
 }
+
+/** Update the shared in-memory catalogue without changing the stable product ID. */
+export function updateProductCatalogue(updated: Product): { ok: true } | { ok: false; error: string } {
+  const index = PRODUCTS.findIndex((product) => product.id === updated.id);
+  if (index < 0) return { ok: false, error: "This product no longer exists in the catalogue." };
+  if (!updated.name?.trim() || !updated.img?.trim() || !updated.category || !Array.isArray(updated.gallery) || !Array.isArray(updated.sizeOptions)) {
+    return { ok: false, error: "Product name, category, main image, gallery and size options are required." };
+  }
+  if (!Number.isFinite(updated.price) || updated.price < 0 || updated.sizeOptions.some((option) => !Number.isFinite(option.price) || option.price < 0)) {
+    return { ok: false, error: "Product prices must be valid non-negative numbers." };
+  }
+  PRODUCTS[index] = { ...updated };
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("mp-catalogue-updated"));
+  return { ok: true };
+}

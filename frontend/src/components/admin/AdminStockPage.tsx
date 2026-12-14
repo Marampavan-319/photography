@@ -99,10 +99,12 @@ export function AdminStockPage() {
   const [tab, setTab] = useState<"overview" | "history">("overview");
   const [stock, setStock] = useState<ProductStock>({});
   const [stockRecords, setStockRecords] = useState<StockRecord[]>([]);
+  const [catalogueVersion, setCatalogueVersion] = useState(0);
   useEffect(() => {
     const refreshInventory = () => {
       setStock(readProductStock());
       setStockRecords(toStockRecords(listStockMovements()));
+      setCatalogueVersion((version) => version + 1);
     };
     refreshInventory();
     window.addEventListener("mp-portal-data-updated", refreshInventory);
@@ -119,7 +121,7 @@ export function AdminStockPage() {
   const filteredProducts = useMemo(() => PRODUCTS.filter((product) =>
     [product.name, product.category, product.description, ...product.sizeOptions.map((option) => option.label)]
       .join(" ").toLowerCase().includes(query.trim().toLowerCase())
-  ), [query]);
+  ), [query, catalogueVersion]);
 
   const filteredCombos = useMemo(() => COMBO_COLLECTIONS.filter((combo) =>
     [combo.name, combo.tagline, ...combo.options.map((option) => option.comboTitle + " " + option.tierLabel)]
