@@ -462,20 +462,6 @@ export default function ComboDetailPage() {
 
           {/* RIGHT SIDE: Combo Details, Photo Uploads & Order */}
           <div className="lg:col-span-5 lg:-translate-x-4 space-y-6">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-stretch">
-              {/* Card 1: Combo summary and pricing */}
-              <div className="rounded-2xl border border-outline-variant bg-surface-container-lowest p-5 shadow-sm">
-                <h2 className="font-headline text-xl md:text-2xl font-semibold text-primary">
-                  {displayOptionTitle}
-                </h2>
-
-                <div className={`mt-3 rounded-lg px-3 py-2 text-xs font-semibold ${selectedAvailable ? "bg-primary-container text-primary" : "bg-error-container text-error"}`}>{selectedPaused ? "This variant is paused" : selectedStock > 0 ? `${selectedStock} bundles available` : "This variant is out of stock"}</div>
-
-
-              </div>
-
-            </div>
-
             {/* Separate Portrait / Frame vs Polaroid Photo Uploads */}
             <div className="rounded-2xl border border-outline-variant bg-surface-container-lowest p-6 shadow-sm space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
