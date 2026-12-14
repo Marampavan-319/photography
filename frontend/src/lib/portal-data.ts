@@ -531,13 +531,16 @@ export function listStockMovements(): StockMovement[] {
 export function adjustProductStock(
   productId: string,
   change: number,
-  reason = "Manual stock adjustment"
+  reason = ""
 ): { ok: true; stock: ProductStock; movement: StockMovement } | { ok: false; error: string } {
   if (typeof window === "undefined") {
     return { ok: false, error: "Inventory is not available in this environment." };
   }
   if (!Number.isInteger(change) || change === 0) {
     return { ok: false, error: "Enter a whole number greater than zero." };
+  }
+  if (change < 0 && !reason.trim()) {
+    return { ok: false, error: "A reason is required when removing stock." };
   }
 
   hydrateInventory();
@@ -554,7 +557,7 @@ export function adjustProductStock(
     change,
     previousQuantity,
     newQuantity,
-    reason: reason.trim() || "Manual stock adjustment",
+    reason: reason.trim() || "New stock received",
     createdAt: new Date().toISOString(),
   };
 
