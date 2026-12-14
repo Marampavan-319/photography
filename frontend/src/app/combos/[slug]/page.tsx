@@ -10,7 +10,6 @@ import {
   ChevronLeft,
   ChevronRight,
   CheckCircle2,
-  Package,
   PhoneCall,
   ShoppingBag,
   Sparkles,
@@ -437,9 +436,31 @@ export default function ComboDetailPage() {
                   </>
                 )}
               </div>
+
+              {/* Included combo products displayed directly below the price */}
+              <ul className="mt-4 w-full max-w-[560px] divide-y divide-outline-variant">
+                {selectedOption.includedItems.map((item, idx) => (
+                  <li
+                    key={`${selectedOption.id}-included-${idx}`}
+                    className="py-3 flex items-start gap-3 text-sm"
+                  >
+                    <span className="shrink-0 font-semibold text-black">
+                      {item.qty}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="font-semibold text-black">{item.name}</p>
+                      {item.size && (
+                        <p className="mt-0.5 text-sm text-on-surface-variant">
+                          {item.size}
+                        </p>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
             </div>
 
-          {/* RIGHT SIDE: Combo Details, Quantities, Pricing, Photo Uploads & Order */}
+          {/* RIGHT SIDE: Combo Details, Photo Uploads & Order */}
           <div className="lg:col-span-5 lg:-translate-x-4 space-y-6">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-stretch">
               {/* Card 1: Combo summary and pricing */}
@@ -453,35 +474,6 @@ export default function ComboDetailPage() {
 
               </div>
 
-              {/* Card 2: Included products, quantities and sizes */}
-              <div className="rounded-2xl border border-outline-variant bg-surface-container-lowest p-5 shadow-sm">
-                <h2 className="font-label text-xs font-semibold uppercase tracking-wider text-primary flex items-center gap-1.5 mb-3">
-                  <Package className="w-4 h-4 text-secondary shrink-0" aria-hidden="true" />
-                  Included Products, Quantities &amp; Sizes
-                </h2>
-                <ul className="divide-y divide-outline-variant rounded-xl border border-outline-variant bg-surface overflow-hidden">
-                  {selectedOption.includedItems.map((item, idx) => (
-                    <li
-                      key={`${selectedOption.id}-item-${idx}`}
-                      className="px-3 py-3 flex items-start justify-between gap-2 text-sm"
-                    >
-                      <div className="flex items-start gap-2 min-w-0">
-                        <span className="px-2 py-0.5 rounded-md bg-primary-container font-label text-xs font-bold text-primary shrink-0">
-                          {item.qty}
-                        </span>
-                        <span className="font-medium text-primary break-words">
-                          {item.name}
-                        </span>
-                      </div>
-                      {item.size && (
-                        <span className="font-label text-xs font-semibold text-secondary shrink-0">
-                          {item.size}
-                        </span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </div>
             </div>
 
             {/* Separate Portrait / Frame vs Polaroid Photo Uploads */}
