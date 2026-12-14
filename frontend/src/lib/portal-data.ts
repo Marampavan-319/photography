@@ -47,24 +47,34 @@ export type ManufacturerAccount = {
   active: boolean;
   createdAt: string;
 };
+
+/**
+ * Demo seed accounts live in source code. Browser storage is only an override
+ * layer for accounts created or activated/deactivated from the Admin UI.
+ * This keeps the demo database-free while all portals use one shared reader.
+ */
+export const DEMO_MANUFACTURER_ACCOUNTS: ManufacturerAccount[] = [
+  {
+    id: "MFG-DEMO",
+    name: "Mindful Photography Bindery & Print Lab",
+    email: "manufacturer@test.com",
+    phone: "",
+    password: "Test@123",
+    active: true,
+    createdAt: "2026-01-01T00:00:00.000Z",
+  },
+];
+
 export function readManufacturerAccounts(): ManufacturerAccount[] {
-  if (typeof window === "undefined") return [];
-  const stored = window.localStorage.getItem(MANUFACTURER_ACCOUNTS_KEY);
-  if (stored === null) {
-    // Preserve the existing demo manufacturer login as a manageable account on first upgrade.
-    const legacyDemo: ManufacturerAccount = {
-      id: "MFG-DEMO",
-      name: "Mindful Photography Bindery & Print Lab",
-      email: "manufacturer@test.com",
-      phone: "",
-      password: "Test@123",
-      active: true,
-      createdAt: new Date().toISOString(),
-    };
-    window.localStorage.setItem(MANUFACTURER_ACCOUNTS_KEY, JSON.stringify([legacyDemo]));
-    return [legacyDemo];
-  }
-  return parseArray<ManufacturerAccount>(stored);
+  if (typeof window === "undefined") return DEMO_MANUFACTURER_ACCOUNTS;
+  const overrides = parseArray<ManufacturerAccount>(
+    window.localStorage.getItem(MANUFACTURER_ACCOUNTS_KEY)
+  );
+  const overrideById = new Map(overrides.map(account => [account.id, account]));
+  const seeded = DEMO_MANUFACTURER_ACCOUNTS.map(account => overrideById.get(account.id) || account);
+  const seededIds = new Set(DEMO_MANUFACTURER_ACCOUNTS.map(account => account.id));
+  const newlyCreated = overrides.filter(account => !seededIds.has(account.id));
+  return [...seeded, ...newlyCreated];
 }
 export function createManufacturerAccount(input: { name: string; email: string; phone?: string }): { ok: boolean; error?: string; account?: ManufacturerAccount; temporaryPassword?: string } {
   if (typeof window === "undefined") return { ok: false, error: "Manufacturer accounts are unavailable in this environment." };
