@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { PRODUCTS } from "@/data/catalogue";
 import { ProductCard } from "@/components/ProductCard";
-import { PAUSED_PRODUCTS_KEY, readProductStock } from "@/lib/portal-data";
+import { PAUSED_PRODUCTS_KEY } from "@/lib/portal-data";
 
 interface CatalogueBrowserProps {
   initialCategory?: string;
@@ -24,7 +24,6 @@ export function CatalogueBrowser({
   subtitle = "Explore curated photography products by category, size, and price.",
 }: CatalogueBrowserProps) {
   const [pausedProductIds, setPausedProductIds] = useState<string[]>([]);
-  const [productStock, setProductStock] = useState<Record<string, number>>({});
 
   // Keep the customer catalogue synchronized with Manufacturer availability changes.
   useEffect(() => {
@@ -33,10 +32,8 @@ export function CatalogueBrowser({
         const stored = window.localStorage.getItem(PAUSED_PRODUCTS_KEY);
         const parsed: unknown = stored ? JSON.parse(stored) : [];
         setPausedProductIds(Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : []);
-        setProductStock(readProductStock());
       } catch {
         setPausedProductIds([]);
-        setProductStock(readProductStock());
       }
     };
     refreshPausedProducts();
@@ -52,9 +49,8 @@ export function CatalogueBrowser({
     return PRODUCTS.filter((p) =>
       (initialCategory === "All" || p.category === initialCategory) &&
       !pausedProductIds.includes(p.id) &&
-      (productStock[p.id] ?? 0) > 0
     );
-  }, [initialCategory, pausedProductIds, productStock]);
+  }, [initialCategory, pausedProductIds]);
 
   return (
     <section
