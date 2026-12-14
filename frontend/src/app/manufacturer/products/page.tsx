@@ -21,6 +21,7 @@ import {
   PAUSED_PRODUCTS_KEY,
   readProductStock,
   setCatalogStockForTesting,
+  productVariantStockKeys,
   type ProductStock,
   type StockMovement,
 } from "@/lib/portal-data";
@@ -218,11 +219,16 @@ export default function ManufacturerProductsPage() {
     COMBO_COLLECTIONS.reduce((sum, combo) => sum + combo.options.filter((option) => (stockMap[comboOptionStockKey(combo.slug, option.id)] ?? 0) <= 5).length, 0);
 
   function initializeTestingStock() {
+    const standaloneStockKeys = PRODUCTS.flatMap((item) => [
+      item.id,
+      ...productVariantStockKeys(item.id, item.optionGroups),
+    ]);
+    const comboStockKeys = COMBO_COLLECTIONS.flatMap((combo) =>
+      combo.options.map((option) => comboOptionStockKey(combo.slug, option.id))
+    );
     const result = setCatalogStockForTesting(
-      PRODUCTS.map((item) => item.id),
-      COMBO_COLLECTIONS.flatMap((combo) =>
-        combo.options.map((option) => comboOptionStockKey(combo.slug, option.id))
-      ),
+      standaloneStockKeys,
+      comboStockKeys,
       10
     );
     if (!result.ok) {
@@ -232,7 +238,7 @@ export default function ManufacturerProductsPage() {
     setStockMap(result.stock);
     setMovements(listStockMovements());
     setStatusNote(
-      `Testing stock set to 10 for all ${PRODUCTS.length} standalone catalogue entries and ${COMBO_COLLECTIONS.reduce((sum, combo) => sum + combo.options.length, 0)} combo options. ${result.movements.length} stock records updated.`
+      `Testing stock set to 10 for every standalone product, each selectable product variant, and all ${COMBO_COLLECTIONS.reduce((sum, combo) => sum + combo.options.length, 0)} combo options. ${result.movements.length} stock records updated.`
     );
   }
 
