@@ -139,8 +139,12 @@ function CheckoutInner() {
         deliveryNotes,
         paymentMethod: payMethod,
       });
-      setConfirmedOrder(order);
       setIsPlacing(false);
+      if (!order) {
+        setStepError("Stock changed while you were checking out. Please review your cart and try again.");
+        return;
+      }
+      setConfirmedOrder(order);
       setStep(5);
     }, 500);
   }
