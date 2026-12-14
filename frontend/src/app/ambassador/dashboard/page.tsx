@@ -349,15 +349,26 @@ export default function AmbassadorDashboardPage() {
                 <EmptyState icon={Users} title="No referred customers yet" description="Customers who register using your referral link will appear here." />
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[620px] text-left text-sm">
+                  <table className="w-full min-w-[900px] text-left text-sm">
                     <thead className="border-b border-outline-variant text-xs text-secondary">
-                      <tr><th className="py-3 pr-3">Customer</th><th className="py-3 pr-3">Email</th><th className="py-3 pr-3">Orders</th><th className="py-3">Order Value</th></tr>
+                      <tr>
+                        <th className="py-3 pr-3">Customer</th>
+                        <th className="py-3 pr-3">Email</th>
+                        <th className="py-3 pr-3">Phone</th>
+                        <th className="py-3 pr-3">City</th>
+                        <th className="py-3 pr-3">Registered</th>
+                        <th className="py-3 pr-3">Orders</th>
+                        <th className="py-3">Order Value</th>
+                      </tr>
                     </thead>
                     <tbody className="divide-y divide-outline-variant">
                       {workspace?.customers.map((customer) => (
                         <tr key={customer.email}>
                           <td className="py-3 pr-3 font-semibold text-primary">{customer.name}</td>
                           <td className="py-3 pr-3">{customer.email}</td>
+                          <td className="py-3 pr-3">{customer.phone || "—"}</td>
+                          <td className="py-3 pr-3">{customer.city || "—"}</td>
+                          <td className="py-3 pr-3">{customer.registeredAt || "—"}</td>
                           <td className="py-3 pr-3 tabular-nums">{customer.orderCount}</td>
                           <td className="py-3 tabular-nums">{customer.totalSpend.toLocaleString("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 })}</td>
                         </tr>
