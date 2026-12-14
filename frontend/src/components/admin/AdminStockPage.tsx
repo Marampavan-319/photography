@@ -108,9 +108,11 @@ export function AdminStockPage() {
     };
     refreshInventory();
     window.addEventListener("mp-portal-data-updated", refreshInventory);
+    window.addEventListener("mp-catalogue-updated", refreshInventory);
     window.addEventListener("storage", refreshInventory);
     return () => {
       window.removeEventListener("mp-portal-data-updated", refreshInventory);
+      window.removeEventListener("mp-catalogue-updated", refreshInventory);
       window.removeEventListener("storage", refreshInventory);
     };
   }, []);
@@ -126,12 +128,12 @@ export function AdminStockPage() {
   const filteredCombos = useMemo(() => COMBO_COLLECTIONS.filter((combo) =>
     [combo.name, combo.tagline, ...combo.options.map((option) => option.comboTitle + " " + option.tierLabel)]
       .join(" ").toLowerCase().includes(query.trim().toLowerCase())
-  ), [query]);
+  ), [query, catalogueVersion]);
 
   const filteredHistory = useMemo(() => stockRecords.filter((record) =>
     [record.id, record.itemType, record.itemName, record.variant, record.actor, record.reason, record.changedAt]
       .join(" ").toLowerCase().includes(query.trim().toLowerCase())
-  ), [query]);
+  ), [query, catalogueVersion]);
 
   const selectedProduct = PRODUCTS.find((product) => product.id === selectedId);
   const selectedCombo = COMBO_COLLECTIONS.find((combo) => combo.slug === selectedId);

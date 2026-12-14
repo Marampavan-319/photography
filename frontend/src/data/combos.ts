@@ -1117,5 +1117,6 @@ export function updateComboCatalogue(updated: ComboCollection): { ok: true } | {
   }
   COMBO_COLLECTIONS[index] = { ...updated };
   if (typeof window !== "undefined") window.dispatchEvent(new Event("mp-catalogue-updated"));
+  window.dispatchEvent(new Event("mp-portal-data-updated"));
   return { ok: true };
 }
