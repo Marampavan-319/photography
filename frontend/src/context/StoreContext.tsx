@@ -462,16 +462,28 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!accountEmail) return;
-    const refreshOrders = () => {
+    const refreshCustomerData = () => {
+      const storedProfile = readLS<CustomerProfile>(
+        accountStorageKey(STORAGE_KEYS.PROFILE, accountEmail),
+        EMPTY_CUSTOMER_PROFILE
+      );
+      if (storedProfile.status === "Inactive") {
+        setIsLoggedIn(false);
+        setAccountEmail(null);
+        window.localStorage.removeItem(STORAGE_KEYS.SESSION);
+        loadCustomerData(null);
+        return;
+      }
+      setProfile(storedProfile);
       setOrders(readLS<CustomerOrder[]>(accountStorageKey(STORAGE_KEYS.ORDERS, accountEmail), []));
     };
-    window.addEventListener("mp-portal-data-updated", refreshOrders);
-    window.addEventListener("storage", refreshOrders);
+    window.addEventListener("mp-portal-data-updated", refreshCustomerData);
+    window.addEventListener("storage", refreshCustomerData);
     return () => {
-      window.removeEventListener("mp-portal-data-updated", refreshOrders);
-      window.removeEventListener("storage", refreshOrders);
+      window.removeEventListener("mp-portal-data-updated", refreshCustomerData);
+      window.removeEventListener("storage", refreshCustomerData);
     };
-  }, [accountEmail]);
+  }, [accountEmail, loadCustomerData]);
 
   useEffect(() => {
     const refreshSharedAccounts = () => {
