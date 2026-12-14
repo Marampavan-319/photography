@@ -52,6 +52,22 @@ export function CatalogueBrowser({
     );
   }, [initialCategory, pausedProductIds]);
 
+  // Show every selectable product edition as its own catalogue card.
+  const catalogueCards = useMemo(
+    () =>
+      filteredProducts.flatMap((product) =>
+        product.sizeOptions.map((option) => ({
+          product,
+          option,
+          title:
+            product.sizeOptions.length > 1
+              ? `${product.name} - ${option.label}`
+              : product.name,
+        }))
+      ),
+    [filteredProducts]
+  );
+
   return (
     <section
       id="catalogue"
@@ -67,8 +83,8 @@ export function CatalogueBrowser({
           </p>
         </div>
         <span className="font-label text-xs font-semibold text-secondary tabular-nums px-3 py-1 rounded-full bg-primary-container self-start md:self-auto">
-          {filteredProducts.length}{" "}
-          {filteredProducts.length === 1 ? "Product" : "Products"}
+          {catalogueCards.length}{" "}
+          {catalogueCards.length === 1 ? "Product" : "Products"}
         </span>
       </div>
 
@@ -85,30 +101,15 @@ export function CatalogueBrowser({
         </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 items-stretch">
-          {filteredProducts.flatMap((product) => {
-            if (initialCategory === "Albums") {
-              return product.sizeOptions.map((option) => {
-                const editionName =
-                  option.label === "A3"
-                    ? "A3 Premium Album"
-                    : option.label === "A4"
-                      ? "A4 Album"
-                      : `${option.label} Album`;
-
-                return (
-                  <ProductCard
-                    key={`${product.id}-${option.label}`}
-                    product={product}
-                    initialSize={option.label}
-                    cardTitle={editionName}
-                    showQuickAdd={false}
-                  />
-                );
-              });
-            }
-
-            return [<ProductCard key={product.id} product={product} />];
-          })}
+          {catalogueCards.map(({ product, option, title }) => (
+            <ProductCard
+              key={`${product.id}-${option.label}`}
+              product={product}
+              initialSize={option.label}
+              cardTitle={title}
+              showQuickAdd={false}
+            />
+          ))}
         </div>
       )}
     </section>
