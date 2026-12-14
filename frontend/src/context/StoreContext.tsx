@@ -528,7 +528,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         else merged.push(nextProfile);
       });
       setAmbassadors(merged);
-      writeLS(STORAGE_KEYS.AMBASSADORS, merged);
     };
 
     window.addEventListener("mp-portal-data-updated", refreshSharedAccounts);
