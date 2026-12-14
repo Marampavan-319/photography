@@ -121,8 +121,8 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
         </div>
       </aside>
 
-      <div className="min-w-0 md:ml-64">
-        <header className="fixed left-0 right-0 top-0 z-30 flex h-16 items-center justify-between border-b border-[#E6E2DC] bg-white px-4 text-[#45413D] shadow-sm sm:px-5 md:left-64 md:px-8">
+      <div className="min-w-0 md:ml-[256px]">
+        <header className="fixed left-0 right-0 top-0 z-30 flex h-16 items-center justify-between border-b border-[#E6E2DC] bg-white px-4 text-[#45413D] shadow-sm sm:px-5 md:left-[256px] md:px-8">
           <div className="flex items-center gap-3">
             <button
               type="button"
