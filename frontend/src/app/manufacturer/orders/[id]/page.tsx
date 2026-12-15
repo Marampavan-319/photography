@@ -22,11 +22,8 @@ import {
 import { formatINR, getProductById } from "@/data/catalogue";
 import { COMBO_COLLECTIONS } from "@/data/combos";
 import {
-  advanceManufacturerOrder,
   getManufacturerOrderById,
   MANUFACTURER_ORDER_STAGES,
-  revertManufacturerOrder,
-  updateManufacturerOrderPaymentStatus,
   type ManufacturerOrder,
 } from "@/lib/portal-data";
 import {
@@ -134,39 +131,25 @@ export default function ManufacturerOrderDetailPage() {
 
   function handleStageStep(direction: "advance" | "revert") {
     if (!order) return;
-    let updated: ReturnType<typeof advanceManufacturerOrder> = null;
-    if (direction === "advance") {
-      updated = advanceManufacturerOrder(order);
-    } else {
-      const reason = window.prompt("Enter a reason for reverting this order stage:");
-      if (!reason?.trim()) {
-        setStatusNote("A reason is required. The order stage was not changed.");
-        return;
-      }
-      updated = revertManufacturerOrder(order, reason.trim());
+    const currentIndex = MANUFACTURER_ORDER_STAGES.indexOf(order.status);
+    const targetIndex = currentIndex + (direction === "advance" ? 1 : -1);
+    const targetStage = MANUFACTURER_ORDER_STAGES[targetIndex];
+    if (!targetStage) {
+      setStatusNote(direction === "advance" ? "Order is already at the final production stage." : "Order is already at the first production stage.");
+      return;
     }
-    if (!updated) {
-      setStatusNote(
-        direction === "advance"
-          ? "Order is already at the final production stage."
-          : "The order could not be reverted. Check its current stage and try again."
-      );
+    const reason = direction === "revert" ? window.prompt("Enter a reason for reverting this order stage:") : undefined;
+    if (direction === "revert" && !reason?.trim()) {
+      setStatusNote("A reason is required. The order stage was not changed.");
+      return;
+    }
+    const result = updateManufacturerOrderStage(order.id, targetStage, reason?.trim());
+    if (!result.ok) {
+      setStatusNote(result.error || "Order stage could not be updated.");
       return;
     }
     setOrder(getManufacturerOrderById(params.id));
-    setStatusNote(
-      `Order #${order.orderNumber} ${
-        direction === "advance" ? "advanced" : "reverted"
-      } to ${updated.status}.`
-    );
-  }
-
-  function handlePaymentConfirmation() {
-    if (!order) return;
-    const result = updateManufacturerOrderPaymentStatus(order.id, "Confirmed");
-    if (!result.ok) { setStatusNote(result.error || "Payment status could not be updated."); return; }
-    setOrder(getManufacturerOrderById(params.id));
-    setStatusNote("Customer payment marked as confirmed. Commission becomes eligible after delivery.");
+    setStatusNote(`Order #${order.orderNumber} ${direction === "advance" ? "advanced" : "reverted"} to ${targetStage}.`);
   }
 
   async function handleDownloadAllZip() {
@@ -199,12 +182,12 @@ export default function ManufacturerOrderDetailPage() {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 className="font-sans text-xl font-semibold text-[#34312E]">Customer Payment</h2>
-            <p className="mt-1 text-sm text-[#77736D]">Confirm only after checking the actual bank, UPI, or payment-provider record.</p>
+            <p className="mt-1 text-sm text-[#77736D]">Payment verification and confirmation are managed by Admin.</p>
             <p className="mt-2 text-sm font-semibold text-[#34312E]">Status: {order.paymentStatus || "Pending"}</p>
+            {order.paymentConfirmedAt && <p className="mt-2 text-xs text-[#77736D]">Confirmed {new Date(order.paymentConfirmedAt).toLocaleString("en-IN")}</p>}
           </div>
-          <button type="button" onClick={handlePaymentConfirmation} disabled={order.paymentStatus === "Confirmed" || order.paymentStatus === "Refunded"} className="rounded-lg bg-[#8B8178] px-5 py-3 text-sm font-semibold text-on-primary disabled:cursor-not-allowed disabled:opacity-50">Confirm Customer Payment</button>
+          <span className="rounded-full border border-[#E6E2DC] bg-[#F7F6F3] px-3 py-1.5 text-xs font-medium text-[#625A53]">Admin-managed</span>
         </div>
-        {order.paymentConfirmedAt && <p className="mt-2 text-xs text-[#77736D]">Confirmed {new Date(order.paymentConfirmedAt).toLocaleString("en-IN")}</p>}
       </section>
       {/* Top Navigation & Quick ZIP Action */}
       <div className="flex flex-wrap items-center justify-between gap-3">
