@@ -130,7 +130,7 @@ export default function ManufacturerPortalPage() {
         <>
           {/* 6 Summary KPI Cards */}
           <section aria-label="Order summary metrics">
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-4">
               <article className="bg-white rounded-xl border border-[#E6E2DC] p-4 shadow-sm">
                 <p className="font-sans text-xs font-semibold text-[#77736D]">
                   Total Orders
@@ -192,6 +192,17 @@ export default function ManufacturerPortalPage() {
                 </p>
                 <p className="font-sans text-xs font-semibold text-[#77736D] mt-1">
                   Packed &amp; sealed
+                </p>
+              </article>
+              <article className="bg-white rounded-xl border border-[#E6E2DC] p-4 shadow-sm">
+                <p className="font-sans text-xs font-semibold text-[#77736D]">
+                  In Delivery
+                </p>
+                <p className="font-sans text-2xl font-semibold text-[#34312E] tabular-nums mt-1">
+                  {mfgOrders.filter((order) => order.stageIndex === 7).length}
+                </p>
+                <p className="font-sans text-xs font-semibold text-[#77736D] mt-1">
+                  With delivery partner
                 </p>
               </article>
               <article className="bg-white rounded-xl border border-[#E6E2DC] p-4 shadow-sm">
