@@ -157,6 +157,8 @@ function AmbassadorShowcaseProductInner() {
     selectedOptions["Photo Capacity"]
   );
   const selectedStockKey = productVariantStockKey(product.id, selectedOptions);
+  const selectedStockConfigured = Object.prototype.hasOwnProperty.call(stockMap, selectedStockKey);
+  const selectedVariantPaused = isProductPaused(selectedStockKey);
   const selectedStock = stockMap[selectedStockKey] ?? 0;
 
   return (
@@ -267,8 +269,14 @@ function AmbassadorShowcaseProductInner() {
               <p className="mt-3 font-headline text-3xl font-bold text-primary tabular-nums">
                 {priceInfo.display}
               </p>
-              <p className={`mt-2 text-sm font-semibold ${selectedStock > 0 ? "text-emerald-700" : "text-error"}`}>
-                {selectedStock > 0 ? `${selectedStock} units available for this variant` : "This variant is currently out of stock"}
+              <p className={`mt-2 text-sm font-semibold ${selectedVariantPaused || (selectedStockConfigured && selectedStock === 0) ? "text-error" : "text-emerald-700"}`}>
+                {selectedVariantPaused
+                  ? "This variant is paused by the Manufacturer."
+                  : !selectedStockConfigured
+                    ? "Stock has not been configured by the Manufacturer yet."
+                    : selectedStock > 0
+                      ? `${selectedStock} units available for this variant`
+                      : "This variant is currently out of stock"}
               </p>
             </div>
 
