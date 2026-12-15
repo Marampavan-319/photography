@@ -253,15 +253,13 @@ export const PRODUCTS: Product[] = [
     id: "mp-journal-01",
     name: "Journey Book",
     category: "Journal Books",
-    price: 0,
-    priceOnRequest: true,
-    priceLabel: "Contact for Price",
+    price: 799,
     img: "/images/catalogue/journey_book.jpg",
     gallery: ["/images/catalogue/journey_book.jpg"],
     description:
       "Custom Journey Book keepsake from the Mindful Memories catalogue.",
     includedItems: [
-      "Journey Book (Standard Edition) — Contact for Price",
+      "Journey Book (Standard Edition) — ₹799",
     ],
     availability: "Made to Order",
     rating: 5.0,
@@ -271,9 +269,7 @@ export const PRODUCTS: Product[] = [
     sizeOptions: [
       {
         label: "Standard Edition",
-        price: 0,
-        priceOnRequest: true,
-        priceLabel: "Contact for Price",
+        price: 799,
       },
     ],
     optionGroups: [
