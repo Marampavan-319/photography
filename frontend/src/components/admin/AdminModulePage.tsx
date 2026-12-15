@@ -273,7 +273,11 @@ function AdminModuleContent({ module }: { module: AdminContentModuleKey }) {
   }),[rows,query,filter,module]);
   const columns = module === "orders"
     ? ["productName", "orderNumber", "customer", "customerId", "payment", "status"]
-    : rows.length ? Object.keys(rows[0]).filter((key)=>key!=="recordType") : [];
+    : module === "customers"
+      ? ["id", "name", "email", "phone", "orders", "spent", "status"]
+      : module === "manufacturers"
+        ? ["id", "name", "email", "phone", "joined", "activeOrders", "completed", "status"]
+        : rows.length ? Object.keys(rows[0]).filter((key)=>key!=="recordType") : [];
 
   const updateStatus = (row: Row, status: "Active" | "Inactive") => {
     if (status === "Inactive" && !window.confirm(`Deactivate access for ${row.name || row.email || "this account"}? Linked orders and history will be retained.`)) return;
