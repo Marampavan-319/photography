@@ -358,7 +358,7 @@ export function markAmbassadorPayoutPaid(payoutId: string, transactionReference:
   window.dispatchEvent(new Event("mp-portal-data-updated"));
   return { ok: true };
 }
-export function updateManufacturerOrderPaymentStatus(orderId: string, paymentStatus: NonNullable<CustomerOrder["paymentStatus"]>, actor: "Admin" | "Manufacturer" = "Manufacturer"): { ok: boolean; error?: string } {
+export function updateManufacturerOrderPaymentStatus(orderId: string, paymentStatus: NonNullable<CustomerOrder["paymentStatus"]>, actor: "Admin" = "Admin"): { ok: boolean; error?: string } {
   if (typeof window === "undefined") return { ok: false, error: "Order records are unavailable." };
   const order = listManufacturerOrders().find(item => item.id === orderId || item.orderNumber === orderId);
   if (!order) return { ok: false, error: "Order not found." };
@@ -743,9 +743,16 @@ export function updateManufacturerOrderStage(
   if (typeof window === "undefined") return { ok: false, error: "Order records are unavailable." };
   const order = listManufacturerOrders().find((item) => item.id === orderId || item.orderNumber === orderId);
   if (!order) return { ok: false, error: "Order not found." };
+  const currentIndex = MANUFACTURER_ORDER_STAGES.indexOf(order.status);
   const nextIndex = MANUFACTURER_ORDER_STAGES.indexOf(targetStage);
-  if (nextIndex < 0) return { ok: false, error: "Invalid order stage." };
-  if (nextIndex < order.stageIndex && !reason?.trim()) {
+  if (currentIndex < 0 || nextIndex < 0) return { ok: false, error: "Invalid order stage." };
+  if (order.status === "Delivered" && nextIndex < currentIndex) {
+    return { ok: false, error: "A delivered order cannot be moved back to an earlier stage." };
+  }
+  if (Math.abs(nextIndex - currentIndex) !== 1) {
+    return { ok: false, error: "Orders must move one stage at a time." };
+  }
+  if (nextIndex < currentIndex && !reason?.trim()) {
     return { ok: false, error: "A reason is required when reverting an order." };
   }
   const key = `${CUSTOMER_ORDERS_PREFIX}${encodeURIComponent(order.customerEmail)}`;
@@ -755,11 +762,8 @@ export function updateManufacturerOrderStage(
   const updated = stored.map((item) => {
     if (item.id !== order.id) return item;
     const stageHistory = { ...(item.stageHistory ?? {}) };
-    if (nextIndex < item.stageIndex) {
-      for (let index = nextIndex + 1; index <= item.stageIndex; index += 1) delete stageHistory[index];
-    } else {
-      stageHistory[nextIndex] = now;
-    }
+    if (nextIndex < currentIndex) delete stageHistory[currentIndex];
+    else stageHistory[nextIndex] = now;
     updatedOrder = { ...item, status: targetStage, stageIndex: nextIndex, stageHistory };
     return updatedOrder;
   });
@@ -768,7 +772,7 @@ export function updateManufacturerOrderStage(
   recordPortalActivity({
     actor: "Admin",
     portal: "Admin",
-    action: nextIndex < order.stageIndex ? "Order stage reverted" : "Order stage advanced",
+    action: nextIndex < currentIndex ? "Order stage reverted" : "Order stage advanced",
     recordId: order.id,
     details: `${order.orderNumber}: ${order.status} → ${targetStage}.${reason?.trim() ? ` Reason: ${reason.trim()}` : ""}`,
   });
