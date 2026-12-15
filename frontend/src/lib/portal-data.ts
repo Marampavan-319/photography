@@ -443,60 +443,20 @@ export function getManufacturerOrderById(idOrNumber: string): ManufacturerOrder 
   );
 }
 
-function stepManufacturerOrder(
-  order: ManufacturerOrder,
-  delta: 1 | -1,
-  reason?: string
-): CustomerOrder | null {
-  if (delta === -1 && !reason?.trim()) return null;
-  if (delta === -1 && (order.status === "Delivered" || order.stageIndex >= MANUFACTURER_ORDER_STAGES.length - 1)) return null;
-  const currentIndex = Math.max(
-    0,
-    Math.min(MANUFACTURER_ORDER_STAGES.length - 1, order.stageIndex)
-  );
-  const nextIndex = currentIndex + delta;
-  if (nextIndex < 0 || nextIndex >= MANUFACTURER_ORDER_STAGES.length) {
-    return null;
-  }
-  const key = `${CUSTOMER_ORDERS_PREFIX}${encodeURIComponent(order.customerEmail)}`;
-  const stored = parseArray<CustomerOrder>(window.localStorage.getItem(key));
-  let updatedOrder: CustomerOrder | null = null;
-  const nowIso = new Date().toISOString();
-  const updated = stored.map((item) => {
-    if (item.id !== order.id) return item;
-    const nextHistory: Record<number, string> = { ...(item.stageHistory ?? {}) };
-    if (delta === 1) {
-      nextHistory[nextIndex] = nowIso;
-    } else {
-      delete nextHistory[currentIndex];
-    }
-    updatedOrder = {
-      ...item,
-      stageIndex: nextIndex,
-      status: MANUFACTURER_ORDER_STAGES[nextIndex],
-      stageHistory: nextHistory,
-    };
-    return updatedOrder;
-  });
-  if (!updatedOrder) return null;
-  window.localStorage.setItem(key, JSON.stringify(updated));
-  recordPortalActivity({
-    actor: "Manufacturer",
-    portal: "Manufacturer",
-    action: delta === 1 ? "Order stage advanced" : "Order stage reverted",
-    recordId: order.id,
-    details: `${order.orderNumber}: ${order.status} → ${updatedOrder.status}.${reason?.trim() ? ` Reason: ${reason.trim()}` : ""}`,
-  });
-  window.dispatchEvent(new Event("mp-portal-data-updated"));
-  return updatedOrder;
-}
-
 export function advanceManufacturerOrder(order: ManufacturerOrder): CustomerOrder | null {
-  return stepManufacturerOrder(order, 1);
+  const currentIndex = MANUFACTURER_ORDER_STAGES.indexOf(order.status);
+  const targetStage = MANUFACTURER_ORDER_STAGES[currentIndex + 1];
+  if (!targetStage) return null;
+  const result = updateManufacturerOrderStage(order.id, targetStage, undefined, "Manufacturer");
+  return result.order ?? null;
 }
 
 export function revertManufacturerOrder(order: ManufacturerOrder, reason?: string): CustomerOrder | null {
-  return stepManufacturerOrder(order, -1, reason);
+  const currentIndex = MANUFACTURER_ORDER_STAGES.indexOf(order.status);
+  const targetStage = MANUFACTURER_ORDER_STAGES[currentIndex - 1];
+  if (!targetStage) return null;
+  const result = updateManufacturerOrderStage(order.id, targetStage, reason, "Manufacturer");
+  return result.order ?? null;
 }
 
 export function approveAmbassadorApplication(applicationId: string): {
