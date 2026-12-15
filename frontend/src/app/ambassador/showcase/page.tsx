@@ -76,9 +76,9 @@ export default function AmbassadorShowcasePage() {
     return () => window.clearTimeout(timer);
   }, [router]);
 
-  async function handleShare(itemName: string) {
+  async function handleShare(itemName: string, destinationPath: string) {
     if (!session) return;
-    const referralUrl = new URL("/", window.location.origin);
+    const referralUrl = new URL(destinationPath, window.location.origin);
     referralUrl.searchParams.set("ref", session.referralCode);
     const shareData = {
       title: `${itemName} | Mindful Photography`,
@@ -109,17 +109,21 @@ export default function AmbassadorShowcasePage() {
   const products = useMemo(() => {
     if (category === "Combos") return [];
     const term = query.trim().toLowerCase();
-    const filtered = PRODUCTS.filter(
-      (product) =>
-        !pausedProductIds.includes(product.id) &&
-        productVariantStockKeys(product.id, product.optionGroups).some((key) => (productStock[key] ?? 0) > 0) &&
+    const filtered = PRODUCTS.filter((product) => {
+      if (pausedProductIds.includes(product.id)) return false;
+      const variantKeys = productVariantStockKeys(product.id, product.optionGroups);
+      const hasVisibleVariant = variantKeys.some((key) =>
+        !pausedProductIds.includes(key) &&
+        (!Object.prototype.hasOwnProperty.call(productStock, key) || productStock[key] > 0)
+      );
+      return hasVisibleVariant &&
         (category === "All" || product.category === category) &&
         (!term ||
           product.name.toLowerCase().includes(term) ||
           product.description.toLowerCase().includes(term) ||
           product.category.toLowerCase().includes(term) ||
-          product.sizeOptions.some((s) => s.label.toLowerCase().includes(term)))
-    );
+          product.sizeOptions.some((s) => s.label.toLowerCase().includes(term)));
+    });
     if (sortBy === "price-low") {
       return [...filtered].sort((a, b) => a.price - b.price);
     }
@@ -135,7 +139,8 @@ export default function AmbassadorShowcasePage() {
     return COMBO_COLLECTIONS.filter((combo) => {
       const hasAvailableOption = combo.options.some((option) => {
         const stockKey = comboOptionStockKey(combo.slug, option.id);
-        return (productStock[stockKey] ?? 0) > 0 && !pausedProductIds.includes(stockKey);
+        return !pausedProductIds.includes(stockKey) &&
+          (!Object.prototype.hasOwnProperty.call(productStock, stockKey) || productStock[stockKey] > 0);
       });
       if (!hasAvailableOption) return false;
       if (!term) return true;
@@ -306,6 +311,20 @@ export default function AmbassadorShowcasePage() {
 
             <div className="grid grid-cols-2 sm:grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
               {products.map((product) => {
+                const variantStockKeys = productVariantStockKeys(product.id, product.optionGroups);
+                const hasAvailableVariant = variantStockKeys.some((key) =>
+                  !pausedProductIds.includes(key) && (productStock[key] ?? 0) > 0
+                );
+                const hasUnconfiguredVariant = variantStockKeys.some((key) =>
+                  !pausedProductIds.includes(key) && !Object.prototype.hasOwnProperty.call(productStock, key)
+                );
+                const productStockLabel = pausedProductIds.includes(product.id)
+                  ? "Paused"
+                  : hasAvailableVariant
+                    ? "In Stock"
+                    : hasUnconfiguredVariant
+                      ? "Stock not configured"
+                      : "Out of stock";
                 const activeSize =
                   selectedSizes[product.id] ||
                   product.sizeOptions[0]?.label ||
@@ -336,7 +355,7 @@ export default function AmbassadorShowcasePage() {
                           {product.category}
                         </span>
                         <span className="text-xs font-semibold text-[#77736D]">
-                          {product.availability}
+                          {productStockLabel}
                         </span>
                       </div>
 
@@ -398,7 +417,7 @@ export default function AmbassadorShowcasePage() {
                       </div>
                       <button
                         type="button"
-                        onClick={() => void handleShare(product.name)}
+                        onClick={() => void handleShare(product.name, `/products/${product.id}`)}
                         className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border border-[#E6E2DC] bg-[#F7F6F3] px-3 py-2 text-xs font-semibold text-[#34312E] transition-colors hover:bg-[#EFEBE6]"
                         aria-label={`Share ${product.name} using your referral link`}
                       >
@@ -433,6 +452,15 @@ export default function AmbassadorShowcasePage() {
 
             <div className="grid grid-cols-2 sm:grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
               {combos.map((combo) => {
+                const comboOptionStatuses = combo.options.map((option) => {
+                  const stockKey = comboOptionStockKey(combo.slug, option.id);
+                  const paused = pausedProductIds.includes(stockKey);
+                  const configured = Object.prototype.hasOwnProperty.call(productStock, stockKey);
+                  const quantity = productStock[stockKey] ?? 0;
+                  return { option, stockKey, paused, configured, quantity };
+                });
+                const availableVariantCount = comboOptionStatuses.filter((item) => !item.paused && item.quantity > 0).length;
+                const pendingStockCount = comboOptionStatuses.filter((item) => !item.paused && !item.configured).length;
                 const pricedOpts = combo.options.filter(
                   (o) => !o.priceOnRequest
                 );
@@ -473,22 +501,34 @@ export default function AmbassadorShowcasePage() {
                       </p>
 
                       <div className="mt-3 flex flex-wrap gap-1.5">
-                        {combo.options.map((opt) => {
-                          const stockKey = comboOptionStockKey(combo.slug, opt.id);
-                          const available = (productStock[stockKey] ?? 0) > 0 && !pausedProductIds.includes(stockKey);
+                        {comboOptionStatuses.map(({ option, paused, configured, quantity }) => {
+                          const statusLabel = paused
+                            ? "Paused"
+                            : !configured
+                              ? "Stock not configured"
+                              : quantity > 0
+                                ? `${quantity} available`
+                                : "Out of stock";
+                          const statusClass = paused || (configured && quantity === 0)
+                            ? "bg-error-container/40 border-error/30 text-error"
+                            : "bg-[#F7F6F3] border-[#E6E2DC] text-[#34312E]";
                           return (
-                          <span
-                            key={opt.id}
-                            className={`inline-flex items-center px-2.5 py-1 rounded-full border font-label text-[11px] font-semibold ${available ? "bg-[#F7F6F3] border-[#E6E2DC] text-[#34312E]" : "bg-error-container/40 border-error/30 text-error"}`}
-                          >
-                            {opt.comboTitle && opt.comboTitle !== opt.tierLabel
-                              ? `${opt.tierLabel} · ${opt.comboTitle}`
-                              : opt.tierLabel}
-                          </span>
+                            <span
+                              key={option.id}
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border font-label text-[11px] font-semibold ${statusClass}`}
+                              title={statusLabel}
+                            >
+                              {option.comboTitle && option.comboTitle !== option.tierLabel
+                                ? `${option.tierLabel} · ${option.comboTitle}`
+                                : option.tierLabel}
+                              <span className="font-normal opacity-80">· {statusLabel}</span>
+                            </span>
                           );
                         })}
                       </div>
-                      <p className="mt-1.5 text-[10px] sm:text-xs font-semibold text-[#77736D]">{combo.options.filter((opt) => { const key = comboOptionStockKey(combo.slug, opt.id); return (productStock[key] ?? 0) > 0 && !pausedProductIds.includes(key); }).length} of {combo.options.length} variants currently available</p>
+                      <p className="mt-1.5 text-[10px] sm:text-xs font-semibold text-[#77736D]">
+                        {availableVariantCount} in stock · {pendingStockCount} awaiting stock setup
+                      </p>
 
                       <div className="mt-auto pt-3 flex items-center justify-between gap-2 border-t border-[#E6E2DC]">
                         <span className="font-sans text-lg font-semibold text-[#34312E] tabular-nums">
@@ -506,7 +546,7 @@ export default function AmbassadorShowcasePage() {
                       </div>
                       <button
                         type="button"
-                        onClick={() => void handleShare(combo.name)}
+                        onClick={() => void handleShare(combo.name, `/combos/${combo.slug}`)}
                         className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border border-[#E6E2DC] bg-[#F7F6F3] px-3 py-2 text-xs font-semibold text-[#34312E] transition-colors hover:bg-[#EFEBE6]"
                         aria-label={`Share ${combo.name} using your referral link`}
                       >
