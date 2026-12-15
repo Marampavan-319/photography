@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { X } from "lucide-react";
-import { adjustProductStock, type ProductStock } from "@/lib/portal-data";
+import { adjustProductStock, getManufacturerSession, type ProductStock } from "@/lib/portal-data";
 
 interface ManufacturerInventoryModalProps {
   productId: string | null;
@@ -45,7 +45,8 @@ export function ManufacturerInventoryModal({
     const result = adjustProductStock(
       productId,
       change,
-      reason.trim() || defaultReason
+      reason.trim() || defaultReason,
+      getManufacturerSession()?.name || "Manufacturer"
     );
     if (!result.ok) {
       setError(result.error);

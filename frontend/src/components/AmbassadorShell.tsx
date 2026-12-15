@@ -35,10 +35,12 @@ const NAV_ITEMS: { id: NavId; label: string; icon: React.ElementType }[] = [
 
 interface AmbassadorShellProps {
   session: AmbassadorSession;
-  activeNav?: NavId;
+  activeNav?: NavId | null;
   title: string;
   subtitle: string;
   children: React.ReactNode;
+  onNavigate?: (id: NavId) => void;
+  onProfileClick?: () => void;
 }
 
 export function AmbassadorShell({
@@ -47,6 +49,8 @@ export function AmbassadorShell({
   title,
   subtitle,
   children,
+  onNavigate,
+  onProfileClick,
 }: AmbassadorShellProps) {
   const router = useRouter();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -58,6 +62,10 @@ export function AmbassadorShell({
 
   function handleNavClick(id: NavId) {
     setMobileNavOpen(false);
+    if (onNavigate) {
+      onNavigate(id);
+      return;
+    }
     if (id === "showcase") {
       router.push("/ambassador/showcase");
       return;
@@ -83,7 +91,10 @@ export function AmbassadorShell({
           </div>
           <button
             type="button"
-            onClick={() => router.push("/ambassador/dashboard?section=profile")}
+            onClick={() => {
+              if (onProfileClick) onProfileClick();
+              else router.push("/ambassador/dashboard?section=profile");
+            }}
             aria-label="Open my profile"
             className="flex shrink-0 items-center gap-2 rounded-full border border-[#E6E2DC] bg-white px-3 py-2 text-sm font-semibold text-[#45413D] transition-colors hover:bg-[#EFEBE6] sm:px-4"
           >

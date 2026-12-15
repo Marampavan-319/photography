@@ -56,11 +56,11 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "1 (One)", name: "100-Photo A4 Album", size: "A4 · 100 Photos" },
           { qty: "1 (One)", name: "Wall-Mounted 6-Page Calendar", size: "6 Pages" },
           { qty: "10 (Ten)", name: "Polaroid Photos", size: "10 Photos" },
-          { qty: "1 (One)", name: "Journey Book", size: "Contact for Price" },
+          { qty: "1 (One)", name: "Journey Book", size: "₹799" },
         ],
-        price: 3747,
-        priceSubtitle: "Product subtotal before Journey Book",
-        extraNote: "Journey Book: Contact for Price",
+        price: 4546,
+        priceSubtitle: "Total Combo Price (including Journey Book)",
+        extraNote: "Includes Journey Book — ₹799",
         photoRequirements: [
           {
             id: "frame-portrait",
@@ -146,11 +146,11 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "1 ×", name: "Hero Photo Frame", size: "12 × 18" },
           { qty: "6 ×", name: "Polaroid Photos", size: "6 Photos" },
           { qty: "1 ×", name: "80-Photo A4 Album", size: "A4 · 80 Photos" },
-          { qty: "1 ×", name: "Journey Book", size: "Contact for Price" },
+          { qty: "1 ×", name: "Journey Book", size: "₹799" },
         ],
-        price: 2858,
-        priceSubtitle: "Product subtotal before Journey Book",
-        extraNote: "Journey Book: Contact for Price",
+        price: 3657,
+        priceSubtitle: "Total Combo Price (including Journey Book)",
+        extraNote: "Includes Journey Book — ₹799",
         photoRequirements: [
           {
             id: "frame-portrait",
@@ -229,11 +229,11 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "One", name: "Hero Photo Frame", size: "12 × 18" },
           { qty: "6", name: "Polaroid Photos", size: "6 Photos" },
           { qty: "1 ×", name: "80-Photo A4 Album", size: "A4 · 80 Photos" },
-          { qty: "1 ×", name: "Journey Book", size: "Contact for Price" },
+          { qty: "1 ×", name: "Journey Book", size: "₹799" },
         ],
-        price: 2858,
-        priceSubtitle: "Product subtotal before Journey Book",
-        extraNote: "Journey Book: Contact for Price",
+        price: 3657,
+        priceSubtitle: "Total Combo Price (including Journey Book)",
+        extraNote: "Includes Journey Book — ₹799",
         photoRequirements: [
           {
             id: "frame-portrait",
@@ -1043,17 +1043,16 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
         comboTitle: "Combo 5",
         img: "/images/catalogue/mygang_c5.jpg",
         includedItems: [
-          { qty: "1 ×", name: "Journey Book", size: "Price on Request" },
+          { qty: "1 ×", name: "Journey Book", size: "₹799" },
           { qty: "1 ×", name: "12 × 8 Frame", size: "12 × 8" },
         ],
-        price: 0,
-        priceOnRequest: true,
-        priceSubtitle: "Price on Request",
+        price: 1098,
+        priceSubtitle: "Total Combo Price",
         photoRequirements: [
           {
             id: "journey-book",
             label: "Journey Book",
-            hint: "Journey Book story photos prepared with studio quote.",
+            hint: "Upload 1–20 story or cover photos for your Journey Book.",
             requiredCount: 20,
             minRequiredCount: 1,
             kind: "journal",
@@ -1074,11 +1073,10 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
         img: "/images/catalogue/mygang_c6.jpg",
         includedItems: [
           { qty: "1 ×", name: "12 × 18 Frame", size: "12 × 18" },
-          { qty: "1 ×", name: "Journey Book", size: "Price on Request" },
+          { qty: "1 ×", name: "Journey Book", size: "₹799" },
         ],
-        price: 0,
-        priceOnRequest: true,
-        priceSubtitle: "Price on Request",
+        price: 1398,
+        priceSubtitle: "Total Combo Price",
         photoRequirements: [
           {
             id: "frame-portrait",
@@ -1090,7 +1088,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           {
             id: "journey-book",
             label: "Journey Book",
-            hint: "Journey Book story photos prepared with studio quote.",
+            hint: "Upload 1–20 story or cover photos for your Journey Book.",
             requiredCount: 20,
             minRequiredCount: 1,
             kind: "journal",

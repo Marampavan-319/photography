@@ -84,7 +84,7 @@ export default function AmbassadorPortalPage() {
             <div className="lg:col-span-5 flex justify-center lg:justify-end">
               <div className="w-full max-w-md rounded-t-full rounded-b-xl overflow-hidden border border-outline-variant shadow-lg bg-primary p-2">
                 <img
-                  src="/images/portal_manufacturer.jpg"
+                  src="/images/portal_ambassador.jpg"
                   alt="Mindful Photography Ambassador Program"
                   className="w-full h-80 object-cover rounded-t-full rounded-b-lg"
                 />

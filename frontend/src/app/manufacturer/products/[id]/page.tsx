@@ -106,7 +106,9 @@ export default function ManufacturerProductDetailPage() {
   function togglePause() {
     if (!product) return;
     const nextPaused = isPaused
-      ? pausedIds.filter((id) => id !== product.id)
+      ? pausedIds.filter(
+          (id) => id !== product.id && id !== selectedVariantKey
+        )
       : [...pausedIds, product.id];
     setPausedIds(nextPaused);
     try {

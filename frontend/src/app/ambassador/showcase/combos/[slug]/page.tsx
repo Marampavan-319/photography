@@ -95,6 +95,7 @@ export default function AmbassadorShowcaseComboPage() {
   }
 
   const selectedStockKey = comboOptionStockKey(combo.slug, selectedOption.id);
+  const selectedStockConfigured = Object.prototype.hasOwnProperty.call(stockMap, selectedStockKey);
   const selectedStock = stockMap[selectedStockKey] ?? 0;
   const selectedPaused = isProductPaused(selectedStockKey);
 
@@ -188,7 +189,15 @@ export default function AmbassadorShowcaseComboPage() {
                           {opt.tierLabel}
                         </span>
                         <span className="block font-headline text-lg font-semibold mt-0.5 truncate">{subLabel}</span>
-                        <span className={`mt-1 block text-[11px] font-semibold ${(stockMap[comboOptionStockKey(combo.slug, opt.id)] ?? 0) > 0 && !isProductPaused(comboOptionStockKey(combo.slug, opt.id)) ? "text-emerald-700" : "text-error"}`}>{isProductPaused(comboOptionStockKey(combo.slug, opt.id)) ? "Paused" : (stockMap[comboOptionStockKey(combo.slug, opt.id)] ?? 0) > 0 ? `${stockMap[comboOptionStockKey(combo.slug, opt.id)]} bundles available` : "Out of stock"}</span>
+                        <span className={`mt-1 block text-[11px] font-semibold ${isProductPaused(comboOptionStockKey(combo.slug, opt.id)) || (Object.prototype.hasOwnProperty.call(stockMap, comboOptionStockKey(combo.slug, opt.id)) && (stockMap[comboOptionStockKey(combo.slug, opt.id)] ?? 0) === 0) ? "text-error" : "text-on-surface-variant"}`}>
+                          {isProductPaused(comboOptionStockKey(combo.slug, opt.id))
+                            ? "Paused"
+                            : !Object.prototype.hasOwnProperty.call(stockMap, comboOptionStockKey(combo.slug, opt.id))
+                              ? "Stock not configured"
+                              : (stockMap[comboOptionStockKey(combo.slug, opt.id)] ?? 0) > 0
+                                ? `${stockMap[comboOptionStockKey(combo.slug, opt.id)]} bundles available`
+                                : "Out of stock"}
+                        </span>
                       </div>
                       {isActive && (
                         <CheckCircle2
@@ -255,7 +264,15 @@ export default function AmbassadorShowcaseComboPage() {
               </div>
 
               <div className="rounded-xl bg-primary-container/55 border border-outline-variant p-4">
-                <div className={`mb-3 rounded-lg px-3 py-2 text-xs font-semibold ${selectedStock > 0 && !selectedPaused ? "bg-primary-container text-primary" : "bg-error-container text-error"}`}>{selectedPaused ? "This variant is paused" : selectedStock > 0 ? `${selectedStock} bundles available` : "This variant is out of stock"}</div>
+                <div className={`mb-3 rounded-lg px-3 py-2 text-xs font-semibold ${selectedPaused || (selectedStockConfigured && selectedStock === 0) ? "bg-error-container text-error" : "bg-primary-container text-primary"}`}>
+                  {selectedPaused
+                    ? "This variant is paused"
+                    : !selectedStockConfigured
+                      ? "Stock has not been configured by the Manufacturer yet."
+                      : selectedStock > 0
+                        ? `${selectedStock} bundles available`
+                        : "This variant is out of stock"}
+                </div>
                 {selectedOption.priceOnRequest ? (
                   <div>
                     <p className="font-headline text-2xl font-semibold text-secondary">

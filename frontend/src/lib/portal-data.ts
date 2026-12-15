@@ -339,7 +339,7 @@ export function requestAmbassadorPayout(ambassadorId: string, ambassadorName: st
   return { ok: true, payout };
 }
 export function listAmbassadorPayouts(): AmbassadorPayout[] { return readAmbassadorPayouts().sort((a,b) => b.requestedAt.localeCompare(a.requestedAt)); }
-export function markAmbassadorPayoutPaid(payoutId: string, transactionReference: string, actor: "Admin" | "Manufacturer" = "Manufacturer"): { ok: boolean; error?: string } {
+export function markAmbassadorPayoutPaid(payoutId: string, transactionReference: string, actor: "Admin" = "Admin"): { ok: boolean; error?: string } {
   if (typeof window === "undefined") return { ok: false, error: "Payout records are unavailable." };
   if (!transactionReference.trim()) return { ok: false, error: "Enter the bank or UPI transaction reference before marking paid." };
   const payouts = readAmbassadorPayouts();
@@ -358,7 +358,7 @@ export function markAmbassadorPayoutPaid(payoutId: string, transactionReference:
   window.dispatchEvent(new Event("mp-portal-data-updated"));
   return { ok: true };
 }
-export function updateManufacturerOrderPaymentStatus(orderId: string, paymentStatus: NonNullable<CustomerOrder["paymentStatus"]>, actor: "Admin" | "Manufacturer" = "Manufacturer"): { ok: boolean; error?: string } {
+export function updateManufacturerOrderPaymentStatus(orderId: string, paymentStatus: NonNullable<CustomerOrder["paymentStatus"]>, actor: "Admin" = "Admin"): { ok: boolean; error?: string } {
   if (typeof window === "undefined") return { ok: false, error: "Order records are unavailable." };
   const order = listManufacturerOrders().find(item => item.id === orderId || item.orderNumber === orderId);
   if (!order) return { ok: false, error: "Order not found." };
@@ -443,63 +443,23 @@ export function getManufacturerOrderById(idOrNumber: string): ManufacturerOrder 
   );
 }
 
-function stepManufacturerOrder(
-  order: ManufacturerOrder,
-  delta: 1 | -1,
-  reason?: string
-): CustomerOrder | null {
-  if (delta === -1 && !reason?.trim()) return null;
-  if (delta === -1 && (order.status === "Delivered" || order.stageIndex >= MANUFACTURER_ORDER_STAGES.length - 1)) return null;
-  const currentIndex = Math.max(
-    0,
-    Math.min(MANUFACTURER_ORDER_STAGES.length - 1, order.stageIndex)
-  );
-  const nextIndex = currentIndex + delta;
-  if (nextIndex < 0 || nextIndex >= MANUFACTURER_ORDER_STAGES.length) {
-    return null;
-  }
-  const key = `${CUSTOMER_ORDERS_PREFIX}${encodeURIComponent(order.customerEmail)}`;
-  const stored = parseArray<CustomerOrder>(window.localStorage.getItem(key));
-  let updatedOrder: CustomerOrder | null = null;
-  const nowIso = new Date().toISOString();
-  const updated = stored.map((item) => {
-    if (item.id !== order.id) return item;
-    const nextHistory: Record<number, string> = { ...(item.stageHistory ?? {}) };
-    if (delta === 1) {
-      nextHistory[nextIndex] = nowIso;
-    } else {
-      delete nextHistory[currentIndex];
-    }
-    updatedOrder = {
-      ...item,
-      stageIndex: nextIndex,
-      status: MANUFACTURER_ORDER_STAGES[nextIndex],
-      stageHistory: nextHistory,
-    };
-    return updatedOrder;
-  });
-  if (!updatedOrder) return null;
-  window.localStorage.setItem(key, JSON.stringify(updated));
-  recordPortalActivity({
-    actor: "Manufacturer",
-    portal: "Manufacturer",
-    action: delta === 1 ? "Order stage advanced" : "Order stage reverted",
-    recordId: order.id,
-    details: `${order.orderNumber}: ${order.status} → ${updatedOrder.status}.${reason?.trim() ? ` Reason: ${reason.trim()}` : ""}`,
-  });
-  window.dispatchEvent(new Event("mp-portal-data-updated"));
-  return updatedOrder;
-}
-
 export function advanceManufacturerOrder(order: ManufacturerOrder): CustomerOrder | null {
-  return stepManufacturerOrder(order, 1);
+  const currentIndex = MANUFACTURER_ORDER_STAGES.indexOf(order.status);
+  const targetStage = MANUFACTURER_ORDER_STAGES[currentIndex + 1];
+  if (!targetStage) return null;
+  const result = updateManufacturerOrderStage(order.id, targetStage, undefined, "Manufacturer");
+  return result.order ?? null;
 }
 
 export function revertManufacturerOrder(order: ManufacturerOrder, reason?: string): CustomerOrder | null {
-  return stepManufacturerOrder(order, -1, reason);
+  const currentIndex = MANUFACTURER_ORDER_STAGES.indexOf(order.status);
+  const targetStage = MANUFACTURER_ORDER_STAGES[currentIndex - 1];
+  if (!targetStage) return null;
+  const result = updateManufacturerOrderStage(order.id, targetStage, reason, "Manufacturer");
+  return result.order ?? null;
 }
 
-export function approveAmbassadorApplication(applicationId: string): {
+export function approveAmbassadorApplication(applicationId: string, actor = "Admin"): {
   application: SharedAmbassadorApplication | null;
   account: ApprovedAmbassador | null;
 } {
@@ -531,8 +491,8 @@ export function approveAmbassadorApplication(applicationId: string): {
       read: false,
     }, ...notifications]));
     recordPortalActivity({
-      actor: "Manufacturer",
-      portal: "Manufacturer",
+      actor,
+      portal: actor === "Admin" ? "Admin" : "Manufacturer",
       action: "Ambassador application approved",
       recordId: applicationId,
       details: `${target.name} approved; existing referral identity ${existing.referralCode} reactivated.`,
@@ -611,7 +571,7 @@ export function approveAmbassadorApplication(applicationId: string): {
   return { application: approved, account };
 }
 
-export function rejectAmbassadorApplication(applicationId: string, reviewNotes?: string): void {
+export function rejectAmbassadorApplication(applicationId: string, reviewNotes?: string, actor = "Admin"): void {
   const applications = readApplications();
   const target = applications.find((item) => item.id === applicationId && item.status === "Pending");
   if (!target) return;
@@ -632,8 +592,8 @@ export function rejectAmbassadorApplication(applicationId: string, reviewNotes?:
     read: false,
   }, ...notifications]));
   recordPortalActivity({
-    actor: "Manufacturer",
-    portal: "Manufacturer",
+    actor,
+    portal: actor === "Admin" ? "Admin" : "Manufacturer",
     action: "Ambassador application rejected",
     recordId: applicationId,
     details: `${target.name} application rejected.${reviewNotes?.trim() ? ` Reason: ${reviewNotes.trim()}` : ""}`,
@@ -738,14 +698,22 @@ export function setAmbassadorAccountStatus(ambassadorId: string, active: boolean
 export function updateManufacturerOrderStage(
   orderId: string,
   targetStage: CustomerOrder["status"],
-  reason?: string
+  reason?: string,
+  actor: "Admin" | "Manufacturer" = "Admin"
 ): { ok: boolean; error?: string; order?: CustomerOrder } {
   if (typeof window === "undefined") return { ok: false, error: "Order records are unavailable." };
   const order = listManufacturerOrders().find((item) => item.id === orderId || item.orderNumber === orderId);
   if (!order) return { ok: false, error: "Order not found." };
+  const currentIndex = MANUFACTURER_ORDER_STAGES.indexOf(order.status);
   const nextIndex = MANUFACTURER_ORDER_STAGES.indexOf(targetStage);
-  if (nextIndex < 0) return { ok: false, error: "Invalid order stage." };
-  if (nextIndex < order.stageIndex && !reason?.trim()) {
+  if (currentIndex < 0 || nextIndex < 0) return { ok: false, error: "Invalid order stage." };
+  if (order.status === "Delivered" && nextIndex < currentIndex) {
+    return { ok: false, error: "A delivered order cannot be moved back to an earlier stage." };
+  }
+  if (Math.abs(nextIndex - currentIndex) !== 1) {
+    return { ok: false, error: "Orders must move one stage at a time." };
+  }
+  if (nextIndex < currentIndex && !reason?.trim()) {
     return { ok: false, error: "A reason is required when reverting an order." };
   }
   const key = `${CUSTOMER_ORDERS_PREFIX}${encodeURIComponent(order.customerEmail)}`;
@@ -755,20 +723,17 @@ export function updateManufacturerOrderStage(
   const updated = stored.map((item) => {
     if (item.id !== order.id) return item;
     const stageHistory = { ...(item.stageHistory ?? {}) };
-    if (nextIndex < item.stageIndex) {
-      for (let index = nextIndex + 1; index <= item.stageIndex; index += 1) delete stageHistory[index];
-    } else {
-      stageHistory[nextIndex] = now;
-    }
+    if (nextIndex < currentIndex) delete stageHistory[currentIndex];
+    else stageHistory[nextIndex] = now;
     updatedOrder = { ...item, status: targetStage, stageIndex: nextIndex, stageHistory };
     return updatedOrder;
   });
   if (!updatedOrder) return { ok: false, error: "Order could not be updated." };
   window.localStorage.setItem(key, JSON.stringify(updated));
   recordPortalActivity({
-    actor: "Admin",
-    portal: "Admin",
-    action: nextIndex < order.stageIndex ? "Order stage reverted" : "Order stage advanced",
+    actor,
+    portal: actor,
+    action: nextIndex < currentIndex ? "Order stage reverted" : "Order stage advanced",
     recordId: order.id,
     details: `${order.orderNumber}: ${order.status} → ${targetStage}.${reason?.trim() ? ` Reason: ${reason.trim()}` : ""}`,
   });

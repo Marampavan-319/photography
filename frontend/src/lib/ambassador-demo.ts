@@ -243,3 +243,21 @@ export function saveAmbassadorWorkspace(workspace: AmbassadorWorkspace): void {
     JSON.stringify(workspace)
   );
 }
+
+export function markAmbassadorNotificationRead(
+  ambassadorId: string,
+  notificationId?: string
+): AmbassadorWorkspace {
+  const workspace = getAmbassadorWorkspace(ambassadorId);
+  const updatedWorkspace: AmbassadorWorkspace = {
+    ...workspace,
+    notifications: workspace.notifications.map((notification) =>
+      !notificationId || notification.id === notificationId
+        ? { ...notification, read: true }
+        : notification
+    ),
+  };
+  saveAmbassadorWorkspace(updatedWorkspace);
+  window.dispatchEvent(new Event("mp-portal-data-updated"));
+  return updatedWorkspace;
+}

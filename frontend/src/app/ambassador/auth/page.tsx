@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, KeyRound, ShieldCheck } from "lucide-react";
+import { KeyRound, ShieldCheck } from "lucide-react";
 import { AMBASSADOR_ACCOUNTS, AMBASSADOR_SESSION_KEY, authenticateAmbassador, createAmbassadorSession, getAmbassadorAccounts } from "@/lib/ambassador-demo";
 
 export default function AmbassadorAuthPage() {
@@ -12,9 +12,6 @@ export default function AmbassadorAuthPage() {
   const [password, setPassword] = useState("");
   const [notice, setNotice] = useState("");
   const [showForgot, setShowForgot] = useState(false);
-  const [forgotEmail, setForgotEmail] = useState("");
-  const [forgotSent, setForgotSent] = useState(false);
-  const [forgotError, setForgotError] = useState("");
 
   useEffect(() => {
     const id = window.setTimeout(() => {
@@ -39,19 +36,6 @@ export default function AmbassadorAuthPage() {
       JSON.stringify(createAmbassadorSession(account))
     );
     router.push("/ambassador/dashboard");
-  }
-
-  function handleForgotSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setForgotError("");
-
-    const value = forgotEmail.trim();
-    if (!value || !value.includes("@")) {
-      setForgotError("Please enter a valid registered email address.");
-      return;
-    }
-
-    setForgotSent(true);
   }
 
   return (
@@ -124,9 +108,6 @@ export default function AmbassadorAuthPage() {
                   type="button"
                   onClick={() => {
                     setShowForgot(true);
-                    setForgotSent(false);
-                    setForgotError("");
-                    setForgotEmail(email);
                   }}
                   className="text-xs font-sans font-semibold text-[#77736D] hover:text-[#34312E] underline cursor-pointer"
                 >
@@ -141,8 +122,9 @@ export default function AmbassadorAuthPage() {
                 Sign In
               </button>
             </form>
+            {process.env.NODE_ENV !== "production" && (
             <div className="rounded-xl border border-[#E6E2DC] bg-[#F7F6F3] p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[#77736D]">Approved Ambassador accounts</p>
+              <p className="text-xs font-semibold uppercase tracking-wide text-[#77736D]">Development demo accounts</p>
               <p className="mt-1 text-xs text-[#77736D]">Only approved Ambassador accounts can sign in.</p>
               <div className="mt-3 grid gap-2 sm:grid-cols-3">
                 {accounts.map((account) => (
@@ -163,75 +145,27 @@ export default function AmbassadorAuthPage() {
                 ))}
               </div>
             </div>
+            )}
             </>
           ) : (
-            <form
-              onSubmit={handleForgotSubmit}
-              className="flex flex-col gap-4 bg-[#EFEBE6]/35 p-4 rounded-xl border border-[#E6E2DC]"
-            >
+            <div className="flex flex-col gap-4 bg-[#EFEBE6]/35 p-4 rounded-xl border border-[#E6E2DC]">
               <div className="flex items-center gap-2 text-[#34312E]">
                 <KeyRound className="w-4 h-4" aria-hidden="true" />
                 <h3 className="font-sans text-lg font-semibold">
-                  Reset Password
+                  Password Reset Unavailable
                 </h3>
               </div>
-              <p className="text-xs text-[#77736D]">
-                Password recovery will be available after account services are connected.
+              <p className="text-xs leading-relaxed text-[#77736D]">
+                Password recovery is not connected in this frontend preview. No reset email has been sent. Account recovery will be enabled when the account service is connected.
               </p>
-
-              {forgotError && (
-                <div
-                  role="alert"
-                  className="p-2.5 rounded-lg bg-error-container text-on-error-container text-xs font-semibold"
-                >
-                  {forgotError}
-                </div>
-              )}
-
-              {forgotSent ? (
-                <div className="p-3 rounded-lg bg-white border border-[#E6E2DC] flex items-start gap-2 text-xs text-[#34312E] font-semibold">
-                  <CheckCircle2
-                    className="w-4 h-4 text-[#34312E] shrink-0 mt-0.5"
-                    aria-hidden="true"
-                  />
-                  <span>
-                    Password recovery will be available after account services are connected.
-                  </span>
-                </div>
-              ) : (
-                <label className="flex flex-col gap-1">
-                  <span className="font-sans text-xs font-semibold text-[#34312E]">
-                    Registered Email
-                  </span>
-                  <input
-                    type="email"
-                    required
-                    value={forgotEmail}
-                    onChange={(event) => setForgotEmail(event.target.value)}
-                    placeholder="you@example.com"
-                    className="rounded-md border border-[#E6E2DC] bg-white px-3.5 py-3 text-sm text-[#34312E]"
-                  />
-                </label>
-              )}
-
-              <div className="flex items-center gap-2">
-                {!forgotSent && (
-                  <button
-                    type="submit"
-                    className="flex-1 py-2.5 px-4 rounded-full bg-[#8B8178] text-on-primary font-sans text-xs font-semibold hover:bg-[#756B63] cursor-pointer"
-                  >
-                    Send Reset Link
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setShowForgot(false)}
-                  className="px-4 py-2.5 rounded-full border border-[#E6E2DC] text-[#34312E] font-sans text-xs font-semibold hover:bg-white cursor-pointer"
-                >
-                  Back to Sign In
-                </button>
-              </div>
-            </form>
+              <button
+                type="button"
+                onClick={() => setShowForgot(false)}
+                className="self-start px-4 py-2.5 rounded-full border border-[#E6E2DC] text-[#34312E] font-sans text-xs font-semibold hover:bg-white cursor-pointer"
+              >
+                Back to Sign In
+              </button>
+            </div>
           )}
 
         </div>
