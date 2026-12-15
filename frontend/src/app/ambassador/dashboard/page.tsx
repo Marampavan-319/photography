@@ -54,6 +54,7 @@ export default function AmbassadorDashboardPage() {
   const [ready, setReady] = useState(false);
   const [activeSection, setActiveSection] = useState<Section>("dashboard");
   const [copied, setCopied] = useState(false);
+  const [copyNotice, setCopyNotice] = useState("");
   const [profileDraft, setProfileDraft] = useState({ name: "", phone: "", city: "", social: "", bio: "" });
   const [profileNotice, setProfileNotice] = useState("");
   const [commissionSummary, setCommissionSummary] = useState<AmbassadorCommissionSummary | null>(null);
@@ -151,13 +152,41 @@ export default function AmbassadorDashboardPage() {
   }
 
   async function copyReferralLink() {
-    const referralLink = `${window.location.origin}/?ref=${session?.referralCode ?? ""}`;
+    if (!session?.referralCode) {
+      setCopyNotice("Your referral link is not available right now.");
+      return;
+    }
+
+    const referralUrl = new URL("/", window.location.origin);
+    referralUrl.searchParams.set("ref", session.referralCode);
+    const referralLink = referralUrl.toString();
+
     try {
+      if (!navigator.clipboard?.writeText || !window.isSecureContext) {
+        throw new Error("Clipboard access is unavailable.");
+      }
       await navigator.clipboard.writeText(referralLink);
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
+      setCopyNotice("Referral link copied successfully.");
     } catch {
-      setCopied(false);
+      try {
+        const fallbackInput = document.createElement("textarea");
+        fallbackInput.value = referralLink;
+        fallbackInput.setAttribute("readonly", "");
+        fallbackInput.style.position = "fixed";
+        fallbackInput.style.opacity = "0";
+        document.body.appendChild(fallbackInput);
+        fallbackInput.select();
+        const fallbackCopied = document.execCommand("copy");
+        document.body.removeChild(fallbackInput);
+
+        if (!fallbackCopied) throw new Error("Copy command was not accepted.");
+        setCopied(true);
+        setCopyNotice("Referral link copied successfully.");
+      } catch {
+        setCopied(false);
+        setCopyNotice("Copy is unavailable in this browser. Select the referral link below and copy it manually.");
+      }
     }
   }
 
@@ -231,6 +260,18 @@ export default function AmbassadorDashboardPage() {
                   </button>
                   {copied && <span className="text-sm font-semibold text-[#77736D]">Copied</span>}
                 </div>
+                <label className="mt-3 block max-w-2xl">
+                  <span className="sr-only">Your referral link</span>
+                  <input
+                    type="text"
+                    readOnly
+                    value={new URL("/?ref=" + encodeURIComponent(session.referralCode), typeof window !== "undefined" ? window.location.origin : "https://mindfulphotography.example").toString()}
+                    onFocus={(event) => event.currentTarget.select()}
+                    className="w-full rounded-lg border border-[#E6E2DC] bg-[#F7F6F3] px-3 py-2 text-sm text-[#77736D]"
+                    aria-label="Your referral link; select to copy manually"
+                  />
+                </label>
+                {copyNotice && <p role="status" className="mt-2 text-sm font-semibold text-[#77736D]">{copyNotice}</p>}
               </section>
             </div>
           )}
