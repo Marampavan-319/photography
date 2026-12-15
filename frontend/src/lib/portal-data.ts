@@ -738,7 +738,8 @@ export function setAmbassadorAccountStatus(ambassadorId: string, active: boolean
 export function updateManufacturerOrderStage(
   orderId: string,
   targetStage: CustomerOrder["status"],
-  reason?: string
+  reason?: string,
+  actor: "Admin" | "Manufacturer" = "Admin"
 ): { ok: boolean; error?: string; order?: CustomerOrder } {
   if (typeof window === "undefined") return { ok: false, error: "Order records are unavailable." };
   const order = listManufacturerOrders().find((item) => item.id === orderId || item.orderNumber === orderId);
@@ -770,8 +771,8 @@ export function updateManufacturerOrderStage(
   if (!updatedOrder) return { ok: false, error: "Order could not be updated." };
   window.localStorage.setItem(key, JSON.stringify(updated));
   recordPortalActivity({
-    actor: "Admin",
-    portal: "Admin",
+    actor,
+    portal: actor,
     action: nextIndex < currentIndex ? "Order stage reverted" : "Order stage advanced",
     recordId: order.id,
     details: `${order.orderNumber}: ${order.status} → ${targetStage}.${reason?.trim() ? ` Reason: ${reason.trim()}` : ""}`,
