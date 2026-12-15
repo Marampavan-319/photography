@@ -35,7 +35,7 @@ const NAV_ITEMS: { id: NavId; label: string; icon: React.ElementType }[] = [
 
 interface AmbassadorShellProps {
   session: AmbassadorSession;
-  activeNav?: NavId;
+  activeNav?: NavId | null;
   title: string;
   subtitle: string;
   children: React.ReactNode;
