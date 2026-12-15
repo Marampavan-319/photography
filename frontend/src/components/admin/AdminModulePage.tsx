@@ -144,7 +144,7 @@ function AdminModuleContent({ module }: { module: AdminContentModuleKey }) {
     const orders = allOrders.map((order) => {
       const linked = order as typeof order & { manufacturerId?: string; manufacturerName?: string };
       const assignedManufacturer = manufacturerAccounts.find((account) => account.id === linked.manufacturerId || account.name.toLowerCase() === (linked.manufacturerName || "").toLowerCase());
-      return ({
+      return {
       id: order.id,
       orderNumber: order.orderNumber,
       productName: order.items.map((item) => item.name).join(", "),
@@ -165,7 +165,8 @@ function AdminModuleContent({ module }: { module: AdminContentModuleKey }) {
       status: order.status,
       expected: order.estimatedDispatch,
       deliveryAddress: order.deliveryAddress,
-    }));
+      };
+    });
     setOrderRows(orders);
 
     const accounts = readApprovedAmbassadors();
