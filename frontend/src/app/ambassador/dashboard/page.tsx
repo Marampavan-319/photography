@@ -265,7 +265,7 @@ export default function AmbassadorDashboardPage() {
                   <input
                     type="text"
                     readOnly
-                    value={new URL("/?ref=" + encodeURIComponent(session.referralCode), typeof window !== "undefined" ? window.location.origin : "https://mindfulphotography.example").toString()}
+                    value={typeof window !== "undefined" ? `${window.location.origin}/?ref=${encodeURIComponent(session.referralCode)}` : `/?ref=${encodeURIComponent(session.referralCode)}`}
                     onFocus={(event) => event.currentTarget.select()}
                     className="w-full rounded-lg border border-[#E6E2DC] bg-[#F7F6F3] px-3 py-2 text-sm text-[#77736D]"
                     aria-label="Your referral link; select to copy manually"
