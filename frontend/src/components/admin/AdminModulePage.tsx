@@ -141,7 +141,10 @@ function AdminModuleContent({ module }: { module: AdminContentModuleKey }) {
     setCustomerRows(customers);
 
     const customerIdsByEmail = new Map(customers.map((customer) => [customer.email.toLowerCase(), customer.id]));
-    const orders = allOrders.map((order) => {\n      const linked = order as typeof order & { manufacturerId?: string; manufacturerName?: string };\n      const assignedManufacturer = manufacturerAccounts.find((account) => account.id === linked.manufacturerId || account.name.toLowerCase() === (linked.manufacturerName || "").toLowerCase());\n      return ({
+    const orders = allOrders.map((order) => {
+      const linked = order as typeof order & { manufacturerId?: string; manufacturerName?: string };
+      const assignedManufacturer = manufacturerAccounts.find((account) => account.id === linked.manufacturerId || account.name.toLowerCase() === (linked.manufacturerName || "").toLowerCase());
+      return ({
       id: order.id,
       orderNumber: order.orderNumber,
       productName: order.items.map((item) => item.name).join(", "),
