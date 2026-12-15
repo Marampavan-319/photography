@@ -143,7 +143,7 @@ export default function ManufacturerOrderDetailPage() {
       setStatusNote("A reason is required. The order stage was not changed.");
       return;
     }
-    const result = updateManufacturerOrderStage(order.id, targetStage, reason?.trim());
+    const result = updateManufacturerOrderStage(order.id, targetStage, reason?.trim(), "Manufacturer");
     if (!result.ok) {
       setStatusNote(result.error || "Order stage could not be updated.");
       return;
