@@ -118,21 +118,30 @@ function AdminModuleContent({ module }: { module: AdminContentModuleKey }) {
   const [openOrderMenuId,setOpenOrderMenuId] = useState<string|null>(null);
 
   function refreshRecords() {
-    const customers = listManufacturerCustomers().map((customer) => ({
-      id: customer.id,
-      name: customer.name,
-      email: customer.email,
-      phone: customer.phone || "",
-      city: customer.city || "",
-      orders: String(customer.orderCount),
-      spent: formatINR(customer.totalSpend),
-      status: customer.status || "Active",
-      deliveryAddress: "Saved addresses are private to the customer account.",
-    }));
+    const allOrders = listManufacturerOrders();
+    const manufacturerAccounts = readManufacturerAccounts();
+    const customers = listManufacturerCustomers().map((customer) => {
+      const customerOrders = allOrders.filter((order) => order.customerEmail.trim().toLowerCase() === customer.email.trim().toLowerCase());
+      return {
+        id: customer.id,
+        name: customer.name,
+        email: customer.email,
+        phone: customer.phone || "",
+        city: customer.city || "",
+        joined: customer.registeredAt ? new Date(customer.registeredAt).toLocaleDateString("en-IN") : "—",
+        orders: String(customerOrders.length),
+        spent: formatINR(customer.totalSpend),
+        status: customer.status || "Active",
+        deliveryAddress: "Saved addresses are private to the customer account.",
+        paymentHistory: `${customerOrders.filter((order) => order.paymentStatus === "Confirmed").length} confirmed · ${customerOrders.filter((order) => !order.paymentStatus || order.paymentStatus === "Pending").length} pending`,
+        cancelledOrders: String(customerOrders.filter((order) => (order.status as string) === "Cancelled").length),
+        refunds: String(customerOrders.filter((order) => order.paymentStatus === "Refunded").length),
+      };
+    });
     setCustomerRows(customers);
 
     const customerIdsByEmail = new Map(customers.map((customer) => [customer.email.toLowerCase(), customer.id]));
-    const orders = listManufacturerOrders().map((order) => ({
+    const orders = allOrders.map((order) => {\n      const linked = order as typeof order & { manufacturerId?: string; manufacturerName?: string };\n      const assignedManufacturer = manufacturerAccounts.find((account) => account.id === linked.manufacturerId || account.name.toLowerCase() === (linked.manufacturerName || "").toLowerCase());\n      return ({
       id: order.id,
       orderNumber: order.orderNumber,
       productName: order.items.map((item) => item.name).join(", "),
@@ -149,7 +158,7 @@ function AdminModuleContent({ module }: { module: AdminContentModuleKey }) {
       amount: formatINR(order.total),
       paymentMethod: order.paymentMethod,
       payment: order.paymentStatus || "Pending",
-      manufacturer: "Not assigned",
+      manufacturer: linked.manufacturerName || assignedManufacturer?.name || "Not assigned",
       status: order.status,
       expected: order.estimatedDispatch,
       deliveryAddress: order.deliveryAddress,
@@ -192,11 +201,19 @@ function AdminModuleContent({ module }: { module: AdminContentModuleKey }) {
       }));
     setAmbassadorRows([...accountRows, ...applicationRows]);
 
-    setManufacturerRows(readManufacturerAccounts().map(account => ({
-      id: account.id, name: account.name, email: account.email, phone: account.phone || "",
-      joined: new Date(account.createdAt).toLocaleDateString("en-IN"),
-      status: account.active ? "Active" : "Inactive", recordType: "account",
-    })));
+    setManufacturerRows(manufacturerAccounts.map(account => {
+      const assignedOrders = allOrders.filter((order) => {
+        const linked = order as typeof order & { manufacturerId?: string; manufacturerName?: string };
+        return linked.manufacturerId === account.id || (linked.manufacturerName || "").trim().toLowerCase() === account.name.trim().toLowerCase();
+      });
+      return {
+        id: account.id, name: account.name, email: account.email, phone: account.phone || "",
+        joined: new Date(account.createdAt).toLocaleDateString("en-IN"),
+        activeOrders: String(assignedOrders.filter(order => order.status !== "Delivered").length),
+        completed: String(assignedOrders.filter(order => order.status === "Delivered").length),
+        status: account.active ? "Active" : "Inactive", recordType: "account",
+      };
+    }));
 
 
     const activity = listPortalActivity();
@@ -272,7 +289,7 @@ function AdminModuleContent({ module }: { module: AdminContentModuleKey }) {
 
   const decideApplication = (row: Row, decision: "Approved" | "Rejected") => {
     if (decision === "Approved") {
-      const result = approveAmbassadorApplication(row.id);
+      const result = approveAmbassadorApplication(row.id, "Admin");
       if (!result.application) setNotice("This application is no longer pending or could not be approved.");
       else setNotice(`Approved ${row.name}. Referral account ${result.account?.referralCode || ""} created.`);
     } else {
@@ -281,7 +298,7 @@ function AdminModuleContent({ module }: { module: AdminContentModuleKey }) {
         setNotice("A reason is required. The application was not rejected.");
         return;
       }
-      rejectAmbassadorApplication(row.id, reason.trim());
+      rejectAmbassadorApplication(row.id, reason.trim(), "Admin");
       setNotice(`Rejected ${row.name}. The review note and application record were retained.`);
     }
     refreshRecords();
@@ -310,7 +327,7 @@ function AdminModuleContent({ module }: { module: AdminContentModuleKey }) {
     </div>
     {notice && <div className="flex items-start justify-between gap-3 rounded-xl border border-[#DED7CF] bg-[#F5F2EE] p-3 text-xs leading-5 text-[#625A53]"><span>{notice}</span><button onClick={()=>setNotice("")} aria-label="Dismiss"><X size={15}/></button></div>}
 
-    {module==="orders" && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Stat label="Total orders" value={orderRows.length.toLocaleString("en-IN")}/><Stat label="Pending" value={orderRows.filter((row)=>/pending|placed|confirmed/i.test(row.status||"")).length.toLocaleString("en-IN")}/><Stat label="In production" value={orderRows.filter((row)=>/production/i.test(row.status||"")).length.toLocaleString("en-IN")}/><Stat label="Need attention" value="0"/></div>}
+    {module==="orders" && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Stat label="Total orders" value={orderRows.length.toLocaleString("en-IN")}/><Stat label="Pending" value={orderRows.filter((row)=>/pending|placed|confirmed/i.test(row.status||"")).length.toLocaleString("en-IN")}/><Stat label="In production" value={orderRows.filter((row)=>/production/i.test(row.status||"")).length.toLocaleString("en-IN")}/><Stat label="Need attention" value={orderRows.filter((row)=>{const status=row.status||"";const payment=row.payment||"";if(/delayed/i.test(status)||payment==="Failed")return true;if(status==="Delivered"||status==="Cancelled"||!row.expected)return false;const expectedDate=new Date(row.expected);return !Number.isNaN(expectedDate.getTime())&&expectedDate.getTime()<Date.now();}).length.toLocaleString("en-IN")} description="Overdue dispatch dates or failed payments."/></div>}
     {module==="customers" && <><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Stat label="Total customers" value={customerRows.length.toLocaleString("en-IN")} description="All customer accounts registered in this application."/><Stat label="Active accounts" value={customerRows.filter((row)=>row.status==="Active").length.toLocaleString("en-IN")} description="Customers who can currently sign in and place orders."/><Stat label="Deactivated accounts" value={customerRows.filter((row)=>row.status==="Inactive").length.toLocaleString("en-IN")} description="Customers whose access has been temporarily switched off."/><Stat label="Customers with orders" value={customerRows.filter((row)=>Number(row.orders)>0).length.toLocaleString("en-IN")} description="Registered customers who have placed at least one order."/></div><div className="rounded-xl border border-[#E6E2DC] bg-white p-4"><h2 className="text-sm font-semibold text-[#34312E]">Important: deactivating a customer</h2><p className="mt-1 text-sm leading-6 text-[#77736D]">Deactivating an account only stops that customer from accessing their account. It does not erase their profile, orders, uploaded photos, support conversations or payment records. This keeps existing orders and records available for customer service and tracking. You can reactivate the account later.</p></div></>}
     {module==="ambassadors" && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Stat label="Total ambassadors" value={ambassadorRows.filter((row)=>row.recordType==="account").length.toLocaleString("en-IN")}/><Stat label="Active" value={ambassadorRows.filter((row)=>row.status==="Active").length.toLocaleString("en-IN")}/><Stat label="Pending applications" value={ambassadorRows.filter((row)=>row.status==="Pending application").length.toLocaleString("en-IN")}/><Stat label="Rejected applications" value={ambassadorRows.filter((row)=>row.status==="Rejected").length.toLocaleString("en-IN")}/></div>}
     {module==="manufacturers" && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Stat label="Total manufacturers" value={manufacturerRows.length.toLocaleString("en-IN")}/><Stat label="Active" value={manufacturerRows.filter((row)=>row.status==="Active").length.toLocaleString("en-IN")}/><Stat label="Pending applications" value={manufacturerRows.filter((row)=>row.status==="Pending application").length.toLocaleString("en-IN")}/><Stat label="Inactive" value={manufacturerRows.filter((row)=>row.status==="Inactive").length.toLocaleString("en-IN")}/></div>}
