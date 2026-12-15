@@ -24,6 +24,7 @@ import { COMBO_COLLECTIONS } from "@/data/combos";
 import {
   getManufacturerOrderById,
   MANUFACTURER_ORDER_STAGES,
+  updateManufacturerOrderStage,
   type ManufacturerOrder,
 } from "@/lib/portal-data";
 import {
