@@ -31,7 +31,7 @@ export function ManufacturerAmbassadorApplications() {
   }, []);
 
   function handleApprove(application: SharedAmbassadorApplication) {
-    const result = approveAmbassadorApplication(application.id);
+    const result = approveAmbassadorApplication(application.id, "Manufacturer");
     if (!result.application) {
       setNotice("This application is no longer pending. Refresh the list and try again.");
       refresh();
@@ -47,7 +47,7 @@ export function ManufacturerAmbassadorApplications() {
       setNotice("A reason is required to reject an Ambassador application.");
       return;
     }
-    rejectAmbassadorApplication(application.id, reason.trim());
+    rejectAmbassadorApplication(application.id, reason.trim(), "Manufacturer");
     setNotice(`${application.name}'s application was rejected. The review note was saved.`);
     refresh();
   }
