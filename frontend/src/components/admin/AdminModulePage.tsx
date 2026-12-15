@@ -71,9 +71,9 @@ function OrderStageActions({ row, open, onToggle, onClose, onChange }: { row: Ro
   useEffect(() => { if (!open) { setMode(null); setTarget(""); setReason(""); } }, [open]);
   const currentIndex = stageIndexFor(row.status);
   const available = mode === "advance"
-    ? ORDER_STAGES.slice(Math.max(0,currentIndex+1))
-    : mode === "revert"
-      ? ORDER_STAGES.slice(0,Math.max(0,currentIndex))
+    ? currentIndex >= 0 ? ORDER_STAGES.slice(currentIndex + 1, currentIndex + 2) : []
+    : mode === "revert" && row.status !== "Delivered"
+      ? ORDER_STAGES.slice(Math.max(0,currentIndex - 1), Math.max(0,currentIndex))
       : [];
   const close = () => { onClose(); setMode(null); setTarget(""); setReason(""); };
   return <div className="relative" data-order-action-menu>
