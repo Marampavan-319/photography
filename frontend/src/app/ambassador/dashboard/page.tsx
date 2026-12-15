@@ -152,7 +152,6 @@ export default function AmbassadorDashboardPage() {
       bio: nextWorkspace.profile.bio,
     });
     setProfileNotice("Profile details updated successfully.");
-
     setIsProfileModalOpen(false);
   }
 
@@ -207,6 +206,7 @@ export default function AmbassadorDashboardPage() {
     ? "My Profile"
     : ({
         dashboard: "Dashboard",
+        profile: "My Profile",
         customers: "Customer Details",
         orders: "Customer Orders",
         commissions: "Commission & Payments",
