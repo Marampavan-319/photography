@@ -133,6 +133,11 @@ export default function AmbassadorShowcasePage() {
     if (category !== "All" && category !== "Combos") return [];
     const term = query.trim().toLowerCase();
     return COMBO_COLLECTIONS.filter((combo) => {
+      const hasAvailableOption = combo.options.some((option) => {
+        const stockKey = comboOptionStockKey(combo.slug, option.id);
+        return (productStock[stockKey] ?? 0) > 0 && !pausedProductIds.includes(stockKey);
+      });
+      if (!hasAvailableOption) return false;
       if (!term) return true;
       return (
         combo.name.toLowerCase().includes(term) ||
@@ -173,7 +178,7 @@ export default function AmbassadorShowcasePage() {
             <Package className="h-4 w-4" aria-hidden="true" /> Live Studio Catalogue
           </span>
           <h2 className="mt-2 text-xl font-semibold text-[#34312E] sm:text-2xl">
-            All 6 Individual Categories &amp; 10 Combo Collections
+            All {CATEGORIES.length} Individual Categories &amp; {COMBO_COLLECTIONS.length} Combo Collections
           </h2>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#77736D] sm:text-base">
             This is the same live product catalogue customers browse, including the same product images, options, combo packages, availability, and INR pricing. Share items with clients through your Ambassador referral link.
@@ -295,7 +300,7 @@ export default function AmbassadorShowcasePage() {
                 Individual Products
               </h2>
               <span className="rounded-full bg-[#EFEBE6] px-3 py-1 font-label text-xs font-semibold text-[#77736D]">
-                {products.length} Categories
+                {products.length} Products
               </span>
             </div>
 
