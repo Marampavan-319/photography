@@ -339,7 +339,7 @@ export function requestAmbassadorPayout(ambassadorId: string, ambassadorName: st
   return { ok: true, payout };
 }
 export function listAmbassadorPayouts(): AmbassadorPayout[] { return readAmbassadorPayouts().sort((a,b) => b.requestedAt.localeCompare(a.requestedAt)); }
-export function markAmbassadorPayoutPaid(payoutId: string, transactionReference: string, actor: "Admin" | "Manufacturer" = "Manufacturer"): { ok: boolean; error?: string } {
+export function markAmbassadorPayoutPaid(payoutId: string, transactionReference: string, actor: "Admin" = "Admin"): { ok: boolean; error?: string } {
   if (typeof window === "undefined") return { ok: false, error: "Payout records are unavailable." };
   if (!transactionReference.trim()) return { ok: false, error: "Enter the bank or UPI transaction reference before marking paid." };
   const payouts = readAmbassadorPayouts();
