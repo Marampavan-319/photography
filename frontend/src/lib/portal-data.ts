@@ -459,7 +459,7 @@ export function revertManufacturerOrder(order: ManufacturerOrder, reason?: strin
   return result.order ?? null;
 }
 
-export function approveAmbassadorApplication(applicationId: string, actor: "Admin" | "Manufacturer" = "Admin"): {
+export function approveAmbassadorApplication(applicationId: string, actor = "Admin"): {
   application: SharedAmbassadorApplication | null;
   account: ApprovedAmbassador | null;
 } {
@@ -492,7 +492,7 @@ export function approveAmbassadorApplication(applicationId: string, actor: "Admi
     }, ...notifications]));
     recordPortalActivity({
       actor,
-      portal: actor,
+      portal: actor === "Admin" ? "Admin" : "Manufacturer",
       action: "Ambassador application approved",
       recordId: applicationId,
       details: `${target.name} approved; existing referral identity ${existing.referralCode} reactivated.`,
@@ -571,7 +571,7 @@ export function approveAmbassadorApplication(applicationId: string, actor: "Admi
   return { application: approved, account };
 }
 
-export function rejectAmbassadorApplication(applicationId: string, reviewNotes?: string, actor: "Admin" | "Manufacturer" = "Admin"): void {
+export function rejectAmbassadorApplication(applicationId: string, reviewNotes?: string, actor = "Admin"): void {
   const applications = readApplications();
   const target = applications.find((item) => item.id === applicationId && item.status === "Pending");
   if (!target) return;
@@ -593,7 +593,7 @@ export function rejectAmbassadorApplication(applicationId: string, reviewNotes?:
   }, ...notifications]));
   recordPortalActivity({
     actor,
-    portal: actor,
+    portal: actor === "Admin" ? "Admin" : "Manufacturer",
     action: "Ambassador application rejected",
     recordId: applicationId,
     details: `${target.name} application rejected.${reviewNotes?.trim() ? ` Reason: ${reviewNotes.trim()}` : ""}`,
