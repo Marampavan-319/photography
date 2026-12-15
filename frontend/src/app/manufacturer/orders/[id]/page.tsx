@@ -296,8 +296,8 @@ export default function ManufacturerOrderDetailPage() {
             <p className="font-sans text-xl font-bold text-[#34312E] tabular-nums mt-0.5">
               {formatINR(order.total)}
             </p>
-            <p className="text-xs text-emerald-700 font-semibold mt-0.5">
-              Paid · {order.paymentMethod}
+            <p className="text-xs font-semibold mt-0.5 text-[#77736D]">
+              {order.paymentStatus || "Pending"} · {order.paymentMethod}
             </p>
           </div>
 
