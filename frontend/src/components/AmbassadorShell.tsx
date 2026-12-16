@@ -15,6 +15,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { AMBASSADOR_SESSION_KEY, type AmbassadorSession } from "@/lib/ambassador-demo";
+import { listPostNotificationsForAmbassador } from "@/lib/portal-data";
 
 type NavId =
   | "dashboard"
@@ -36,6 +37,7 @@ const NAV_ITEMS: { id: NavId; label: string; icon: React.ElementType }[] = [
 interface AmbassadorShellProps {
   session: AmbassadorSession;
   activeNav?: NavId | null;
+  unreadNotifications?: number;
   title: string;
   subtitle: string;
   children: React.ReactNode;
@@ -46,6 +48,7 @@ interface AmbassadorShellProps {
 export function AmbassadorShell({
   session,
   activeNav = "showcase",
+  unreadNotifications,
   title,
   subtitle,
   children,
@@ -54,6 +57,13 @@ export function AmbassadorShell({
 }: AmbassadorShellProps) {
   const router = useRouter();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  const computedUnread =
+    unreadNotifications !== undefined
+      ? unreadNotifications
+      : listPostNotificationsForAmbassador(session.ambassadorId).filter(
+          (n) => !n.read
+        ).length;
 
   function handleLogout() {
     window.localStorage.removeItem(AMBASSADOR_SESSION_KEY);
@@ -86,7 +96,7 @@ export function AmbassadorShell({
               Mindful Photography
             </p>
             <p className="text-xs text-[#77736D]">
-              Ambassador Workspace
+              Ambassador Workspace{session.college ? ` · ${session.college}` : ""}
             </p>
           </div>
           <button
@@ -169,7 +179,12 @@ export function AmbassadorShell({
                   }`}
                 >
                   <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  {item.label}
+                  <span className="flex-1">{item.label}</span>
+                  {item.id === "notifications" && computedUnread > 0 && (
+                    <span className="rounded-full bg-[#34312E] px-2 py-0.5 text-[10px] font-bold text-white">
+                      {computedUnread}
+                    </span>
+                  )}
                 </button>
               );
             })}
