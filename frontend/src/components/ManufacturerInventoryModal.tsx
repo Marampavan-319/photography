@@ -2,7 +2,11 @@
 
 import React, { useState } from "react";
 import { X } from "lucide-react";
-import { adjustProductStock, getManufacturerSession, type ProductStock } from "@/lib/portal-data";
+import {
+  adjustProductStock,
+  getManufacturerSession,
+  type ProductStock,
+} from "@/lib/portal-data";
 
 interface ManufacturerInventoryModalProps {
   productId: string | null;
@@ -66,7 +70,7 @@ export function ManufacturerInventoryModal({
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-[#111827]/45 p-4"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
@@ -76,20 +80,20 @@ export function ManufacturerInventoryModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="stock-editor-title"
-        className="w-full max-w-md rounded-2xl border border-[#E6E2DC] bg-white p-5 shadow-2xl"
+        className="w-full max-w-md rounded-xl border border-[#E5E7EB] bg-[#FFFFFF] p-5 shadow-lg"
       >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-[#77736D]">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#DB2777]">
               Inventory Adjustment
             </p>
             <h2
               id="stock-editor-title"
-              className="mt-1 font-sans text-xl font-semibold text-[#34312E]"
+              className="mt-1 font-sans text-xl font-semibold text-[#111827]"
             >
               Adjust Available Stock
             </h2>
-            <p className="mt-1 text-sm font-medium text-[#77736D]">
+            <p className="mt-1 text-sm font-medium text-[#6B7280]">
               {productName}
             </p>
           </div>
@@ -97,25 +101,23 @@ export function ManufacturerInventoryModal({
             type="button"
             onClick={onClose}
             aria-label="Close stock editor"
-            className="rounded-full p-2 text-[#77736D] hover:bg-[#F7F6F3]-container-high hover:text-[#34312E] cursor-pointer"
+            className="rounded-lg p-2 text-[#6B7280] hover:bg-[#F8F9FA] hover:text-[#111827] cursor-pointer"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="mt-4 rounded-xl bg-[#F7F6F3] p-3 border border-[#E6E2DC]">
-          <p className="text-xs font-semibold text-[#77736D]">
+        <div className="mt-4 rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-3">
+          <p className="text-xs font-semibold text-[#6B7280]">
             Current Available Stock
           </p>
-          <p className="mt-1 font-sans text-3xl font-semibold text-[#34312E] tabular-nums">
+          <p className="mt-1 font-sans text-3xl font-semibold text-[#111827] tabular-nums">
             {currentStock}{" "}
-            <span className="text-sm font-normal text-[#77736D]">
-              units
-            </span>
+            <span className="text-sm font-normal text-[#6B7280]">units</span>
           </p>
         </div>
 
-        <label className="mt-4 block text-xs font-semibold text-[#77736D]">
+        <label className="mt-4 block text-xs font-semibold text-[#111827]">
           Quantity to Adjust
         </label>
         <input
@@ -131,10 +133,10 @@ export function ManufacturerInventoryModal({
           placeholder="Enter quantity"
           aria-label={`Quantity to adjust for ${productName}`}
           autoFocus
-          className="mt-1 w-full rounded-lg border border-[#E6E2DC] bg-[#F7F6F3] px-3 py-2.5 text-sm text-[#34312E] outline-none focus:border-[#8B8178]"
+          className="mt-1 w-full rounded-lg border border-[#E5E7EB] bg-[#F8F9FA] px-3 py-2.5 text-sm text-[#111827] outline-none focus:border-[#FF5C35] focus:bg-[#FFFFFF]"
         />
 
-        <label className="mt-3 block text-xs font-semibold text-[#77736D]">
+        <label className="mt-3 block text-xs font-semibold text-[#111827]">
           Reason {`(required when removing stock)`}
         </label>
         <input
@@ -143,7 +145,7 @@ export function ManufacturerInventoryModal({
           onChange={(event) => setReason(event.target.value)}
           placeholder="e.g. New stock batch received"
           aria-label={`Reason for stock adjustment for ${productName}`}
-          className="mt-1 w-full rounded-lg border border-[#E6E2DC] bg-[#F7F6F3] px-3 py-2.5 text-sm text-[#34312E] outline-none focus:border-[#8B8178]"
+          className="mt-1 w-full rounded-lg border border-[#E5E7EB] bg-[#F8F9FA] px-3 py-2.5 text-sm text-[#111827] outline-none focus:border-[#FF5C35] focus:bg-[#FFFFFF]"
         />
 
         {error && (
@@ -156,7 +158,7 @@ export function ManufacturerInventoryModal({
           <button
             type="button"
             onClick={() => handleSubmit("add")}
-            className="rounded-lg bg-[#8B8178] px-4 py-3 text-sm font-semibold text-on-primary hover:bg-[#756B63] cursor-pointer"
+            className="rounded-lg bg-[#FF5C35] px-4 py-3 text-sm font-semibold text-[#FFFFFF] hover:opacity-90 cursor-pointer"
           >
             Add Stock
           </button>
@@ -164,7 +166,7 @@ export function ManufacturerInventoryModal({
             type="button"
             onClick={() => handleSubmit("reduce")}
             disabled={currentStock === 0}
-            className="rounded-full border border-red-200 px-4 py-3 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+            className="rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] px-4 py-3 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
           >
             Reduce Stock
           </button>

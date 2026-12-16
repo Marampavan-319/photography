@@ -45,10 +45,12 @@ export function ProductCard({
     };
   }, [product.id, product.optionGroups]);
 
-  const priceInfo = resolveProductPrice(
-    product,
-    initialSize ?? product.sizeOptions[0]?.label ?? ""
+  const activeSizeLabel = initialSize ?? product.sizeOptions[0]?.label ?? "";
+  const activeSizeOption = product.sizeOptions.find(
+    (opt) => opt.label === activeSizeLabel
   );
+  const cardImage = activeSizeOption?.img ?? product.img;
+  const priceInfo = resolveProductPrice(product, activeSizeLabel);
   const productHref = initialSize
     ? `/products/${product.id}?size=${encodeURIComponent(initialSize)}`
     : `/products/${product.id}`;
@@ -61,11 +63,11 @@ export function ProductCard({
             <Link
               href={productHref}
               className="block group"
-              aria-label={`View ${product.name} details`}
+              aria-label={`View ${cardTitle ?? product.name} details`}
             >
               <img
-                src={product.img}
-                alt={product.name}
+                src={cardImage}
+                alt={cardTitle ?? product.name}
                 className="w-full h-28 sm:h-32 lg:h-36 object-cover group-hover:scale-[1.02] transition-transform duration-300"
               />
             </Link>

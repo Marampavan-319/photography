@@ -63,6 +63,18 @@ function AmbassadorShowcaseProductInner() {
     useState<Record<string, string>>(initialOptions);
 
   useEffect(() => {
+    if (!product) return;
+    const targetImg = product.sizeOptions.find(
+      (opt) => opt.label === (selectedOptions["Size"] || product.sizeOptions[0]?.label)
+    )?.img;
+    if (targetImg && product.gallery.includes(targetImg)) {
+      const idx = product.gallery.indexOf(targetImg);
+      const timer = window.setTimeout(() => setSelectedImage(idx), 0);
+      return () => window.clearTimeout(timer);
+    }
+  }, [product, selectedOptions]);
+
+  useEffect(() => {
     const refreshAvailability = () => {
       setPaused(isProductPaused(params.id));
       setStockMap(readProductStock());
@@ -151,6 +163,9 @@ function AmbassadorShowcaseProductInner() {
   const activeImage = gallery[selectedImage] || product.img;
   const selectedSize =
     selectedOptions["Size"] || product.sizeOptions[0]?.label || "";
+  const activeSizeOption =
+    product.sizeOptions.find((opt) => opt.label === selectedSize) ??
+    product.sizeOptions[0];
   const priceInfo = resolveProductPrice(
     product,
     selectedSize,
@@ -264,7 +279,7 @@ function AmbassadorShowcaseProductInner() {
 
             <div>
               <h2 className="font-headline text-3xl font-semibold leading-tight text-primary">
-                {product.name}
+                {activeSizeOption?.variantName || product.name}
               </h2>
               <p className="mt-3 font-headline text-3xl font-bold text-primary tabular-nums">
                 {priceInfo.display}
@@ -281,8 +296,19 @@ function AmbassadorShowcaseProductInner() {
             </div>
 
             <p className="text-base leading-relaxed text-on-surface-variant">
-              {product.description}
+              {activeSizeOption?.description || product.description}
             </p>
+
+            {activeSizeOption?.specs && activeSizeOption.specs.length > 0 && (
+              <ul className="grid grid-cols-1 gap-2 rounded-xl border border-outline-variant bg-surface p-4 text-sm text-primary sm:grid-cols-2">
+                {activeSizeOption.specs.map((spec) => (
+                  <li key={spec} className="flex items-center gap-2 font-medium">
+                    <span className="h-1.5 w-1.5 rounded-full bg-tertiary shrink-0" aria-hidden="true" />
+                    <span>{spec}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
 
             {product.includedItems && product.includedItems.length > 0 && (
               <div className="rounded-xl border border-outline-variant bg-surface p-4">

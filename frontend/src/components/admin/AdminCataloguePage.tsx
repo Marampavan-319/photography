@@ -13,6 +13,8 @@ type SelectedItem =
   | null;
 
 function variantImage(product: Product, label: string, index: number) {
+  const direct = product.sizeOptions.find((opt) => opt.label === label)?.img;
+  if (direct) return direct;
   const normalized = label.toLowerCase();
   const gallery = product.gallery?.filter(Boolean) ?? [];
   const matching = gallery.find((image) => {

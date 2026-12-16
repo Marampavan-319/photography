@@ -30,6 +30,12 @@ import {
   recordPortalActivity,
 } from "@/lib/portal-data";
 import { seedDemoDataset } from "@/lib/demo-seed";
+import {
+  comboRequirementUsesDriveLink,
+  requiresGoogleDriveLink,
+  resolveProductRequiredPhotoCount,
+  validateGoogleDriveLink,
+} from "@/lib/driveLink";
 import type {
   AmbassadorApplication,
   AmbassadorProfile,
@@ -269,14 +275,18 @@ interface StoreContextValue {
     productId: string,
     options?: Record<string, string>,
     monogram?: string,
-    uploadedPhoto?: UploadedCustomerPhoto
+    uploadedPhoto?: UploadedCustomerPhoto,
+    googleDriveLink?: string,
+    uploadedPhotos?: UploadedPhotoGroup[]
   ) => { ok: boolean; error?: string };
   addToCart: (
     product: Product,
     qty?: number,
     options?: Record<string, string>,
     monogram?: string,
-    uploadedPhoto?: UploadedCustomerPhoto
+    uploadedPhoto?: UploadedCustomerPhoto,
+    googleDriveLink?: string,
+    uploadedPhotos?: UploadedPhotoGroup[]
   ) => { ok: boolean; error?: string };
   addComboToCart: (params: {
     combo: ComboCollection;
@@ -1471,7 +1481,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       qty = 1,
       options?: Record<string, string>,
       monogram?: string,
-      uploadedPhoto?: UploadedCustomerPhoto
+      uploadedPhoto?: UploadedCustomerPhoto,
+      googleDriveLink?: string,
+      uploadedPhotos?: UploadedPhotoGroup[]
     ): { ok: boolean; error?: string } => {
       const resolvedOptions: Record<string, string> = options ? { ...options } : {};
       if (!options) {
@@ -1509,7 +1521,29 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, error };
       }
 
-      if (!uploadedPhoto || !uploadedPhoto.dataUrl) {
+      const usesDriveLink = requiresGoogleDriveLink(product.category);
+      const requiredPhotoCount = resolveProductRequiredPhotoCount(
+        product,
+        resolvedOptions
+      );
+      let validatedDriveLink: string | undefined;
+      const providedGroupPhotos = uploadedPhotos?.[0]?.photos ?? [];
+      const primaryPhoto = providedGroupPhotos[0] ?? uploadedPhoto;
+
+      if (usesDriveLink) {
+        const linkValidation = validateGoogleDriveLink(googleDriveLink || "");
+        if (!linkValidation.ok) {
+          showToast(linkValidation.error, "error");
+          return { ok: false, error: linkValidation.error };
+        }
+        validatedDriveLink = linkValidation.url;
+      } else if (requiredPhotoCount > 1) {
+        if (providedGroupPhotos.length < requiredPhotoCount) {
+          const error = `Please upload all ${requiredPhotoCount} required photos (${providedGroupPhotos.length}/${requiredPhotoCount} uploaded).`;
+          showToast(error, "error");
+          return { ok: false, error };
+        }
+      } else if (!primaryPhoto || !primaryPhoto.dataUrl) {
         const error =
           "Please upload your photo before adding this product to cart.";
         showToast(error, "error");
@@ -1536,12 +1570,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const meta = metaParts.join(" · ");
 
       setCart((prev) => {
-        const existingIndex = prev.findIndex(
-          (item) =>
-            item.productId === product.id &&
-            item.meta === meta &&
-            item.uploadedPhoto?.dataUrl === uploadedPhoto.dataUrl
-        );
+        const existingIndex = prev.findIndex((item) => {
+          if (item.productId !== product.id || item.meta !== meta) return false;
+          if (usesDriveLink) {
+            return item.googleDriveLink === validatedDriveLink;
+          }
+          if (requiredPhotoCount > 1) {
+            return (
+              (item.uploadedPhotos?.[0]?.photos.length ?? 0) ===
+                providedGroupPhotos.length &&
+              item.uploadedPhoto?.dataUrl === primaryPhoto?.dataUrl
+            );
+          }
+          return item.uploadedPhoto?.dataUrl === primaryPhoto?.dataUrl;
+        });
         let next: CartItem[];
         if (existingIndex > -1) {
           next = prev.map((item, idx) =>
@@ -1561,7 +1603,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             meta,
             options: resolvedOptions,
             monogram: cleanMonogram || undefined,
-            uploadedPhoto,
+            uploadedPhoto: usesDriveLink ? undefined : primaryPhoto,
+            uploadedPhotos: usesDriveLink ? undefined : uploadedPhotos,
+            googleDriveLink: validatedDriveLink,
           };
           next = [newItem, ...prev];
         }
@@ -1569,7 +1613,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return next;
       });
 
-      showToast(`Added ${product.name} with your photo to Shopping Cart.`);
+      showToast(
+        usesDriveLink
+          ? `Added ${product.name} with your Google Drive link to Shopping Cart.`
+          : `Added ${product.name} with your photo${requiredPhotoCount > 1 ? "s" : ""} to Shopping Cart.`
+      );
       return { ok: true };
     },
     [accountEmail, cart, showToast]
@@ -1613,14 +1661,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       for (const req of option.photoRequirements) {
         const group = uploadedPhotos.find((g) => g.groupId === req.id);
-        const count = group?.photos.length ?? 0;
-        const minReq = req.minRequiredCount ?? req.requiredCount;
-        if (count < minReq || count > req.requiredCount) {
-          const error = `Please upload at least ${minReq} photo${
-            minReq > 1 ? "s" : ""
-          } for ${req.label} (${count}/${minReq} uploaded).`;
-          showToast(error, "error");
-          return { ok: false, error };
+        if (comboRequirementUsesDriveLink(req)) {
+          const validation = validateGoogleDriveLink(group?.googleDriveLink || "");
+          if (!validation.ok) {
+            const error = `${req.label}: ${validation.error}`;
+            showToast(error, "error");
+            return { ok: false, error };
+          }
+        } else {
+          const count = group?.photos.length ?? 0;
+          const minReq = req.minRequiredCount ?? req.requiredCount;
+          if (count < minReq || count > req.requiredCount) {
+            const error = `Please upload at least ${minReq} photo${
+              minReq > 1 ? "s" : ""
+            } for ${req.label} (${count}/${minReq} uploaded).`;
+            showToast(error, "error");
+            return { ok: false, error };
+          }
         }
       }
 
@@ -1684,11 +1741,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       productId: string,
       options?: Record<string, string>,
       monogram?: string,
-      uploadedPhoto?: UploadedCustomerPhoto
+      uploadedPhoto?: UploadedCustomerPhoto,
+      googleDriveLink?: string,
+      uploadedPhotos?: UploadedPhotoGroup[]
     ): { ok: boolean; error?: string } => {
       const product = getProductById(productId);
       if (!product) return { ok: false, error: "Product not found." };
-      const res = addToCart(product, 1, options, monogram, uploadedPhoto);
+      const res = addToCart(product, 1, options, monogram, uploadedPhoto, googleDriveLink, uploadedPhotos);
       if (!res.ok) return res;
       setWishlistIds((prev) => {
         const next = prev.filter((id) => id !== productId);
@@ -1885,6 +1944,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           comboOptionId: c.comboOptionId,
           uploadedPhoto: c.uploadedPhoto,
           uploadedPhotos: c.uploadedPhotos,
+          googleDriveLink: c.googleDriveLink,
           priceNote: c.priceNote,
         })),
         subtotal,

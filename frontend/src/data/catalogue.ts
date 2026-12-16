@@ -38,13 +38,13 @@ export const CATEGORIES: {
   },
   {
     name: "Mini Albums",
-    subtitle: "Mini memory editions",
-    img: "/images/catalogue/dads_love_budget.jpg",
+    subtitle: "Family Mini & Family Memories",
+    img: "/images/catalogue/family_mini_budget.jpg",
   },
   {
     name: "Journal Books",
-    subtitle: "Journey Book keepsakes",
-    img: "/images/catalogue/journey_book.jpg",
+    subtitle: "Normal & Max Journey Books",
+    img: "/images/catalogue/journey_book_normal.jpg",
   },
 ];
 
@@ -119,7 +119,7 @@ export const PRODUCTS: Product[] = [
     id: "mp-frames-01",
     name: "Studio Photo Frame",
     category: "Frames",
-    price: 299,
+    price: 399,
     img: "/images/catalogue/frame_12x8.jpg",
     gallery: [
       "/images/catalogue/frame_12x8.jpg",
@@ -128,7 +128,7 @@ export const PRODUCTS: Product[] = [
     description:
       "Your Beautiful Memories Deserve a Special Place. Ready-to-hang wall photo frame available in 12 × 8 Frame and 12 × 18 Frame sizes.",
     includedItems: [
-      "12 × 8 Frame — ₹299",
+      "12 × 8 Frame — ₹399",
       "12 × 18 Frame — ₹599",
     ],
     availability: "In Stock",
@@ -138,7 +138,7 @@ export const PRODUCTS: Product[] = [
     dimensionsLabel: "Available Size",
     materialLabel: "Finish",
     sizeOptions: [
-      { label: "12 × 8", price: 299 },
+      { label: "12 × 8", price: 399 },
       { label: "12 × 18", price: 599 },
     ],
     optionGroups: [
@@ -211,40 +211,82 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: "mp-mini-01",
-    name: "Mini Album Keepsake",
+    name: "Family Mini – Budget Combo",
     category: "Mini Albums",
-    price: 449,
-    img: "/images/catalogue/dads_love_budget.jpg",
-    gallery: [
-      "/images/catalogue/dads_love_budget.jpg",
-      "/images/catalogue/moms_champ_budget.jpg",
-      "/images/catalogue/family_mini_budget.jpg",
-    ],
-    description:
-      "Curated budget mini memory packages from the Mindful Memories catalogue.",
+    price: 749,
+    img: "/images/catalogue/family_mini_budget.jpg",
+    gallery: ["/images/catalogue/family_mini_budget.jpg"],
+    description: "Every Family Has a Story Worth Keeping Forever.",
     includedItems: [
-      "Daddy's Love Mini: 1 × 12×8 Framed Father-Daughter Portrait + 5 × Polaroid Photos — ₹449",
-      "Mom's Little Champ Mini: 1 × 12×8 Framed Mother-Son Portrait + 5 × Polaroid Photos — ₹449",
-      "Family Mini: 1 × 12×8 Framed Family Portrait + 1 × Wall-Mounted 3-Page Calendar + 5 × Polaroid Photos — ₹799",
+      "1 × 12×8 Framed Family Portrait",
+      "1 Wall-Mounted 3-Page Calendar",
+      "5 Polaroid Photos",
     ],
     availability: "In Stock",
     rating: 4.9,
     reviewCount: 28,
-    dimensionsLabel: "Available Edition",
+    dimensionsLabel: "Available Combo",
     materialLabel: "Edition",
     sizeOptions: [
-      { label: "Daddy's Love Mini", price: 449 },
-      { label: "Mom's Little Champ Mini", price: 449 },
-      { label: "Family Mini", price: 799 },
+      {
+        label: "Budget Combo",
+        variantName: "Family Mini – Budget Combo",
+        img: "/images/catalogue/family_mini_budget.jpg",
+        price: 749,
+        description: "Every Family Has a Story Worth Keeping Forever.",
+        specs: [
+          "1 × 12×8 Framed Family Portrait",
+          "1 Wall-Mounted 3-Page Calendar",
+          "5 Polaroid Photos",
+        ],
+      },
     ],
     optionGroups: [
       {
         label: "Size",
-        choices: [
-          "Daddy's Love Mini",
-          "Mom's Little Champ Mini",
-          "Family Mini",
+        choices: ["Budget Combo"],
+      },
+    ],
+    allowMonogram: false,
+  },
+  {
+    id: "mp-mini-02",
+    name: "Family Memories – Premium Combo",
+    category: "Mini Albums",
+    price: 3599,
+    img: "/images/catalogue/family_memories_mini_premium.jpg",
+    gallery: ["/images/catalogue/family_memories_mini_premium.jpg"],
+    description: "Every Family Has a Story Worth Keeping Forever.",
+    includedItems: [
+      "1 (One) 12×18 Framed Family Portrait",
+      "100-Photo A4 Album",
+      "1 Wall-Mounted 6-Page Calendar",
+      "10 Polaroid Photos",
+    ],
+    availability: "In Stock",
+    rating: 4.9,
+    reviewCount: 28,
+    dimensionsLabel: "Available Combo",
+    materialLabel: "Edition",
+    sizeOptions: [
+      {
+        label: "Premium Combo",
+        variantName: "Family Memories – Premium Combo",
+        img: "/images/catalogue/family_memories_mini_premium.jpg",
+        price: 3599,
+        description: "Every Family Has a Story Worth Keeping Forever.",
+        specs: [
+          "1 (One) 12×18 Framed Family Portrait",
+          "100-Photo A4 Album",
+          "1 Wall-Mounted 6-Page Calendar",
+          "10 Polaroid Photos",
         ],
+      },
+    ],
+    optionGroups: [
+      {
+        label: "Size",
+        choices: ["Premium Combo"],
       },
     ],
     allowMonogram: false,
@@ -254,28 +296,56 @@ export const PRODUCTS: Product[] = [
     name: "Journey Book",
     category: "Journal Books",
     price: 799,
-    img: "/images/catalogue/journey_book.jpg",
-    gallery: ["/images/catalogue/journey_book.jpg"],
+    img: "/images/catalogue/journey_book_normal.jpg",
+    gallery: [
+      "/images/catalogue/journey_book_normal.jpg",
+      "/images/catalogue/journey_book_max.jpg",
+    ],
     description:
-      "Custom Journey Book keepsake from the Mindful Memories catalogue.",
+      "Our Most Loved New Arrival! Your Memories. Your Journey. Your Story – Beautifully Preserved.",
     includedItems: [
-      "Journey Book (Standard Edition) — ₹799",
+      "Normal Journey Book: Size: 5 × 7 inches · Pages: 9 Pages · Photos: 36 Photos · Layout: 2 Photos per Side — ₹799",
+      "Max Journey Book: Size: 8 × 10 inches · Pages: 9 Pages · Photos: 54 / 72 Photos · Layout: 3 / 4 Photos per Side — ₹999",
     ],
     availability: "Made to Order",
     rating: 5.0,
     reviewCount: 15,
-    dimensionsLabel: "Available Size",
+    dimensionsLabel: "Available Type",
     materialLabel: "Edition",
     sizeOptions: [
       {
-        label: "Standard Edition",
+        label: "Normal",
+        variantName: "Normal Journey Book",
+        img: "/images/catalogue/journey_book_normal.jpg",
         price: 799,
+        description:
+          "Your Memories. Your Journey. Your Story – Beautifully Preserved.",
+        specs: [
+          "Size: 5 × 7 inches",
+          "Pages: 9 Pages",
+          "Photos: 36 Photos",
+          "Layout: 2 Photos per Side",
+        ],
+      },
+      {
+        label: "Max",
+        variantName: "Max Journey Book",
+        img: "/images/catalogue/journey_book_max.jpg",
+        price: 999,
+        description:
+          "Your Memories. Your Journey. Your Story – Beautifully Preserved.",
+        specs: [
+          "Size: 8 × 10 inches",
+          "Pages: 9 Pages",
+          "Photos: 54 / 72 Photos",
+          "Layout: 3 / 4 Photos per Side",
+        ],
       },
     ],
     optionGroups: [
       {
         label: "Size",
-        choices: ["Standard Edition"],
+        choices: ["Normal", "Max"],
       },
     ],
     allowMonogram: false,

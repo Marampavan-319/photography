@@ -225,9 +225,9 @@ export default function ManufacturerProductsPage() {
       onStatusMessage={(msg) => setStatusNote(msg)}
     >
       {statusNote && (
-        <div className="p-3.5 rounded-xl bg-[#EFEBE6] border border-[#E6E2DC] text-xs font-semibold text-[#34312E] flex items-center justify-between">
+        <div className="flex items-center justify-between rounded-xl border border-[#1E9E63]/30 bg-[#E6F7EE] p-3.5 text-xs font-semibold text-[#1E9E63]">
           <span className="inline-flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
             {statusNote}
           </span>
           <button
@@ -242,25 +242,25 @@ export default function ManufacturerProductsPage() {
 
       <section className="flex flex-col gap-6">
         <div>
-          <h1 className="font-sans text-3xl font-semibold text-[#34312E]">
+          <h1 className="font-sans text-3xl font-semibold text-[#111827]">
             Product Catalogue
           </h1>
-          <p className="mt-1 text-sm text-[#77736D]">
+          <p className="mt-1 text-sm text-[#6B7280]">
             Manage studio catalogue products, combo packages, stock levels, and
             active/paused availability using shared Customer Catalogue data.
           </p>
         </div>
 
         {/* Catalogue vs Stock History View Switcher */}
-        <div className="flex flex-wrap gap-2 border-b border-[#E6E2DC] pb-3">
+        <div className="flex flex-wrap gap-2 border-b border-[#E5E7EB] pb-3">
           <button
             type="button"
             onClick={() => setViewMode("catalogue")}
             aria-pressed={viewMode === "catalogue"}
-            className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors cursor-pointer ${
+            className={`rounded-lg px-4 py-2 text-sm font-semibold transition-colors cursor-pointer ${
               viewMode === "catalogue"
-                ? "bg-[#8B8178] text-on-primary"
-                : "border border-[#E6E2DC] bg-white text-[#34312E] hover:bg-[#EFEBE6]"
+                ? "bg-[#FF5C35] text-[#FFFFFF]"
+                : "border border-[#E5E7EB] bg-[#FFFFFF] text-[#111827] hover:bg-[#F8F9FA]"
             }`}
           >
             Products
@@ -269,10 +269,10 @@ export default function ManufacturerProductsPage() {
             type="button"
             onClick={() => setViewMode("history")}
             aria-pressed={viewMode === "history"}
-            className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors cursor-pointer ${
               viewMode === "history"
-                ? "bg-[#8B8178] text-on-primary"
-                : "border border-[#E6E2DC] bg-white text-[#34312E] hover:bg-[#EFEBE6]"
+                ? "bg-[#FF5C35] text-[#FFFFFF]"
+                : "border border-[#E5E7EB] bg-[#FFFFFF] text-[#111827] hover:bg-[#F8F9FA]"
             }`}
           >
             <History className="h-4 w-4" aria-hidden="true" /> Stock History
@@ -289,8 +289,8 @@ export default function ManufacturerProductsPage() {
                   onClick={() => setCategoryFilter("All")}
                   className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors cursor-pointer ${
                     categoryFilter === "All"
-                      ? "bg-[#8B8178] text-on-primary"
-                      : "border border-[#E6E2DC] bg-white text-[#34312E] hover:bg-[#EFEBE6]"
+                      ? "bg-[#FF5C35] text-[#FFFFFF]"
+                      : "border border-[#E5E7EB] bg-[#FFFFFF] text-[#111827] hover:bg-[#F8F9FA]"
                   }`}
                 >
                   All Products
@@ -302,8 +302,8 @@ export default function ManufacturerProductsPage() {
                     onClick={() => setCategoryFilter(cat.name)}
                     className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors cursor-pointer ${
                       categoryFilter === cat.name
-                        ? "bg-[#8B8178] text-on-primary"
-                        : "border border-[#E6E2DC] bg-white text-[#34312E] hover:bg-[#EFEBE6]"
+                        ? "bg-[#FF5C35] text-[#FFFFFF]"
+                        : "border border-[#E5E7EB] bg-[#FFFFFF] text-[#111827] hover:bg-[#F8F9FA]"
                     }`}
                   >
                     {cat.name}
@@ -314,18 +314,18 @@ export default function ManufacturerProductsPage() {
                   onClick={() => setCategoryFilter("Combo Collection")}
                   className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors cursor-pointer ${
                     categoryFilter === "Combo Collection"
-                      ? "bg-[#8B8178] text-on-primary"
-                      : "border border-[#E6E2DC] bg-white text-[#34312E] hover:bg-[#EFEBE6]"
+                      ? "bg-[#FF5C35] text-[#FFFFFF]"
+                      : "border border-[#E5E7EB] bg-[#FFFFFF] text-[#111827] hover:bg-[#F8F9FA]"
                   }`}
                 >
                   Combo Collection
                 </button>
               </div>
 
-              <div className="flex flex-col gap-3 rounded-xl border border-[#E6E2DC] bg-white p-3 sm:flex-row">
+              <div className="flex flex-col gap-3 rounded-xl border border-[#E5E7EB] bg-[#FFFFFF] p-3 sm:flex-row">
                 <label className="relative min-w-0 flex-1">
                   <Search
-                    className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#77736D]"
+                    className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B7280]"
                     aria-hidden="true"
                   />
                   <input
@@ -334,20 +334,20 @@ export default function ManufacturerProductsPage() {
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="Search products or combo collections by name or category..."
                     aria-label="Search manufacturer product catalogue"
-                    className="w-full rounded-lg border border-[#E6E2DC] bg-[#F7F6F3] py-2.5 pl-10 pr-4 text-sm outline-none focus:border-[#8B8178]"
+                    className="w-full rounded-lg border border-[#E5E7EB] bg-[#F8F9FA] py-2.5 pl-10 pr-4 text-sm text-[#111827] placeholder:text-[#6B7280] outline-none focus:border-[#FF5C35] focus:bg-[#FFFFFF]"
                   />
                 </label>
 
                 <label className="relative flex items-center">
                   <ArrowUpDown
-                    className="pointer-events-none absolute left-3 h-4 w-4 text-[#34312E]"
+                    className="pointer-events-none absolute left-3 h-4 w-4 text-[#111827]"
                     aria-hidden="true"
                   />
                   <select
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value)}
                     aria-label="Sort manufacturer product catalogue"
-                    className="w-full rounded-lg border border-[#E6E2DC] bg-[#F7F6F3] py-2.5 pl-9 pr-4 text-sm font-semibold text-[#34312E] sm:w-auto cursor-pointer"
+                    className="w-full rounded-lg border border-[#E5E7EB] bg-[#F8F9FA] py-2.5 pl-9 pr-4 text-sm font-semibold text-[#111827] sm:w-auto cursor-pointer outline-none focus:border-[#FF5C35]"
                   >
                     <option value="featured">Sort: Featured</option>
                     <option value="price-low">Price: Low to High</option>
@@ -359,37 +359,37 @@ export default function ManufacturerProductsPage() {
 
               {/* Product Statistics */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="rounded-xl border border-[#E6E2DC] bg-white p-4">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-[#77736D]">
+                <div className="rounded-xl border border-[#E5E7EB] bg-[#FFFFFF] p-4">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-[#6B7280]">
                     Products Tracked
                   </p>
-                  <p className="mt-1 font-sans text-2xl font-semibold text-[#34312E] tabular-nums">
+                  <p className="mt-1 font-sans text-2xl font-semibold text-[#111827] tabular-nums">
                     {allItems.length}
                   </p>
                 </div>
-                <div className="rounded-xl border border-[#E6E2DC] bg-white p-4">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-[#77736D]">
+                <div className="rounded-xl border border-[#E5E7EB] bg-[#FFFFFF] p-4">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-[#6B7280]">
                     Total Units Available
                   </p>
-                  <p className="mt-1 font-sans text-2xl font-semibold text-[#34312E] tabular-nums">
+                  <p className="mt-1 font-sans text-2xl font-semibold text-[#111827] tabular-nums">
                     {totalUnitsAvailable}
                   </p>
                 </div>
-                <div className="rounded-xl border border-[#E6E2DC] bg-white p-4">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-[#77736D]">
+                <div className="rounded-xl border border-[#E5E7EB] bg-[#FFFFFF] p-4">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-[#6B7280]">
                     Low / Out of Stock
                   </p>
-                  <p className="mt-1 font-sans text-2xl font-semibold text-[#34312E] tabular-nums">
+                  <p className="mt-1 font-sans text-2xl font-semibold text-[#111827] tabular-nums">
                     {lowOrOutCount}
                   </p>
-                  <p className="text-xs text-[#77736D]">
+                  <p className="text-xs text-[#6B7280]">
                     5 units or fewer
                   </p>
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm text-[#77736D]" aria-live="polite">
+                <p className="text-sm text-[#6B7280]" aria-live="polite">
                   {filteredItems.length}{" "}
                   {filteredItems.length === 1 ? "product" : "products"} found
                 </p>
@@ -403,7 +403,7 @@ export default function ManufacturerProductsPage() {
                       setCategoryFilter("All");
                       setSortBy("featured");
                     }}
-                    className="text-sm font-semibold text-[#34312E] underline underline-offset-4 hover:text-[#77736D] cursor-pointer"
+                    className="text-sm font-semibold text-[#FF5C35] underline underline-offset-4 hover:opacity-80 cursor-pointer"
                   >
                     Clear filters
                   </button>
@@ -427,15 +427,15 @@ export default function ManufacturerProductsPage() {
                   return (
                     <article
                       key={item.id}
-                      className={`flex h-full flex-col overflow-hidden rounded-2xl border bg-white shadow-sm transition-shadow hover:shadow-md ${
+                      className={`flex h-full flex-col overflow-hidden rounded-xl border bg-[#FFFFFF] transition-colors ${
                         isPaused
-                          ? "border-error/40 opacity-90"
-                          : "border-[#E6E2DC]"
+                          ? "border-red-200 opacity-90"
+                          : "border-[#E5E7EB] hover:border-[#FF5C35]/40"
                       }`}
                     >
                       <Link
                         href={item.href}
-                        className="block overflow-hidden bg-[#FAF6EE] border-b border-[#E6E2DC]"
+                        className="block border-b border-[#E5E7EB] bg-[#F8F9FA]"
                       >
                         <img
                           src={item.img}
@@ -446,14 +446,17 @@ export default function ManufacturerProductsPage() {
 
                       <div className="flex flex-1 flex-col p-3 sm:p-3.5">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="rounded-full bg-[#EFEBE6] px-3 py-1 text-xs font-semibold text-[#34312E]">
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-[#F8F9FA] px-2.5 py-0.5 text-xs font-semibold text-[#111827]">
+                            <span className="h-1.5 w-1.5 rounded-full bg-[#DB2777]" aria-hidden="true" />
                             {item.category}
                           </span>
                           <span
-                            className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                            className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                               isPaused
-                                ? "bg-error-container text-error"
-                                : "bg-[#EFEBE6] text-[#77736D]"
+                                ? "bg-red-50 text-red-600"
+                                : item.kind === "product" && units > 0
+                                ? "bg-[#E6F7EE] text-[#1E9E63]"
+                                : "border border-[#E5E7EB] bg-[#F8F9FA] text-[#6B7280]"
                             }`}
                           >
                             {isPaused ? "Paused · Inactive" : item.kind === "product" ? (units > 0 ? "In Stock" : "Out of Stock") : item.availability}
@@ -462,45 +465,45 @@ export default function ManufacturerProductsPage() {
 
                         <Link
                           href={item.href}
-                          className="mt-2 font-sans text-sm sm:text-base xl:text-lg font-semibold text-[#34312E] hover:text-[#77736D]"
+                          className="mt-2 font-sans text-sm sm:text-base xl:text-lg font-semibold text-[#111827] hover:text-[#FF5C35]"
                         >
                           {item.name}
                         </Link>
-                        <p className="mt-1 flex-1 text-xs sm:text-sm leading-relaxed text-[#77736D]">
+                        <p className="mt-1 flex-1 text-xs sm:text-sm leading-relaxed text-[#6B7280]">
                           {item.description}
                         </p>
 
                         {item.kind === "product" ? (
                           <div
-                            className="relative mt-3 rounded-xl border border-[#E6E2DC] bg-[#F7F6F3] p-3"
+                            className="relative mt-3 rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-3"
                             onClick={(e) => e.stopPropagation()}
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="inline-flex items-center gap-2 text-sm font-semibold text-[#34312E]"><Boxes className="h-4 w-4" aria-hidden="true" /> Available Stock</span>
+                              <span className="inline-flex items-center gap-2 text-sm font-semibold text-[#111827]"><Boxes className="h-4 w-4 text-[#4F46E5]" aria-hidden="true" /> Available Stock</span>
                               <div className="flex items-center gap-2">
-                                <span className={`rounded-full px-3 py-1 text-xs font-semibold ${units === 0 ? "bg-error-container text-error" : units <= 5 ? "bg-[#EFEBE6]-container text-on-tertiary-container" : "bg-[#EFEBE6] text-[#34312E]"}`}>{units === 0 ? "Out of stock" : units <= 5 ? "Low stock" : "In stock"}</span>
-                                <button type="button" onClick={() => setOpenMenuId((cur) => cur === item.id ? null : item.id)} aria-label={`Stock options for ${item.name}`} aria-haspopup="menu" aria-expanded={openMenuId === item.id} className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#77736D] hover:bg-[#EFEBE6] hover:text-[#34312E] cursor-pointer"><MoreVertical className="h-5 w-5" aria-hidden="true" /></button>
+                                <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${units === 0 ? "bg-red-50 text-red-600" : units <= 5 ? "bg-[#FFF4F0] text-[#FF5C35]" : "bg-[#E6F7EE] text-[#1E9E63]"}`}>{units === 0 ? "Out of stock" : units <= 5 ? "Low stock" : "In stock"}</span>
+                                <button type="button" onClick={() => setOpenMenuId((cur) => cur === item.id ? null : item.id)} aria-label={`Stock options for ${item.name}`} aria-haspopup="menu" aria-expanded={openMenuId === item.id} className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#6B7280] hover:bg-[#FFFFFF] hover:text-[#111827] cursor-pointer"><MoreVertical className="h-5 w-5" aria-hidden="true" /></button>
                               </div>
                             </div>
-                            {openMenuId === item.id && <div role="menu" className="absolute right-3 top-12 z-20 min-w-44 rounded-xl border border-[#E6E2DC] bg-white p-1.5 shadow-lg"><button type="button" role="menuitem" onClick={() => { window.location.href = item.href; setOpenMenuId(null); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-[#34312E] hover:bg-[#EFEBE6] cursor-pointer"><Boxes className="h-4 w-4" aria-hidden="true" /> Manage Variant Stock</button></div>}
-                            <p className="mt-2 font-sans text-3xl font-semibold text-[#34312E] tabular-nums">{units} <span className="text-sm font-normal text-[#77736D]">units</span></p>
+                            {openMenuId === item.id && <div role="menu" className="absolute right-3 top-12 z-20 min-w-44 rounded-xl border border-[#E5E7EB] bg-[#FFFFFF] p-1.5 shadow-lg"><button type="button" role="menuitem" onClick={() => { window.location.href = item.href; setOpenMenuId(null); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-[#111827] hover:bg-[#FFF4F0] cursor-pointer"><Boxes className="h-4 w-4 text-[#FF5C35]" aria-hidden="true" /> Manage Variant Stock</button></div>}
+                            <p className="mt-2 font-sans text-3xl font-semibold text-[#111827] tabular-nums">{units} <span className="text-sm font-normal text-[#6B7280]">units</span></p>
                           </div>
                         ) : (
-                          <div className="mt-4 rounded-xl border border-[#E6E2DC] bg-[#F7F6F3] p-4">
-                            <p className="text-sm font-semibold text-[#34312E]">{item.optionTags.length} individual variants</p>
-                            <p className="mt-1 text-xs text-[#77736D]">Open Details to manage stock separately for each variant.</p>
+                          <div className="mt-4 rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-4">
+                            <p className="text-sm font-semibold text-[#111827]">{item.optionTags.length} individual variants</p>
+                            <p className="mt-1 text-xs text-[#6B7280]">Open Details to manage stock separately for each variant.</p>
                           </div>
                         )}
 
                         {/* Price + Pause/Activate + Manufacturer Details Link */}
-                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#E6E2DC] pt-4">
-                          <span className="font-sans text-xl font-semibold text-[#34312E] tabular-nums">
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#E5E7EB] pt-4">
+                          <span className="font-sans text-xl font-semibold text-[#111827] tabular-nums">
                             {item.priceDisplay}
                           </span>
                           <div className="flex items-center gap-2">
                             <Link
                               href={item.href}
-                              className="inline-flex items-center gap-1 rounded-lg border border-[#E6E2DC] px-2.5 py-1.5 text-[10px] sm:text-xs font-semibold text-[#34312E] hover:bg-[#EFEBE6]"
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] px-2.5 py-1.5 text-[10px] sm:text-xs font-semibold text-[#111827] hover:bg-[#F8F9FA]"
                             >
                               <span>Details</span>
                               <ArrowRight
@@ -508,7 +511,7 @@ export default function ManufacturerProductsPage() {
                                 aria-hidden="true"
                               />
                             </Link>
-                            {item.kind === "product" && <button type="button" onClick={() => togglePause(item.id, item.name)} aria-label={isPaused ? `Activate ${item.name}` : `Pause ${item.name}`} className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${isPaused ? "bg-[#8B8178] text-on-primary hover:bg-[#756B63]" : "border border-error/40 text-error hover:bg-error-container/40"}`}>{isPaused ? <><PlayCircle className="h-3.5 w-3.5" aria-hidden="true" /><span>Activate Product</span></> : <><PauseCircle className="h-3.5 w-3.5" aria-hidden="true" /><span>Pause Product</span></>}</button>}
+                            {item.kind === "product" && <button type="button" onClick={() => togglePause(item.id, item.name)} aria-label={isPaused ? `Activate ${item.name}` : `Pause ${item.name}`} className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${isPaused ? "bg-[#FF5C35] text-[#FFFFFF] hover:opacity-90" : "border border-[#E5E7EB] bg-[#FFFFFF] text-[#6B7280] hover:border-red-300 hover:text-red-600"}`}>{isPaused ? <><PlayCircle className="h-3.5 w-3.5" aria-hidden="true" /><span>Activate Product</span></> : <><PauseCircle className="h-3.5 w-3.5" aria-hidden="true" /><span>Pause Product</span></>}</button>}
                           </div>
                         </div>
                       </div>
@@ -517,11 +520,11 @@ export default function ManufacturerProductsPage() {
                 })}
               </div>
             ) : (
-              <div className="rounded-2xl border border-dashed border-[#E6E2DC] bg-white px-6 py-16 text-center">
-                <h2 className="font-sans text-2xl font-semibold text-[#34312E]">
+              <div className="rounded-xl border border-dashed border-[#E5E7EB] bg-[#FFFFFF] px-6 py-16 text-center">
+                <h2 className="font-sans text-2xl font-semibold text-[#111827]">
                   No matching products
                 </h2>
-                <p className="mt-2 text-sm text-[#77736D]">
+                <p className="mt-2 text-sm text-[#6B7280]">
                   Try another search term or select a different category.
                 </p>
                 <button
@@ -531,7 +534,7 @@ export default function ManufacturerProductsPage() {
                     setCategoryFilter("All");
                     setSortBy("featured");
                   }}
-                  className="mt-5 rounded-lg bg-[#8B8178] px-5 py-2.5 text-sm font-semibold text-on-primary hover:bg-[#756B63] cursor-pointer"
+                  className="mt-5 rounded-lg bg-[#FF5C35] px-5 py-2.5 text-sm font-semibold text-[#FFFFFF] hover:opacity-90 cursor-pointer"
                 >
                   Clear Filters
                 </button>
@@ -542,58 +545,58 @@ export default function ManufacturerProductsPage() {
           <div className="flex flex-col gap-5">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-[#77736D]">
+                <p className="text-xs font-semibold uppercase tracking-wide text-[#4F46E5]">
                   Inventory Records
                 </p>
-                <h2 className="mt-1 font-sans text-2xl font-semibold text-[#34312E]">
+                <h2 className="mt-1 font-sans text-2xl font-semibold text-[#111827]">
                   Stock History
                 </h2>
-                <p className="mt-1 text-sm text-[#77736D]">
+                <p className="mt-1 text-sm text-[#6B7280]">
                   Review every stock addition and reduction made from the
                   Manufacturer portal, including the reason and resulting
                   balance.
                 </p>
               </div>
-              <div className="rounded-xl border border-[#E6E2DC] bg-white px-4 py-3">
-                <p className="text-xs font-semibold text-[#77736D]">
+              <div className="rounded-xl border border-[#E5E7EB] bg-[#FFFFFF] px-4 py-3">
+                <p className="text-xs font-semibold text-[#6B7280]">
                   Recorded Changes
                 </p>
-                <p className="mt-1 font-sans text-2xl font-semibold text-[#34312E] tabular-nums">
+                <p className="mt-1 font-sans text-2xl font-semibold text-[#111827] tabular-nums">
                   {movements.length}
                 </p>
               </div>
             </div>
 
             {movements.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-[#E6E2DC] bg-white px-6 py-14 text-center">
+              <div className="rounded-xl border border-dashed border-[#E5E7EB] bg-[#FFFFFF] px-6 py-14 text-center">
                 <History
-                  className="mx-auto h-9 w-9 text-[#34312E]"
+                  className="mx-auto h-9 w-9 text-[#6B7280]"
                   aria-hidden="true"
                 />
-                <h3 className="mt-3 font-sans text-xl font-semibold text-[#34312E]">
+                <h3 className="mt-3 font-sans text-xl font-semibold text-[#111827]">
                   No stock history yet
                 </h3>
-                <p className="mt-1 text-sm text-[#77736D]">
+                <p className="mt-1 text-sm text-[#6B7280]">
                   Stock changes will appear here after you add or reduce a
                   product&apos;s quantity.
                 </p>
                 <button
                   type="button"
                   onClick={() => setViewMode("catalogue")}
-                  className="mt-4 rounded-lg bg-[#8B8178] px-5 py-2.5 text-sm font-semibold text-on-primary hover:bg-[#756B63] cursor-pointer"
+                  className="mt-4 rounded-lg bg-[#FF5C35] px-5 py-2.5 text-sm font-semibold text-[#FFFFFF] hover:opacity-90 cursor-pointer"
                 >
                   Go to Products
                 </button>
               </div>
             ) : (
-              <div className="overflow-hidden rounded-2xl border border-[#E6E2DC] bg-white shadow-sm">
-                <div className="hidden grid-cols-[minmax(0,1.5fr)_minmax(100px,0.7fr)_minmax(110px,0.8fr)_minmax(130px,1fr)] gap-4 border-b border-[#E6E2DC] bg-[#F7F6F3] px-5 py-3 text-xs font-semibold uppercase tracking-wide text-[#77736D] md:grid">
+              <div className="overflow-hidden rounded-xl border border-[#E5E7EB] bg-[#FFFFFF]">
+                <div className="hidden grid-cols-[minmax(0,1.5fr)_minmax(100px,0.7fr)_minmax(110px,0.8fr)_minmax(130px,1fr)] gap-4 border-b border-[#E5E7EB] bg-[#F8F9FA] px-5 py-3 text-xs font-semibold uppercase tracking-wide text-[#6B7280] md:grid">
                   <span>Product / Reason</span>
                   <span>Change</span>
                   <span>Stock Balance</span>
                   <span>Date &amp; Time</span>
                 </div>
-                <div className="divide-y divide-outline-variant">
+                <div className="divide-y divide-[#E5E7EB]">
                   {movements.map((movement) => {
                     const matched = allItems.find(
                       (item) => item.id === movement.productId
@@ -601,25 +604,25 @@ export default function ManufacturerProductsPage() {
                     return (
                       <article
                         key={movement.id}
-                        className="grid grid-cols-1 gap-2 px-5 py-4 md:grid-cols-[minmax(0,1.5fr)_minmax(100px,0.7fr)_minmax(110px,0.8fr)_minmax(130px,1fr)] md:items-center md:gap-4"
+                        className="grid grid-cols-1 gap-2 px-5 py-4 hover:bg-[#FFF4F0]/60 md:grid-cols-[minmax(0,1.5fr)_minmax(100px,0.7fr)_minmax(110px,0.8fr)_minmax(130px,1fr)] md:items-center md:gap-4"
                       >
                         <div className="min-w-0">
-                          <p className="text-sm font-semibold text-[#34312E]">
+                          <p className="text-sm font-semibold text-[#111827]">
                             {matched?.name || movement.productId}
                           </p>
-                          <p className="mt-1 text-xs text-[#77736D]">
+                          <p className="mt-1 text-xs text-[#6B7280]">
                             {movement.reason || "No reason provided"}
                           </p>
                         </div>
                         <div>
-                          <span className="text-xs text-[#77736D] md:hidden">
+                          <span className="text-xs text-[#6B7280] md:hidden">
                             Quantity change:{" "}
                           </span>
                           <span
                             className={`text-sm font-semibold tabular-nums ${
                               movement.change > 0
-                                ? "text-[#34312E]"
-                                : "text-error"
+                                ? "text-[#1E9E63]"
+                                : "text-red-600"
                             }`}
                           >
                             {movement.change > 0 ? "+" : ""}
@@ -627,14 +630,14 @@ export default function ManufacturerProductsPage() {
                           </span>
                         </div>
                         <div>
-                          <span className="text-xs text-[#77736D] md:hidden">
+                          <span className="text-xs text-[#6B7280] md:hidden">
                             Previous → New:{" "}
                           </span>
-                          <span className="text-sm font-medium tabular-nums text-[#34312E]">
+                          <span className="text-sm font-medium tabular-nums text-[#111827]">
                             {movement.previousQuantity} → {movement.newQuantity}
                           </span>
                         </div>
-                        <p className="text-xs text-[#77736D]">
+                        <p className="text-xs text-[#6B7280]">
                           {new Date(movement.createdAt).toLocaleString("en-IN")}
                         </p>
                       </article>

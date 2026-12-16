@@ -329,6 +329,9 @@ export default function AmbassadorShowcasePage() {
                   selectedSizes[product.id] ||
                   product.sizeOptions[0]?.label ||
                   "";
+                const activeSizeOption = product.sizeOptions.find(
+                  (opt) => opt.label === activeSize
+                );
                 const priceInfo = resolveProductPrice(product, activeSize);
 
                 return (
@@ -343,8 +346,8 @@ export default function AmbassadorShowcasePage() {
                       className="block overflow-hidden bg-[#FAF6EE] border-b border-[#E6E2DC]"
                     >
                       <img
-                        src={product.img}
-                        alt={product.name}
+                        src={activeSizeOption?.img ?? product.img}
+                        alt={activeSizeOption?.variantName ?? product.name}
                         className="h-28 sm:h-32 xl:h-36 w-full object-contain transition-transform duration-300 hover:scale-[1.02]"
                       />
                     </Link>
@@ -365,10 +368,10 @@ export default function AmbassadorShowcasePage() {
                         )}`}
                         className="mt-2 font-sans text-sm sm:text-base xl:text-lg font-semibold text-[#34312E] hover:text-[#77736D]"
                       >
-                        {product.name}
+                        {activeSizeOption?.variantName || product.name}
                       </Link>
                       <p className="mt-1 text-xs sm:text-sm leading-relaxed text-[#77736D]">
-                        {product.description}
+                        {activeSizeOption?.description || product.description}
                       </p>
 
                       <div className="mt-4">

@@ -12,6 +12,8 @@ import {
   Clock,
   CreditCard,
   Download,
+  ExternalLink,
+  Link2,
   Mail,
   MapPin,
   Package,
@@ -29,7 +31,9 @@ import {
 } from "@/lib/portal-data";
 import {
   downloadOrderPhotosZip,
+  extractOrderDriveLinks,
   extractOrderPhotoGroups,
+  openOrderDriveLinks,
 } from "@/lib/orderPhotoZip";
 import { ManufacturerShell } from "@/components/ManufacturerShell";
 
@@ -88,15 +92,21 @@ export default function ManufacturerOrderDetailPage() {
     () => (order ? extractOrderPhotoGroups(order) : []),
     [order]
   );
+  const driveLinks = useMemo(
+    () => (order ? extractOrderDriveLinks(order) : []),
+    [order]
+  );
   const totalUploadedPhotos = useMemo(
     () => photoGroups.reduce((sum, g) => sum + g.photos.length, 0),
     [photoGroups]
   );
+  const hasAnyPhotoSubmission =
+    totalUploadedPhotos > 0 || driveLinks.length > 0;
 
   if (!loaded) {
     return (
       <ManufacturerShell activeTab="orders">
-        <div className="rounded-xl border border-[#E6E2DC] bg-white p-10 text-center text-sm text-[#77736D]">
+        <div className="rounded-xl border border-[#E5E7EB] bg-[#FFFFFF] p-10 text-center text-sm text-[#6B7280]">
           Loading order details...
         </div>
       </ManufacturerShell>
@@ -106,16 +116,16 @@ export default function ManufacturerOrderDetailPage() {
   if (!order) {
     return (
       <ManufacturerShell activeTab="orders">
-        <div className="rounded-2xl border border-[#E6E2DC] bg-white p-10 text-center">
-          <h1 className="font-sans text-2xl font-semibold text-[#34312E]">
+        <div className="rounded-xl border border-[#E5E7EB] bg-[#FFFFFF] p-10 text-center">
+          <h1 className="font-sans text-2xl font-semibold text-[#111827]">
             Order Not Found
           </h1>
-          <p className="mt-2 text-sm text-[#77736D]">
+          <p className="mt-2 text-sm text-[#6B7280]">
             This customer order record could not be located in browser storage.
           </p>
           <Link
             href="/manufacturer/dashboard?tab=orders"
-            className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#8B8178] px-5 py-2.5 text-sm font-semibold text-on-primary"
+            className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#FF5C35] px-5 py-2.5 text-sm font-semibold text-[#FFFFFF] hover:opacity-90"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             <span>Back to Orders</span>
@@ -153,8 +163,21 @@ export default function ManufacturerOrderDetailPage() {
     setStatusNote(`Order #${order.orderNumber} ${direction === "advance" ? "advanced" : "reverted"} to ${targetStage}.`);
   }
 
-  async function handleDownloadAllZip() {
+  async function handleDownloadAll() {
     if (!order || downloadingZip) return;
+
+    if (driveLinks.length > 0 && totalUploadedPhotos === 0) {
+      const { openedCount } = openOrderDriveLinks(driveLinks);
+      setStatusNote(
+        `Opened submitted Google Drive link${openedCount > 1 ? "s" : ""} in a new tab for Order #${order.orderNumber}.`
+      );
+      return;
+    }
+
+    if (driveLinks.length > 0) {
+      openOrderDriveLinks(driveLinks);
+    }
+
     setDownloadingZip(true);
     setZipProgress(0);
     const res = await downloadOrderPhotosZip(order, (pct) => {
@@ -168,9 +191,11 @@ export default function ManufacturerOrderDetailPage() {
       return;
     }
     setStatusNote(
-      `Downloaded ${res.fileCount} customer photo${
-        res.fileCount === 1 ? "" : "s"
-      } for Order #${order.orderNumber} (${res.zipName}).`
+      driveLinks.length > 0
+        ? `Opened ${driveLinks.length} Google Drive link${driveLinks.length === 1 ? "" : "s"} and downloaded ${res.fileCount} uploaded photo${res.fileCount === 1 ? "" : "s"} for Order #${order.orderNumber} (${res.zipName}).`
+        : `Downloaded ${res.fileCount} customer photo${
+            res.fileCount === 1 ? "" : "s"
+          } for Order #${order.orderNumber} (${res.zipName}).`
     );
   }
 
@@ -179,60 +204,67 @@ export default function ManufacturerOrderDetailPage() {
       activeTab="orders"
       onStatusMessage={(msg) => setStatusNote(msg)}
     >
-      <section className="rounded-2xl border border-[#E6E2DC] bg-white p-5 shadow-sm">
+      <section className="rounded-xl border border-[#E5E7EB] bg-[#FFFFFF] p-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 className="font-sans text-xl font-semibold text-[#34312E]">Customer Payment</h2>
-            <p className="mt-1 text-sm text-[#77736D]">Payment verification and confirmation are managed by Admin.</p>
-            <p className="mt-2 text-sm font-semibold text-[#34312E]">Status: {order.paymentStatus || "Pending"}</p>
-            {order.paymentConfirmedAt && <p className="mt-2 text-xs text-[#77736D]">Confirmed {new Date(order.paymentConfirmedAt).toLocaleString("en-IN")}</p>}
+            <h2 className="font-sans text-lg font-semibold text-[#111827]">Customer Payment</h2>
+            <p className="mt-1 text-sm text-[#6B7280]">Payment verification and confirmation are managed by Admin.</p>
+            <p className="mt-2 text-sm font-semibold text-[#111827]">
+              Status:{" "}
+              <span className={order.paymentStatus === "Confirmed" ? "text-[#1E9E63]" : "text-[#111827]"}>
+                {order.paymentStatus || "Pending"}
+              </span>
+            </p>
+            {order.paymentConfirmedAt && <p className="mt-1.5 text-xs text-[#6B7280]">Confirmed {new Date(order.paymentConfirmedAt).toLocaleString("en-IN")}</p>}
           </div>
-          <span className="rounded-full border border-[#E6E2DC] bg-[#F7F6F3] px-3 py-1.5 text-xs font-medium text-[#625A53]">Admin-managed</span>
+          <span className="rounded-full border border-[#E5E7EB] bg-[#F8F9FA] px-3 py-1.5 text-xs font-medium text-[#6B7280]">Admin-managed</span>
         </div>
       </section>
-      {/* Top Navigation & Quick ZIP Action */}
+      {/* Top Navigation & Quick ZIP / Drive Action */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Link
             href="/manufacturer/dashboard?tab=orders"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E6E2DC] bg-white px-4 py-2 text-xs font-semibold text-[#34312E] hover:bg-[#EFEBE6]"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] px-4 py-2 text-xs font-semibold text-[#111827] hover:bg-[#F8F9FA]"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Back to Orders</span>
           </Link>
-          <span className="font-mono text-xs font-semibold text-[#77736D]">
+          <span className="font-mono text-xs font-semibold text-[#6B7280]">
             Order #{order.orderNumber}
           </span>
         </div>
 
-        {totalUploadedPhotos > 0 ? (
+        {hasAnyPhotoSubmission ? (
           <button
             type="button"
-            onClick={handleDownloadAllZip}
+            onClick={handleDownloadAll}
             disabled={downloadingZip}
-            className="inline-flex items-center gap-2 rounded-full bg-gold-shimmer px-5 py-2.5 font-sans text-xs font-semibold text-on-tertiary shadow-sm hover:opacity-95 disabled:opacity-60 cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#FF5C35] px-5 py-2.5 font-sans text-xs font-semibold text-[#FFFFFF] hover:opacity-90 disabled:opacity-60 cursor-pointer"
           >
             <Download className="h-4 w-4" aria-hidden="true" />
             <span>
               {downloadingZip
                 ? `Creating ZIP (${zipProgress}%)...`
-                : `Download All (${totalUploadedPhotos} Photos)`}
+                : totalUploadedPhotos > 0 && driveLinks.length === 0
+                ? `Download All (${totalUploadedPhotos} Photos)`
+                : "Download All"}
             </span>
           </button>
         ) : (
           <button
             type="button"
             disabled
-            className="inline-flex items-center gap-2 rounded-lg border border-[#E6E2DC] bg-[#F7F6F3] px-5 py-2.5 font-sans text-xs font-semibold text-[#77736D] opacity-60 cursor-not-allowed"
+            className="inline-flex items-center gap-2 rounded-lg border border-[#E5E7EB] bg-[#F8F9FA] px-5 py-2.5 font-sans text-xs font-semibold text-[#6B7280] opacity-60 cursor-not-allowed"
           >
             <Download className="h-4 w-4" aria-hidden="true" />
-            <span>No Customer Photos Uploaded</span>
+            <span>Download All</span>
           </button>
         )}
       </div>
 
       {statusNote && (
-        <div className="p-3.5 rounded-xl bg-[#EFEBE6] border border-[#E6E2DC] text-xs font-semibold text-[#34312E] flex items-center justify-between">
+        <div className="flex items-center justify-between rounded-xl border border-[#1E9E63]/30 bg-[#E6F7EE] p-3.5 text-xs font-semibold text-[#1E9E63]">
           <span className="inline-flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
             {statusNote}
@@ -248,82 +280,88 @@ export default function ManufacturerOrderDetailPage() {
       )}
 
       {/* A. Order Information Header Card */}
-      <section className="rounded-2xl border border-[#E6E2DC] bg-white p-6 shadow-sm space-y-5">
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E6E2DC] pb-4">
+      <section className="space-y-5 rounded-xl border border-[#E5E7EB] bg-[#FFFFFF] p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E5E7EB] pb-4">
           <div>
-            <p className="font-sans text-xs font-semibold uppercase tracking-wider text-[#77736D]">
+            <p className="font-sans text-xs font-semibold uppercase tracking-wider text-[#4F46E5]">
               Manufacturer Order Details
             </p>
-            <h1 className="font-sans text-3xl font-semibold text-[#34312E] mt-1">
+            <h1 className="mt-1 font-sans text-3xl font-semibold text-[#111827]">
               Order #{order.orderNumber}
             </h1>
           </div>
-          <span className="px-4 py-1.5 rounded-lg bg-[#8B8178] text-on-primary font-sans text-xs font-semibold">
+          <span
+            className={`rounded-full px-3.5 py-1 font-sans text-xs font-semibold ${
+              isAtFinalStage
+                ? "bg-[#E6F7EE] text-[#1E9E63]"
+                : "bg-[#FFF4F0] text-[#FF5C35]"
+            }`}
+          >
             {order.status}
           </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
-          <div className="rounded-xl bg-[#F7F6F3] p-3.5 border border-[#E6E2DC]">
-            <p className="font-sans text-[11px] font-semibold uppercase tracking-wider text-[#77736D] flex items-center gap-1.5">
-              <UserCheck className="w-3.5 h-3.5 text-[#77736D]" aria-hidden="true" />
+        <div className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-3.5">
+            <p className="flex items-center gap-1.5 font-sans text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">
+              <UserCheck className="w-3.5 h-3.5 text-[#6B7280]" aria-hidden="true" />
               Customer
             </p>
-            <p className="font-semibold text-[#34312E] mt-1">
+            <p className="mt-1 font-semibold text-[#111827]">
               {order.customerName}
             </p>
-            <p className="text-xs text-[#77736D] mt-0.5 flex items-center gap-1 break-all">
+            <p className="mt-0.5 flex items-center gap-1 break-all text-xs text-[#6B7280]">
               <Mail className="w-3 h-3 shrink-0" aria-hidden="true" />
               {order.customerEmail}
             </p>
           </div>
 
-          <div className="rounded-xl bg-[#F7F6F3] p-3.5 border border-[#E6E2DC]">
-            <p className="font-sans text-[11px] font-semibold uppercase tracking-wider text-[#77736D] flex items-center gap-1.5">
-              <Calendar className="w-3.5 h-3.5 text-[#77736D]" aria-hidden="true" />
+          <div className="rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-3.5">
+            <p className="flex items-center gap-1.5 font-sans text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">
+              <Calendar className="w-3.5 h-3.5 text-[#6B7280]" aria-hidden="true" />
               Order Date &amp; Quantity
             </p>
-            <p className="font-semibold text-[#34312E] mt-1">{order.date}</p>
-            <p className="text-xs text-[#77736D] mt-0.5">
-              Total Quantity: <strong className="text-[#34312E]">{totalQty}</strong>
+            <p className="mt-1 font-semibold text-[#111827]">{order.date}</p>
+            <p className="mt-0.5 text-xs text-[#6B7280]">
+              Total Quantity: <strong className="text-[#111827]">{totalQty}</strong>
             </p>
           </div>
 
-          <div className="rounded-xl bg-[#F7F6F3] p-3.5 border border-[#E6E2DC]">
-            <p className="font-sans text-[11px] font-semibold uppercase tracking-wider text-[#77736D] flex items-center gap-1.5">
-              <CreditCard className="w-3.5 h-3.5 text-[#77736D]" aria-hidden="true" />
+          <div className="rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-3.5">
+            <p className="flex items-center gap-1.5 font-sans text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">
+              <CreditCard className="w-3.5 h-3.5 text-[#6B7280]" aria-hidden="true" />
               Amount &amp; Payment
             </p>
-            <p className="font-sans text-xl font-bold text-[#34312E] tabular-nums mt-0.5">
+            <p className="mt-0.5 font-sans text-xl font-bold text-[#111827] tabular-nums">
               {formatINR(order.total)}
             </p>
-            <p className="text-xs font-semibold mt-0.5 text-[#77736D]">
+            <p className="mt-0.5 text-xs font-semibold text-[#6B7280]">
               {order.paymentStatus || "Pending"} · {order.paymentMethod}
             </p>
           </div>
 
-          <div className="rounded-xl bg-[#F7F6F3] p-3.5 border border-[#E6E2DC]">
-            <p className="font-sans text-[11px] font-semibold uppercase tracking-wider text-[#77736D]">
+          <div className="rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-3.5">
+            <p className="font-sans text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">
               Ambassador Referral ID
             </p>
-            <p className="font-semibold text-[#34312E] mt-1">
+            <p className="mt-1 font-semibold text-[#111827]">
               {order.referralCode || "Direct Storefront Order"}
             </p>
-            <p className="text-xs text-[#77736D] mt-0.5">
+            <p className="mt-0.5 text-xs text-[#6B7280]">
               Subtotal: {formatINR(order.subtotal)} · GST: {formatINR(order.gst)}
             </p>
           </div>
         </div>
 
-        <div className="rounded-xl bg-[#F7F6F3] p-3.5 border border-[#E6E2DC] flex items-start gap-2.5 text-xs">
-          <MapPin className="w-4 h-4 text-[#77736D] shrink-0 mt-0.5" aria-hidden="true" />
+        <div className="flex items-start gap-2.5 rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-3.5 text-xs">
+          <MapPin className="w-4 h-4 text-[#6B7280] shrink-0 mt-0.5" aria-hidden="true" />
           <div>
-            <span className="font-semibold text-[#34312E]">Delivery Address: </span>
-            <span className="text-[#77736D]">
+            <span className="font-semibold text-[#111827]">Delivery Address: </span>
+            <span className="text-[#6B7280]">
               {order.deliveryAddress}
             </span>
             {order.deliveryNotes && (
-              <p className="mt-1 text-[#77736D] font-medium">
+              <p className="mt-1 font-medium text-[#6B7280]">
                 Note: {order.deliveryNotes}
               </p>
             )}
@@ -331,13 +369,13 @@ export default function ManufacturerOrderDetailPage() {
         </div>
       </section>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div className="grid grid-cols-1 gap-8 items-start lg:grid-cols-12">
         {/* LEFT COLUMN (7 cols): Ordered Products & Customer Uploaded Images */}
-        <div className="lg:col-span-7 space-y-6">
+        <div className="space-y-6 lg:col-span-7">
           {/* B. Ordered Product Details */}
-          <section className="rounded-2xl border border-[#E6E2DC] bg-white p-6 shadow-sm space-y-4">
-            <h2 className="font-sans text-2xl font-semibold text-[#34312E] flex items-center gap-2">
-              <Package className="w-5 h-5 text-[#77736D]" aria-hidden="true" />
+          <section className="space-y-4 rounded-xl border border-[#E5E7EB] bg-[#FFFFFF] p-6">
+            <h2 className="flex items-center gap-2 font-sans text-xl font-semibold text-[#111827]">
+              <Package className="w-5 h-5 text-[#DB2777]" aria-hidden="true" />
               Ordered Product Details
             </h2>
 
@@ -349,30 +387,31 @@ export default function ManufacturerOrderDetailPage() {
                 return (
                   <article
                     key={`${item.productId}-${idx}`}
-                    className="rounded-xl border border-[#E6E2DC] bg-[#F7F6F3] p-4 space-y-4"
+                    className="space-y-4 rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-4"
                   >
-                    <div className="flex flex-col sm:flex-row gap-4">
+                    <div className="flex flex-col gap-4 sm:flex-row">
                       <img
                         src={catalogueProduct?.img || item.img}
                         alt={item.name}
-                        className="w-24 h-24 rounded-lg object-contain bg-[#FAF6EE] border border-[#E6E2DC] shrink-0"
+                        className="h-24 w-24 shrink-0 rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] object-contain"
                       />
-                      <div className="flex-1 min-w-0">
+                      <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="px-2.5 py-0.5 rounded-full bg-[#EFEBE6] font-sans text-[11px] font-semibold text-[#34312E]">
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-[#FFFFFF] px-2.5 py-0.5 font-sans text-[11px] font-semibold text-[#111827]">
+                            <span className="h-1.5 w-1.5 rounded-full bg-[#DB2777]" aria-hidden="true" />
                             {item.category}
                           </span>
-                          <span className="font-sans text-lg font-bold text-[#34312E] tabular-nums">
+                          <span className="font-sans text-lg font-bold text-[#111827] tabular-nums">
                             {formatINR(item.price * item.qty)}
                           </span>
                         </div>
 
-                        <h3 className="font-sans text-xl font-semibold text-[#34312E] mt-1">
+                        <h3 className="mt-1 font-sans text-lg font-semibold text-[#111827]">
                           {item.name}
                         </h3>
 
-                        <p className="text-xs text-[#77736D] mt-1">
-                          Qty: <strong className="text-[#34312E]">{item.qty}</strong> ·{" "}
+                        <p className="mt-1 text-xs text-[#6B7280]">
+                          Qty: <strong className="text-[#111827]">{item.qty}</strong> ·{" "}
                           {item.meta}
                         </p>
 
@@ -382,7 +421,7 @@ export default function ManufacturerOrderDetailPage() {
                               {Object.entries(item.options).map(([k, v]) => (
                                 <span
                                   key={k}
-                                  className="px-2 py-0.5 rounded-md bg-white border border-[#E6E2DC] text-[11px] font-medium text-[#34312E]"
+                                  className="rounded-md border border-[#E5E7EB] bg-[#FFFFFF] px-2 py-0.5 text-[11px] font-medium text-[#111827]"
                                 >
                                   {k}: <strong>{v}</strong>
                                 </span>
@@ -391,13 +430,13 @@ export default function ManufacturerOrderDetailPage() {
                           )}
 
                         {item.monogram && (
-                          <p className="mt-1.5 text-xs font-medium text-[#77736D]">
+                          <p className="mt-1.5 text-xs font-medium text-[#6B7280]">
                             Monogram / Album Title: &ldquo;{item.monogram}&rdquo;
                           </p>
                         )}
 
                         {item.priceNote && (
-                          <p className="mt-1.5 inline-flex items-center px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 font-sans text-[11px] font-semibold">
+                          <p className="mt-1.5 inline-flex items-center rounded-full border border-[#FF5C35]/30 bg-[#FFF4F0] px-2.5 py-0.5 font-sans text-[11px] font-semibold text-[#FF5C35]">
                             {item.priceNote}
                           </p>
                         )}
@@ -406,16 +445,16 @@ export default function ManufacturerOrderDetailPage() {
 
                     {/* Combo Included Items Expanded Separately */}
                     {comboMatch && (
-                      <div className="pt-3 border-t border-[#E6E2DC] space-y-2.5">
-                        <p className="font-sans text-xs font-semibold uppercase tracking-wider text-[#77736D]">
+                      <div className="space-y-2.5 border-t border-[#E5E7EB] pt-3">
+                        <p className="font-sans text-xs font-semibold uppercase tracking-wider text-[#6B7280]">
                           Included Products in {comboMatch.combo.name} ({comboMatch.option.tierLabel})
                         </p>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                           {comboMatch.option.includedItems.map(
                             (comp, compIdx) => (
                               <div
                                 key={`${comboMatch.option.id}-comp-${compIdx}`}
-                                className="flex items-center gap-3 rounded-lg border border-[#E6E2DC] bg-white p-2.5"
+                                className="flex items-center gap-3 rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] p-2.5"
                               >
                                 <img
                                   src={resolveComboComponentImage(
@@ -423,13 +462,13 @@ export default function ManufacturerOrderDetailPage() {
                                     comp.size
                                   )}
                                   alt={comp.name}
-                                  className="w-12 h-12 rounded object-contain bg-[#FAF6EE] border border-[#E6E2DC] shrink-0"
+                                  className="h-12 w-12 shrink-0 rounded border border-[#E5E7EB] bg-[#FFFFFF] object-contain"
                                 />
                                 <div className="min-w-0">
-                                  <p className="text-xs font-semibold text-[#34312E] leading-snug">
+                                  <p className="text-xs font-semibold leading-snug text-[#111827]">
                                     {comp.name}
                                   </p>
-                                  <p className="text-[11px] text-[#77736D] mt-0.5">
+                                  <p className="mt-0.5 text-[11px] text-[#6B7280]">
                                     Qty: {comp.qty}
                                     {comp.size ? ` · ${comp.size}` : ""}
                                   </p>
@@ -446,34 +485,58 @@ export default function ManufacturerOrderDetailPage() {
             </div>
           </section>
 
-          {/* C. Customer Uploaded Photos: ZIP download only; no image previews */}
-      <section className="rounded-2xl border border-[#E6E2DC] bg-white p-6 shadow-sm space-y-4">
+          {/* C. Customer Photo Submissions */}
+      <section className="space-y-4 rounded-xl border border-[#E5E7EB] bg-[#FFFFFF] p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="font-sans text-2xl font-semibold text-[#34312E] flex items-center gap-2">
-              <Camera className="w-5 h-5 text-[#77736D]" aria-hidden="true" />
-              Customer Uploaded Photos
+            <h2 className="flex items-center gap-2 font-sans text-xl font-semibold text-[#111827]">
+              <Camera className="w-5 h-5 text-[#4F46E5]" aria-hidden="true" />
+              Customer Photo Submissions
             </h2>
-            <p className="mt-1 text-sm text-[#77736D]">Photos are grouped by ordered product and included in the ZIP download.</p>
+            <p className="mt-1 text-sm text-[#6B7280]">Uploaded photos are packaged in a ZIP archive; Google Drive links open directly via Download All.</p>
           </div>
-          <span className="rounded-full bg-[#EFEBE6] px-3 py-1 font-sans text-xs font-semibold text-[#34312E]">
-            {totalUploadedPhotos} Photo{totalUploadedPhotos === 1 ? "" : "s"}
+          <span className="rounded-full border border-[#E5E7EB] bg-[#F8F9FA] px-3 py-1 font-sans text-xs font-semibold text-[#111827]">
+            {totalUploadedPhotos > 0 && driveLinks.length > 0
+              ? `${totalUploadedPhotos} Photo${totalUploadedPhotos === 1 ? "" : "s"} · ${driveLinks.length} Drive Link${driveLinks.length === 1 ? "" : "s"}`
+              : driveLinks.length > 0
+              ? `${driveLinks.length} Drive Link${driveLinks.length === 1 ? "" : "s"}`
+              : `${totalUploadedPhotos} Photo${totalUploadedPhotos === 1 ? "" : "s"}`}
           </span>
         </div>
-        {photoGroups.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-[#E6E2DC] p-8 text-center">
-            <p className="text-sm font-semibold text-[#34312E]">No uploaded photos for this order</p>
-            <p className="text-xs text-[#77736D] mt-1">This order does not contain customer-uploaded image files.</p>
+        {!hasAnyPhotoSubmission ? (
+          <div className="rounded-xl border border-dashed border-[#E5E7EB] p-8 text-center">
+            <p className="text-sm font-semibold text-[#111827]">No photo submissions for this order</p>
+            <p className="mt-1 text-xs text-[#6B7280]">This order does not contain customer-uploaded image files or Google Drive links.</p>
           </div>
         ) : (
           <div className="space-y-3">
-            {photoGroups.map((group) => (
-              <div key={group.folderName} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E6E2DC] bg-[#F7F6F3] p-4">
-                <div className="min-w-0">
-                  <h3 className="font-sans text-sm font-semibold text-[#34312E]">{group.productLabel}</h3>
-                  <p className="mt-1 text-xs text-[#77736D]">{group.photos.length} uploaded photo{group.photos.length === 1 ? "" : "s"}</p>
+            {driveLinks.map((entry, idx) => (
+              <div key={`${entry.url}-${idx}`} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-4">
+                <div className="min-w-0 flex-1">
+                  <h3 className="flex items-center gap-1.5 font-sans text-sm font-semibold text-[#111827]">
+                    <Link2 className="w-4 h-4 text-[#4F46E5] shrink-0" aria-hidden="true" />
+                    <span>{entry.productLabel}</span>
+                  </h3>
+                  <a
+                    href={entry.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-1 inline-flex items-center gap-1 break-all text-xs font-medium text-[#4F46E5] underline hover:text-[#FF5C35]"
+                  >
+                    <span>{entry.url}</span>
+                    <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  </a>
                 </div>
-                <span className="text-xs text-[#77736D]">Included in order ZIP</span>
+                <span className="shrink-0 rounded-full bg-[#E6F7EE] px-2.5 py-0.5 text-xs font-semibold text-[#1E9E63]">Google Drive Link</span>
+              </div>
+            ))}
+            {photoGroups.map((group) => (
+              <div key={group.folderName} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-4">
+                <div className="min-w-0">
+                  <h3 className="font-sans text-sm font-semibold text-[#111827]">{group.productLabel}</h3>
+                  <p className="mt-1 text-xs text-[#6B7280]">{group.photos.length} uploaded photo{group.photos.length === 1 ? "" : "s"}</p>
+                </div>
+                <span className="text-xs font-medium text-[#6B7280]">Included in order ZIP</span>
               </div>
             ))}
           </div>
@@ -482,27 +545,27 @@ export default function ManufacturerOrderDetailPage() {
         </div>
 
         {/* RIGHT COLUMN (5 cols): D. Production Timeline & E. Stage Status Controls */}
-        <aside className="lg:col-span-5 space-y-6">
-          <section className="rounded-2xl border border-[#E6E2DC] bg-white p-6 shadow-sm space-y-5">
+        <aside className="space-y-6 lg:col-span-5">
+          <section className="space-y-5 rounded-xl border border-[#E5E7EB] bg-[#FFFFFF] p-6">
             <div>
-              <p className="font-sans text-xs font-semibold uppercase tracking-wider text-[#77736D]">
+              <p className="font-sans text-xs font-semibold uppercase tracking-wider text-[#4F46E5]">
                 Stage Controls
               </p>
-              <h2 className="font-sans text-2xl font-semibold text-[#34312E] mt-0.5">
+              <h2 className="mt-0.5 font-sans text-xl font-semibold text-[#111827]">
                 Update Production Stage
               </h2>
-              <p className="text-xs text-[#77736D] mt-1">
+              <p className="mt-1 text-xs text-[#6B7280]">
                 Advance or revert production status. Changes save immediately
                 and sync with customer tracking and Orders &amp; Production.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <button
                 type="button"
                 onClick={() => handleStageStep("advance")}
                 disabled={isAtFinalStage}
-                className="inline-flex items-center justify-center gap-2 rounded-full bg-gold-shimmer px-4 py-3 font-sans text-xs font-semibold text-on-tertiary shadow-sm hover:opacity-95 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#FF5C35] px-4 py-3 font-sans text-xs font-semibold text-[#FFFFFF] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
               >
                 <Truck className="w-4 h-4" aria-hidden="true" />
                 <span>Advance Stage</span>
@@ -512,15 +575,15 @@ export default function ManufacturerOrderDetailPage() {
                 type="button"
                 onClick={() => handleStageStep("revert")}
                 disabled={isAtFirstStage || isAtFinalStage}
-                className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#E6E2DC] bg-[#F7F6F3] px-4 py-3 font-sans text-xs font-semibold text-[#77736D] hover:bg-[#EFEBE6] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] px-4 py-3 font-sans text-xs font-semibold text-[#111827] hover:bg-[#F8F9FA] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" aria-hidden="true" />
                 <span>Revert Stage</span>
               </button>
             </div>
 
-            <div className="pt-4 border-t border-[#E6E2DC]">
-              <h3 className="font-sans text-xl font-semibold text-[#34312E] mb-4">
+            <div className="border-t border-[#E5E7EB] pt-4">
+              <h3 className="mb-4 font-sans text-lg font-semibold text-[#111827]">
                 Production Progress
               </h3>
               <ol className="flex items-stretch gap-3 overflow-x-auto pb-4">
@@ -532,23 +595,23 @@ export default function ManufacturerOrderDetailPage() {
                   return (
                     <li
                       key={stageLabel}
-                      className={`w-48 min-w-48 shrink-0 rounded-xl border p-3.5 flex flex-col gap-2 transition-colors ${
+                      className={`flex w-48 min-w-48 shrink-0 flex-col gap-2 rounded-xl border p-3.5 transition-colors ${
                         isCurrent
-                          ? "border-[#8B8178] bg-[#EFEBE6]/60 ring-1 ring-tertiary/60"
+                          ? "border-[#FF5C35] bg-[#FFF4F0]"
                           : isCompleted
-                          ? "border-emerald-300 bg-emerald-50/45"
-                          : "border-[#E6E2DC] bg-[#F7F6F3] opacity-70"
+                          ? "border-[#1E9E63]/35 bg-[#E6F7EE]/55"
+                          : "border-[#E5E7EB] bg-[#F8F9FA] opacity-80"
                       }`}
                       aria-current={isCurrent ? "step" : undefined}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span
-                          className={`w-8 h-8 rounded-full inline-flex items-center justify-center shrink-0 ${
+                          className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
                             isCompleted
-                              ? "bg-emerald-600 text-white"
+                              ? "bg-[#1E9E63] text-[#FFFFFF]"
                               : isCurrent
-                              ? "bg-[#8B8178] text-on-primary"
-                              : "bg-[#EFEBE6] text-[#77736D]"
+                              ? "bg-[#FF5C35] text-[#FFFFFF]"
+                              : "bg-[#E5E7EB] text-[#6B7280]"
                           }`}
                         >
                           {isCompleted ? (
@@ -560,35 +623,35 @@ export default function ManufacturerOrderDetailPage() {
                           )}
                         </span>
                         <span
-                          className={`font-sans text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-full ${
+                          className={`rounded-full px-2 py-0.5 font-sans text-[10px] font-bold uppercase tracking-wider ${
                             isCompleted
-                              ? "bg-emerald-100 text-emerald-800"
+                              ? "bg-[#E6F7EE] text-[#1E9E63]"
                               : isCurrent
-                              ? "bg-[#8B8178] text-on-primary"
-                              : "bg-[#EFEBE6] text-[#77736D]"
+                              ? "bg-[#FF5C35] text-[#FFFFFF]"
+                              : "bg-[#E5E7EB] text-[#6B7280]"
                           }`}
                         >
                           {isCompleted ? "Completed" : isCurrent ? "Current" : "Pending"}
                         </span>
                       </div>
-                      <span className="font-sans text-sm font-semibold leading-snug text-[#34312E]">
+                      <span className="font-sans text-sm font-semibold leading-snug text-[#111827]">
                         {stageLabel}
                       </span>
                       {recordedTs ? (
-                        <p className="text-[11px] text-[#77736D]">
+                        <p className="text-[11px] text-[#6B7280]">
                           {new Date(recordedTs).toLocaleString("en-IN")}
                         </p>
                       ) : isCompleted || isCurrent ? (
-                        <p className="text-[11px] text-[#77736D]">Recorded on {order.date}</p>
+                        <p className="text-[11px] text-[#6B7280]">Recorded on {order.date}</p>
                       ) : (
-                        <p className="text-[11px] text-[#77736D]">Waiting</p>
+                        <p className="text-[11px] text-[#6B7280]">Waiting</p>
                       )}
                     </li>
                   );
                 })}
               </ol>
               {isAtFinalStage && (
-                <p className="mt-1 text-xs font-medium text-emerald-700">
+                <p className="mt-1 text-xs font-medium text-[#1E9E63]">
                   This order has been delivered. Production-stage changes and reverts are locked.
                 </p>
               )}

@@ -508,9 +508,35 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
                                   key={grp.groupId}
                                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-primary-container/50 border border-outline-variant text-[11px] font-label font-semibold text-primary"
                                 >
-                                  {grp.groupLabel}: {grp.photos.length}/{grp.requiredCount} Photos
+                                  {grp.googleDriveLink ? (
+                                    <a
+                                      href={grp.googleDriveLink}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 hover:underline"
+                                    >
+                                      <span>{grp.groupLabel}: Drive Link</span>
+                                      <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+                                    </a>
+                                  ) : (
+                                    <span>
+                                      {grp.groupLabel}: {grp.photos.length}/{grp.requiredCount} Photos
+                                    </span>
+                                  )}
                                 </span>
                               ))}
+                            </div>
+                          ) : item.googleDriveLink ? (
+                            <div className="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-primary-container/50 border border-outline-variant max-w-full">
+                              <a
+                                href={item.googleDriveLink}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-[11px] font-label font-semibold text-primary hover:underline truncate max-w-64"
+                              >
+                                <span className="truncate">Drive Link: {item.googleDriveLink}</span>
+                                <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+                              </a>
                             </div>
                           ) : (
                             item.uploadedPhoto && (
