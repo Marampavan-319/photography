@@ -17,6 +17,8 @@ import {
   Wallet,
   Link2,
   Copy,
+  Pencil,
+  X,
 } from "lucide-react";
 
 type Section =
@@ -59,6 +61,7 @@ export default function AmbassadorDashboardPage() {
   const [copyNotice, setCopyNotice] = useState("");
   const [profileDraft, setProfileDraft] = useState({ name: "", phone: "", city: "", social: "", bio: "" });
   const [profileNotice, setProfileNotice] = useState("");
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [commissionSummary, setCommissionSummary] = useState<AmbassadorCommissionSummary | null>(null);
   const [commissionNotice, setCommissionNotice] = useState("");
 
@@ -151,6 +154,7 @@ export default function AmbassadorDashboardPage() {
       bio: nextWorkspace.profile.bio,
     });
     setProfileNotice("Profile details updated successfully.");
+    setIsProfileModalOpen(false);
   }
 
   async function copyReferralLink() {
@@ -204,21 +208,19 @@ export default function AmbassadorDashboardPage() {
     ? "My Profile"
     : ({
         dashboard: "Dashboard",
+        profile: "My Profile",
         customers: "Customer Details",
         orders: "Customer Orders",
         commissions: "Commission & Payments",
         notifications: "Notifications",
         showcase: "Product Showcase",
-        profile: "My Profile",
       } satisfies Record<Section, string>)[activeSection];
 
   return (
     <AmbassadorShell
       session={session}
       activeNav={activeSection === "profile" ? null : activeSection}
-      unreadNotifications={
-        workspace?.notifications.filter((n) => !n.read).length ?? 0
-      }
+      unreadNotifications={workspace?.notifications.filter((notification) => !notification.read).length ?? 0}
       title={activeLabel}
       subtitle={`Welcome back, ${session.name}. Manage your Ambassador activity from here.`}
       onNavigate={(section) => {
@@ -395,37 +397,112 @@ export default function AmbassadorDashboardPage() {
 
           {activeSection === "profile" && (
             <section className="admin-card p-6 shadow-sm">
-              <div className="flex items-center gap-3">
-                <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#EFEBE6] text-[#34312E]"><UserRound className="h-6 w-6" aria-hidden="true" /></span>
-                <div>
-                  <h2 className="font-sans text-xl font-semibold text-[#34312E]">Personal Details</h2>
-                  <p className="text-base text-[#77736D]">Your approved Ambassador account.</p>
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#EFEBE6] text-[#34312E]"><UserRound className="h-6 w-6" aria-hidden="true" /></span>
+                  <div>
+                    <h2 className="font-sans text-xl font-semibold text-[#34312E]">Personal Details</h2>
+                    <p className="text-base text-[#77736D]">Your approved Ambassador account.</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProfileNotice("");
+                    setProfileDraft({
+                      name: workspace?.profile.name ?? "",
+                      phone: workspace?.profile.phone ?? "",
+                      city: workspace?.profile.city ?? "",
+                      social: workspace?.profile.social ?? "",
+                      bio: workspace?.profile.bio ?? "",
+                    });
+                    setIsProfileModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-semibold text-on-primary hover:bg-secondary"
+                >
+                  <Pencil className="h-4 w-4" aria-hidden="true" />
+                  Edit Profile
+                </button>
+              </div>
+
+              <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {[
+                  { label: "Name", value: workspace?.profile.name },
+                  { label: "Phone", value: workspace?.profile.phone },
+                  { label: "City", value: workspace?.profile.city },
+                  { label: "Social links", value: workspace?.profile.social },
+                ].map((item) => (
+                  <div key={item.label} className="rounded-lg bg-[#F7F6F3] p-4">
+                    <p className="text-sm font-semibold text-[#77736D]">{item.label}</p>
+                    <p className="mt-2 break-words text-sm text-[#34312E]">{item.value || "Not provided"}</p>
+                  </div>
+                ))}
+                <div className="rounded-lg bg-[#F7F6F3] p-4 sm:col-span-2">
+                  <p className="text-sm font-semibold text-[#77736D]">About</p>
+                  <p className="mt-2 whitespace-pre-wrap break-words text-sm text-[#34312E]">{workspace?.profile.bio || "Not provided"}</p>
                 </div>
               </div>
-              <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <label className="block text-sm font-semibold text-[#77736D]">Name
-                  <input value={profileDraft.name} onChange={(event) => setProfileDraft((current) => ({ ...current, name: event.target.value }))} className="mt-2 w-full rounded-lg border border-[#E6E2DC] bg-[#F7F6F3] px-3 py-3 text-sm text-[#34312E] outline-none focus:border-primary" />
-                </label>
-                <label className="block text-sm font-semibold text-[#77736D]">Phone
-                  <input value={profileDraft.phone} onChange={(event) => setProfileDraft((current) => ({ ...current, phone: event.target.value }))} className="mt-2 w-full rounded-lg border border-[#E6E2DC] bg-[#F7F6F3] px-3 py-3 text-sm text-[#34312E] outline-none focus:border-primary" />
-                </label>
-                <label className="block text-sm font-semibold text-[#77736D]">City
-                  <input value={profileDraft.city} onChange={(event) => setProfileDraft((current) => ({ ...current, city: event.target.value }))} className="mt-2 w-full rounded-lg border border-[#E6E2DC] bg-[#F7F6F3] px-3 py-3 text-sm text-[#34312E] outline-none focus:border-primary" />
-                </label>
-                <label className="block text-sm font-semibold text-[#77736D]">Social links
-                  <input value={profileDraft.social} onChange={(event) => setProfileDraft((current) => ({ ...current, social: event.target.value }))} className="mt-2 w-full rounded-lg border border-[#E6E2DC] bg-[#F7F6F3] px-3 py-3 text-sm text-[#34312E] outline-none focus:border-primary" />
-                </label>
-                <label className="block text-sm font-semibold text-[#77736D] sm:col-span-2">About
-                  <textarea value={profileDraft.bio} onChange={(event) => setProfileDraft((current) => ({ ...current, bio: event.target.value }))} rows={3} className="mt-2 w-full resize-y rounded-lg border border-[#E6E2DC] bg-[#F7F6F3] px-3 py-3 text-sm text-[#34312E] outline-none focus:border-primary" />
-                </label>
-              </div>
+
               <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div className="rounded-lg bg-[#F7F6F3] p-4"><p className="text-sm font-semibold text-[#77736D]">Email</p><p className="mt-1 break-all text-sm font-semibold text-[#34312E]">{session.email}</p></div>
                 <div className="rounded-lg bg-[#F7F6F3] p-4"><p className="text-sm font-semibold text-[#77736D]">College / Campus</p><p className="mt-1 text-sm font-semibold text-[#34312E]">{workspace?.profile.college || session.college || "Not assigned"}</p></div>
                 <div className="rounded-lg bg-[#F7F6F3] p-4"><p className="text-sm font-semibold text-[#77736D]">Referral identity</p><p className="mt-1 text-sm font-semibold text-[#34312E]">{session.referralCode}</p><p className="mt-1 text-xs text-[#77736D]">Assigned by the Manufacturer; cannot be changed here.</p></div>
               </div>
               {profileNotice && <p role="status" className="mt-4 rounded-lg bg-[#EFEBE6] p-3 text-sm text-[#34312E]">{profileNotice}</p>}
-              <div className="mt-4 flex justify-end"><button type="button" onClick={handleSaveProfile} className="rounded-full bg-primary px-5 py-3 text-sm font-semibold text-on-primary hover:bg-secondary">Save profile</button></div>
+
+              {isProfileModalOpen && (
+                <div
+                  className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/50 p-4"
+                  role="presentation"
+                  onMouseDown={(event) => {
+                    if (event.target === event.currentTarget) setIsProfileModalOpen(false);
+                  }}
+                >
+                  <section
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="ambassador-profile-dialog-title"
+                    className="my-auto max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl sm:p-7"
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <h3 id="ambassador-profile-dialog-title" className="font-sans text-xl font-semibold text-[#34312E]">Edit Personal Details</h3>
+                        <p className="mt-1 text-sm text-[#77736D]">Update your Ambassador profile information.</p>
+                      </div>
+                      <button type="button" onClick={() => setIsProfileModalOpen(false)} className="rounded-full p-2 text-[#77736D] hover:bg-[#F7F6F3] hover:text-[#34312E]" aria-label="Close edit profile">
+                        <X className="h-5 w-5" aria-hidden="true" />
+                      </button>
+                    </div>
+
+                    <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <label className="block text-sm font-semibold text-[#77736D]">Name
+                        <input value={profileDraft.name} onChange={(event) => setProfileDraft((current) => ({ ...current, name: event.target.value }))} className="mt-2 w-full rounded-lg border border-[#E6E2DC] bg-[#F7F6F3] px-3 py-3 text-sm text-[#34312E] outline-none focus:border-primary" />
+                      </label>
+                      <label className="block text-sm font-semibold text-[#77736D]">Phone
+                        <input value={profileDraft.phone} onChange={(event) => setProfileDraft((current) => ({ ...current, phone: event.target.value }))} className="mt-2 w-full rounded-lg border border-[#E6E2DC] bg-[#F7F6F3] px-3 py-3 text-sm text-[#34312E] outline-none focus:border-primary" />
+                      </label>
+                      <label className="block text-sm font-semibold text-[#77736D]">City
+                        <input value={profileDraft.city} onChange={(event) => setProfileDraft((current) => ({ ...current, city: event.target.value }))} className="mt-2 w-full rounded-lg border border-[#E6E2DC] bg-[#F7F6F3] px-3 py-3 text-sm text-[#34312E] outline-none focus:border-primary" />
+                      </label>
+                      <label className="block text-sm font-semibold text-[#77736D]">Social links
+                        <input value={profileDraft.social} onChange={(event) => setProfileDraft((current) => ({ ...current, social: event.target.value }))} className="mt-2 w-full rounded-lg border border-[#E6E2DC] bg-[#F7F6F3] px-3 py-3 text-sm text-[#34312E] outline-none focus:border-primary" />
+                      </label>
+                      <label className="block text-sm font-semibold text-[#77736D] sm:col-span-2">About
+                        <textarea value={profileDraft.bio} onChange={(event) => setProfileDraft((current) => ({ ...current, bio: event.target.value }))} rows={4} className="mt-2 w-full resize-y rounded-lg border border-[#E6E2DC] bg-[#F7F6F3] px-3 py-3 text-sm text-[#34312E] outline-none focus:border-primary" />
+                      </label>
+                    </div>
+
+                    <div className="mt-6 flex flex-col-reverse justify-end gap-3 sm:flex-row">
+                      <button type="button" onClick={() => setIsProfileModalOpen(false)} className="rounded-full border border-[#E6E2DC] px-5 py-3 text-sm font-semibold text-[#34312E] hover:bg-[#F7F6F3]">
+                        Cancel
+                      </button>
+                      <button type="button" onClick={handleSaveProfile} className="rounded-full bg-primary px-5 py-3 text-sm font-semibold text-on-primary hover:bg-secondary">
+                        Save Changes
+                      </button>
+                    </div>
+                  </section>
+                </div>
+              )}
             </section>
           )}
 
