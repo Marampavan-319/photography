@@ -239,6 +239,9 @@ interface StoreContextValue {
     fullName: string;
     email: string;
     phone: string;
+    college?: string;
+    pincode?: string;
+    isCustomCollege?: boolean;
     avatarUrl?: string;
     socialLinks: string;
     reason: string;
@@ -1138,6 +1141,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       fullName: string;
       email: string;
       phone: string;
+      college?: string;
+      pincode?: string;
+      isCustomCollege?: boolean;
       avatarUrl?: string;
       socialLinks: string;
       reason: string;
@@ -1148,6 +1154,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       application?: AmbassadorApplication;
     } => {
       const email = data.email.trim().toLowerCase();
+      const collegeName = (data.college || "").trim();
+      const pincode = (data.pincode || "").trim();
       if (data.fullName.trim().length < 2) {
         return { ok: false, error: "Please enter your full name." };
       }
@@ -1156,6 +1164,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
       if (data.phone.trim().length < 7) {
         return { ok: false, error: "Please enter a valid phone number." };
+      }
+      if (!collegeName || collegeName.toLowerCase() === "other") {
+        return { ok: false, error: "Please select or enter your college name." };
+      }
+      if (!/^\d{6}$/.test(pincode)) {
+        return { ok: false, error: "Please enter a valid 6-digit numeric pincode." };
       }
       if (!data.socialLinks.trim()) {
         return { ok: false, error: "Please include your social media link(s)." };
@@ -1200,6 +1214,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         fullName: data.fullName.trim(),
         email,
         phone: data.phone.trim(),
+        college: collegeName,
+        pincode,
+        isCustomCollege: Boolean(data.isCustomCollege),
         avatarUrl: data.avatarUrl || profile.avatarUrl,
         socialLinks: data.socialLinks.trim(),
         reason: data.reason.trim(),
@@ -1214,7 +1231,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return next;
       });
 
-      recordPortalActivity({ actor: "Customer", portal: "Customer", action: "Ambassador application submitted", recordId: app.id, details: `${app.fullName} submitted an application for review.` });
+      recordPortalActivity({
+        actor: "Customer",
+        portal: "Customer",
+        action: "Ambassador application submitted",
+        recordId: app.id,
+        details: `${app.fullName} submitted an application (${collegeName}${app.isCustomCollege ? " - Custom college" : ""}, Pincode: ${pincode}).`,
+      });
       window.dispatchEvent(new Event("mp-portal-data-updated"));
       showToast(
         "Ambassador application submitted to the Manufacturer Team for review."
@@ -1271,6 +1294,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           email: target.email.toLowerCase(),
           phone: target.phone,
           city: "Bengaluru, Karnataka",
+          college: target.college,
+          pincode: target.pincode,
           social: target.socialLinks,
           bio: target.reason,
           referralCode: `${firstToken}-MP10`,
@@ -1308,6 +1333,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
               email: emailLower,
               password: `MP-${firstToken}-2026`,
               referralCode: newAmb.referralCode,
+              college: target.college,
+              pincode: target.pincode,
               approvedAt: new Date().toISOString(),
               applicationId: target.id,
               active: true,

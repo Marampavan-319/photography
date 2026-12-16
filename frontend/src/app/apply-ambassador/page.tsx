@@ -16,7 +16,10 @@ import {
 import { useStore } from "@/context/StoreContext";
 import { UserAvatar } from "@/components/UserAvatar";
 import { processCustomerPhotoUpload } from "@/lib/photoUpload";
+import { DEFAULT_COLLEGES, listAvailableColleges } from "@/lib/portal-data";
 import type { ApplicationStatus } from "@/types/store";
+
+const OTHER_COLLEGE_VALUE = "__OTHER__";
 
 function StatusBadge({ status }: { status: ApplicationStatus }) {
   if (status === "Approved") {
@@ -65,9 +68,19 @@ function ApplyAmbassadorInner() {
     getCustomerApplicationStatus,
   } = useStore();
 
+  const availableColleges = hydrated
+    ? listAvailableColleges()
+    : DEFAULT_COLLEGES;
+
   const [fullName, setFullName] = useState(profile.name);
   const [email, setEmail] = useState(profile.email);
   const [phone, setPhone] = useState(profile.phone);
+  const [selectedCollegeOption, setSelectedCollegeOption] = useState(
+    DEFAULT_COLLEGES[0]
+  );
+  const [customCollegeName, setCustomCollegeName] = useState("");
+  const [pincode, setPincode] = useState("");
+  const [pincodeTouched, setPincodeTouched] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | undefined>(
     profile.avatarUrl
   );
@@ -77,6 +90,12 @@ function ApplyAmbassadorInner() {
   const [formError, setFormError] = useState("");
   const [submittedAppId, setSubmittedAppId] = useState<string | null>(null);
 
+  const isOtherSelected = selectedCollegeOption === OTHER_COLLEGE_VALUE;
+  const resolvedCollege = isOtherSelected
+    ? customCollegeName.trim()
+    : selectedCollegeOption;
+  const isPincodeValid = /^\d{6}$/.test(pincode);
+
   const appInfo = getCustomerApplicationStatus(
     isLoggedIn ? profile.email : email
   );
@@ -85,10 +104,24 @@ function ApplyAmbassadorInner() {
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setFormError("");
+    setPincodeTouched(true);
+
+    if (isOtherSelected && customCollegeName.trim().length < 2) {
+      setFormError("Please enter your college name.");
+      return;
+    }
+    if (!isPincodeValid) {
+      setFormError("Please enter a valid 6-digit numeric pincode.");
+      return;
+    }
+
     const res = submitAmbassadorApplication({
       fullName,
       email,
       phone,
+      college: resolvedCollege,
+      pincode,
+      isCustomCollege: isOtherSelected,
       avatarUrl,
       socialLinks,
       reason,
@@ -193,6 +226,27 @@ function ApplyAmbassadorInner() {
                   {appInfo.latest.socialLinks}
                 </span>
               </div>
+              {appInfo.latest.college && (
+                <div>
+                  <span className="font-label font-semibold text-primary block">
+                    College Name
+                  </span>
+                  <span className="text-on-surface-variant">
+                    {appInfo.latest.college}
+                    {appInfo.latest.isCustomCollege ? " (Newly entered)" : ""}
+                  </span>
+                </div>
+              )}
+              {appInfo.latest.pincode && (
+                <div>
+                  <span className="font-label font-semibold text-primary block">
+                    Pincode
+                  </span>
+                  <span className="text-on-surface-variant">
+                    {appInfo.latest.pincode}
+                  </span>
+                </div>
+              )}
               <div className="sm:col-span-2">
                 <span className="font-label font-semibold text-primary block">
                   Application Reason
@@ -398,6 +452,78 @@ function ApplyAmbassadorInner() {
                   placeholder="https://instagram.com/yourhandle"
                   className="rounded-md border border-outline-variant bg-surface px-3.5 py-2.5 text-sm"
                 />
+              </label>
+
+              <label className="flex flex-col gap-1 sm:col-span-2">
+                <span className="font-label text-xs font-semibold text-primary">
+                  College Name <span className="text-error">*</span>
+                </span>
+                <select
+                  required
+                  value={selectedCollegeOption}
+                  onChange={(e) => {
+                    const nextVal = e.target.value;
+                    setSelectedCollegeOption(nextVal);
+                    if (nextVal !== OTHER_COLLEGE_VALUE) {
+                      setCustomCollegeName("");
+                    }
+                    setFormError("");
+                  }}
+                  className="rounded-md border border-outline-variant bg-surface px-3.5 py-2.5 text-sm"
+                >
+                  {availableColleges.map((col) => (
+                    <option key={col} value={col}>
+                      {col}
+                    </option>
+                  ))}
+                  <option value={OTHER_COLLEGE_VALUE}>Other</option>
+                </select>
+              </label>
+
+              {isOtherSelected && (
+                <label className="flex flex-col gap-1 sm:col-span-2">
+                  <span className="font-label text-xs font-semibold text-primary">
+                    Enter Your College Name <span className="text-error">*</span>
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    value={customCollegeName}
+                    onChange={(e) => {
+                      setFormError("");
+                      setCustomCollegeName(e.target.value);
+                    }}
+                    placeholder="Type your college name"
+                    className="rounded-md border border-outline-variant bg-surface px-3.5 py-2.5 text-sm"
+                  />
+                </label>
+              )}
+
+              <label className="flex flex-col gap-1 sm:col-span-2">
+                <span className="font-label text-xs font-semibold text-primary">
+                  Pincode <span className="text-error">*</span>
+                </span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  required
+                  maxLength={6}
+                  pattern="[0-9]{6}"
+                  value={pincode}
+                  onChange={(e) => {
+                    setFormError("");
+                    setPincode(e.target.value.replace(/\D/g, "").slice(0, 6));
+                  }}
+                  onBlur={() => setPincodeTouched(true)}
+                  placeholder="Enter your 6-digit pincode"
+                  aria-invalid={pincodeTouched && !isPincodeValid}
+                  className="rounded-md border border-outline-variant bg-surface px-3.5 py-2.5 text-sm"
+                />
+                {pincodeTouched && !isPincodeValid && (
+                  <span className="text-xs text-error">
+                    Please enter a valid 6-digit numeric pincode.
+                  </span>
+                )}
               </label>
             </div>
 

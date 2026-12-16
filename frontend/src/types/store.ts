@@ -144,6 +144,8 @@ export interface AmbassadorProfile {
   email: string;
   phone: string;
   city: string;
+  college?: string;
+  pincode?: string;
   social: string;
   bio: string;
   referralCode: string;
@@ -168,6 +170,9 @@ export interface AmbassadorApplication {
   fullName: string;
   email: string;
   phone: string;
+  college?: string;
+  pincode?: string;
+  isCustomCollege?: boolean;
   avatarUrl?: string;
   socialLinks: string;
   reason: string;

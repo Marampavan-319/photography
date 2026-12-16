@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { Boxes, ClipboardList, CreditCard, History, LayoutDashboard, LogOut, Menu, Package, Store, UserRound, UserRoundCog, Users, X } from "lucide-react";
+import { Boxes, CheckCircle2, ClipboardList, CreditCard, History, LayoutDashboard, LogOut, Menu, Package, Plus, Store, UserRound, UserRoundCog, Users, X } from "lucide-react";
+import { AdminPostComposerModal } from "@/components/admin/AdminPostComposerModal";
 
 const ADMIN_SESSION_KEY = "mindful_admin_authenticated";
 const ADMIN_PROFILE_KEY = "mindful_admin_profile";
@@ -26,7 +27,10 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [isPostModalOpen, setIsPostModalOpen] = useState(false);
+  const [postBanner, setPostBanner] = useState("");
   const [profilePhoto, setProfilePhoto] = useState("");
+  const [adminName, setAdminName] = useState("Admin");
 
   useEffect(() => {
     if (sessionStorage.getItem(ADMIN_SESSION_KEY) !== "true") {
@@ -39,9 +43,14 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
   useEffect(() => {
     try {
       const saved = localStorage.getItem(ADMIN_PROFILE_KEY);
-      if (saved) setProfilePhoto(JSON.parse(saved).photo || "");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        setProfilePhoto(parsed.photo || "");
+        setAdminName(parsed.name || "Admin");
+      }
     } catch {
       setProfilePhoto("");
+      setAdminName("Admin");
     }
   }, [pathname]);
 
@@ -137,19 +146,32 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
             <div><p className="text-sm font-semibold text-[#45413D]">Administration</p><p className="text-xs text-[#45413D]/80">Mindful Photography</p></div>
           </div>
 
-          <div className="relative">
+          <div className="flex items-center gap-3">
             <button
               type="button"
-              aria-label="Open admin profile"
-              aria-haspopup="true"
-              aria-expanded={isProfileOpen}
-              onClick={() => setIsProfileOpen((open) => !open)}
-              className="grid h-10 w-10 place-items-center overflow-hidden rounded-full border border-[#E6E2DC] bg-white text-[#45413D] transition hover:border-[#CFC8BF] hover:bg-[#EFEBE6] hover:text-[#5E5751]"
+              onClick={() => {
+                setIsProfileOpen(false);
+                setIsPostModalOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#756B63] px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#5E5751] cursor-pointer"
             >
-              {profilePhoto ? <img src={profilePhoto} alt="Admin profile" className="h-full w-full object-cover" /> : <UserRound size={20} strokeWidth={1.7} />}
+              <Plus size={15} aria-hidden="true" />
+              <span>Post (+)</span>
             </button>
 
-            {isProfileOpen && (
+            <div className="relative">
+              <button
+                type="button"
+                aria-label="Open admin profile"
+                aria-haspopup="true"
+                aria-expanded={isProfileOpen}
+                onClick={() => setIsProfileOpen((open) => !open)}
+                className="grid h-10 w-10 place-items-center overflow-hidden rounded-full border border-[#E6E2DC] bg-white text-[#45413D] transition hover:border-[#CFC8BF] hover:bg-[#EFEBE6] hover:text-[#5E5751]"
+              >
+                {profilePhoto ? <img src={profilePhoto} alt="Admin profile" className="h-full w-full object-cover" /> : <UserRound size={20} strokeWidth={1.7} />}
+              </button>
+
+              {isProfileOpen && (
               <>
                 <button
                   type="button"
@@ -186,11 +208,50 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
                 </div>
               </>
             )}
+            </div>
           </div>
         </header>
         <div aria-hidden="true" className="h-16" />
-        <main className="mx-auto max-w-7xl p-4 sm:p-5 md:p-8">{children}</main>
+        <main className="mx-auto max-w-7xl p-4 sm:p-5 md:p-8">
+          {postBanner && (
+            <div
+              role="status"
+              className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#CFC8BF] bg-[#EFEBE6] px-4 py-3 text-xs text-[#34312E] shadow-sm"
+            >
+              <span className="inline-flex items-center gap-2 font-semibold">
+                <CheckCircle2 size={16} className="shrink-0 text-emerald-700" />
+                {postBanner}
+              </span>
+              <div className="flex items-center gap-3">
+                <Link
+                  href="/admin/dashboard/histories?tab=Posts"
+                  onClick={() => setPostBanner("")}
+                  className="font-semibold underline hover:text-[#5E5751]"
+                >
+                  View Posts History
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setPostBanner("")}
+                  aria-label="Dismiss post confirmation"
+                  className="text-[#77736D] hover:text-[#34312E] cursor-pointer"
+                >
+                  <X size={15} />
+                </button>
+              </div>
+            </div>
+          )}
+          {children}
+        </main>
       </div>
+
+      <AdminPostComposerModal
+        open={isPostModalOpen}
+        onClose={() => setIsPostModalOpen(false)}
+        adminName={adminName}
+        adminPhoto={profilePhoto}
+        onPublished={(info) => setPostBanner(info.message)}
+      />
     </div>
   );
 }

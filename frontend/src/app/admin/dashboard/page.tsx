@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import {
   Package, Users, ShoppingBag, CreditCard, UserRoundCheck, Store,
-  ArrowUpRight, Activity, Boxes, Clock3, CheckCircle2, Wallet,
+  ArrowUpRight, Activity, Boxes, Clock3, Wallet,
 } from "lucide-react";
 import { PRODUCTS } from "@/data/catalogue";
 import { COMBO_COLLECTIONS } from "@/data/combos";

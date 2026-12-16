@@ -14,6 +14,9 @@ import {
   approveAmbassadorApplication,
   createAdminAmbassadorAccount,
   createManufacturerAccount,
+  DEFAULT_COLLEGES,
+  listAdminPosts,
+  listAvailableColleges,
   readManufacturerAccounts,
   setManufacturerAccountStatus,
   countOrderUploadedPhotos,
@@ -27,6 +30,7 @@ import {
   setAmbassadorAccountStatus,
   setCustomerAccountStatus,
   updateManufacturerOrderStage,
+  type AdminPost,
 } from "@/lib/portal-data";
 
 type ModuleKey = "products" | "stock" | "orders" | "customers" | "ambassadors" | "manufacturers" | "payments" | "histories";
@@ -37,12 +41,12 @@ const config: Record<AdminContentModuleKey, { title:string; eyebrow:string; desc
   customers:{title:"Customer Management",eyebrow:"Accounts",description:"View customer profiles and order summaries; activate or deactivate access without deleting linked records.",icon:Users},
   ambassadors:{title:"Ambassador Management",eyebrow:"Partners",description:"Review applications, manage ambassador access and inspect referral and commission performance.",icon:UserRound},
   manufacturers:{title:"Manufacturer Management",eyebrow:"Production partners",description:"Review applications, manage manufacturer access and inspect production activity.",icon:Store},
-  histories:{title:"History Management",eyebrow:"Audit trail",description:"Browse separate history sections for customers, ambassadors, manufacturers, orders, payments and Admin actions.",icon:History},
+  histories:{title:"History Management",eyebrow:"Audit trail",description:"Browse separate history sections for customers, ambassadors, manufacturers, orders, payments, Admin actions and published posts.",icon:History},
 };
 
 function Pill({value}:{value:string}) {
-  const neutral = ["Active","Available","Completed","Paid","Dispatched","Delivered"].includes(value);
-  const warning = ["Pending","Pending application","Low stock","In production","Order placed","Order confirmed","Quality check","Delayed"].includes(value);
+  const neutral = ["Active","Available","Completed","Paid","Dispatched","Delivered","Existing college"].includes(value);
+  const warning = ["Pending","Pending application","Low stock","In production","Order placed","Order confirmed","Quality check","Delayed","New college"].includes(value);
   const danger = ["Inactive","Failed","Out of stock","Cancelled","Rejected"].includes(value);
   return <span className={`inline-flex rounded-full border px-2.5 py-1 text-[11px] font-medium ${neutral?"border-[#DCD6CF] bg-[#F4F1ED] text-[#625A53]":warning?"border-[#E8DFD2] bg-[#F8F4ED] text-[#806E55]":danger?"border-[#E9DAD6] bg-[#F8F0EE] text-[#8B625B]":"border-[#E6E2DC] bg-white text-[#77736D]"}`}>{value}</span>;
 }
@@ -102,15 +106,17 @@ function AdminModuleContent({ module }: { module: AdminContentModuleKey }) {
   const [orderRows,setOrderRows] = useState<Row[]>([]);
   const [customerRows,setCustomerRows] = useState<Row[]>([]);
   const [histories,setHistories] = useState<Record<string, Row[]>>({
-    Customers: [], Ambassadors: [], Manufacturers: [], Orders: [], Payments: [], Admin: [],
+    Customers: [], Ambassadors: [], Manufacturers: [], Orders: [], Payments: [], Admin: [], Posts: [],
   });
+  const [adminPosts,setAdminPosts] = useState<AdminPost[]>([]);
+  const [selectedPost,setSelectedPost] = useState<AdminPost|null>(null);
   const [ambassadorRows,setAmbassadorRows] = useState<Row[]>([]);
   const [manufacturerRows,setManufacturerRows] = useState<Row[]>([]);
   const [historyTab,setHistoryTab] = useState("Customers");
   const [selected,setSelected] = useState<Row|null>(null);
   const [notice,setNotice] = useState("");
   const [showAddAmbassador,setShowAddAmbassador] = useState(false);
-  const [newAmbassador,setNewAmbassador] = useState({ name: "", email: "", phone: "" });
+  const [newAmbassador,setNewAmbassador] = useState({ name: "", email: "", phone: "", college: DEFAULT_COLLEGES[0] });
   const [createdCredentials,setCreatedCredentials] = useState<{ name: string; email: string; referralCode: string; password: string } | null>(null);
   const [showAddManufacturer,setShowAddManufacturer] = useState(false);
   const [newManufacturer,setNewManufacturer] = useState({ name: "", email: "", phone: "" });
@@ -177,11 +183,16 @@ function AdminModuleContent({ module }: { module: AdminContentModuleKey }) {
     })();
     const accountRows: Row[] = accounts.map((account) => {
       const profile = profiles.find((item) => item.id === account.id || String(item.email || "").toLowerCase() === account.email.toLowerCase());
+      const collegeName = String(account.college || profile?.college || "Not assigned");
+      const isDefaultCollege = DEFAULT_COLLEGES.some((col) => col.toLowerCase() === collegeName.trim().toLowerCase());
       return {
         id: account.id,
         name: account.name,
         email: account.email,
         phone: String(profile?.phone || ""),
+        college: collegeName,
+        collegeType: collegeName === "Not assigned" ? "Not assigned" : isDefaultCollege ? "Existing college" : "New college",
+        pincode: String(account.pincode || profile?.pincode || "—"),
         social: String(profile?.social || ""),
         about: String(profile?.bio || ""),
         referralCode: account.referralCode,
@@ -191,18 +202,25 @@ function AdminModuleContent({ module }: { module: AdminContentModuleKey }) {
     });
     const applicationRows: Row[] = applications
       .filter((application) => application.status !== "Approved")
-      .map((application) => ({
-        id: application.id,
-        name: application.name,
-        email: application.email,
-        phone: application.phone,
-        social: application.social,
-        about: application.about,
-        submittedAt: application.submittedAt,
-        reviewNotes: application.reviewNotes || "",
-        status: application.status === "Pending" ? "Pending application" : "Rejected",
-        recordType: "application",
-      }));
+      .map((application) => {
+        const collegeName = application.college?.trim() || "Not assigned";
+        const isExisting = DEFAULT_COLLEGES.some((col) => col.toLowerCase() === collegeName.toLowerCase());
+        return {
+          id: application.id,
+          name: application.name,
+          email: application.email,
+          phone: application.phone,
+          college: collegeName,
+          collegeType: collegeName === "Not assigned" ? "Not assigned" : application.isCustomCollege || !isExisting ? "New college" : "Existing college",
+          pincode: application.pincode || "—",
+          social: application.social,
+          about: application.about,
+          submittedAt: application.submittedAt,
+          reviewNotes: application.reviewNotes || "",
+          status: application.status === "Pending" ? "Pending application" : "Rejected",
+          recordType: "application",
+        };
+      });
     setAmbassadorRows([...accountRows, ...applicationRows]);
 
     setManufacturerRows(manufacturerAccounts.map(account => {
@@ -231,6 +249,23 @@ function AdminModuleContent({ module }: { module: AdminContentModuleKey }) {
       createdAt: new Date(entry.createdAt).toLocaleString("en-IN"),
     });
     const activityRows = activity.map(toRow);
+    const postsList = listAdminPosts();
+    setAdminPosts(postsList);
+    const postHistoryRows: Row[] = postsList.map((post) => {
+      const resolvedType = (post.postType ?? (post.images.length > 0 ? "gallery" : "text")) === "gallery" ? "Gallery" : "Text";
+      const summaryText = post.caption?.trim()
+        ? (post.caption.trim().length > 65 ? `${post.caption.trim().slice(0, 65)}...` : post.caption.trim())
+        : `${post.images.length} gallery image${post.images.length === 1 ? "" : "s"}`;
+      return {
+        id: post.id,
+        postTitle: post.title,
+        postType: resolvedType,
+        collegeName: post.college,
+        publishedDate: new Date(post.publishedAt || post.createdAt).toLocaleString("en-IN"),
+        notifiedAmbassadors: `${post.ambassadorIds.length} ambassador${post.ambassadorIds.length === 1 ? "" : "s"}`,
+        postDetails: summaryText,
+      };
+    });
     setHistories({
       Customers: activityRows.filter((row) => /customer/i.test(row.action)),
       Ambassadors: activityRows.filter((row) => /ambassador/i.test(row.action)),
@@ -238,15 +273,22 @@ function AdminModuleContent({ module }: { module: AdminContentModuleKey }) {
       Orders: activityRows.filter((row) => /order/i.test(row.action)),
       Payments: activityRows.filter((row) => /payment|payout|commission/i.test(row.action)),
       Admin: activityRows.filter((row) => row.portal === "Admin"),
+      Posts: postHistoryRows,
     });
   }
 
   useEffect(() => {
+    const requestedTab = new URLSearchParams(window.location.search).get("tab");
+    const tabTimer =
+      requestedTab && ["Customers","Ambassadors","Manufacturers","Orders","Payments","Admin","Posts"].includes(requestedTab)
+        ? window.setTimeout(() => setHistoryTab(requestedTab), 0)
+        : undefined;
     const refresh = () => refreshRecords();
     refresh();
     window.addEventListener("mp-portal-data-updated", refresh);
     window.addEventListener("storage", refresh);
     return () => {
+      if (tabTimer !== undefined) window.clearTimeout(tabTimer);
       window.removeEventListener("mp-portal-data-updated", refresh);
       window.removeEventListener("storage", refresh);
     };
@@ -277,7 +319,7 @@ function AdminModuleContent({ module }: { module: AdminContentModuleKey }) {
       ? ["id", "name", "email", "phone", "orders", "spent", "status"]
       : module === "manufacturers"
         ? ["id", "name", "email", "phone", "joined", "activeOrders", "completed", "status"]
-        : rows.length ? Object.keys(rows[0]).filter((key)=>key!=="recordType") : [];
+        : rows.length ? Object.keys(rows[0]).filter((key)=>key!=="recordType" && !(module==="histories" && historyTab==="Posts" && key==="id")) : [];
 
   const updateStatus = (row: Row, status: "Active" | "Inactive") => {
     if (status === "Inactive" && !window.confirm(`Deactivate access for ${row.name || row.email || "this account"}? Linked orders and history will be retained.`)) return;
@@ -341,20 +383,20 @@ function AdminModuleContent({ module }: { module: AdminContentModuleKey }) {
     {module==="manufacturers" && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Stat label="Total manufacturers" value={manufacturerRows.length.toLocaleString("en-IN")}/><Stat label="Active" value={manufacturerRows.filter((row)=>row.status==="Active").length.toLocaleString("en-IN")}/><Stat label="Pending applications" value={manufacturerRows.filter((row)=>row.status==="Pending application").length.toLocaleString("en-IN")}/><Stat label="Inactive" value={manufacturerRows.filter((row)=>row.status==="Inactive").length.toLocaleString("en-IN")}/></div>}
     {module==="histories" && <div className="admin-card p-4"><div className="mb-3 flex items-center gap-2"><History size={17} className="text-[#756B63]"/><h2 className="font-semibold text-[#34312E]">Choose a history section</h2></div><div className="flex flex-wrap gap-2">{Object.keys(histories).map(tab=><button key={tab} onClick={()=>{setHistoryTab(tab);setFilter("All");setQuery("");}} className={`rounded-lg border px-3 py-2 text-xs font-medium ${historyTab===tab?"border-[#B9AFA5] bg-[#EFEBE6] text-[#5E5751]":"border-[#E6E2DC] bg-white text-[#77736D] hover:bg-[#F7F6F3]"}`}>{tab} History</button>)}</div><p className="mt-3 text-xs text-[#77736D]">Each category has its own history. Records are read-only and retain the actor, portal, timestamp, related ID and change details.</p></div>}
 
-    {module==="ambassadors" && <div className="flex flex-wrap items-center justify-between gap-3"><button type="button" onClick={()=>{setCreatedCredentials(null);setNewAmbassador({name:"",email:"",phone:""});setShowAddAmbassador(true);}} className="inline-flex items-center gap-2 rounded-lg bg-[#756B63] px-3 py-2 text-xs font-semibold text-white"><UserPlus size={14}/> Add ambassador</button><p className="text-xs text-[#77736D]">Use Remove on an account row to disable access while preserving its referral and payment history.</p></div>}
+    {module==="ambassadors" && <div className="flex flex-wrap items-center justify-between gap-3"><button type="button" onClick={()=>{setCreatedCredentials(null);setNewAmbassador({name:"",email:"",phone:"",college:DEFAULT_COLLEGES[0]});setShowAddAmbassador(true);}} className="inline-flex items-center gap-2 rounded-lg bg-[#756B63] px-3 py-2 text-xs font-semibold text-white"><UserPlus size={14}/> Add ambassador</button><p className="text-xs text-[#77736D]">Use Remove on an account row to disable access while preserving its referral and payment history.</p></div>}
     {module==="manufacturers" && <div className="flex flex-wrap items-center justify-between gap-3"><button type="button" onClick={()=>{setManufacturerCredentials(null);setNewManufacturer({name:"",email:"",phone:""});setShowAddManufacturer(true);}} className="inline-flex items-center gap-2 rounded-lg bg-[#756B63] px-3 py-2 text-xs font-semibold text-white"><UserPlus size={14}/> Add manufacturer</button><p className="text-xs text-[#77736D]">Remove access to disable sign-in without deleting linked records.</p></div>}
 
 {showAddManufacturer && module==="manufacturers" && <div className="fixed inset-0 z-[100] grid place-items-center bg-[#292725]/40 p-4" onClick={()=>setShowAddManufacturer(false)}><div role="dialog" aria-modal="true" aria-labelledby="add-manufacturer-title" className="w-full max-w-lg rounded-2xl border border-[#E6E2DC] bg-white p-6 shadow-2xl" onClick={event=>event.stopPropagation()}><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wider text-[#8B8178]">Production partners</p><h2 id="add-manufacturer-title" className="mt-1 text-xl font-semibold text-[#34312E]">Add a Manufacturer</h2><p className="mt-1 text-sm text-[#77736D]">Create a portal account for an authorized production partner.</p></div><button type="button" onClick={()=>setShowAddManufacturer(false)} aria-label="Close" className="rounded-lg p-2 text-[#77736D] hover:bg-[#F4F1ED]"><X size={17}/></button></div>{manufacturerCredentials ? <div className="mt-5 space-y-3"><div className="rounded-xl border border-[#DCD6CF] bg-[#F7F6F3] p-4"><p className="text-sm font-semibold text-[#34312E]">Manufacturer account created</p><p className="mt-2 text-xs text-[#77736D]">Share these credentials securely. The temporary password is shown only here.</p><div className="mt-3 grid gap-2 text-sm"><p><span className="text-[#77736D]">Business:</span> <strong>{manufacturerCredentials.name}</strong></p><p><span className="text-[#77736D]">Email:</span> <strong>{manufacturerCredentials.email}</strong></p><p><span className="text-[#77736D]">Temporary password:</span> <strong className="select-all">{manufacturerCredentials.password}</strong></p></div></div><button type="button" onClick={()=>{setShowAddManufacturer(false);setManufacturerCredentials(null);}} className="w-full rounded-lg bg-[#756B63] px-4 py-2.5 text-sm font-semibold text-white">Done</button></div> : <form className="mt-5 space-y-4" onSubmit={event=>{event.preventDefault();const result=createManufacturerAccount(newManufacturer);if(!result.ok){setNotice(result.error||"Manufacturer account could not be created.");return;}setManufacturerCredentials({name:result.account!.name,email:result.account!.email,password:result.temporaryPassword!});setNotice("Manufacturer account created. It can now sign in to the Manufacturer Portal.");refreshRecords();}}><label className="block"><span className="text-xs font-semibold text-[#45413D]">Business / manufacturer name *</span><input required minLength={2} value={newManufacturer.name} onChange={event=>setNewManufacturer(current=>({...current,name:event.target.value}))} className="mt-1.5 w-full rounded-lg border border-[#E6E2DC] px-3 py-2.5 text-sm outline-none focus:border-[#B9AFA5]" placeholder="Manufacturer or studio name"/></label><label className="block"><span className="text-xs font-semibold text-[#45413D]">Work email *</span><input required type="email" value={newManufacturer.email} onChange={event=>setNewManufacturer(current=>({...current,email:event.target.value}))} className="mt-1.5 w-full rounded-lg border border-[#E6E2DC] px-3 py-2.5 text-sm outline-none focus:border-[#B9AFA5]" placeholder="name@company.com"/></label><label className="block"><span className="text-xs font-semibold text-[#45413D]">Phone number</span><input type="tel" value={newManufacturer.phone} onChange={event=>setNewManufacturer(current=>({...current,phone:event.target.value}))} className="mt-1.5 w-full rounded-lg border border-[#E6E2DC] px-3 py-2.5 text-sm outline-none focus:border-[#B9AFA5]" placeholder="Optional"/></label><div className="flex justify-end gap-2 pt-2"><button type="button" onClick={()=>setShowAddManufacturer(false)} className="rounded-lg border border-[#E6E2DC] px-4 py-2.5 text-sm text-[#625A53]">Cancel</button><button type="submit" className="rounded-lg bg-[#756B63] px-4 py-2.5 text-sm font-semibold text-white">Create account</button></div></form>}</div></div>}
-{showAddAmbassador && module==="ambassadors" && <div className="fixed inset-0 z-[100] grid place-items-center bg-[#292725]/40 p-4" onClick={()=>setShowAddAmbassador(false)}><div role="dialog" aria-modal="true" aria-labelledby="add-ambassador-title" className="w-full max-w-lg rounded-2xl border border-[#E6E2DC] bg-white p-6 shadow-2xl" onClick={event=>event.stopPropagation()}><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wider text-[#8B8178]">Partner accounts</p><h2 id="add-ambassador-title" className="mt-1 text-xl font-semibold text-[#34312E]">Add an Ambassador</h2><p className="mt-1 text-sm text-[#77736D]">Create an active account with a unique referral code.</p></div><button type="button" onClick={()=>setShowAddAmbassador(false)} aria-label="Close" className="rounded-lg p-2 text-[#77736D] hover:bg-[#F4F1ED]"><X size={17}/></button></div>{createdCredentials ? <div className="mt-5 space-y-3"><div className="rounded-xl border border-[#DCD6CF] bg-[#F7F6F3] p-4"><p className="text-sm font-semibold text-[#34312E]">Ambassador account created</p><p className="mt-2 text-xs text-[#77736D]">Share these sign-in details securely with the new Ambassador. The temporary password is shown only here.</p><div className="mt-3 grid gap-2 text-sm"><p><span className="text-[#77736D]">Name:</span> <strong>{createdCredentials.name}</strong></p><p><span className="text-[#77736D]">Email:</span> <strong>{createdCredentials.email}</strong></p><p><span className="text-[#77736D]">Referral code:</span> <strong>{createdCredentials.referralCode}</strong></p><p><span className="text-[#77736D]">Temporary password:</span> <strong className="select-all">{createdCredentials.password}</strong></p></div></div><button type="button" onClick={()=>{setShowAddAmbassador(false);setCreatedCredentials(null);}} className="w-full rounded-lg bg-[#756B63] px-4 py-2.5 text-sm font-semibold text-white">Done</button></div> : <form className="mt-5 space-y-4" onSubmit={event=>{event.preventDefault();const result=createAdminAmbassadorAccount(newAmbassador);if(!result.ok){setNotice(result.error||"Ambassador account could not be created.");return;}setCreatedCredentials({name:result.account!.name,email:result.account!.email,referralCode:result.account!.referralCode,password:result.temporaryPassword!});setNotice("Ambassador account created and shared with the Ambassador Portal.");refreshRecords();}}><label className="block"><span className="text-xs font-semibold text-[#45413D]">Full name *</span><input required minLength={2} value={newAmbassador.name} onChange={event=>setNewAmbassador(current=>({...current,name:event.target.value}))} className="mt-1.5 w-full rounded-lg border border-[#E6E2DC] px-3 py-2.5 text-sm outline-none focus:border-[#B9AFA5]" placeholder="Ambassador name"/></label><label className="block"><span className="text-xs font-semibold text-[#45413D]">Email address *</span><input required type="email" value={newAmbassador.email} onChange={event=>setNewAmbassador(current=>({...current,email:event.target.value}))} className="mt-1.5 w-full rounded-lg border border-[#E6E2DC] px-3 py-2.5 text-sm outline-none focus:border-[#B9AFA5]" placeholder="name@example.com"/></label><label className="block"><span className="text-xs font-semibold text-[#45413D]">Phone number</span><input type="tel" value={newAmbassador.phone} onChange={event=>setNewAmbassador(current=>({...current,phone:event.target.value}))} className="mt-1.5 w-full rounded-lg border border-[#E6E2DC] px-3 py-2.5 text-sm outline-none focus:border-[#B9AFA5]" placeholder="Optional"/></label><div className="flex justify-end gap-2 pt-2"><button type="button" onClick={()=>setShowAddAmbassador(false)} className="rounded-lg border border-[#E6E2DC] px-4 py-2.5 text-sm text-[#625A53]">Cancel</button><button type="submit" className="rounded-lg bg-[#756B63] px-4 py-2.5 text-sm font-semibold text-white">Create account</button></div></form>}</div></div>}
+{showAddAmbassador && module==="ambassadors" && <div className="fixed inset-0 z-[100] grid place-items-center bg-[#292725]/40 p-4" onClick={()=>setShowAddAmbassador(false)}><div role="dialog" aria-modal="true" aria-labelledby="add-ambassador-title" className="w-full max-w-lg rounded-2xl border border-[#E6E2DC] bg-white p-6 shadow-2xl" onClick={event=>event.stopPropagation()}><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wider text-[#8B8178]">Partner accounts</p><h2 id="add-ambassador-title" className="mt-1 text-xl font-semibold text-[#34312E]">Add an Ambassador</h2><p className="mt-1 text-sm text-[#77736D]">Create an active account with a unique referral code.</p></div><button type="button" onClick={()=>setShowAddAmbassador(false)} aria-label="Close" className="rounded-lg p-2 text-[#77736D] hover:bg-[#F4F1ED]"><X size={17}/></button></div>{createdCredentials ? <div className="mt-5 space-y-3"><div className="rounded-xl border border-[#DCD6CF] bg-[#F7F6F3] p-4"><p className="text-sm font-semibold text-[#34312E]">Ambassador account created</p><p className="mt-2 text-xs text-[#77736D]">Share these sign-in details securely with the new Ambassador. The temporary password is shown only here.</p><div className="mt-3 grid gap-2 text-sm"><p><span className="text-[#77736D]">Name:</span> <strong>{createdCredentials.name}</strong></p><p><span className="text-[#77736D]">Email:</span> <strong>{createdCredentials.email}</strong></p><p><span className="text-[#77736D]">Referral code:</span> <strong>{createdCredentials.referralCode}</strong></p><p><span className="text-[#77736D]">Temporary password:</span> <strong className="select-all">{createdCredentials.password}</strong></p></div></div><button type="button" onClick={()=>{setShowAddAmbassador(false);setCreatedCredentials(null);}} className="w-full rounded-lg bg-[#756B63] px-4 py-2.5 text-sm font-semibold text-white">Done</button></div> : <form className="mt-5 space-y-4" onSubmit={event=>{event.preventDefault();const result=createAdminAmbassadorAccount(newAmbassador);if(!result.ok){setNotice(result.error||"Ambassador account could not be created.");return;}setCreatedCredentials({name:result.account!.name,email:result.account!.email,referralCode:result.account!.referralCode,password:result.temporaryPassword!});setNotice("Ambassador account created and shared with the Ambassador Portal.");refreshRecords();}}><label className="block"><span className="text-xs font-semibold text-[#45413D]">Full name *</span><input required minLength={2} value={newAmbassador.name} onChange={event=>setNewAmbassador(current=>({...current,name:event.target.value}))} className="mt-1.5 w-full rounded-lg border border-[#E6E2DC] px-3 py-2.5 text-sm outline-none focus:border-[#B9AFA5]" placeholder="Ambassador name"/></label><label className="block"><span className="text-xs font-semibold text-[#45413D]">Email address *</span><input required type="email" value={newAmbassador.email} onChange={event=>setNewAmbassador(current=>({...current,email:event.target.value}))} className="mt-1.5 w-full rounded-lg border border-[#E6E2DC] px-3 py-2.5 text-sm outline-none focus:border-[#B9AFA5]" placeholder="name@example.com"/></label><label className="block"><span className="text-xs font-semibold text-[#45413D]">Phone number</span><input type="tel" value={newAmbassador.phone} onChange={event=>setNewAmbassador(current=>({...current,phone:event.target.value}))} className="mt-1.5 w-full rounded-lg border border-[#E6E2DC] px-3 py-2.5 text-sm outline-none focus:border-[#B9AFA5]" placeholder="Optional"/></label><label className="block"><span className="text-xs font-semibold text-[#45413D]">College / Campus *</span><select required value={newAmbassador.college} onChange={event=>setNewAmbassador(current=>({...current,college:event.target.value}))} className="mt-1.5 w-full rounded-lg border border-[#E6E2DC] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#B9AFA5]">{listAvailableColleges().map(col=><option key={col} value={col}>{col}</option>)}</select></label><div className="flex justify-end gap-2 pt-2"><button type="button" onClick={()=>setShowAddAmbassador(false)} className="rounded-lg border border-[#E6E2DC] px-4 py-2.5 text-sm text-[#625A53]">Cancel</button><button type="submit" className="rounded-lg bg-[#756B63] px-4 py-2.5 text-sm font-semibold text-white">Create account</button></div></form>}</div></div>}
     <section className="admin-card overflow-hidden">
       <div className="flex flex-col gap-3 border-b border-[#E6E2DC] p-4 sm:flex-row sm:items-center sm:justify-between">
         <div><h2 className="font-semibold text-[#34312E]">{module==="histories"?historyTab+" history":module==="orders"?"All customer orders":module==="customers"?"Registered customers":module==="ambassadors"?"Ambassador accounts and applications":"Manufacturer accounts and applications"}</h2><p className="mt-1 text-xs text-[#77736D]">{filtered.length} records shown · </p></div>
         <div className="flex flex-col gap-2 sm:flex-row">
           <label className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#99938B]"/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search records..." className="w-full rounded-lg border border-[#E6E2DC] bg-white py-2 pl-9 pr-3 text-xs outline-none focus:border-[#B9AFA5] sm:w-56"/></label>
-          <label className="relative"><Filter size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#99938B]"/><select value={filter} onChange={e=>setFilter(e.target.value)} className="w-full appearance-none rounded-lg border border-[#E6E2DC] bg-white py-2 pl-9 pr-8 text-xs text-[#625A53] outline-none focus:border-[#B9AFA5] sm:w-40"><option value="All">All records</option>{Array.from(new Set(module==="orders"?rows.flatMap(r=>[r.payment,r.status]):rows.flatMap(r=>Object.values(r)))).filter(v=>["Active","Inactive","Pending application","Available","Low stock","Out of stock","Completed","Pending","Failed","Paid","In production","Quality check","Dispatched","Rejected","Customer","Ambassador","Manufacturer","Admin","System","Order Placed","Order Confirmed","Manufacturer Processing","Production","Packaging","Dispatch","Delivery","Delivered","Cancelled","Confirmed","Refunded"].includes(v)).map(v=><option key={v} value={v}>{v}</option>)}</select><ChevronDown size={13} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#99938B]"/></label>
+          <label className="relative"><Filter size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#99938B]"/><select value={filter} onChange={e=>setFilter(e.target.value)} className="w-full appearance-none rounded-lg border border-[#E6E2DC] bg-white py-2 pl-9 pr-8 text-xs text-[#625A53] outline-none focus:border-[#B9AFA5] sm:w-40"><option value="All">All records</option>{Array.from(new Set(module==="orders"?rows.flatMap(r=>[r.payment,r.status]):rows.flatMap(r=>Object.values(r)))).filter(v=>["Active","Inactive","Pending application","Available","Low stock","Out of stock","Completed","Pending","Failed","Paid","In production","Quality check","Dispatched","Rejected","Customer","Ambassador","Manufacturer","Admin","System","Order Placed","Order Confirmed","Manufacturer Processing","Production","Packaging","Dispatch","Delivery","Delivered","Cancelled","Confirmed","Refunded","Gallery","Text","Existing college","New college"].includes(v)).map(v=><option key={v} value={v}>{v}</option>)}</select><ChevronDown size={13} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#99938B]"/></label>
         </div>
       </div>
-      <div className="overflow-x-auto"><table className="w-full min-w-[760px] border-collapse text-left"><thead><tr className="bg-[#FAF9F7]">{columns.map(col=><th key={col} className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[#99938B]">{col==="id"?"ID":col==="productName"?"Product":col==="orderNumber"?"Order ID":col==="customer"?"Customer":col==="customerId"?"Customer ID":col.replace(/([A-Z])/g," $1")}</th>)}{module!=="orders"&&<th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[#99938B]">Action</th>}</tr></thead><tbody className="divide-y divide-[#EEEAE5]">{filtered.map((row,i)=><tr key={row.id||i} onClick={module==="orders"?()=>router.push(`/admin/dashboard/orders/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`):module==="customers"?()=>router.push(`/admin/dashboard/customers/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`):module==="ambassadors"?()=>router.push(`/admin/dashboard/ambassadors/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`):module==="manufacturers"?()=>router.push(`/admin/dashboard/manufacturers/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`):undefined} onKeyDown={module==="orders"||module==="customers"||module==="ambassadors"||module==="manufacturers"?(event)=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();router.push(module==="orders"?`/admin/dashboard/orders/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`:module==="customers"?`/admin/dashboard/customers/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`:module==="ambassadors"?`/admin/dashboard/ambassadors/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`:`/admin/dashboard/manufacturers/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`);}}:undefined} tabIndex={module==="orders"||module==="customers"||module==="ambassadors"||module==="manufacturers"?0:undefined} role={module==="orders"||module==="customers"||module==="ambassadors"||module==="manufacturers"?"link":undefined} aria-label={module==="orders"?`View details for order ${row.id}`:module==="customers"?`View profile for ${row.name}`:module==="ambassadors"?`View ambassador profile for ${row.name}`:module==="manufacturers"?`View manufacturer profile for ${row.name}`:undefined} className={`hover:bg-[#FCFBFA] ${module==="orders"||module==="customers"||module==="ambassadors"||module==="manufacturers"?"cursor-pointer focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#B8A99A]":""}`}>{columns.map((col,colIndex)=><td key={col} className="max-w-[230px] px-4 py-3 text-sm text-[#625A53]">{module==="orders"&&col==="productName"?<div className="flex min-w-[190px] items-center gap-3"><div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-[#E6E2DC] bg-[#F7F6F3]">{row.productImage?<img src={row.productImage} alt={row.productName} className="h-full w-full object-cover"/>:null}</div><span className="line-clamp-2 font-medium text-[#45413D]">{row.productName || "Product"}</span></div>:module==="orders"&&col==="orderNumber"?<span className="font-semibold text-[#45413D]">{row.orderNumber}</span>:module==="orders"&&col==="customer"?<span className="font-medium text-[#45413D]">{row.customer}</span>:col==="status"||col==="payment"?<Pill value={row[col]}/>:<span className={col==="id"?"font-semibold text-[#45413D]":""}>{row[col]}</span>}</td>)}{module!=="orders"&&<td className="px-4 py-3" onClick={(event)=>event.stopPropagation()}>{module==="orders"?null:module==="customers"?<div className="flex items-center gap-2"><button onClick={()=>router.push(`/admin/dashboard/customers/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`)} className="inline-flex items-center gap-1 rounded-lg border border-[#E6E2DC] px-2.5 py-1.5 text-sm hover:bg-[#F4F1ED]"><Eye size={13}/> View</button>{actionButton(row)}</div>:module==="ambassadors"?<div className="flex items-center gap-2"><button onClick={()=>router.push(`/admin/dashboard/ambassadors/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`)} className="inline-flex items-center gap-1 rounded-lg border border-[#E6E2DC] px-2.5 py-1.5 text-sm hover:bg-[#F4F1ED]"><Eye size={13}/> View</button>{actionButton(row)}</div>:module==="manufacturers"?<div className="flex items-center gap-2"><button onClick={()=>router.push(`/admin/dashboard/manufacturers/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`)} className="inline-flex items-center gap-1 rounded-lg border border-[#E6E2DC] px-2.5 py-1.5 text-sm hover:bg-[#F4F1ED]"><Eye size={13}/> View profile</button>{actionButton(row)}</div>:module==="histories"?<button onClick={()=>setSelected(row)} className="inline-flex items-center gap-1 rounded-lg border border-[#E6E2DC] px-2.5 py-1.5 text-sm hover:bg-[#F4F1ED]"><Eye size={13}/> Details</button>:actionButton(row)}</td>}</tr>)}{filtered.length===0&&<tr><td colSpan={columns.length+(module==="orders"?0:1)} className="px-4 py-10 text-center text-sm text-[#99938B]">No matching records found.</td></tr>}</tbody></table></div>
+      <div className="overflow-x-auto"><table className="w-full min-w-[760px] border-collapse text-left"><thead><tr className="bg-[#FAF9F7]">{columns.map(col=><th key={col} className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[#99938B]">{col==="id"?"ID":col==="productName"?"Product":col==="orderNumber"?"Order ID":col==="customer"?"Customer":col==="customerId"?"Customer ID":col==="postTitle"?"Post title":col==="postType"?"Post type":col==="collegeName"?"College name":col==="publishedDate"?"Published date":col==="notifiedAmbassadors"?"Notified ambassadors":col==="postDetails"?"Post details":col.replace(/([A-Z])/g," $1")}</th>)}{module!=="orders"&&<th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[#99938B]">Action</th>}</tr></thead><tbody className="divide-y divide-[#EEEAE5]">{filtered.map((row,i)=><tr key={row.id||i} onClick={module==="orders"?()=>router.push(`/admin/dashboard/orders/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`):module==="customers"?()=>router.push(`/admin/dashboard/customers/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`):module==="ambassadors"?()=>router.push(`/admin/dashboard/ambassadors/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`):module==="manufacturers"?()=>router.push(`/admin/dashboard/manufacturers/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`):module==="histories"&&historyTab==="Posts"?()=>{const found=adminPosts.find((p)=>p.id===row.id);if(found)setSelectedPost(found);else setSelected(row);}:undefined} onKeyDown={module==="orders"||module==="customers"||module==="ambassadors"||module==="manufacturers"||(module==="histories"&&historyTab==="Posts")?(event)=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();if(module==="histories"&&historyTab==="Posts"){const found=adminPosts.find((p)=>p.id===row.id);if(found)setSelectedPost(found);else setSelected(row);return;}router.push(module==="orders"?`/admin/dashboard/orders/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`:module==="customers"?`/admin/dashboard/customers/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`:module==="ambassadors"?`/admin/dashboard/ambassadors/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`:`/admin/dashboard/manufacturers/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`);}}:undefined} tabIndex={module==="orders"||module==="customers"||module==="ambassadors"||module==="manufacturers"||(module==="histories"&&historyTab==="Posts")?0:undefined} role={module==="orders"||module==="customers"||module==="ambassadors"||module==="manufacturers"||(module==="histories"&&historyTab==="Posts")?"link":undefined} aria-label={module==="orders"?`View details for order ${row.id}`:module==="customers"?`View profile for ${row.name}`:module==="ambassadors"?`View ambassador profile for ${row.name}`:module==="manufacturers"?`View manufacturer profile for ${row.name}`:module==="histories"&&historyTab==="Posts"?`View published post ${row.postTitle}`:undefined} className={`hover:bg-[#FCFBFA] ${module==="orders"||module==="customers"||module==="ambassadors"||module==="manufacturers"||(module==="histories"&&historyTab==="Posts")?"cursor-pointer focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#B8A99A]":""}`}>{columns.map((col)=><td key={col} className="max-w-[230px] px-4 py-3 text-sm text-[#625A53]">{module==="orders"&&col==="productName"?<div className="flex min-w-[190px] items-center gap-3"><div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-[#E6E2DC] bg-[#F7F6F3]">{row.productImage?<img src={row.productImage} alt={row.productName} className="h-full w-full object-cover"/>:null}</div><span className="line-clamp-2 font-medium text-[#45413D]">{row.productName || "Product"}</span></div>:module==="orders"&&col==="orderNumber"?<span className="font-semibold text-[#45413D]">{row.orderNumber}</span>:module==="orders"&&col==="customer"?<span className="font-medium text-[#45413D]">{row.customer}</span>:col==="status"||col==="payment"||col==="postType"||col==="collegeType"?<Pill value={row[col]}/>:<span className={col==="id"||col==="postTitle"?"font-semibold text-[#45413D]":""}>{row[col]}</span>}</td>)}{module!=="orders"&&<td className="px-4 py-3" onClick={(event)=>event.stopPropagation()}>{module==="customers"?<div className="flex items-center gap-2"><button onClick={()=>router.push(`/admin/dashboard/customers/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`)} className="inline-flex items-center gap-1 rounded-lg border border-[#E6E2DC] px-2.5 py-1.5 text-sm hover:bg-[#F4F1ED]"><Eye size={13}/> View</button>{actionButton(row)}</div>:module==="ambassadors"?<div className="flex items-center gap-2"><button onClick={()=>router.push(`/admin/dashboard/ambassadors/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`)} className="inline-flex items-center gap-1 rounded-lg border border-[#E6E2DC] px-2.5 py-1.5 text-sm hover:bg-[#F4F1ED]"><Eye size={13}/> View</button>{actionButton(row)}</div>:module==="manufacturers"?<div className="flex items-center gap-2"><button onClick={()=>router.push(`/admin/dashboard/manufacturers/${row.id}?record=${encodeURIComponent(JSON.stringify(row))}`)} className="inline-flex items-center gap-1 rounded-lg border border-[#E6E2DC] px-2.5 py-1.5 text-sm hover:bg-[#F4F1ED]"><Eye size={13}/> View profile</button>{actionButton(row)}</div>:module==="histories"?<button onClick={()=>{if(historyTab==="Posts"){const found=adminPosts.find((p)=>p.id===row.id);if(found){setSelectedPost(found);return;}}setSelected(row);}} className="inline-flex items-center gap-1 rounded-lg border border-[#E6E2DC] px-2.5 py-1.5 text-sm hover:bg-[#F4F1ED]"><Eye size={13}/> Details</button>:actionButton(row)}</td>}</tr>)}{filtered.length===0&&<tr><td colSpan={columns.length+(module==="orders"?0:1)} className="px-4 py-10 text-center text-sm text-[#99938B]">No matching records found.</td></tr>}</tbody></table></div>
       <div className="flex items-center justify-between border-t border-[#E6E2DC] px-4 py-3 text-[11px] text-[#99938B]"><span>Showing {filtered.length} of {rows.length} records</span><span>Operational records</span></div>
     </section>
 
@@ -372,5 +414,60 @@ function AdminModuleContent({ module }: { module: AdminContentModuleKey }) {
       <div className="rounded-xl border border-[#EEEAE5] p-3"><p className="text-[11px] uppercase tracking-wider text-[#99938B]">Delivery address</p><p className="mt-2 text-xs leading-5 text-[#625A53]">{selected.deliveryAddress}</p></div>
     </div>}
     <div className="mt-4 divide-y divide-[#EEEAE5]">{Object.entries(selected).map(([k,v])=><div key={k} className="flex justify-between gap-4 py-2.5 text-xs"><span className="capitalize text-[#99938B]">{k.replace(/([A-Z])/g," $1")}</span><span className="max-w-[65%] text-right font-medium text-[#45413D]">{v}</span></div>)}</div><p className="mt-4 rounded-lg bg-[#F7F6F3] p-3 text-[11px] leading-5 text-[#77736D]">Customer, payment and audit details will be displayed from shared records when available.</p></div></div>}
+
+    {selectedPost && (
+      <div className="fixed inset-0 z-[90] grid place-items-center bg-[#292725]/40 p-4" onClick={() => setSelectedPost(null)}>
+        <div role="dialog" aria-modal="true" aria-labelledby="post-history-detail-title" className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-[#E6E2DC] bg-white p-6 shadow-2xl space-y-5" onClick={(e) => e.stopPropagation()}>
+          <div className="flex items-start justify-between gap-3 border-b border-[#EEEAE5] pb-4">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#8B8178]">
+                {(selectedPost.postType ?? (selectedPost.images.length > 0 ? "gallery" : "text")) === "gallery" ? "Gallery Post" : "Text Post"} · {selectedPost.college}
+              </p>
+              <h3 id="post-history-detail-title" className="mt-1 text-lg font-semibold text-[#34312E]">{selectedPost.title}</h3>
+              <p className="mt-1 text-xs text-[#77736D]">
+                Published {new Date(selectedPost.publishedAt || selectedPost.createdAt).toLocaleString("en-IN")} by {selectedPost.createdBy}
+              </p>
+            </div>
+            <button type="button" onClick={() => setSelectedPost(null)} aria-label="Close post details" className="rounded-lg p-2 text-[#77736D] hover:bg-[#F4F1ED] cursor-pointer"><X size={18} /></button>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3 text-xs">
+            <div className="rounded-xl bg-[#FAF9F7] p-3"><p className="text-[#99938B]">Post Type</p><p className="mt-1 font-semibold text-[#34312E]">{(selectedPost.postType ?? (selectedPost.images.length > 0 ? "gallery" : "text")) === "gallery" ? "Gallery" : "Text"}</p></div>
+            <div className="rounded-xl bg-[#FAF9F7] p-3"><p className="text-[#99938B]">College Name</p><p className="mt-1 font-semibold text-[#34312E]">{selectedPost.college}</p></div>
+            <div className="rounded-xl bg-[#FAF9F7] p-3"><p className="text-[#99938B]">Notified Ambassadors</p><p className="mt-1 font-semibold text-[#34312E]">{selectedPost.ambassadorIds.length} active</p></div>
+          </div>
+
+          {selectedPost.caption && (
+            <div className="rounded-xl border border-[#EEEAE5] bg-[#FAF9F7] p-4">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#99938B]">Post Details / Content</p>
+              <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-[#34312E]">{selectedPost.caption}</p>
+            </div>
+          )}
+
+          {selectedPost.images.length > 0 && (
+            <div>
+              <p className="mb-2 text-xs font-semibold text-[#45413D]">Post Images ({selectedPost.images.length})</p>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {selectedPost.images.map((img) => (
+                  <div key={img.id} className="overflow-hidden rounded-xl border border-[#E6E2DC] bg-white">
+                    <div className="aspect-[4/3] bg-[#FAF6EE]"><img src={img.url} alt={img.title} className="h-full w-full object-contain" /></div>
+                    <p className="truncate border-t border-[#EEEAE5] px-2.5 py-1.5 text-[11px] font-medium text-[#34312E]">{img.title}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="rounded-xl border border-[#EEEAE5] p-4">
+            <p className="text-xs font-semibold text-[#45413D]">Notified College Ambassadors ({selectedPost.ambassadorIds.length})</p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {selectedPost.ambassadorNames.map((name, idx) => (
+                <span key={`${selectedPost.ambassadorIds[idx] || name}-${idx}`} className="rounded-full bg-[#EFEBE6] px-3 py-1 text-xs font-medium text-[#34312E]">{name}</span>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    )}
   </div>;
 }
