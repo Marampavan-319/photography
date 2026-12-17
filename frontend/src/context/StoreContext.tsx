@@ -1250,7 +1250,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
       window.dispatchEvent(new Event("mp-portal-data-updated"));
       showToast(
-        "Ambassador application submitted to the Manufacturer Team for review."
+        "Ambassador application submitted to the Admin Team for review."
       );
       return { ok: true, application: app };
     },
