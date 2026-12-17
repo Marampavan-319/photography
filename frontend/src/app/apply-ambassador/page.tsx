@@ -145,8 +145,7 @@ function ApplyAmbassadorInner() {
             Apply to Become an Ambassador
           </h1>
           <p className="text-sm md:text-base text-on-surface-variant mt-1">
-            Applications are reviewed directly by our Bengaluru Manufacturer
-            Team.
+            Applications are reviewed by the Admin Team.
           </p>
         </div>
         {hydrated && <StatusBadge status={currentStatus} />}
@@ -163,8 +162,7 @@ function ApplyAmbassadorInner() {
           </h2>
           <p className="text-sm text-on-surface-variant max-w-md">
             Please sign in with your registered Customer account so we can link
-            your Ambassador application to your profile and notify you upon
-            Manufacturer review.
+            your Ambassador application to your profile and notify you when the Admin Team reviews it.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
             <Link
@@ -204,7 +202,7 @@ function ApplyAmbassadorInner() {
 
           <p className="text-sm text-on-surface leading-relaxed">
             Thank you for applying to represent Mindful Photography. Duplicate
-            pending submissions are prevented while our Manufacturer Team reviews
+            pending submissions are prevented while the Admin Team reviews
             your profile and social portfolio.
           </p>
 
