@@ -71,14 +71,15 @@ export default function StorefrontHomePage() {
         </div>
       </section>
 
-      {/* 2. Individual Products (6 Catalogue Categories) */}
+      {/* 2. Compact Company Highlights */}
+      <CompanyAchievementsSection />
+
+      {/* 3. Individual Products (6 Catalogue Categories) */}
       <IndividualProductsSection />
 
-      {/* 3. Combo Collection (All Catalogue Combos, No Prices on Home Page) */}
+      {/* 4. Combo Collection (All Catalogue Combos, No Prices on Home Page) */}
       <ComboCollectionSection />
 
-      {/* 4. Company Achievements */}
-      <CompanyAchievementsSection />
     </main>
   );
 }
