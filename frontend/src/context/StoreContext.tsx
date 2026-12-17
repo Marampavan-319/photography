@@ -517,9 +517,26 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           return;
         }
         setProfile(storedProfile);
-        setOrders(readLS<CustomerOrder[]>(accountStorageKey(STORAGE_KEYS.ORDERS, accountEmail), []));
       }
-      setTickets(readLS<SupportTicket[]>(accountStorageKey(STORAGE_KEYS.TICKETS, accountEmail), []));
+
+      // Keep every customer-owned feature in sync when another portal or tab
+      // changes the browser-side records.
+      setWishlistIds(
+        readLS<string[]>(accountStorageKey(STORAGE_KEYS.WISHLIST, accountEmail), [])
+      );
+      setCart(
+        readLS<CartItem[]>(accountStorageKey(STORAGE_KEYS.CART, accountEmail), [])
+      );
+      setAddresses(
+        readLS<SavedAddress[]>(accountStorageKey(STORAGE_KEYS.ADDRESSES, accountEmail), [])
+      );
+      setOrders(
+        readLS<CustomerOrder[]>(accountStorageKey(STORAGE_KEYS.ORDERS, accountEmail), [])
+      );
+      setTickets(
+        readLS<SupportTicket[]>(accountStorageKey(STORAGE_KEYS.TICKETS, accountEmail), [])
+      );
+      setReviews(readLS<ProductReview[]>(STORAGE_KEYS.REVIEWS, DEFAULT_REVIEWS));
     };
     window.addEventListener("mp-portal-data-updated", refreshCustomerData);
     window.addEventListener("storage", refreshCustomerData);
