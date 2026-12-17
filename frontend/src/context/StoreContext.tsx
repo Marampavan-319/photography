@@ -30,6 +30,7 @@ import {
   recordPortalActivity,
 } from "@/lib/portal-data";
 import { seedDemoDataset } from "@/lib/demo-seed";
+import { DEMO_CUSTOMER_ACCOUNTS } from "@/data/demo-accounts";
 import {
   comboRequirementUsesDriveLink,
   requiresGoogleDriveLink,
@@ -77,6 +78,10 @@ const STORAGE_KEYS = {
   REVIEWS: "mp_reviews_v1",
   TICKETS: "mp_support_tickets_v1",
 } as const;
+
+const DEMO_CUSTOMER_PROFILES: CustomerProfile[] = DEMO_CUSTOMER_ACCOUNTS.map(
+  ({ password: _password, ...profile }) => profile
+);
 
 const EMPTY_CUSTOMER_PROFILE: CustomerProfile = {
   id: "guest",
@@ -355,7 +360,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [accountEmail, setAccountEmail] = useState<string | null>(null);
   const [profile, setProfile] = useState<CustomerProfile>(EMPTY_CUSTOMER_PROFILE);
-  const [customers, setCustomers] = useState<CustomerProfile[]>(DEFAULT_CUSTOMERS);
+  const [customers, setCustomers] = useState<CustomerProfile[]>(DEMO_CUSTOMER_PROFILES);
   const [isAmbassadorLoggedIn, setIsAmbassadorLoggedIn] = useState(false);
   const [ambassadorProfile, setAmbassadorProfile] = useState<AmbassadorProfile>(
     DEFAULT_AMBASSADOR_PROFILE
@@ -422,7 +427,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       const storedDirectory = readLS<CustomerProfile[]>(
         STORAGE_KEYS.CUSTOMERS,
-        DEFAULT_CUSTOMERS
+        DEMO_CUSTOMER_PROFILES
       );
       const perAccountProfiles = listManufacturerCustomers();
       const mergedCustomers = [...storedDirectory];
@@ -634,11 +639,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (!trimmedEmail || !trimmedEmail.includes("@")) {
         return { ok: false, error: "Please enter a valid email address." };
       }
-      if (!password || password.trim().length < 4) {
-        return {
-          ok: false,
-          error: "Password must be at least 4 characters.",
-        };
+      const demoAccount = DEMO_CUSTOMER_ACCOUNTS.find(
+        (account) => account.email.toLowerCase() === trimmedEmail
+      );
+      if (!demoAccount || demoAccount.password !== password) {
+        return { ok: false, error: "Invalid email address or password." };
       }
 
       const existingDir = customers.find(
@@ -659,9 +664,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       const fallbackProfile =
         existingDir ??
-        (trimmedEmail === DEMO_CUSTOMER_PROFILE.email.toLowerCase()
-          ? DEMO_CUSTOMER_PROFILE
-          : createProfileForEmail(trimmedEmail));
+        DEMO_CUSTOMER_PROFILES.find((customer) => customer.email.toLowerCase() === trimmedEmail) ??
+        createProfileForEmail(trimmedEmail);
 
       const accountProfile = readLS<CustomerProfile>(
         accountStorageKey(STORAGE_KEYS.PROFILE, trimmedEmail),
