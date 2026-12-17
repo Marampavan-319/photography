@@ -538,7 +538,6 @@ function ProductDetailsInner({
         <div
           className={`${mobileDetailsOpen ? "fixed inset-0 z-[80] flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4" : "hidden"} lg:!static lg:!z-auto lg:!flex lg:!items-start lg:!justify-start lg:!bg-transparent lg:!p-0 w-full lg:col-span-5 lg:-translate-x-4`}
           onClick={() => setMobileDetailsOpen(false)}
-          aria-hidden={!mobileDetailsOpen}
         >
           <div
             role="dialog"
@@ -563,8 +562,11 @@ function ProductDetailsInner({
             </div>
           {/* Customization Options */}
           <div className="flex flex-col gap-3 pt-2 border-t border-outline-variant">
-            {product.optionGroups.filter((group) => group.label !== "Size" && group.label !== "Photo Capacity").map((group) => (
-              <label key={group.label} className="flex flex-col gap-1.5">
+            {product.optionGroups.map((group) => (
+              <label
+                key={group.label}
+                className={group.label === "Size" || group.label === "Photo Capacity" ? "hidden lg:flex flex-col gap-1.5" : "flex flex-col gap-1.5"}
+              >
                 <span className="font-label text-[10px] sm:text-xs font-semibold text-primary">
                   {group.label}
                 </span>
