@@ -7,12 +7,13 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   Camera,
   ChevronDown,
+  Grid2X2,
   Heart,
+  Home,
   LogOut,
-  Menu,
   ShoppingBag,
+  ShoppingCart,
   User,
-  X,
 } from "lucide-react";
 import { CATEGORIES, PRODUCTS } from "@/data/catalogue";
 import { useStore } from "@/context/StoreContext";
@@ -34,7 +35,6 @@ export function Navbar() {
   const [profOpen, setProfOpen] = useState(false);
   const [searchText, setSearchText] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
 
   const catRef = useRef<HTMLDivElement>(null);
   const profRef = useRef<HTMLDivElement>(null);
@@ -88,9 +88,6 @@ export function Navbar() {
     <header className="sticky top-0 z-40 w-full min-w-0 bg-surface-container-lowest border-b-4 border-tertiary border-gold-frame">
       {/* Row 1: Mobile menu at left, logo, and compact account avatar */}
       <div className="w-full max-w-7xl mx-auto px-3 sm:px-4 md:px-8 py-3 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-4 min-w-0">
-        <button type="button" onClick={() => setMobileOpen((v) => !v)} aria-label={mobileOpen ? "Close menu" : "Open menu"} aria-expanded={mobileOpen} className="lg:hidden w-10 h-10 shrink-0 rounded-md border border-tertiary text-primary inline-flex items-center justify-center hover:bg-primary-container cursor-pointer">
-          {mobileOpen ? <X className="w-5 h-5" aria-hidden="true" /> : <Menu className="w-5 h-5" aria-hidden="true" />}
-        </button>
         <Link href="/" className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink">
           <span className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-md bg-gradient-to-br from-primary to-secondary text-on-primary inline-flex items-center justify-center shadow-sm">
             <Camera className="w-5 h-5" aria-hidden="true" />
@@ -227,69 +224,24 @@ export function Navbar() {
         </div>
       </div>
 
-      {mobileOpen && (
-        <div className="lg:hidden fixed inset-0 z-[60]" role="presentation">
-          <button
-            type="button"
-            aria-label="Close navigation menu"
-            onClick={() => setMobileOpen(false)}
-            className="absolute inset-0 h-full w-full bg-black/45"
-          />
-          <aside
-            id="customer-mobile-sidebar"
-            aria-label="Customer navigation"
-            className="absolute left-0 top-0 flex h-full w-[min(84vw,340px)] flex-col overflow-y-auto border-r border-tertiary/60 bg-surface-container-lowest shadow-2xl animate-in slide-in-from-left duration-200"
-          >
-            <div className="flex items-center justify-between border-b border-outline-variant px-5 py-4">
-              <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-secondary text-on-primary">
-                  <Camera className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <div>
-                  <p className="font-headline text-base font-semibold text-primary">Mindful Photography</p>
-                  <p className="text-xs text-on-surface-variant">Customer menu</p>
-                </div>
-              </div>
-              <button type="button" onClick={() => setMobileOpen(false)} aria-label="Close menu" className="rounded-full p-2 text-on-surface-variant hover:bg-primary-container">
-                <X className="h-5 w-5" aria-hidden="true" />
-              </button>
-            </div>
-
-            {hydrated && isLoggedIn && (
-              <div className="mx-4 mt-4 flex items-center gap-3 rounded-xl bg-primary-container/70 p-3">
-                <UserAvatar avatarUrl={profile.avatarUrl} name={profile.name} size="md" />
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-on-surface">{profile.name || "Customer"}</p>
-                  <p className="text-xs text-on-surface-variant">Signed in</p>
-                </div>
-              </div>
-            )}
-
-            <nav className="flex-1 space-y-1 px-3 py-4">
-              <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-on-surface-variant">Browse</p>
-              <Link href="/" onClick={() => setMobileOpen(false)} className={`flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-semibold transition-colors ${isHome ? "bg-primary text-on-primary" : "text-on-surface hover:bg-primary-container"}`}><Camera className="h-4 w-4" aria-hidden="true" />Home</Link>
-              <Link href="/products" onClick={() => setMobileOpen(false)} className={`flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-semibold transition-colors ${isProducts ? "bg-primary text-on-primary" : "text-on-surface hover:bg-primary-container"}`}><ShoppingBag className="h-4 w-4" aria-hidden="true" />Products</Link>
-              <Link href="/wishlist" onClick={() => setMobileOpen(false)} className={`flex items-center justify-between rounded-lg px-3 py-3 text-sm font-semibold transition-colors ${isWishlist ? "bg-primary text-on-primary" : "text-on-surface hover:bg-primary-container"}`}><span className="flex items-center gap-3"><Heart className="h-4 w-4" aria-hidden="true" />Wishlist</span><span className="text-xs">{hydrated ? wishlistCount : 0}</span></Link>
-              <Link href="/cart" onClick={() => setMobileOpen(false)} className={`flex items-center justify-between rounded-lg px-3 py-3 text-sm font-semibold transition-colors ${isCart ? "bg-primary text-on-primary" : "text-on-surface hover:bg-primary-container"}`}><span className="flex items-center gap-3"><ShoppingBag className="h-4 w-4" aria-hidden="true" />Cart</span><span className="text-xs">{hydrated ? cartCount : 0}</span></Link>
-              <Link href="/support" onClick={() => setMobileOpen(false)} className={`flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-semibold transition-colors ${isSupport ? "bg-primary text-on-primary" : "text-on-surface hover:bg-primary-container"}`}><Heart className="h-4 w-4" aria-hidden="true" />Reviews &amp; Support</Link>
-
-              <div className="my-3 border-t border-outline-variant" />
-              <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-on-surface-variant">Account</p>
-              {hydrated && isLoggedIn ? (
-                <>
-                  <Link href="/profile?tab=details" onClick={() => setMobileOpen(false)} className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-semibold text-on-surface hover:bg-primary-container"><User className="h-4 w-4" aria-hidden="true" />Personal Details &amp; Addresses</Link>
-                  <Link href="/profile?tab=orders" onClick={() => setMobileOpen(false)} className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-semibold text-on-surface hover:bg-primary-container"><ShoppingBag className="h-4 w-4" aria-hidden="true" />Order History &amp; Tracking</Link>
-                  <Link href="/profile?tab=ambassador" onClick={() => setMobileOpen(false)} className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-semibold text-on-surface hover:bg-primary-container"><User className="h-4 w-4" aria-hidden="true" />Apply / Track Ambassador</Link>
-                  <button type="button" onClick={() => { setMobileOpen(false); logout(); }} className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm font-semibold text-red-600 hover:bg-red-50"><LogOut className="h-4 w-4" aria-hidden="true" />Sign Out</button>
-                </>
-              ) : (
-                <Link href="/customer/auth" onClick={() => setMobileOpen(false)} className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-semibold text-primary hover:bg-primary-container"><User className="h-4 w-4" aria-hidden="true" />Login / Register</Link>
-              )}
-            </nav>
-            <div className="border-t border-outline-variant px-5 py-4 text-xs text-on-surface-variant">Preserve your moments with Mindful Photography.</div>
-          </aside>
-        </div>
-      )}
+      <nav aria-label="Mobile navigation" className="customer-mobile-bottom-nav fixed inset-x-0 bottom-0 z-[70] grid grid-cols-4 border-t border-tertiary/70 bg-surface-container-lowest/95 shadow-[0_-8px_24px_rgba(84,22,56,0.10)] backdrop-blur-lg lg:hidden">
+        <Link href="/" aria-current={isHome ? "page" : undefined} className={`flex min-h-16 flex-col items-center justify-center gap-1 px-2 py-2 transition-colors ${isHome ? "text-primary" : "text-on-surface-variant"}`}>
+          <Home className={`h-5 w-5 ${isHome ? "fill-primary/10" : ""}`} aria-hidden="true" />
+          <span className="text-[11px] font-semibold">Home</span>
+        </Link>
+        <Link href="/products" aria-current={isProducts ? "page" : undefined} className={`flex min-h-16 flex-col items-center justify-center gap-1 px-2 py-2 transition-colors ${isProducts ? "text-primary" : "text-on-surface-variant"}`}>
+          <Grid2X2 className="h-5 w-5" aria-hidden="true" />
+          <span className="text-[11px] font-semibold">Products</span>
+        </Link>
+        <Link href="/cart" aria-current={isCart ? "page" : undefined} className={`relative flex min-h-16 flex-col items-center justify-center gap-1 px-2 py-2 transition-colors ${isCart ? "text-primary" : "text-on-surface-variant"}`}>
+          <span className="relative"><ShoppingCart className="h-5 w-5" aria-hidden="true" />{hydrated && cartCount > 0 && <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-on-primary">{cartCount}</span>}</span>
+          <span className="text-[11px] font-semibold">Cart</span>
+        </Link>
+        <Link href="/wishlist" aria-current={isWishlist ? "page" : undefined} className={`relative flex min-h-16 flex-col items-center justify-center gap-1 px-2 py-2 transition-colors ${isWishlist ? "text-primary" : "text-on-surface-variant"}`}>
+          <span className="relative"><Heart className="h-5 w-5" aria-hidden="true" />{hydrated && wishlistCount > 0 && <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-on-primary">{wishlistCount}</span>}</span>
+          <span className="text-[11px] font-semibold">Favorite</span>
+        </Link>
+      </nav>
     </header>
   );
 }
