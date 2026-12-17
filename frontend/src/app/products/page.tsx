@@ -22,10 +22,14 @@ function ProductsContent() {
             Mindful Photography Studio Collection
           </p>
           <h1 className="font-headline text-3xl md:text-4xl font-semibold text-on-primary mt-1">
-            {selectedCategory ? selectedCategory : "Photography Collections & Combos"}
+            {requestedQuery
+              ? `Search results for “${requestedQuery}”`
+              : selectedCategory || "Photography Collections & Combos"}
           </h1>
           <p className="text-sm md:text-base text-on-primary/85 mt-2 max-w-2xl">
-            {selectedCategory
+            {requestedQuery
+              ? "Browse products matching your search."
+              : selectedCategory
               ? `Browse available products in the ${selectedCategory} category.`
               : "Explore our photography categories and curated combo packages."}
           </p>
