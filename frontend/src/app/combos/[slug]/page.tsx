@@ -407,10 +407,10 @@ export default function ComboDetailPage() {
 
             {/* Combo description sits directly below the image card. */}
             <div className="w-full max-w-[560px] px-1">
-              <div className="relative md:hidden">
+              <div className={`flex items-baseline gap-1 md:hidden ${isDescriptionExpanded ? "flex-wrap" : ""}`}>
                 <p
-                  className={`text-sm text-on-surface-variant leading-relaxed ${
-                    isDescriptionExpanded ? "" : "line-clamp-1"
+                  className={`min-w-0 text-sm text-on-surface-variant leading-relaxed ${
+                    isDescriptionExpanded ? "whitespace-normal" : "flex-1 truncate whitespace-nowrap"
                   }`}
                 >
                   {combo.tagline}
@@ -419,7 +419,7 @@ export default function ComboDetailPage() {
                   type="button"
                   onClick={() => setIsDescriptionExpanded((expanded) => !expanded)}
                   aria-expanded={isDescriptionExpanded}
-                  className="mt-1 inline-flex text-xs font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-sm"
+                  className="shrink-0 text-xs font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-sm"
                 >
                   {isDescriptionExpanded ? "...less" : "...more"}
                 </button>
