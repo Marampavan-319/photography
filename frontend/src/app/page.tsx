@@ -40,7 +40,7 @@ export default function StorefrontHomePage() {
         <div className="relative z-10 max-w-7xl mx-auto px-4 md:px-8 py-10 lg:py-14 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
           <div className="lg:col-span-5 flex flex-col gap-6">
             <h1 className="font-headline text-4xl md:text-5xl font-semibold text-on-primary leading-tight tracking-tight text-balance">
-              Every picture has a story. Let&apos;s make it last forever
+              Every picture has a story . Lets make it last forever.
             </h1>
             <div className="flex w-full flex-row flex-nowrap items-center gap-3">
               <a
