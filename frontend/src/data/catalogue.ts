@@ -77,9 +77,42 @@ export const PRODUCTS: Product[] = [
     dimensionsLabel: "Available Size",
     materialLabel: "Photo Capacity",
     sizeOptions: [
-      { label: "A3", price: 2799 },
-      { label: "A4", price: 2199 },
-      { label: "Signature", price: 3299 },
+      {
+        label: "A3",
+        variantName: "Studio Photo Album — A3 Premium",
+        img: "/images/catalogue/album_premium.jpg",
+        price: 2799,
+        specs: [
+          "80 Photos — ₹2,799",
+          "100 Photos — ₹2,999",
+          "150 Photos — ₹3,699",
+          "200 Photos — ₹4,399",
+        ],
+      },
+      {
+        label: "A4",
+        variantName: "Studio Photo Album — A4",
+        img: "/images/catalogue/album_hardcover.jpg",
+        price: 2199,
+        specs: [
+          "80 Photos — ₹2,199",
+          "100 Photos — ₹2,399",
+          "150 Photos — ₹2,999",
+          "200 Photos — ₹3,799",
+        ],
+      },
+      {
+        label: "Signature",
+        variantName: "Studio Photo Album — Signature",
+        img: "/images/catalogue/album_signature.jpg",
+        price: 3299,
+        specs: [
+          "80 Photos — ₹3,299",
+          "100 Photos — ₹3,499",
+          "150 Photos — ₹4,099",
+          "200 Photos — ₹4,799",
+        ],
+      },
     ],
     photoCountPrices: {
       A4: {

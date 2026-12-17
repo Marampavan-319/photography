@@ -99,7 +99,7 @@ export default function WishlistPage() {
                   <img
                     src={product.img}
                     alt={product.name}
-                    className="w-full h-52 object-cover hover:scale-[1.02] transition-transform duration-300"
+                    className="w-full h-52 object-contain bg-[#FAF6EE] hover:scale-[1.02] transition-transform duration-300"
                   />
                 </Link>
                 <div className="p-6">
@@ -124,9 +124,9 @@ export default function WishlistPage() {
                 <button
                   type="button"
                   onClick={() => setModalProduct(product)}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-full bg-primary text-on-primary font-label text-xs font-semibold hover:bg-secondary cursor-pointer"
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-full bg-primary text-on-primary font-label text-xs font-semibold hover:bg-secondary cursor-pointer whitespace-nowrap"
                 >
-                  <ShoppingBag className="w-3.5 h-3.5" aria-hidden="true" />
+                  <ShoppingBag className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>Move to Cart</span>
                 </button>
                 <button

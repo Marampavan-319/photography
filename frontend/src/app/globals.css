@@ -108,84 +108,57 @@ html:has(.admin-shell) {
     0 6px 18px -4px rgba(217, 164, 91, 0.36);
 }
 
-/* Admin Portal theme and component styles */
+/* Admin & Ambassador Portal theme and component styles */
 :root {
   color-scheme: light;
-  --admin-accent: #8B8178;
-  --admin-accent-dark: #756B63;
-  --admin-accent-soft: #EFEBE6;
-  --admin-ink: #34312E;
-  --admin-muted: #77736D;
-  --admin-border: #E6E2DC;
-  --admin-bg: #F7F6F3;
+  --admin-accent: #FF5C35;
+  --admin-accent-dark: #E04A26;
+  --admin-accent-soft: #FFF4F0;
+  --admin-ink: #111827;
+  --admin-muted: #6B7280;
+  --admin-border: #E5E7EB;
+  --admin-bg: #FFFFFF;
 }
 
-.admin-shell { min-height: 100vh; background: var(--admin-bg); color: var(--admin-ink); }
-/* Primary management actions use a clean white surface with dark labels.
-   Dismiss links, category filters, tabs and status controls retain their own styling. */
-.admin-shell main button:not(.underline):not([aria-pressed]):not(.rounded-full):not([class*="rounded-full"]):not([class*="bg-red"]):not([class*="bg-rose"]):not([class*="bg-error"]):not([class*="bg-green"]):not([class*="bg-emerald"]):not([class*="bg-success"]) {
-  background-color: #FFFFFF;
-  border-color: #D1D5DB;
-  color: #111111;
-  font-weight: 650;
-}
-.admin-shell main button:not(.underline):not([aria-pressed]):not(.rounded-full):not([class*="rounded-full"]):not([class*="bg-red"]):not([class*="bg-rose"]):not([class*="bg-error"]):not([class*="bg-green"]):not([class*="bg-emerald"]):not([class*="bg-success"]):hover {
-  background-color: #F3F4F6;
-  border-color: #9CA3AF;
-  color: #000000;
+.admin-shell {
+  min-height: 100vh;
+  background: #FFFFFF;
+  color: #111827;
+  accent-color: #FF5C35;
 }
 .admin-shell main button:disabled {
   opacity: 0.55;
   cursor: not-allowed;
 }
-/* High-contrast management portal chrome and action labels.
-   These rules are scoped to Admin, Manufacturer and Ambassador shells;
-   the Customer storefront is intentionally unaffected. */
-.admin-shell {
-  --admin-ink: #111111;
-  --admin-muted: #242424;
-  color: #111111;
-}
 .admin-shell .admin-sidebar {
-  background: #FFFFFF;
-  color: #111111;
-}
-.admin-shell .admin-sidebar,
-.admin-shell .admin-sidebar p,
-.admin-shell .admin-sidebar span,
-.admin-shell .admin-sidebar a,
-.admin-shell .admin-sidebar button {
-  color: #111111;
+  background: #F8F9FA;
+  border-right: 1px solid #E5E7EB;
 }
 .admin-shell .admin-sidebar .admin-nav-link {
-  color: #111111;
+  color: #6B7280;
+  font-weight: 500;
+  border-left: 3px solid transparent;
+}
+.admin-shell .admin-sidebar .admin-nav-link:hover {
+  background: #FFFFFF;
+  color: #111827;
+}
+.admin-shell .admin-sidebar .admin-nav-link-active,
+.admin-shell .admin-sidebar .admin-nav-link-active:hover {
+  background: #FFF4F0;
+  color: #111827;
   font-weight: 600;
+  border-left: 3px solid #FF5C35;
 }
-.admin-shell .admin-sidebar .admin-nav-link:hover,
-.admin-shell .admin-sidebar .admin-nav-link-active {
-  color: #000000;
-  background: #EAEAEA;
-}
-.admin-shell header,
-.admin-shell header p,
-.admin-shell header span,
-.admin-shell header a,
-.admin-shell header button {
-  color: #111111;
-}
-/* Make action words such as Add, Delete, Edit and Product Showcase easy to spot.
-   Preserve explicitly white labels on dark/colored buttons for contrast. */
-.admin-shell button:not(.text-white):not([class*="text-white"]),
-.admin-shell a.admin-nav-link {
-  color: #111111;
-}
-.admin-shell button:not(.text-white):not([class*="text-white"]) {
-  font-weight: 600;
+.admin-shell header {
+  background: #FFFFFF;
+  border-color: #E5E7EB;
+  color: #111827;
 }
 .admin-sidebar {
   width: 256px;
-  background: #fff;
-  border-right: 1px solid var(--admin-border);
+  background: #F8F9FA;
+  border-right: 1px solid #E5E7EB;
 }
 .admin-nav-link {
   display: flex;
@@ -193,9 +166,9 @@ html:has(.admin-shell) {
   gap: 10px;
   padding: 10px 12px;
   border-radius: 8px;
-  color: var(--admin-muted);
+  color: #6B7280;
   font-size: 14px;
-  transition: background-color .16s ease, color .16s ease;
+  transition: background-color .16s ease, color .16s ease, border-color .16s ease;
 }
 /* Explicitly enlarge sidebar and top-bar typography in management portals.
    These rules override fixed-size Tailwind text utilities; customer pages are unaffected. */
@@ -216,39 +189,40 @@ html:has(.admin-shell) {
 }
 
 .admin-nav-link:hover, .admin-nav-link-active {
-  background: var(--admin-accent-soft);
-  color: var(--admin-accent-dark);
+  background: #FFF4F0;
+  color: #111827;
 }
 .admin-card {
-  background: #fff;
-  border: 1px solid var(--admin-border);
+  background: #FFFFFF;
+  border: 1px solid #E5E7EB;
   border-radius: 12px;
 }
 .admin-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--admin-accent);
+  border: 1px solid #FF5C35;
   border-radius: 8px;
   padding: 10px 16px;
-  background: var(--admin-accent);
-  color: #fff;
+  background: #FF5C35;
+  color: #FFFFFF;
   font-weight: 600;
   transition: background-color .16s ease, border-color .16s ease;
 }
-.admin-button:hover { background: var(--admin-accent-dark); border-color: var(--admin-accent-dark); }
+.admin-button:hover { background: #E04A26; border-color: #E04A26; }
 .admin-input {
   width: 100%;
-  border: 1px solid #D8D3CC;
+  border: 1px solid #E5E7EB;
   border-radius: 8px;
   padding: 11px 12px;
-  background: #fff;
-  color: var(--admin-ink);
+  background: #F8F9FA;
+  color: #111827;
   outline: none;
 }
 .admin-input:focus {
-  border-color: var(--admin-accent);
-  box-shadow: 0 0 0 3px rgba(139, 129, 120, .12);
+  background: #FFFFFF;
+  border-color: #FF5C35;
+  box-shadow: 0 0 0 3px rgba(255, 92, 53, .14);
 }
 
 /* Customer storefront typography: improve heading and paragraph readability.

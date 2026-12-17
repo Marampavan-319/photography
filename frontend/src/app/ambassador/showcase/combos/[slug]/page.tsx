@@ -67,7 +67,7 @@ export default function AmbassadorShowcaseComboPage() {
 
   if (!ready || !session) {
     return (
-      <main className="min-h-screen grid place-items-center text-on-surface-variant">
+      <main className="min-h-screen grid place-items-center text-[#6B7280]">
         Opening combo details...
       </main>
     );
@@ -79,15 +79,15 @@ export default function AmbassadorShowcaseComboPage() {
         session={session}
         activeNav="showcase"
         title="Combo Collection Not Found"
-        subtitle="Return to the Ambassador Product Showcase."
+        subtitle="Return to Our Product."
       >
-        <div className="rounded-2xl border border-outline-variant bg-surface-container-lowest px-6 py-12 text-center">
+        <div className="rounded-2xl border border-[#E5E7EB] bg-white px-6 py-12 text-center">
           <Link
             href="/ambassador/showcase"
-            className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-semibold text-on-primary"
+            className="inline-flex items-center gap-2 rounded-full bg-[#FF5C35] px-5 py-3 text-sm font-semibold text-white hover:bg-[#e84e29]"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Return to
-            Product Showcase
+            Our Product
           </Link>
         </div>
       </AmbassadorShell>
@@ -121,39 +121,39 @@ export default function AmbassadorShowcaseComboPage() {
       <div className="space-y-8">
         <nav
           aria-label="Breadcrumb"
-          className="flex flex-wrap items-center gap-2 text-sm text-on-surface-variant"
+          className="flex flex-wrap items-center gap-2 text-sm text-[#6B7280]"
         >
           <Link
             href="/ambassador/showcase"
-            className="font-semibold hover:text-primary"
+            className="font-semibold hover:text-[#FF5C35]"
           >
-            Product Showcase
+            Our Product
           </Link>
           <span>/</span>
-          <span className="font-semibold text-primary">{combo.name}</span>
+          <span className="font-semibold text-[#111827]">{combo.name}</span>
         </nav>
 
         <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
           {/* LEFT: Combo Image + Below-Image Combo Option Selector & Upgrade Toggle */}
           <div className="space-y-5 lg:col-span-6">
-            <div className="overflow-hidden rounded-2xl border border-outline-variant bg-[#FAF6EE] shadow-sm">
+            <div className="overflow-hidden rounded-2xl border border-[#E5E7EB] bg-[#F8F9FA]">
               <img
                 src={selectedOption.img}
                 alt={`${combo.name} — ${displayOptionTitle}`}
                 className="h-[320px] w-full object-contain sm:h-[400px]"
               />
-              <div className="flex items-center justify-between gap-2 border-t border-outline-variant bg-surface-container-low px-5 py-3">
-                <span className="font-label text-xs font-semibold text-primary">
+              <div className="flex items-center justify-between gap-2 border-t border-[#E5E7EB] bg-white px-5 py-3">
+                <span className="font-label text-xs font-semibold text-[#111827]">
                   {displayOptionTitle}
                 </span>
-                <span className="font-label text-[11px] font-semibold text-secondary">
+                <span className="font-label text-[11px] font-semibold text-[#DB2777]">
                   Catalogue Reference
                 </span>
               </div>
             </div>
 
-            <div className="rounded-2xl border border-outline-variant bg-surface-container-lowest p-5 shadow-sm">
-              <p className="font-label text-xs font-semibold uppercase tracking-wider text-primary mb-3">
+            <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
+              <p className="font-label text-xs font-semibold uppercase tracking-wider text-[#111827] mb-3">
                 Compare Combo Options
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -176,20 +176,20 @@ export default function AmbassadorShowcaseComboPage() {
                       }}
                       className={`text-left rounded-xl border p-3.5 transition-all cursor-pointer flex items-start justify-between gap-2 ${
                         isActive
-                          ? "border-primary bg-primary text-on-primary shadow-sm"
-                          : "border-outline-variant bg-surface text-primary hover:border-tertiary hover:bg-primary-container/40"
+                          ? "border-[#FF5C35] bg-[#FFF4F0] text-[#111827]"
+                          : "border-[#E5E7EB] bg-white text-[#111827] hover:border-[#FF5C35]/50 hover:bg-[#F8F9FA]"
                       }`}
                     >
                       <div className="min-w-0">
                         <span
                           className={`block font-label text-xs font-bold uppercase tracking-wider ${
-                            isActive ? "text-tertiary" : "text-secondary"
+                            isActive ? "text-[#FF5C35]" : "text-[#6B7280]"
                           }`}
                         >
                           {opt.tierLabel}
                         </span>
                         <span className="block font-headline text-lg font-semibold mt-0.5 truncate">{subLabel}</span>
-                        <span className={`mt-1 block text-[11px] font-semibold ${isProductPaused(comboOptionStockKey(combo.slug, opt.id)) || (Object.prototype.hasOwnProperty.call(stockMap, comboOptionStockKey(combo.slug, opt.id)) && (stockMap[comboOptionStockKey(combo.slug, opt.id)] ?? 0) === 0) ? "text-error" : "text-on-surface-variant"}`}>
+                        <span className={`mt-1 block text-[11px] font-semibold ${isProductPaused(comboOptionStockKey(combo.slug, opt.id)) || (Object.prototype.hasOwnProperty.call(stockMap, comboOptionStockKey(combo.slug, opt.id)) && (stockMap[comboOptionStockKey(combo.slug, opt.id)] ?? 0) === 0) ? "text-[#FF5C35]" : "text-[#1E9E63]"}`}>
                           {isProductPaused(comboOptionStockKey(combo.slug, opt.id))
                             ? "Paused"
                             : !Object.prototype.hasOwnProperty.call(stockMap, comboOptionStockKey(combo.slug, opt.id))
@@ -201,7 +201,7 @@ export default function AmbassadorShowcaseComboPage() {
                       </div>
                       {isActive && (
                         <CheckCircle2
-                          className="h-5 w-5 text-tertiary shrink-0 mt-0.5"
+                          className="h-5 w-5 text-[#FF5C35] shrink-0 mt-0.5"
                           aria-hidden="true"
                         />
                       )}
@@ -211,33 +211,33 @@ export default function AmbassadorShowcaseComboPage() {
               </div>
 
               {selectedOption.upgradeOption && (
-                <div className="mt-4 pt-4 border-t border-outline-variant">
+                <div className="mt-4 pt-4 border-t border-[#E5E7EB]">
                   <button
                     type="button"
                     onClick={() => setUpgradeSelected((prev) => !prev)}
                     className={`w-full rounded-xl border p-3.5 text-left flex items-center justify-between gap-3 transition-colors cursor-pointer ${
                       upgradeSelected
-                        ? "border-secondary bg-secondary/10 text-primary"
-                        : "border-outline-variant bg-surface hover:border-tertiary"
+                        ? "border-[#FF5C35] bg-[#FFF4F0] text-[#111827]"
+                        : "border-[#E5E7EB] bg-[#F8F9FA] text-[#111827] hover:border-[#FF5C35]"
                     }`}
                   >
                     <div className="flex items-start gap-2.5">
                       <span
                         className={`w-5 h-5 rounded border inline-flex items-center justify-center shrink-0 mt-0.5 ${
                           upgradeSelected
-                            ? "bg-primary border-primary text-on-primary"
-                            : "border-outline bg-white"
+                            ? "bg-[#FF5C35] border-[#FF5C35] text-white"
+                            : "border-[#E5E7EB] bg-white"
                         }`}
                       >
                         {upgradeSelected && (
                           <Check className="w-3.5 h-3.5" aria-hidden="true" />
                         )}
                       </span>
-                      <span className="font-label text-xs font-semibold text-primary">
+                      <span className="font-label text-xs font-semibold text-[#111827]">
                         {selectedOption.upgradeOption.label}
                       </span>
                     </div>
-                    <span className="font-label text-xs font-bold text-secondary shrink-0">
+                    <span className="font-label text-xs font-bold text-[#1E9E63] shrink-0">
                       +{formatINR(selectedOption.upgradeOption.extraPrice)}
                     </span>
                   </button>
@@ -248,23 +248,23 @@ export default function AmbassadorShowcaseComboPage() {
 
           {/* RIGHT: Included Products, Quantities, Sizes, Pricing & Photo Guidance */}
           <div className="space-y-5 lg:col-span-6">
-            <div className="rounded-2xl border border-outline-variant bg-surface-container-lowest p-6 shadow-sm space-y-5">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-container border border-outline-variant font-label text-xs font-semibold text-primary">
-                <Sparkles className="w-3.5 h-3.5 text-tertiary" aria-hidden="true" />
+            <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6 space-y-5">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FDF2F8] border border-[#DB2777]/20 font-label text-xs font-semibold text-[#DB2777]">
+                <Sparkles className="w-3.5 h-3.5 text-[#DB2777]" aria-hidden="true" />
                 {combo.name}
               </span>
 
               <div>
-                <h2 className="font-headline text-3xl font-semibold text-primary">
+                <h2 className="font-headline text-3xl font-semibold text-[#111827]">
                   {displayOptionTitle}
                 </h2>
-                <p className="text-sm text-on-surface-variant mt-1">
+                <p className="text-sm text-[#6B7280] mt-1">
                   {combo.tagline}
                 </p>
               </div>
 
-              <div className="rounded-xl bg-primary-container/55 border border-outline-variant p-4">
-                <div className={`mb-3 rounded-lg px-3 py-2 text-xs font-semibold ${selectedPaused || (selectedStockConfigured && selectedStock === 0) ? "bg-error-container text-error" : "bg-primary-container text-primary"}`}>
+              <div className="rounded-xl bg-[#F8F9FA] border border-[#E5E7EB] p-4">
+                <div className={`mb-3 rounded-lg px-3 py-2 text-xs font-semibold ${selectedPaused || (selectedStockConfigured && selectedStock === 0) ? "bg-[#FFF4F0] text-[#FF5C35]" : "bg-[#E6F7EE] text-[#1E9E63]"}`}>
                   {selectedPaused
                     ? "This variant is paused"
                     : !selectedStockConfigured
@@ -275,25 +275,25 @@ export default function AmbassadorShowcaseComboPage() {
                 </div>
                 {selectedOption.priceOnRequest ? (
                   <div>
-                    <p className="font-headline text-2xl font-semibold text-secondary">
+                    <p className="font-headline text-2xl font-semibold text-[#111827]">
                       Price on Request
                     </p>
-                    <p className="text-xs text-on-surface-variant mt-1">
+                    <p className="text-xs text-[#6B7280] mt-1">
                       Custom studio pricing applies for Journey Book editions.
                     </p>
                   </div>
                 ) : (
                   <div>
                     {selectedOption.priceSubtitle && (
-                      <p className="font-label text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant">
+                      <p className="font-label text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">
                         {selectedOption.priceSubtitle}
                       </p>
                     )}
-                    <p className="font-headline text-3xl font-bold text-primary tabular-nums mt-0.5">
+                    <p className="font-headline text-3xl font-bold text-[#111827] tabular-nums mt-0.5">
                       {formatINR(totalPrice)}
                     </p>
                     {selectedOption.extraNote && (
-                      <p className="mt-1.5 inline-flex items-center px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 font-label text-[11px] font-semibold">
+                      <p className="mt-1.5 inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#FFF4F0] text-[#FF5C35] border border-[#FF5C35]/30 font-label text-[11px] font-semibold">
                         {selectedOption.extraNote}
                       </p>
                     )}
@@ -302,26 +302,26 @@ export default function AmbassadorShowcaseComboPage() {
               </div>
 
               <div>
-                <h3 className="font-label text-xs font-semibold uppercase tracking-wider text-primary flex items-center gap-1.5 mb-3">
-                  <Package className="w-4 h-4 text-secondary" aria-hidden="true" />
+                <h3 className="font-label text-xs font-semibold uppercase tracking-wider text-[#111827] flex items-center gap-1.5 mb-3">
+                  <Package className="w-4 h-4 text-[#DB2777]" aria-hidden="true" />
                   Included Products, Quantities &amp; Sizes
                 </h3>
-                <ul className="divide-y divide-outline-variant rounded-xl border border-outline-variant bg-surface overflow-hidden">
+                <ul className="divide-y divide-[#E5E7EB] rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] overflow-hidden">
                   {selectedOption.includedItems.map((item, idx) => (
                     <li
                       key={`${selectedOption.id}-item-${idx}`}
                       className="px-4 py-3 flex items-center justify-between gap-3 text-sm"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="px-2 py-0.5 rounded-md bg-primary-container font-label text-xs font-bold text-primary shrink-0">
+                        <span className="px-2 py-0.5 rounded-md bg-white border border-[#E5E7EB] font-label text-xs font-bold text-[#111827] shrink-0">
                           {item.qty}
                         </span>
-                        <span className="font-medium text-primary">
+                        <span className="font-medium text-[#111827]">
                           {item.name}
                         </span>
                       </div>
                       {item.size && (
-                        <span className="font-label text-xs font-semibold text-secondary shrink-0">
+                        <span className="font-label text-xs font-semibold text-[#6B7280] shrink-0">
                           {item.size}
                         </span>
                       )}
@@ -331,20 +331,20 @@ export default function AmbassadorShowcaseComboPage() {
               </div>
 
               <div>
-                <h3 className="font-label text-xs font-semibold uppercase tracking-wider text-primary flex items-center gap-1.5 mb-2.5">
-                  <Camera className="w-4 h-4 text-secondary" aria-hidden="true" />
+                <h3 className="font-label text-xs font-semibold uppercase tracking-wider text-[#111827] flex items-center gap-1.5 mb-2.5">
+                  <Camera className="w-4 h-4 text-[#4F46E5]" aria-hidden="true" />
                   Customer Photo Requirements Checklist
                 </h3>
                 <ul className="space-y-2">
                   {selectedOption.photoRequirements.map((req) => (
                     <li
                       key={req.id}
-                      className="rounded-xl border border-outline-variant bg-surface px-4 py-2.5 flex items-center justify-between gap-2 text-xs"
+                      className="rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] px-4 py-2.5 flex items-center justify-between gap-2 text-xs"
                     >
-                      <span className="font-semibold text-primary">
+                      <span className="font-semibold text-[#111827]">
                         {req.label}
                       </span>
-                      <span className="font-label font-bold text-secondary shrink-0">
+                      <span className="font-label font-bold text-[#4F46E5] shrink-0">
                         {req.minRequiredCount &&
                         req.minRequiredCount < req.requiredCount
                           ? `Min ${req.minRequiredCount} (Up to ${req.requiredCount})`
@@ -360,17 +360,16 @@ export default function AmbassadorShowcaseComboPage() {
           </div>
         </div>
 
-        <div className="flex flex-wrap justify-between gap-3 border-t border-outline-variant pt-6">
+        <div className="flex flex-wrap justify-between gap-3 border-t border-[#E5E7EB] pt-6">
           <Link
             href="/ambassador/showcase"
-            className="inline-flex items-center gap-2 rounded-full border border-outline-variant bg-surface-container-lowest px-5 py-3 text-sm font-semibold text-primary hover:bg-primary-container"
+            className="inline-flex items-center gap-2 rounded-full border border-[#E5E7EB] bg-white px-5 py-3 text-sm font-semibold text-[#111827] hover:bg-[#FFF4F0] hover:border-[#FF5C35]"
           >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to Product
-            Showcase
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to Our Product
           </Link>
           <Link
             href="/ambassador/dashboard"
-            className="rounded-full bg-primary px-5 py-3 text-sm font-semibold text-on-primary hover:bg-secondary"
+            className="rounded-full bg-[#FF5C35] px-5 py-3 text-sm font-semibold text-white hover:bg-[#e84e29]"
           >
             Back to Ambassador Dashboard
           </Link>

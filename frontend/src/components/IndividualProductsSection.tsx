@@ -11,7 +11,7 @@ export function IndividualProductsSection() {
       <div className="max-w-7xl mx-auto px-4 md:px-8">
         <div className="mb-6">
           <h2 className="font-headline text-3xl md:text-4xl font-semibold text-primary">
-            Studio Product Catalogue
+            Our Products
           </h2>
         </div>
 

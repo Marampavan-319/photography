@@ -29,20 +29,20 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <main className="grid min-h-screen place-items-center px-5 py-12">
-      <section className="admin-card w-full max-w-md p-8 shadow-sm">
+    <main className="grid min-h-screen place-items-center bg-[#FFFFFF] px-5 py-12 text-[#111827]">
+      <section className="admin-card w-full max-w-md p-8">
         <div className="mb-8 inline-flex items-center gap-3">
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-blue-600 text-white">
+          <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#18181B] text-[#FFFFFF]">
             <ShieldCheck size={21} />
           </span>
           <span>
-            <span className="block font-semibold">Mindful Photography</span>
-            <span className="block text-xs text-slate-500">Admin Portal</span>
+            <span className="block font-semibold text-[#111827]">Mindful Photography</span>
+            <span className="block text-xs text-[#6B7280]">Admin Portal</span>
           </span>
         </div>
 
-        <h1 className="text-2xl font-bold">Admin sign in</h1>
-        <p className="mt-2 text-sm leading-6 text-slate-500">
+        <h1 className="text-2xl font-bold text-[#111827]">Admin sign in</h1>
+        <p className="mt-2 text-sm leading-6 text-[#6B7280]">
           Enter your Admin Portal credentials to continue.
         </p>
 

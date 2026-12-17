@@ -11,7 +11,6 @@ import {
   Heart,
   Minus,
   Plus,
-  ShieldCheck,
   ShoppingBag,
   Star,
 } from "lucide-react";
@@ -112,7 +111,7 @@ function ProductDetailsResolver({
 
   return (
     <ProductDetailsInner
-      key={product.id}
+      key={`${product.id}-${initialSizeParam}`}
       product={product}
       stockMap={stockMap}
       initialSize={initialSizeParam}
@@ -583,8 +582,8 @@ function ProductDetailsInner({
           </div>
 
           {/* Quantity & Add to Cart */}
-          <div className="flex items-center gap-3 pt-2">
-            <div className="inline-flex items-center border border-outline-variant rounded-full bg-surface px-2 py-1">
+          <div className="flex flex-wrap items-center gap-3 pt-2">
+            <div className="inline-flex items-center border border-outline-variant rounded-full bg-surface px-2 py-1 shrink-0">
               <button
                 type="button"
                 aria-label="Decrease quantity"
@@ -612,12 +611,12 @@ function ProductDetailsInner({
                 <Plus className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
-            <p className="text-xs text-on-surface-variant">{availableStock} unit(s) currently available</p>
+            <p className="text-xs text-on-surface-variant shrink-0">{availableStock} unit(s) currently available</p>
 
             {priceInfo.priceOnRequest ? (
               <Link
                 href={`/support?product=${encodeURIComponent(product.name)}`}
-                className="flex-1 inline-flex items-center justify-center gap-2 py-3 px-6 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold shadow-sm hover:opacity-95 transition-opacity"
+                className="flex-1 min-w-[160px] inline-flex items-center justify-center gap-2 py-3 px-6 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold shadow-sm hover:opacity-95 transition-opacity whitespace-nowrap"
               >
                 <span>Contact Studio for Price</span>
               </Link>
@@ -625,32 +624,21 @@ function ProductDetailsInner({
               <button
                 type="button"
                 onClick={handleAddToCart}
-                className="flex-1 inline-flex items-center justify-center gap-2 py-3 px-6 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold shadow-sm hover:opacity-95 transition-opacity cursor-pointer"
+                className="flex-1 min-w-[160px] inline-flex items-center justify-center gap-2 py-3 px-6 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold shadow-sm hover:opacity-95 transition-opacity cursor-pointer whitespace-nowrap"
               >
                 {addedJustNow ? (
                   <>
-                    <Check className="w-4 h-4" aria-hidden="true" />
+                    <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Added to Cart</span>
                   </>
                 ) : (
                   <>
-                    <ShoppingBag className="w-4 h-4" aria-hidden="true" />
+                    <ShoppingBag className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Add to Cart</span>
                   </>
                 )}
               </button>
             )}
-          </div>
-
-          <div className="mt-2 p-3.5 rounded-lg bg-primary-container/60 border border-outline-variant flex items-start gap-2.5">
-            <ShieldCheck
-              className="w-5 h-5 text-primary shrink-0 mt-0.5"
-              aria-hidden="true"
-            />
-            <p className="text-xs text-on-surface-variant leading-relaxed">
-              Handcrafted in Bengaluru with a 3-point archival inspection.
-              Complimentary insured delivery across India.
-            </p>
           </div>
         </div>
       </div>

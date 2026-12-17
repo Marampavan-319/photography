@@ -59,16 +59,16 @@ export function ProductCard({
     <>
       <article className="bg-surface-container-lowest rounded-xl border border-outline-variant overflow-hidden shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between h-full">
         <div>
-          <div className="relative overflow-hidden bg-surface">
+          <div className="relative overflow-hidden bg-[#FAF6EE] border-b border-outline-variant">
             <Link
               href={productHref}
-              className="block group"
+              className="block group aspect-[4/3] w-full"
               aria-label={`View ${cardTitle ?? product.name} details`}
             >
               <img
                 src={cardImage}
                 alt={cardTitle ?? product.name}
-                className="w-full h-28 sm:h-32 lg:h-36 object-cover group-hover:scale-[1.02] transition-transform duration-300"
+                className="w-full h-full object-contain group-hover:scale-[1.02] transition-transform duration-300"
               />
             </Link>
             <button
@@ -113,9 +113,9 @@ export function ProductCard({
               type="button"
               onClick={() => setUploadModalOpen(true)}
               disabled={outOfStock}
-              className="w-full inline-flex items-center justify-center gap-1.5 py-1.5 px-2 sm:py-2 sm:px-3 rounded-full bg-primary text-on-primary font-label text-xs font-semibold hover:bg-secondary transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+              className="w-full inline-flex items-center justify-center gap-1.5 py-1.5 px-2 sm:py-2 sm:px-3 rounded-full bg-primary text-on-primary font-label text-xs font-semibold hover:bg-secondary transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 whitespace-nowrap"
             >
-              <ShoppingBag className="w-3.5 h-3.5" aria-hidden="true" />
+              <ShoppingBag className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>{outOfStock ? "Out of Stock" : "Add to Cart"}</span>
             </button>
           )}
