@@ -11,7 +11,6 @@ import {
   DEFAULT_AMBASSADORS,
   DEFAULT_AMBASSADOR_APPLICATIONS,
   DEFAULT_AMBASSADOR_PROFILE,
-  DEFAULT_CUSTOMERS,
   DEFAULT_REVIEWS,
   DEMO_CUSTOMER_PROFILE,
   ORDER_STAGES,
@@ -79,9 +78,15 @@ const STORAGE_KEYS = {
   TICKETS: "mp_support_tickets_v1",
 } as const;
 
-const DEMO_CUSTOMER_PROFILES: CustomerProfile[] = DEMO_CUSTOMER_ACCOUNTS.map(
-  ({ password: _password, ...profile }) => profile
-);
+const DEMO_CUSTOMER_PROFILES: CustomerProfile[] = DEMO_CUSTOMER_ACCOUNTS.map((account) => ({
+  id: account.id,
+  name: account.name,
+  email: account.email,
+  phone: account.phone,
+  city: account.city,
+  status: account.status,
+  registeredAt: account.registeredAt,
+}));
 
 const EMPTY_CUSTOMER_PROFILE: CustomerProfile = {
   id: "guest",
