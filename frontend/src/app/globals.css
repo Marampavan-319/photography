@@ -247,3 +247,14 @@ body:not(:has(.admin-shell)) p {
   font-size: 1.05rem !important;
   line-height: 1.6;
 }
+
+
+/* Customer mobile bottom navigation: keep page content clear of the fixed bar. */
+.customer-mobile-bottom-nav {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+@media (max-width: 1023px) {
+  body:has(.customer-mobile-bottom-nav) {
+    padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+  }
+}
