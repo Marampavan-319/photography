@@ -1,8 +1,49 @@
-import React from "react";
+"use client";
+
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { CATEGORIES } from "@/data/catalogue";
 
 export function IndividualProductsSection() {
+  const carouselRef = useRef<HTMLDivElement>(null);
+  const [scrollThumb, setScrollThumb] = useState({
+    width: 100,
+    left: 0,
+    visible: false,
+  });
+
+  const updateScrollThumb = useCallback(() => {
+    const element = carouselRef.current;
+    if (!element) return;
+
+    const maxScroll = element.scrollWidth - element.clientWidth;
+    if (maxScroll <= 1) {
+      setScrollThumb({ width: 100, left: 0, visible: false });
+      return;
+    }
+
+    const width = Math.min(100, (element.clientWidth / element.scrollWidth) * 100);
+    const left = (element.scrollLeft / maxScroll) * (100 - width);
+    setScrollThumb({ width, left, visible: true });
+  }, []);
+
+  useEffect(() => {
+    const element = carouselRef.current;
+    if (!element) return;
+
+    updateScrollThumb();
+    element.addEventListener("scroll", updateScrollThumb, { passive: true });
+    const resizeObserver = new ResizeObserver(updateScrollThumb);
+    resizeObserver.observe(element);
+    window.addEventListener("resize", updateScrollThumb);
+
+    return () => {
+      element.removeEventListener("scroll", updateScrollThumb);
+      resizeObserver.disconnect();
+      window.removeEventListener("resize", updateScrollThumb);
+    };
+  }, [updateScrollThumb]);
+
   return (
     <section
       id="individual-products"
@@ -15,8 +56,12 @@ export function IndividualProductsSection() {
           </h2>
         </div>
 
-        {/* Single Horizontal Row Across All Viewports (Horizontally Scrollable on Narrow Screens) */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 md:gap-4">
+        <div
+          ref={carouselRef}
+          className="flex gap-3 md:gap-4 overflow-x-auto overflow-y-hidden pb-3 snap-x snap-mandatory touch-pan-x overscroll-x-contain scroll-smooth [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          aria-label="Browse product categories horizontally"
+          tabIndex={0}
+        >
           {CATEGORIES.map((cat) => {
             const href = `/products?category=${encodeURIComponent(cat.name)}`;
 
@@ -24,7 +69,7 @@ export function IndividualProductsSection() {
               <Link
                 key={cat.name}
                 href={href}
-                className="group bg-surface-container-lowest rounded-xl border border-outline-variant overflow-hidden flex flex-col shadow-sm hover:shadow-md hover:border-tertiary transition-all h-full"
+                className="group min-w-0 flex-[0_0_calc((100%-0.75rem)/2)] md:flex-[0_0_calc((100%-1rem)/2)] snap-start bg-surface-container-lowest rounded-xl border border-outline-variant overflow-hidden flex flex-col shadow-sm hover:shadow-md hover:border-tertiary transition-all"
               >
                 <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#FAF6EE] border-b border-outline-variant shrink-0">
                   <img
@@ -33,18 +78,44 @@ export function IndividualProductsSection() {
                     className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
                   />
                 </div>
-                <div className="p-3 flex-1 flex flex-col">
-                  <h3 className="font-headline text-sm md:text-base font-semibold text-primary group-hover:text-secondary transition-colors">
+                <div className="p-3 md:p-4 flex-1 flex flex-col">
+                  <h3 className="font-headline text-sm sm:text-base md:text-lg font-semibold text-primary group-hover:text-secondary transition-colors">
                     {cat.name}
                   </h3>
-                  <p className="text-xs text-on-surface-variant mt-1 line-clamp-2">
+                  <p className="text-xs sm:text-sm text-on-surface-variant mt-1 line-clamp-2">
                     {cat.subtitle}
                   </p>
+                  <span className="mt-3 inline-flex items-center text-xs sm:text-sm font-semibold text-secondary">
+                    Explore products <span className="ml-1" aria-hidden="true">→</span>
+                  </span>
                 </div>
               </Link>
             );
           })}
         </div>
+
+        {scrollThumb.visible && (
+          <div
+            className="relative mx-auto mt-2 h-1 w-24 sm:w-32 overflow-hidden rounded-full bg-[#E9E1D2]"
+            role="progressbar"
+            aria-label="Product categories scroll position"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={
+              Math.round(
+                (scrollThumb.left / (100 - scrollThumb.width)) * 100
+              ) || 0
+            }
+          >
+            <div
+              className="absolute inset-y-0 left-0 rounded-full bg-[#6B234D] transition-[width,left] duration-100"
+              style={{
+                width: `${scrollThumb.width}%`,
+                left: `${scrollThumb.left}%`,
+              }}
+            />
+          </div>
+        )}
       </div>
     </section>
   );
