@@ -42,19 +42,19 @@ export default function StorefrontHomePage() {
             <h1 className="font-headline text-4xl md:text-5xl font-semibold text-on-primary leading-tight tracking-tight text-balance">
               Every picture has a story. Let&apos;s make it last forever
             </h1>
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex w-full flex-row flex-nowrap items-center gap-3">
               <a
                 href="#individual-products"
-                className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold shadow-md hover:opacity-95 transition-opacity"
+                className="inline-flex min-w-0 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-gold-shimmer px-2 py-3.5 text-[13px] font-label font-semibold text-on-tertiary shadow-md transition-opacity hover:opacity-95 sm:gap-2 sm:px-5 sm:text-sm"
               >
-                <span>Individual Products</span>
+                <span className="whitespace-nowrap">Individual Products</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </a>
               <a
                 href="#combo-collection"
-                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-secondary text-on-secondary border border-tertiary font-label text-sm font-semibold hover:opacity-95 transition-opacity"
+                className="inline-flex min-w-0 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full border border-tertiary bg-secondary px-2 py-3.5 text-[13px] font-label font-semibold text-on-secondary transition-opacity hover:opacity-95 sm:gap-2 sm:px-5 sm:text-sm"
               >
-                <span>Combo Collection</span>
+                <span className="whitespace-nowrap">Combo Collection</span>
               </a>
             </div>
           </div>
