@@ -123,7 +123,6 @@ export default function AmbassadorAuthPage() {
                 Sign In
               </button>
             </form>
-            {process.env.NODE_ENV !== "production" && (
             <div className="rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-4">
               <p className="text-xs font-semibold uppercase tracking-wide text-[#6B7280]">Development demo accounts</p>
               <p className="mt-1 text-xs text-[#6B7280]">Only approved Ambassador accounts can sign in.</p>
@@ -146,7 +145,6 @@ export default function AmbassadorAuthPage() {
                 ))}
               </div>
             </div>
-            )}
             </>
           ) : (
             <div className="flex flex-col gap-4 bg-[#F8F9FA] p-4 rounded-xl border border-[#E5E7EB]">
