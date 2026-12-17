@@ -52,7 +52,6 @@ export default function ComboDetailPage() {
   const [isProductDetailsOpen, setIsProductDetailsOpen] = useState(false);
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
   const [isOrderFlowOpen, setIsOrderFlowOpen] = useState(false);
-  const orderFlowRef = useRef<HTMLDivElement>(null);
   const touchStartX = useRef<number | null>(null);
 
   useEffect(() => {
@@ -122,11 +121,6 @@ export default function ComboDetailPage() {
   }, [isImageViewerOpen, galleryImages.length]);
 
   useEffect(() => {
-    if (!isOrderFlowOpen) return;
-    orderFlowRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [isOrderFlowOpen]);
-
-  useEffect(() => {
     if (!isImageViewerOpen) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -134,6 +128,20 @@ export default function ComboDetailPage() {
       document.body.style.overflow = previousOverflow;
     };
   }, [isImageViewerOpen]);
+
+  useEffect(() => {
+    if (!isOrderFlowOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsOrderFlowOpen(false);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isOrderFlowOpen]);
 
   if (!combo || !selectedOption) {
     return (
@@ -399,9 +407,6 @@ export default function ComboDetailPage() {
                 <span className="font-label text-xs font-semibold text-primary">
                   {displayOptionTitle}
                 </span>
-                <span className="font-label text-[11px] font-semibold text-secondary">
-                  Catalogue Reference Edition
-                </span>
               </div>
             </div>
 
@@ -605,16 +610,40 @@ export default function ComboDetailPage() {
               )}
             </div>
 
-          {/* RIGHT SIDE: Combo Details, Photo Uploads & Order */}
-          <div className="lg:col-span-5 lg:-translate-x-4 space-y-6">
-            {isOrderFlowOpen && (
-            <div ref={orderFlowRef} className="scroll-mt-24 rounded-2xl border border-outline-variant bg-surface-container-lowest p-4 sm:p-6 shadow-sm space-y-4">
+          {/* Combo photo submission opens in a product-style modal. */}
+          {isOrderFlowOpen && (
+            <div
+              className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4"
+              onClick={() => setIsOrderFlowOpen(false)}
+              role="presentation"
+            >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="combo-upload-title"
+              onClick={(event) => event.stopPropagation()}
+              className="relative w-full max-w-2xl max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-2xl sm:rounded-2xl border border-outline-variant bg-surface-container-lowest p-4 sm:p-6 md:p-8 shadow-2xl"
+            >
+              <div className="mb-4 flex items-start justify-between gap-3 border-b border-outline-variant pb-4">
+                <div>
+                  <h2 id="combo-upload-title" className="font-headline text-xl sm:text-2xl font-semibold text-primary">Upload Your Photos</h2>
+                  <p className="mt-0.5 text-xs text-on-surface-variant">{combo.name} · {displayOptionTitle}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsOrderFlowOpen(false)}
+                  aria-label="Close photo upload"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-outline-variant text-primary transition hover:bg-primary-container"
+                >
+                  <X className="h-5 w-5" aria-hidden="true" />
+                </button>
+              </div>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="font-headline text-2xl font-semibold text-primary flex items-center gap-2">
+                  <h3 className="font-headline text-lg font-semibold text-primary flex items-center gap-2">
                     <Camera className="w-5 h-5 text-secondary" aria-hidden="true" />
-                    Upload Your Photos
-                  </h2>
+                    Your photo submissions
+                  </h3>
                   <p className="text-xs text-on-surface-variant mt-0.5">
                     Each product in your combo has its own dedicated photo upload slot.
                   </p>
@@ -790,8 +819,9 @@ export default function ComboDetailPage() {
                 </div>
               )}
             </div>
-            )}
-          </div>
+
+            </div>
+          )}
         </div>
       </section>
 
