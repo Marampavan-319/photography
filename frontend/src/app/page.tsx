@@ -59,7 +59,7 @@ export default function StorefrontHomePage() {
             </div>
           </div>
 
-          <div className="lg:col-span-7">
+          <div className="hidden sm:block lg:col-span-7">
             <div className="rounded-2xl overflow-hidden border-4 border-tertiary border-gold-frame shadow-xl bg-primary">
               <img
                 src="/images/portal_customer.jpg"
