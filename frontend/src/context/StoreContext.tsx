@@ -430,7 +430,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         DEMO_CUSTOMER_PROFILES
       );
       const perAccountProfiles = listManufacturerCustomers();
-      const mergedCustomers = [...storedDirectory];
+      const mergedCustomers = [...DEMO_CUSTOMER_PROFILES, ...storedDirectory.filter((customer) => !DEMO_CUSTOMER_PROFILES.some((seeded) => seeded.email.toLowerCase() === customer.email.toLowerCase()))];
       perAccountProfiles.forEach((p) => {
         const idx = mergedCustomers.findIndex(
           (existing) => existing.email.toLowerCase() === p.email.toLowerCase()
