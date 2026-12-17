@@ -546,7 +546,7 @@ export function approveAmbassadorApplication(applicationId: string, actor = "Adm
     const reactivated: ApprovedAmbassador = {
       ...existing,
       active: true,
-      college: existing.college || target.college?.trim() || undefined,
+      college: target.college?.trim() || existing.college || undefined,
       pincode: existing.pincode || target.pincode?.trim() || undefined,
     };
     window.localStorage.setItem(
