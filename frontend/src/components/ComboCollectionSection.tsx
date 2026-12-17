@@ -44,7 +44,7 @@ export function ComboCollectionSection() {
               key={combo.slug}
               className="group relative bg-surface-container-lowest rounded-2xl border border-outline-variant overflow-hidden flex flex-col shadow-sm hover:shadow-md hover:border-tertiary transition-all"
             >
-              <div className="relative hidden aspect-[4/3] w-full overflow-hidden bg-[#FAF6EE] border-b border-outline-variant sm:block">
+              <div className="relative block aspect-[4/3] w-full overflow-hidden bg-[#FAF6EE] border-b border-outline-variant">
                 <Link
                   href={`/combos/${combo.slug}`}
                   className="block h-full w-full"
