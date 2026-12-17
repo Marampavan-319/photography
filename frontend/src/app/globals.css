@@ -251,10 +251,12 @@ body:not(:has(.admin-shell)) p {
 
 /* Customer mobile bottom navigation: keep page content clear of the fixed bar. */
 .customer-mobile-bottom-nav {
+  overflow: hidden;
+  border-radius: 1.25rem 1.25rem 0 0;
   padding-bottom: env(safe-area-inset-bottom);
 }
 @media (max-width: 1023px) {
   body:has(.customer-mobile-bottom-nav) {
-    padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+    padding-bottom: calc(3.5rem + env(safe-area-inset-bottom));
   }
 }
