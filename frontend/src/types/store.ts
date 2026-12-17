@@ -50,6 +50,7 @@ export interface UploadedCustomerPhoto {
   fileName: string;
   fileSize: number;
   mimeType: string;
+  storagePath?: string;
 }
 
 export interface UploadedPhotoGroup {

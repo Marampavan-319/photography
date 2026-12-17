@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -18,7 +18,11 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 export default function ShoppingCartPage() {
   const {
     hydrated,
+    isLoggedIn,
     cart,
+    cartLoading,
+    cartError,
+    refreshCustomerCart,
     cartCount,
     cartSubtotal,
     cartGst,
@@ -26,6 +30,14 @@ export default function ShoppingCartPage() {
     updateCartQty,
     removeFromCart,
   } = useStore();
+
+  useEffect(() => {
+    if (!hydrated || !isLoggedIn) return;
+    const id = window.setTimeout(() => {
+      void refreshCustomerCart();
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [hydrated, isLoggedIn, refreshCustomerCart]);
 
   const [pendingRemoveId, setPendingRemoveId] = useState<string | null>(null);
   const pendingItem = cart.find((c) => c.cartItemId === pendingRemoveId);
@@ -50,7 +62,16 @@ export default function ShoppingCartPage() {
         </Link>
       </div>
 
-      {!hydrated ? (
+      {hydrated && cartError && (
+        <div
+          role="alert"
+          className="mb-6 p-3 rounded-lg bg-error-container text-on-error-container text-xs font-semibold"
+        >
+          {cartError}
+        </div>
+      )}
+
+      {!hydrated || (cartLoading && cart.length === 0) ? (
         <div className="py-12 text-center text-sm text-on-surface-variant">
           Loading your shopping bag...
         </div>

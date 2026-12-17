@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -39,11 +39,11 @@ function ProfileContent() {
   ].includes(rawTab)
     ? rawTab
     : "orders";
-  const { hydrated, profile } = useStore();
+  const { hydrated, profile, profileRevision } = useStore();
 
   return (
     <ProfileInner
-      key={`${initialTab}-${hydrated ? profile.id : "ssr"}`}
+      key={`${initialTab}-${hydrated ? `${profile.id}:${profileRevision}` : "ssr"}`}
       initialTab={initialTab}
     />
   );
@@ -56,6 +56,9 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
     hydrated,
     isLoggedIn,
     profile,
+    profileLoading,
+    profileError,
+    refreshCustomerProfile,
     orders,
     addresses,
     customerNotifications,
@@ -68,6 +71,14 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
     markNotificationsReadForEmail,
     logout,
   } = useStore();
+
+  useEffect(() => {
+    if (!hydrated || !isLoggedIn) return;
+    const id = window.setTimeout(() => {
+      void refreshCustomerProfile();
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [hydrated, isLoggedIn, refreshCustomerProfile]);
 
   // Personal Details state
   const [profName, setProfName] = useState(profile.name);
@@ -239,6 +250,15 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
       </div>
 
       {/* Unread Notification Banner */}
+      {hydrated && !isLoggedIn && profileError && (
+        <div
+          role="alert"
+          className="mb-6 p-3 rounded-lg bg-error-container text-on-error-container text-xs font-semibold"
+        >
+          {profileError}
+        </div>
+      )}
+
       {hydrated && isLoggedIn && unreadNotifications.length > 0 && (
         <div className="mb-6 rounded-2xl border border-secondary/30 bg-primary-container/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-3">
@@ -598,12 +618,18 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
             Update your studio contact details saved in this browser.
           </p>
 
-          {profError && (
+          {profileLoading && (
+            <p className="text-sm text-on-surface-variant mb-4">
+              Loading customer profile details...
+            </p>
+          )}
+
+          {(profError || profileError) && (
             <div
               role="alert"
               className="mb-4 p-3 rounded-lg bg-error-container text-on-error-container text-xs font-semibold"
             >
-              {profError}
+              {profError || profileError}
             </div>
           )}
 

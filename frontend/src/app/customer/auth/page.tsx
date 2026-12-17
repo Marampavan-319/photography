@@ -48,6 +48,7 @@ export default function CustomerAuthPage() {
   const [regPass, setRegPass] = useState("");
   const [regConfirm, setRegConfirm] = useState("");
   const [regError, setRegError] = useState("");
+  const [confirmationMessage, setConfirmationMessage] = useState("");
   const [isSubmittingReg, setIsSubmittingReg] = useState(false);
 
   const [confirmLogout, setConfirmLogout] = useState(false);
@@ -57,21 +58,25 @@ export default function CustomerAuthPage() {
     setShowForgot(false);
     setLoginError("");
     setRegError("");
+    setConfirmationMessage("");
   }
 
-  function handleSignIn(e: React.FormEvent) {
+  async function handleSignIn(e: React.FormEvent) {
     e.preventDefault();
     setLoginError("");
+    setConfirmationMessage("");
     setIsSubmittingLogin(true);
-    window.setTimeout(() => {
-      const res = login(loginEmail, loginPass);
-      setIsSubmittingLogin(false);
+    try {
+      const res = await login(loginEmail, loginPass);
       if (!res.ok) {
         setLoginError(res.error || "Unable to sign in.");
       } else {
+        setLoginPass("");
         router.replace("/");
       }
-    }, 250);
+    } finally {
+      setIsSubmittingLogin(false);
+    }
   }
 
   function handleForgotSubmit(e: React.FormEvent) {
@@ -86,29 +91,40 @@ export default function CustomerAuthPage() {
     showToast("Password recovery will be available after account services are connected.", "info");
   }
 
-  function handleRegister(e: React.FormEvent) {
+  async function handleRegister(e: React.FormEvent) {
     e.preventDefault();
     setRegError("");
+    setConfirmationMessage("");
     if (regPass !== regConfirm) {
       setRegError("Passwords do not match.");
       return;
     }
     setIsSubmittingReg(true);
-    window.setTimeout(() => {
-      const res = registerCustomer({
+    try {
+      const res = await registerCustomer({
         name: regName,
         email: regEmail,
         phone: regPhone,
         password: regPass,
         referralCode: regReferralCode,
       });
-      setIsSubmittingReg(false);
       if (!res.ok) {
         setRegError(res.error || "Please review your registration details.");
-      } else {
-        router.replace("/");
+        return;
       }
-    }, 250);
+      setRegPass("");
+      setRegConfirm("");
+      if (res.requiresEmailConfirmation) {
+        setConfirmationMessage(
+          res.message ||
+            "Registration successful. Please check your email to confirm your account."
+        );
+        return;
+      }
+      router.replace("/");
+    } finally {
+      setIsSubmittingReg(false);
+    }
   }
 
   if (hydrated && isLoggedIn) {
@@ -303,6 +319,12 @@ export default function CustomerAuthPage() {
               </p>
             </div>
             <form onSubmit={handleRegister} className="flex flex-col gap-3.5">
+              {confirmationMessage && (
+                <div role="status" className="p-3 rounded-lg bg-surface-container-lowest border border-tertiary flex items-start gap-2 text-xs text-primary font-semibold">
+                  <CheckCircle2 className="w-4 h-4 text-primary shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>{confirmationMessage}</span>
+                </div>
+              )}
               {regError && (
                 <div role="alert" className="p-3 rounded-lg bg-error-container text-on-error-container text-xs font-semibold">
                   {regError}

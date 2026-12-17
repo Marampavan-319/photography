@@ -1,0 +1,457 @@
+import type { SupabaseClient, User } from '@supabase/supabase-js';
+import request from 'supertest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { parseEnv } from '../../src/config/env';
+
+const { requestScopedClientRef, factoryCalls } = vi.hoisted(() => ({
+  requestScopedClientRef: { current: null as SupabaseClient | null },
+  factoryCalls: vi.fn<(token: string) => void>(),
+}));
+
+vi.mock('../../src/config/supabase', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/config/supabase')>();
+  return {
+    ...actual,
+    createRequestScopedSupabaseClientFactory: () => {
+      return (verifiedAccessToken: string) => {
+        factoryCalls(verifiedAccessToken);
+        return requestScopedClientRef.current;
+      };
+    },
+  };
+});
+
+import { createApp } from '../../src/app';
+
+const CUSTOMER_ID = '66666666-6666-4666-8666-666666666666';
+const OTHER_CUSTOMER_ID = '99999999-9999-4999-8999-999999999999';
+const ORDER_ID = '77777777-7777-4777-8777-777777777777';
+
+function createConfiguredEnv() {
+  return parseEnv({
+    NODE_ENV: 'test',
+    CORS_ORIGINS: 'http://localhost:3000',
+    SUPABASE_URL: 'https://example-project.supabase.co',
+    SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_orders_test',
+  });
+}
+
+function createFakeUser(overrides: Partial<User> = {}): User {
+  return {
+    id: CUSTOMER_ID,
+    app_metadata: {},
+    user_metadata: {},
+    aud: 'authenticated',
+    created_at: '2026-01-01T00:00:00.000Z',
+    email: 'buyer@example.com',
+    ...overrides,
+  };
+}
+
+describe('Customer Orders Read APIs (/api/v1/orders)', () => {
+  beforeEach(() => {
+    requestScopedClientRef.current = null;
+    factoryCalls.mockReset();
+  });
+
+  it('rejects unauthenticated requests with 401 UNAUTHORIZED', async () => {
+    const config = createConfiguredEnv();
+    const getUser = vi.fn();
+    const app = createApp({
+      config,
+      supabaseClient: { auth: { getUser } } as unknown as SupabaseClient,
+    });
+
+    for (const reqPromise of [
+      request(app).get('/api/v1/orders'),
+      request(app).get(`/api/v1/orders/${ORDER_ID}`),
+      request(app).get(`/api/v1/orders/${ORDER_ID}/history`),
+    ]) {
+      const res = await reqPromise;
+      expect(res.status).toBe(401);
+      expect(res.body.error.code).toBe('UNAUTHORIZED');
+    }
+
+    expect(factoryCalls).not.toHaveBeenCalled();
+  });
+
+  it('returns paginated customer orders filtered by customer_id, newest-first, with computed total', async () => {
+    const config = createConfiguredEnv();
+    const user = createFakeUser();
+    const getUser = vi.fn().mockResolvedValue({ data: { user }, error: null });
+    const baseFrom = vi.fn();
+
+    const orderRows = [
+      {
+        id: ORDER_ID,
+        customer_id: CUSTOMER_ID,
+        request_id: 'req-123',
+        created_at: '2026-12-16T09:00:00.000Z',
+        stage: 'Quality Check',
+        subtotal: 2899,
+        gst: 348,
+        payment_method: 'UPI / QR (GPay, PhonePe, BHIM)',
+      },
+    ];
+    const range = vi.fn().mockResolvedValue({ data: orderRows, error: null, count: 6 });
+    const order = vi.fn().mockReturnValue({ range });
+    const eqCustomer = vi.fn().mockReturnValue({ order });
+    const select = vi.fn().mockReturnValue({ eq: eqCustomer });
+    const scopedFrom = vi.fn().mockReturnValue({ select });
+    requestScopedClientRef.current = { from: scopedFrom } as unknown as SupabaseClient;
+
+    const app = createApp({
+      config,
+      supabaseClient: { auth: { getUser }, from: baseFrom } as unknown as SupabaseClient,
+    });
+
+    const res = await request(app)
+      .get('/api/v1/orders?page=2&limit=5')
+      .set('Authorization', 'Bearer verified.orders.jwt');
+
+    expect(res.status).toBe(200);
+    expect(factoryCalls).toHaveBeenCalledWith('verified.orders.jwt');
+    expect(baseFrom).not.toHaveBeenCalled();
+    expect(scopedFrom).toHaveBeenCalledWith('photo_orders');
+    expect(eqCustomer).toHaveBeenCalledWith('customer_id', CUSTOMER_ID);
+    expect(order).toHaveBeenCalledWith('created_at', { ascending: false });
+    expect(range).toHaveBeenCalledWith(5, 9);
+    expect(res.body.data).toEqual({
+      total: 6,
+      page: 2,
+      limit: 5,
+      totalPages: 2,
+      items: [
+        {
+          id: ORDER_ID,
+          requestId: 'req-123',
+          stage: 'Quality Check',
+          subtotal: 2899,
+          gst: 348,
+          total: 3247,
+          paymentMethod: 'UPI / QR (GPay, PhonePe, BHIM)',
+          createdAt: '2026-12-16T09:00:00.000Z',
+        },
+      ],
+    });
+  });
+
+  it('prevents staff users from accessing another customer orders through customer endpoints', async () => {
+    const config = createConfiguredEnv();
+    const staffUser = createFakeUser({
+      app_metadata: { role: 'manufacturer' },
+      user_metadata: { role: 'admin' },
+    });
+    const getUser = vi.fn().mockResolvedValue({ data: { user: staffUser }, error: null });
+
+    const foreignOrder = {
+      id: ORDER_ID,
+      customer_id: OTHER_CUSTOMER_ID,
+      request_id: 'req-other',
+      created_at: '2026-12-16T09:00:00.000Z',
+      stage: 'Production',
+      subtotal: 4899,
+      gst: 588,
+      payment_method: 'Net Banking',
+    };
+
+    const scopedFrom = vi.fn().mockReturnValue({
+      select: vi.fn().mockReturnValue({
+        eq: vi.fn().mockReturnValue({
+          eq: vi.fn().mockReturnValue({
+            maybeSingle: vi.fn().mockResolvedValue({ data: foreignOrder, error: null }),
+          }),
+          order: vi.fn().mockReturnValue({
+            range: vi.fn().mockResolvedValue({ data: [foreignOrder], error: null, count: 0 }),
+          }),
+        }),
+      }),
+    });
+    requestScopedClientRef.current = { from: scopedFrom } as unknown as SupabaseClient;
+
+    const app = createApp({
+      config,
+      supabaseClient: { auth: { getUser } } as unknown as SupabaseClient,
+    });
+
+    const listRes = await request(app)
+      .get('/api/v1/orders')
+      .set('Authorization', 'Bearer staff.jwt.token');
+    expect(listRes.status).toBe(200);
+    expect(listRes.body.data.items).toEqual([]);
+
+    const detailRes = await request(app)
+      .get(`/api/v1/orders/${ORDER_ID}`)
+      .set('Authorization', 'Bearer staff.jwt.token');
+    expect(detailRes.status).toBe(404);
+    expect(detailRes.body.error.code).toBe('NOT_FOUND');
+
+    const historyRes = await request(app)
+      .get(`/api/v1/orders/${ORDER_ID}/history`)
+      .set('Authorization', 'Bearer staff.jwt.token');
+    expect(historyRes.status).toBe(404);
+    expect(historyRes.body.error.code).toBe('NOT_FOUND');
+  });
+
+  it('returns 422 VALIDATION_ERROR for invalid pagination query or non-UUID order IDs', async () => {
+    const config = createConfiguredEnv();
+    const user = createFakeUser();
+    const getUser = vi.fn().mockResolvedValue({ data: { user }, error: null });
+    requestScopedClientRef.current = { from: vi.fn() } as unknown as SupabaseClient;
+
+    const app = createApp({
+      config,
+      supabaseClient: { auth: { getUser } } as unknown as SupabaseClient,
+    });
+
+    const badPageRes = await request(app)
+      .get('/api/v1/orders?page=0&extra=1')
+      .set('Authorization', 'Bearer verified.orders.jwt');
+    expect(badPageRes.status).toBe(422);
+    expect(badPageRes.body.error.code).toBe('VALIDATION_ERROR');
+
+    const badIdRes = await request(app)
+      .get('/api/v1/orders/not-a-uuid')
+      .set('Authorization', 'Bearer verified.orders.jwt');
+    expect(badIdRes.status).toBe(422);
+    expect(badIdRes.body.error.code).toBe('VALIDATION_ERROR');
+
+    const badHistIdRes = await request(app)
+      .get('/api/v1/orders/not-a-uuid/history')
+      .set('Authorization', 'Bearer verified.orders.jwt');
+    expect(badHistIdRes.status).toBe(422);
+    expect(badHistIdRes.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('returns order detail with confirmed columns, items, snapshots, and calculated total', async () => {
+    const config = createConfiguredEnv();
+    const user = createFakeUser();
+    const getUser = vi.fn().mockResolvedValue({ data: { user }, error: null });
+
+    const orderRow = {
+      id: ORDER_ID,
+      customer_id: CUSTOMER_ID,
+      request_id: 'req-detail-99',
+      created_at: '2026-12-16T09:00:00.000Z',
+      customer_name: 'Aarav Sharma',
+      customer_email: 'aarav@example.in',
+      customer_phone: '+91 98450 00000',
+      delivery_address: 'Bengaluru 560038',
+      delivery_notes: 'Ring bell',
+      stage: 'Production',
+      subtotal: 4899,
+      gst: 588,
+      payment_method: 'Credit or Debit Card',
+    };
+    const itemRow = {
+      id: '88888888-8888-4888-8888-888888888888',
+      order_id: ORDER_ID,
+      product_id: 'mp-wa-01',
+      snapshot: { id: 'mp-wa-01', name: 'Royal Ivory Silk Wedding Album', category: 'Wedding Albums' },
+      qty: 1,
+      price: 4899,
+      options: { 'Cover Material': 'Ivory Mulberry Silk' },
+      photo_path: 'orders/user-6/item-1.jpg',
+    };
+
+    const scopedFrom = vi.fn((table: string) => {
+      if (table === 'photo_orders') {
+        return {
+          select: vi.fn().mockReturnValue({
+            eq: vi.fn().mockReturnValue({
+              eq: vi.fn().mockReturnValue({
+                maybeSingle: vi.fn().mockResolvedValue({ data: orderRow, error: null }),
+              }),
+            }),
+          }),
+        };
+      }
+      return {
+        select: vi.fn().mockReturnValue({
+          eq: vi.fn().mockReturnValue({
+            order: vi.fn().mockResolvedValue({ data: [itemRow], error: null }),
+          }),
+        }),
+      };
+    });
+    requestScopedClientRef.current = { from: scopedFrom } as unknown as SupabaseClient;
+
+    const app = createApp({
+      config,
+      supabaseClient: { auth: { getUser } } as unknown as SupabaseClient,
+    });
+
+    const res = await request(app)
+      .get(`/api/v1/orders/${ORDER_ID}`)
+      .set('Authorization', 'Bearer verified.orders.jwt');
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.order).toEqual({
+      id: ORDER_ID,
+      requestId: 'req-detail-99',
+      stage: 'Production',
+      subtotal: 4899,
+      gst: 588,
+      total: 5487,
+      paymentMethod: 'Credit or Debit Card',
+      createdAt: '2026-12-16T09:00:00.000Z',
+      customerName: 'Aarav Sharma',
+      customerEmail: 'aarav@example.in',
+      customerPhone: '+91 98450 00000',
+      deliveryAddress: 'Bengaluru 560038',
+      deliveryNotes: 'Ring bell',
+      items: [
+        {
+          id: itemRow.id,
+          orderId: ORDER_ID,
+          productId: 'mp-wa-01',
+          snapshot: itemRow.snapshot,
+          qty: 1,
+          price: 4899,
+          options: { 'Cover Material': 'Ivory Mulberry Silk' },
+          photoPath: 'orders/user-6/item-1.jpg',
+        },
+      ],
+    });
+  });
+
+  it('returns 404 NOT_FOUND when order does not exist or RLS hides another customer order', async () => {
+    const config = createConfiguredEnv();
+    const user = createFakeUser();
+    const getUser = vi.fn().mockResolvedValue({ data: { user }, error: null });
+
+    const scopedFrom = vi.fn().mockReturnValue({
+      select: vi.fn().mockReturnValue({
+        eq: vi.fn().mockReturnValue({
+          eq: vi.fn().mockReturnValue({
+            maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+          }),
+        }),
+      }),
+    });
+    requestScopedClientRef.current = { from: scopedFrom } as unknown as SupabaseClient;
+
+    const app = createApp({
+      config,
+      supabaseClient: { auth: { getUser } } as unknown as SupabaseClient,
+    });
+
+    const detailRes = await request(app)
+      .get(`/api/v1/orders/${ORDER_ID}`)
+      .set('Authorization', 'Bearer verified.orders.jwt');
+    expect(detailRes.status).toBe(404);
+    expect(detailRes.body.error.code).toBe('NOT_FOUND');
+
+    const historyRes = await request(app)
+      .get(`/api/v1/orders/${ORDER_ID}/history`)
+      .set('Authorization', 'Bearer verified.orders.jwt');
+    expect(historyRes.status).toBe(404);
+    expect(historyRes.body.error.code).toBe('NOT_FOUND');
+  });
+
+  it('returns chronological order history ordered by changed_at and masks DB errors', async () => {
+    const config = createConfiguredEnv();
+    const user = createFakeUser();
+    const getUser = vi.fn().mockResolvedValue({ data: { user }, error: null });
+
+    const historyRows = [
+      {
+        id: 'h-2',
+        order_id: ORDER_ID,
+        stage: 'Production',
+        changed_at: '2026-12-16T10:00:00.000Z',
+      },
+      {
+        id: 'h-1',
+        order_id: ORDER_ID,
+        stage: 'Order Confirmed',
+        changed_at: '2026-12-16T08:00:00.000Z',
+      },
+    ];
+    const historyOrderMock = vi.fn().mockResolvedValue({ data: historyRows, error: null });
+
+    const scopedFrom = vi.fn((table: string) => {
+      if (table === 'photo_orders') {
+        return {
+          select: vi.fn().mockReturnValue({
+            eq: vi.fn().mockReturnValue({
+              eq: vi.fn().mockReturnValue({
+                maybeSingle: vi.fn().mockResolvedValue({
+                  data: { id: ORDER_ID, customer_id: CUSTOMER_ID },
+                  error: null,
+                }),
+              }),
+            }),
+          }),
+        };
+      }
+      return {
+        select: vi.fn().mockReturnValue({
+          eq: vi.fn().mockReturnValue({
+            order: historyOrderMock,
+          }),
+        }),
+      };
+    });
+    requestScopedClientRef.current = { from: scopedFrom } as unknown as SupabaseClient;
+
+    const app = createApp({
+      config,
+      supabaseClient: { auth: { getUser } } as unknown as SupabaseClient,
+    });
+
+    const res = await request(app)
+      .get(`/api/v1/orders/${ORDER_ID}/history`)
+      .set('Authorization', 'Bearer verified.orders.jwt');
+
+    expect(res.status).toBe(200);
+    expect(historyOrderMock).toHaveBeenCalledWith('changed_at', { ascending: true });
+    expect(res.body.data).toEqual({
+      orderId: ORDER_ID,
+      history: [
+        {
+          id: 'h-1',
+          orderId: ORDER_ID,
+          stage: 'Order Confirmed',
+          changedAt: '2026-12-16T08:00:00.000Z',
+        },
+        {
+          id: 'h-2',
+          orderId: ORDER_ID,
+          stage: 'Production',
+          changedAt: '2026-12-16T10:00:00.000Z',
+        },
+      ],
+    });
+
+    // Verify DB error masking
+    requestScopedClientRef.current = {
+      from: vi.fn().mockReturnValue({
+        select: vi.fn().mockReturnValue({
+          eq: vi.fn().mockReturnValue({
+            eq: vi.fn().mockReturnValue({
+              maybeSingle: vi.fn().mockResolvedValue({
+                data: null,
+                error: { code: '42501', message: 'permission denied for table photo_orders' },
+              }),
+            }),
+          }),
+        }),
+      }),
+    } as unknown as SupabaseClient;
+
+    const errRes = await request(app)
+      .get(`/api/v1/orders/${ORDER_ID}/history`)
+      .set('Authorization', 'Bearer verified.orders.jwt');
+    expect(errRes.status).toBe(403);
+    expect(errRes.body.error.code).toBe('FORBIDDEN');
+    expect(JSON.stringify(errRes.body)).not.toContain('photo_orders');
+
+    // Confirm checkout / write endpoints are not implemented
+    const postRes = await request(app)
+      .post('/api/v1/orders')
+      .set('Authorization', 'Bearer verified.orders.jwt')
+      .send({});
+    expect(postRes.status).toBe(404);
+  });
+});
