@@ -195,7 +195,7 @@ function ApplyAmbassadorInner() {
                 </h2>
                 <p className="text-xs text-on-surface-variant">
                   Submitted on {appInfo.latest?.submittedAt || "Today"} ·
-                  Routed directly to Manufacturer Team
+                  Submitted to Admin Team for review
                 </p>
               </div>
             </div>
@@ -330,7 +330,7 @@ function ApplyAmbassadorInner() {
                 </p>
                 {appInfo.latest.reviewNotes && (
                   <p className="text-on-error-container/90 mt-1">
-                    Manufacturer note: {appInfo.latest.reviewNotes}
+                    Admin note: {appInfo.latest.reviewNotes}
                   </p>
                 )}
                 <p className="text-on-error-container/80 mt-1">
@@ -359,7 +359,7 @@ function ApplyAmbassadorInner() {
                   Applicant Profile Picture
                 </p>
                 <p className="text-xs text-on-surface-variant mt-0.5">
-                  Shown to the Manufacturer Team during application review (JPG,
+                  Shown to the Admin Team during application review (JPG,
                   PNG, WebP up to 5 MB).
                 </p>
                 <div className="flex flex-wrap items-center gap-3 mt-2.5">
@@ -567,7 +567,7 @@ function ApplyAmbassadorInner() {
                 className="inline-flex items-center gap-2 px-7 py-3 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold shadow-sm hover:opacity-95 cursor-pointer"
               >
                 <Send className="w-4 h-4" aria-hidden="true" />
-                <span>Submit Application to Manufacturer Team</span>
+                <span>Submit Application to Admin</span>
               </button>
             </div>
           </form>
