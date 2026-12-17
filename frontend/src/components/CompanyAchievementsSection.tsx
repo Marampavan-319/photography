@@ -3,67 +3,49 @@ import { Star } from "lucide-react";
 
 const ACHIEVEMENTS = [
   {
-    id: "years-excellence",
-    badge: "15",
-    isIcon: false,
-    title: "Years of Excellence",
-    description: "Over a decade of trusted printing, one memory at a time.",
+    id: "years-experience",
+    value: "15+",
+    label: "Years of Craft",
   },
   {
     id: "trusted-printing",
-    badge: "Star",
-    isIcon: true,
-    title: "Most Trusted Printing Excellence",
-    description: "An award-winning title held for over a decade.",
+    icon: true,
+    label: "Trusted Printing",
   },
   {
     id: "campus-delivery",
-    badge: "24–72h",
-    isIcon: false,
-    title: "Delivery in 24 to 72 hours",
-    description: "At your campus, with a professional team behind every order.",
+    value: "24–72h",
+    label: "Campus Delivery",
   },
 ] as const;
 
 export function CompanyAchievementsSection() {
   return (
     <section
-      aria-label="Company Achievements"
-      className="bg-surface border-b border-outline-variant py-10 sm:py-12"
+      aria-label="Company highlights"
+      className="border-b border-outline-variant bg-surface py-4 sm:py-5"
     >
-      <div className="max-w-7xl mx-auto px-4 md:px-8">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
-          {ACHIEVEMENTS.map((item) => (
-            <article
-              key={item.id}
-              className="min-w-0 h-full bg-surface-container-lowest rounded-xl border border-outline-variant p-6 flex flex-col gap-3"
-            >
-              <div className="h-12 flex items-center">
-                {item.isIcon ? (
-                  <span className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-primary-container text-tertiary">
-                    <Star
-                      className="w-6 h-6 fill-tertiary text-tertiary"
-                      aria-hidden="true"
-                    />
-                  </span>
-                ) : (
-                  <span className="font-headline text-4xl font-bold text-primary tabular-nums whitespace-nowrap leading-none">
-                    {item.badge}
-                  </span>
-                )}
-              </div>
-
-              <div className="min-w-0 pt-2 border-t border-outline-variant/60">
-                <h2 className="font-headline text-lg sm:text-xl font-semibold text-primary leading-snug">
-                  {item.title}
-                </h2>
-                <p className="text-sm text-on-surface-variant mt-1.5 leading-relaxed">
-                  {item.description}
-                </p>
-              </div>
-            </article>
-          ))}
-        </div>
+      <div className="mx-auto grid max-w-7xl grid-cols-2 gap-y-4 px-4 sm:grid-cols-3 sm:divide-x sm:divide-outline-variant sm:px-8">
+        {ACHIEVEMENTS.map((item, index) => (
+          <div
+            key={item.id}
+            className={`flex min-w-0 items-center justify-center gap-2 px-2 text-center sm:px-4 ${index === 2 ? "col-span-2 sm:col-span-1" : ""}`}
+          >
+            {item.icon ? (
+              <Star
+                className="h-4 w-4 shrink-0 fill-tertiary text-tertiary"
+                aria-hidden="true"
+              />
+            ) : (
+              <span className="whitespace-nowrap font-headline text-lg font-semibold leading-none text-primary tabular-nums sm:text-xl">
+                {item.value}
+              </span>
+            )}
+            <span className="text-xs font-medium leading-tight text-on-surface-variant sm:text-sm">
+              {item.label}
+            </span>
+          </div>
+        ))}
       </div>
     </section>
   );
