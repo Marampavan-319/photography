@@ -50,6 +50,7 @@ export default function ComboDetailPage() {
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [isImageViewerOpen, setIsImageViewerOpen] = useState(false);
   const [isProductDetailsOpen, setIsProductDetailsOpen] = useState(false);
+  const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
   const [isOrderFlowOpen, setIsOrderFlowOpen] = useState(false);
   const orderFlowRef = useRef<HTMLDivElement>(null);
   const touchStartX = useRef<number | null>(null);
@@ -328,9 +329,6 @@ export default function ComboDetailPage() {
               <h1 className="font-headline text-2xl sm:text-3xl font-semibold text-primary leading-tight">
                 {combo.name}
               </h1>
-              <p className="text-sm sm:text-base text-on-surface-variant leading-relaxed">
-                {combo.tagline}
-              </p>
             </section>
 
               {/* Product Details button opens the complete included-products list */}
@@ -405,6 +403,30 @@ export default function ComboDetailPage() {
                   Catalogue Reference Edition
                 </span>
               </div>
+            </div>
+
+            {/* Combo description sits directly below the image card. */}
+            <div className="w-full max-w-[560px] px-1">
+              <div className="relative md:hidden">
+                <p
+                  className={`text-sm text-on-surface-variant leading-relaxed ${
+                    isDescriptionExpanded ? "" : "line-clamp-1"
+                  }`}
+                >
+                  {combo.tagline}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setIsDescriptionExpanded((expanded) => !expanded)}
+                  aria-expanded={isDescriptionExpanded}
+                  className="mt-1 inline-flex text-xs font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-sm"
+                >
+                  {isDescriptionExpanded ? "...less" : "...more"}
+                </button>
+              </div>
+              <p className="hidden md:block text-sm sm:text-base text-on-surface-variant leading-relaxed">
+                {combo.tagline}
+              </p>
             </div>
 
             {/* Combo Option Selector Below the Images */}
