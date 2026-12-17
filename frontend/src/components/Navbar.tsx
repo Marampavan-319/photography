@@ -42,6 +42,7 @@ export function Navbar() {
   const searchRef = useRef<HTMLFormElement>(null);
   const searchToggleRef = useRef<HTMLButtonElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchPanelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     function handleOutside(e: PointerEvent) {
@@ -54,8 +55,8 @@ export function Navbar() {
         setProfOpen(false);
       }
       const clickedSearchToggle = searchToggleRef.current?.contains(target);
-      const clickedSearchForm = searchRef.current?.contains(target);
-      if (!clickedSearchToggle && !clickedSearchForm && !clickedCategory) {
+      const clickedSearchPanel = searchPanelRef.current?.contains(target) ?? false;
+      if (!clickedSearchToggle && !clickedSearchPanel) {
         setSearchOpen(false);
         setCatOpen(false);
       }
@@ -189,7 +190,10 @@ export function Navbar() {
         </div>
       </div>
 
-      <div className="w-full min-w-0 border-t border-outline-variant bg-surface px-3 sm:px-4 md:px-8 py-2.5">
+      <div
+        ref={searchPanelRef}
+        className={`${searchOpen ? "block" : "hidden"} md:block relative z-40 w-full min-w-0 border-t border-[#E8D8A8] bg-[#FFFDF7] px-3 sm:px-4 md:px-8 py-2.5 shadow-[0_5px_16px_rgba(142,105,35,0.08)] md:border-outline-variant md:bg-surface md:shadow-none`}
+      >
         <div className="w-full max-w-4xl mx-auto flex flex-row items-center gap-2 md:gap-3 min-w-0">
           <form
             id="customer-navbar-search"
