@@ -228,15 +228,66 @@ export function Navbar() {
       </div>
 
       {mobileOpen && (
-        <div onClick={() => setMobileOpen(false)} className="lg:hidden border-t border-tertiary bg-surface-container-lowest px-4 py-3">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <Link href="/" className={`px-3 py-2 rounded-md font-label text-xs font-semibold ${isHome ? "bg-primary text-on-primary" : "text-on-surface hover:bg-primary-container"}`}>Home</Link>
-            <Link href="/products" className={`px-3 py-2 rounded-md font-label text-xs font-semibold ${isProducts ? "bg-primary text-on-primary" : "text-on-surface hover:bg-primary-container"}`}>Products</Link>
-            <Link href="/wishlist" className={`px-3 py-2 rounded-md font-label text-xs font-semibold flex items-center justify-between ${isWishlist ? "bg-primary text-on-primary" : "text-on-surface hover:bg-primary-container"}`}><span>Wishlist</span>{hydrated && <span>({wishlistCount})</span>}</Link>
-            <Link href="/cart" className={`px-3 py-2 rounded-md font-label text-xs font-semibold flex items-center justify-between ${isCart ? "bg-primary text-on-primary" : "text-on-surface hover:bg-primary-container"}`}><span>Cart</span>{hydrated && <span>({cartCount})</span>}</Link>
-            <Link href="/support" className={`px-3 py-2 rounded-md font-label text-xs font-semibold ${isSupport ? "bg-primary text-on-primary" : "text-on-surface hover:bg-primary-container"}`}>Reviews &amp; Support</Link>
-            <Link href="/customer/auth" className="px-3 py-2 rounded-md font-label text-xs font-semibold text-primary hover:bg-primary-container">{hydrated && isLoggedIn ? "Account Session" : "Login / Register"}</Link>
-          </div>
+        <div className="lg:hidden fixed inset-0 z-[60]" role="presentation">
+          <button
+            type="button"
+            aria-label="Close navigation menu"
+            onClick={() => setMobileOpen(false)}
+            className="absolute inset-0 h-full w-full bg-black/45"
+          />
+          <aside
+            id="customer-mobile-sidebar"
+            aria-label="Customer navigation"
+            className="absolute left-0 top-0 flex h-full w-[min(84vw,340px)] flex-col overflow-y-auto border-r border-tertiary/60 bg-surface-container-lowest shadow-2xl animate-in slide-in-from-left duration-200"
+          >
+            <div className="flex items-center justify-between border-b border-outline-variant px-5 py-4">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-secondary text-on-primary">
+                  <Camera className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div>
+                  <p className="font-headline text-base font-semibold text-primary">Mindful Photography</p>
+                  <p className="text-xs text-on-surface-variant">Customer menu</p>
+                </div>
+              </div>
+              <button type="button" onClick={() => setMobileOpen(false)} aria-label="Close menu" className="rounded-full p-2 text-on-surface-variant hover:bg-primary-container">
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+
+            {hydrated && isLoggedIn && (
+              <div className="mx-4 mt-4 flex items-center gap-3 rounded-xl bg-primary-container/70 p-3">
+                <UserAvatar avatarUrl={profile.avatarUrl} name={profile.name} size="md" />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-on-surface">{profile.name || "Customer"}</p>
+                  <p className="text-xs text-on-surface-variant">Signed in</p>
+                </div>
+              </div>
+            )}
+
+            <nav className="flex-1 space-y-1 px-3 py-4">
+              <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-on-surface-variant">Browse</p>
+              <Link href="/" onClick={() => setMobileOpen(false)} className={`flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-semibold transition-colors ${isHome ? "bg-primary text-on-primary" : "text-on-surface hover:bg-primary-container"}`}><Camera className="h-4 w-4" aria-hidden="true" />Home</Link>
+              <Link href="/products" onClick={() => setMobileOpen(false)} className={`flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-semibold transition-colors ${isProducts ? "bg-primary text-on-primary" : "text-on-surface hover:bg-primary-container"}`}><ShoppingBag className="h-4 w-4" aria-hidden="true" />Products</Link>
+              <Link href="/wishlist" onClick={() => setMobileOpen(false)} className={`flex items-center justify-between rounded-lg px-3 py-3 text-sm font-semibold transition-colors ${isWishlist ? "bg-primary text-on-primary" : "text-on-surface hover:bg-primary-container"}`}><span className="flex items-center gap-3"><Heart className="h-4 w-4" aria-hidden="true" />Wishlist</span><span className="text-xs">{hydrated ? wishlistCount : 0}</span></Link>
+              <Link href="/cart" onClick={() => setMobileOpen(false)} className={`flex items-center justify-between rounded-lg px-3 py-3 text-sm font-semibold transition-colors ${isCart ? "bg-primary text-on-primary" : "text-on-surface hover:bg-primary-container"}`}><span className="flex items-center gap-3"><ShoppingBag className="h-4 w-4" aria-hidden="true" />Cart</span><span className="text-xs">{hydrated ? cartCount : 0}</span></Link>
+              <Link href="/support" onClick={() => setMobileOpen(false)} className={`flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-semibold transition-colors ${isSupport ? "bg-primary text-on-primary" : "text-on-surface hover:bg-primary-container"}`}><Heart className="h-4 w-4" aria-hidden="true" />Reviews &amp; Support</Link>
+
+              <div className="my-3 border-t border-outline-variant" />
+              <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-on-surface-variant">Account</p>
+              {hydrated && isLoggedIn ? (
+                <>
+                  <Link href="/profile?tab=details" onClick={() => setMobileOpen(false)} className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-semibold text-on-surface hover:bg-primary-container"><User className="h-4 w-4" aria-hidden="true" />Personal Details &amp; Addresses</Link>
+                  <Link href="/profile?tab=orders" onClick={() => setMobileOpen(false)} className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-semibold text-on-surface hover:bg-primary-container"><ShoppingBag className="h-4 w-4" aria-hidden="true" />Order History &amp; Tracking</Link>
+                  <Link href="/profile?tab=ambassador" onClick={() => setMobileOpen(false)} className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-semibold text-on-surface hover:bg-primary-container"><User className="h-4 w-4" aria-hidden="true" />Apply / Track Ambassador</Link>
+                  <button type="button" onClick={() => { setMobileOpen(false); logout(); }} className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm font-semibold text-red-600 hover:bg-red-50"><LogOut className="h-4 w-4" aria-hidden="true" />Sign Out</button>
+                </>
+              ) : (
+                <Link href="/customer/auth" onClick={() => setMobileOpen(false)} className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-semibold text-primary hover:bg-primary-container"><User className="h-4 w-4" aria-hidden="true" />Login / Register</Link>
+              )}
+            </nav>
+            <div className="border-t border-outline-variant px-5 py-4 text-xs text-on-surface-variant">Preserve your moments with Mindful Photography.</div>
+          </aside>
         </div>
       )}
     </header>
