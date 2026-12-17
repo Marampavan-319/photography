@@ -6,12 +6,9 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, UserRound, Users, Wallet, Activity, CalendarDays, CreditCard, Gift, Clock3 } from "lucide-react";
 import { formatINR } from "@/data/catalogue";
 import {
-  getAmbassadorCollegeById,
   getAmbassadorCommissionSummary,
-  listAvailableColleges,
   listManufacturerCustomers,
   markAmbassadorPayoutPaid,
-  updateAmbassadorCollege,
   type AmbassadorCommissionSummary,
 } from "@/lib/portal-data";
 
@@ -47,8 +44,6 @@ export default function AdminAmbassadorDetailPage() {
   const [transactionReferences, setTransactionReferences] = useState<Record<string, string>>({});
   const [busyPayoutId, setBusyPayoutId] = useState<string | null>(null);
   const [payoutNotice, setPayoutNotice] = useState("");
-  const [assignedCollege, setAssignedCollege] = useState("");
-  const [collegeNotice, setCollegeNotice] = useState("");
   let ambassador: Ambassador | null = null;
   try {
     const raw = params.get("record");
@@ -62,7 +57,6 @@ export default function AdminAmbassadorDetailPage() {
     const refresh = () => {
       setSummary(getAmbassadorCommissionSummary(ambassador!.id, ambassador!.referralCode!));
       setReferralCount(listManufacturerCustomers().filter(customer => customer.referredBy === ambassador!.referralCode).length);
-      setAssignedCollege(getAmbassadorCollegeById(ambassador!.id) || ambassador!.college || "");
     };
     refresh();
     window.addEventListener("mp-portal-data-updated", refresh);
@@ -85,7 +79,7 @@ export default function AdminAmbassadorDetailPage() {
   return <div className="mx-auto max-w-5xl space-y-6">
     <div><Link href="/admin/dashboard/ambassadors" className="inline-flex items-center gap-2 text-sm font-medium text-[#FF5C35] hover:text-[#111827]"><ArrowLeft size={16} /> Back to ambassadors</Link><div className="mt-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#4F46E5]">Ambassador profile</p><h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#111827]">{ambassador.name}</h1><p className="mt-1 text-sm text-[#6B7280]">{ambassador.id} · Joined {ambassador.joined || "—"}</p></div><Pill value={ambassador.status || "Active"} /></div></div>
 
-    <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5 sm:p-6"><div className="mb-4 flex items-center gap-3 border-b border-[#E5E7EB] pb-3"><span className="grid h-9 w-9 place-items-center rounded-xl bg-[#EEF2FF] text-[#4F46E5]"><UserRound size={18} /></span><h2 className="font-semibold text-[#111827]">Personal information</h2></div><div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3"><Field label="Ambassador ID" value={ambassador.id} /><Field label="Full name" value={ambassador.name} /><Field label="Email address" value={ambassador.email} /><Field label="Phone number" value={ambassador.phone} /><Field label="College" value={assignedCollege || ambassador.college || "Not assigned"} /><Field label="College origin" value={ambassador.collegeType} /><Field label="Pincode" value={ambassador.pincode} /><Field label="Referral code" value={ambassador.referralCode} /><Field label="Account status" value={ambassador.status || "Active"} /></div><div className="mt-5 flex flex-col gap-2 border-t border-[#E5E7EB] pt-4 sm:flex-row sm:items-end"><label className="flex-1 text-xs font-semibold text-[#6B7280]">Assign / update college<select value={assignedCollege} onChange={e => setAssignedCollege(e.target.value)} className="mt-1.5 w-full rounded-lg border border-[#E5E7EB] bg-[#F8F9FA] px-3 py-2 text-sm text-[#111827] outline-none focus:border-[#FF5C35]"><option value="">Select college</option>{listAvailableColleges().map(col => <option key={col} value={col}>{col}</option>)}</select></label><button type="button" onClick={() => { const res = updateAmbassadorCollege(ambassador!.id, assignedCollege); setCollegeNotice(res.ok ? `Assigned to ${assignedCollege}.` : res.error || "Unable to update college."); }} className="rounded-lg bg-[#FF5C35] px-4 py-2 text-xs font-semibold text-white hover:bg-[#e84e29]">Save College</button></div>{collegeNotice && <p role="status" className="mt-2 text-xs font-medium text-[#1E9E63]">{collegeNotice}</p>}</section>
+    <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5 sm:p-6"><div className="mb-4 flex items-center gap-3 border-b border-[#E5E7EB] pb-3"><span className="grid h-9 w-9 place-items-center rounded-xl bg-[#EEF2FF] text-[#4F46E5]"><UserRound size={18} /></span><h2 className="font-semibold text-[#111827]">Personal information</h2></div><div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3"><Field label="Ambassador ID" value={ambassador.id} /><Field label="Full name" value={ambassador.name} /><Field label="Email address" value={ambassador.email} /><Field label="Phone number" value={ambassador.phone} /><Field label="College" value={ambassador.college || "Not assigned"} /><Field label="College origin" value={ambassador.collegeType} /><Field label="Pincode" value={ambassador.pincode} /><Field label="Referral code" value={ambassador.referralCode} /><Field label="Account status" value={ambassador.status || "Active"} /></div></section>
 
     <section><div className="mb-3 flex items-center gap-2"><Activity size={18} className="text-[#4F46E5]" /><h2 className="font-semibold text-[#111827]">Referral and commission overview</h2></div><div className="grid grid-cols-2 gap-3 xl:grid-cols-4"><Metric label="Total referrals" value={String(referralCount)} caption="Customers attributed to this code" icon={Users} /><Metric label="Commission generated" value={formatINR(total)} caption="2% of attributed order value" icon={Wallet} /><Metric label="Commission paid" value={formatINR(paid)} caption="Payouts recorded as paid" icon={CreditCard} /><Metric label="Pending commission" value={formatINR(pending)} caption="Waiting for payment confirmation and delivery" icon={Gift} /></div></section>
 
