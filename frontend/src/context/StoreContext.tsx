@@ -702,7 +702,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const loginDemo = useCallback(() => {
-    const email = DEMO_CUSTOMER_PROFILE.email.toLowerCase();
+    const email = DEMO_CUSTOMER_ACCOUNTS[0].email.toLowerCase();
     const existingDemo = customers.find(
       (c) => c.email.toLowerCase() === email
     );
@@ -720,7 +720,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     loadCustomerData(email);
     const demoProfile = readLS<CustomerProfile>(
       accountStorageKey(STORAGE_KEYS.PROFILE, email),
-      existingDemo ?? DEMO_CUSTOMER_PROFILE
+      existingDemo ?? DEMO_CUSTOMER_PROFILES[0]
     );
     const resolvedDemo: CustomerProfile = {
       ...demoProfile,
@@ -728,7 +728,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       registeredAt:
         demoProfile.registeredAt ??
         existingDemo?.registeredAt ??
-        DEMO_CUSTOMER_PROFILE.registeredAt,
+        DEMO_CUSTOMER_PROFILES[0].registeredAt,
     };
     writeLS(accountStorageKey(STORAGE_KEYS.PROFILE, email), resolvedDemo);
     setProfile(resolvedDemo);
