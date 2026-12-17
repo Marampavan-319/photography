@@ -143,6 +143,7 @@ function ProductDetailsInner({
   const [isImageViewerOpen, setIsImageViewerOpen] = useState(false);
   const touchStartX = useRef<number | null>(null);
   const [qty, setQty] = useState(1);
+  const [mobileDetailsOpen, setMobileDetailsOpen] = useState(false);
 
   useEffect(() => {
     // Pause the automatic slideshow whenever the customer opens the image viewer.
@@ -328,11 +329,11 @@ function ProductDetailsInner({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 xl:gap-10 items-start">
         {/* Product Information Above the Image Gallery */}
         <div className="lg:col-span-7 flex flex-col gap-4 w-full">
-          <section className="w-full max-w-[560px] px-0 pt-1 flex flex-col gap-3">
+          <section className="w-full max-w-[560px] px-0 pt-1 flex flex-col gap-2">
             <h1 className="font-headline text-lg sm:text-3xl font-semibold text-primary leading-tight">
               {activeSizeOption?.variantName || product.name}
             </h1>
-            <p className="text-[11px] sm:text-base text-on-surface-variant leading-relaxed">
+            <p className="hidden lg:block text-sm xl:text-base text-on-surface-variant leading-relaxed">
               {activeSizeOption?.description || product.description}
             </p>
           </section>
@@ -396,7 +397,11 @@ function ProductDetailsInner({
             </button>
           </div>
 
-          <div className="mt-4 w-full max-w-[560px] flex items-center justify-between gap-3">
+          <p className="lg:hidden w-full max-w-[560px] text-[11px] sm:text-xs text-on-surface-variant leading-relaxed">
+            {activeSizeOption?.description || product.description}
+          </p>
+
+          <div className="mt-2 lg:mt-4 w-full max-w-[560px] flex items-center justify-between gap-3">
               <p className="font-headline text-xl sm:text-4xl md:text-5xl font-bold text-black tabular-nums leading-none">
                 {priceInfo.display}
               </p>
@@ -405,6 +410,46 @@ function ProductDetailsInner({
                 <span className="tabular-nums">{product.rating.toFixed(1)}</span>
                 <span className="text-on-surface-variant font-normal">({product.reviewCount + productReviews.length} reviews)</span>
               </a>
+          </div>
+
+          <div className="lg:hidden w-full max-w-[560px] flex flex-col gap-3">
+            <div className="grid grid-cols-2 gap-2">
+              {product.optionGroups
+                .filter((group) => group.label === "Size" || group.label === "Photo Capacity")
+                .map((group) => (
+                  <label key={group.label} className="flex min-w-0 flex-col gap-1">
+                    <span className="font-label text-[10px] sm:text-[11px] font-semibold text-primary">
+                      {group.label}
+                    </span>
+                    <select
+                      value={selectedOptions[group.label] || group.choices[0]}
+                      onChange={(e) => {
+                        const nextVal = e.target.value;
+                        setSelectedOptions((prev) => ({ ...prev, [group.label]: nextVal }));
+                        if (group.label === "Size") {
+                          const nextOpt = product.sizeOptions.find((opt) => opt.label === nextVal);
+                          if (nextOpt?.img) {
+                            const idx = galleryImages.indexOf(nextOpt.img);
+                            if (idx >= 0) setSelectedImageIdx(idx);
+                          }
+                        }
+                      }}
+                      className="w-full min-w-0 rounded-md border border-outline-variant bg-surface px-2.5 py-2 text-[11px] sm:text-xs text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                    >
+                      {group.choices.map((choice) => <option key={choice} value={choice}>{choice}</option>)}
+                    </select>
+                  </label>
+                ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setMobileDetailsOpen((open) => !open)}
+              aria-expanded={mobileDetailsOpen}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-gold-shimmer px-5 py-3 text-xs sm:text-sm font-semibold text-on-tertiary shadow-sm"
+            >
+              <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+              {mobileDetailsOpen ? "Continue to Order" : "Buy Now"}
+            </button>
           </div>
 
           {galleryImages.length > 1 && (
@@ -490,9 +535,9 @@ function ProductDetailsInner({
         </div>
 
         {/* Product Customization & Mandatory Customer Photo Upload */}
-        <div className="lg:col-span-5 lg:-translate-x-4 bg-surface-container-lowest rounded-xl border border-outline-variant p-6 md:p-8 flex flex-col gap-4 shadow-sm">
+        <div className={`${mobileDetailsOpen ? "flex" : "hidden"} lg:flex w-full lg:col-span-5 lg:-translate-x-4 bg-surface-container-lowest rounded-xl border border-outline-variant p-4 sm:p-6 md:p-8 flex-col gap-4 shadow-sm`}>
           {/* Customization Options */}
-          <div className="flex flex-col gap-3 pt-2 border-t border-outline-variant">
+          <div className="hidden lg:flex flex-col gap-3 pt-2 border-t border-outline-variant">
             {product.optionGroups.map((group) => (
               <label key={group.label} className="flex flex-col gap-1.5">
                 <span className="font-label text-[10px] sm:text-xs font-semibold text-primary">
