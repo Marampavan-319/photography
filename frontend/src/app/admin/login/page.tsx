@@ -3,10 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { ShieldCheck } from "lucide-react";
+import { DEMO_ADMIN_ACCOUNTS } from "@/data/demo-accounts";
 
-// Temporary demo credentials only. Client-side credentials are not secure for production.
-const ADMIN_EMAIL = "admin@test.com";
-const ADMIN_PASSWORD = "Test@123";
 const ADMIN_SESSION_KEY = "mindful_admin_authenticated";
 
 export default function AdminLoginPage() {
@@ -18,7 +16,7 @@ export default function AdminLoginPage() {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (email.trim().toLowerCase() === ADMIN_EMAIL && password === ADMIN_PASSWORD) {
+    if (DEMO_ADMIN_ACCOUNTS.some((account) => account.email.toLowerCase() === email.trim().toLowerCase() && account.password === password)) {
       sessionStorage.setItem(ADMIN_SESSION_KEY, "true");
       setError("");
       router.replace("/admin/dashboard");
@@ -85,6 +83,27 @@ export default function AdminLoginPage() {
             Sign in
           </button>
         </form>
+
+        <div className="mt-6 rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-[#6B7280]">Predefined demo accounts</p>
+          <div className="mt-3 grid gap-2">
+            {DEMO_ADMIN_ACCOUNTS.map((account) => (
+              <button
+                key={account.id}
+                type="button"
+                onClick={() => {
+                  setEmail(account.email);
+                  setPassword(account.password);
+                  setError("");
+                }}
+                className="rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 text-left hover:border-[#FF5C35]"
+              >
+                <span className="block text-xs font-semibold text-[#111827]">{account.name}</span>
+                <span className="mt-1 block text-xs text-[#6B7280]">{account.email}</span>
+              </button>
+            ))}
+          </div>
+        </div>
       </section>
     </main>
   );
