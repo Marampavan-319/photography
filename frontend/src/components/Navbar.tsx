@@ -103,8 +103,9 @@ export function Navbar() {
           <span className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-md bg-gradient-to-br from-primary to-secondary text-on-primary inline-flex items-center justify-center shadow-sm">
             <Camera className="w-5 h-5" aria-hidden="true" />
           </span>
-          <span className="font-headline text-[15px] min-[390px]:text-base sm:text-xl font-semibold text-primary tracking-tight leading-tight whitespace-nowrap">
-            Mindful Photography
+          <span className="max-w-[112px] sm:max-w-none font-headline text-[13px] min-[390px]:text-sm sm:text-base md:text-lg font-semibold text-primary tracking-tight leading-[1.05]">
+            <span className="block">Mindful</span>
+            <span className="block">Photography</span>
           </span>
         </Link>
 
@@ -135,7 +136,7 @@ export function Navbar() {
             aria-label={searchOpen ? "Close search" : "Open search"}
             aria-expanded={searchOpen}
             aria-controls="customer-navbar-search"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-tertiary/70 bg-surface-container-lowest text-primary shadow-sm transition-colors hover:bg-primary-container sm:hidden"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-tertiary/70 bg-surface-container-lowest text-primary shadow-sm transition-colors hover:bg-primary-container md:hidden"
           >
             <Search className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -186,13 +187,13 @@ export function Navbar() {
         </div>
       </div>
 
-      <div className="w-full min-w-0 border-t border-outline-variant bg-surface px-3 sm:px-4 md:px-8 py-2.5">
-        <div className="w-full max-w-4xl mx-auto flex items-center gap-1.5 sm:gap-3 min-w-0">
+      <div className={`${searchOpen ? "block" : "hidden"} md:block w-full min-w-0 border-t border-outline-variant bg-surface px-3 sm:px-4 md:px-8 py-2.5`}>
+        <div className="w-full max-w-4xl mx-auto flex flex-col md:flex-row items-stretch md:items-center gap-2 md:gap-3 min-w-0">
           <form
             id="customer-navbar-search"
             ref={searchRef}
             onSubmit={handleSearchSubmit}
-            className={`${searchOpen ? "flex" : "hidden"} sm:flex flex-1 min-w-0`}
+            className="flex flex-1 min-w-0 w-full"
           >
             <div className="relative w-full">
               <input
@@ -235,7 +236,7 @@ export function Navbar() {
             </div>
           </form>
 
-          <div className="relative shrink-0" ref={catRef}>
+          <div className="relative shrink-0 hidden md:block" ref={catRef}>
             <button type="button" onClick={() => { setCatOpen((v) => !v); setProfOpen(false); setSearchOpen(false); }} aria-expanded={catOpen} className="inline-flex shrink-0 items-center gap-1 px-2.5 sm:px-4 py-2.5 rounded-full border border-tertiary bg-surface-container-lowest font-label text-[11px] sm:text-sm font-semibold text-primary hover:bg-primary-container transition-colors cursor-pointer shadow-sm">
               <span>Categories</span>
               <ChevronDown className={`w-4 h-4 transition-transform ${catOpen ? "rotate-180" : ""}`} aria-hidden="true" />
@@ -251,6 +252,22 @@ export function Navbar() {
               ))}
               <div className="mx-3 my-1 border-t border-gray-200" />
               <Link href="/products" onClick={() => setCatOpen(false)} tabIndex={catOpen ? 0 : -1} className="block px-4 py-2.5 text-sm font-semibold text-[#6b3d52] transition-colors hover:bg-gray-100">View all products</Link>
+            </div>
+          </div>
+
+          <div className="md:hidden w-full min-w-0">
+            <p className="mb-1.5 px-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-on-surface-variant">Quick categories</p>
+            <div className="flex w-full gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {CATEGORIES.map((cat) => (
+                <Link
+                  key={cat.name}
+                  href={`/products?category=${encodeURIComponent(cat.name)}`}
+                  onClick={() => setSearchOpen(false)}
+                  className="shrink-0 rounded-full border border-tertiary/70 bg-surface-container-lowest px-3.5 py-2 text-xs font-semibold text-primary shadow-sm transition-colors hover:bg-primary-container"
+                >
+                  {cat.name}
+                </Link>
+              ))}
             </div>
           </div>
         </div>
