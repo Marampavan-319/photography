@@ -30,7 +30,7 @@ export default function CustomerAuthPage() {
     showToast,
   } = useStore();
 
-  const [authView, setAuthView] = useState<AuthView>("login");
+  const authView: AuthView = "login";
 
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPass, setLoginPass] = useState("");
@@ -53,12 +53,6 @@ export default function CustomerAuthPage() {
 
   const [confirmLogout, setConfirmLogout] = useState(false);
 
-  function switchAuthView(view: AuthView) {
-    setAuthView(view);
-    setShowForgot(false);
-    setLoginError("");
-    setRegError("");
-  }
 
   function handleSignIn(e: React.FormEvent) {
     e.preventDefault();
