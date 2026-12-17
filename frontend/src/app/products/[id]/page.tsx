@@ -144,6 +144,7 @@ function ProductDetailsInner({
   const touchStartX = useRef<number | null>(null);
   const [qty, setQty] = useState(1);
   const [mobileDetailsOpen, setMobileDetailsOpen] = useState(false);
+  const [mobileDescriptionExpanded, setMobileDescriptionExpanded] = useState(false);
 
   useEffect(() => {
     // Pause the automatic slideshow whenever the customer opens the image viewer.
@@ -397,9 +398,21 @@ function ProductDetailsInner({
             </button>
           </div>
 
-          <p className="lg:hidden w-full max-w-[560px] text-[11px] sm:text-xs text-on-surface-variant leading-relaxed">
-            {activeSizeOption?.description || product.description}
-          </p>
+          <div className="lg:hidden w-full max-w-[560px] flex items-start gap-1 min-w-0">
+            <p
+              className={`min-w-0 flex-1 text-[11px] sm:text-xs text-on-surface-variant leading-relaxed ${mobileDescriptionExpanded ? "whitespace-normal break-words" : "truncate"}`}
+            >
+              {activeSizeOption?.description || product.description}
+            </p>
+            <button
+              type="button"
+              onClick={() => setMobileDescriptionExpanded((expanded) => !expanded)}
+              aria-expanded={mobileDescriptionExpanded}
+              className="shrink-0 text-[11px] sm:text-xs font-semibold text-primary hover:underline whitespace-nowrap"
+            >
+              {mobileDescriptionExpanded ? "...less" : "...more"}
+            </button>
+          </div>
 
           <div className="mt-2 lg:mt-4 w-full max-w-[560px] flex items-center justify-between gap-3">
               <p className="font-headline text-xl sm:text-4xl md:text-5xl font-bold text-black tabular-nums leading-none">
