@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Search } from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Search } from "lucide-react";
 import { PRODUCTS } from "@/data/catalogue";
 import { ProductCard } from "@/components/ProductCard";
 import { PAUSED_PRODUCTS_KEY } from "@/lib/portal-data";
@@ -24,6 +24,23 @@ export function CatalogueBrowser({
   subtitle = "Explore curated photography products by category, size, and price.",
 }: CatalogueBrowserProps) {
   const [pausedProductIds, setPausedProductIds] = useState<string[]>([]);
+  const carouselRef = useRef<HTMLDivElement>(null);
+  const [scrollThumb, setScrollThumb] = useState({ width: 100, left: 0, visible: false });
+
+  const updateScrollThumb = useCallback(() => {
+    const element = carouselRef.current;
+    if (!element) return;
+
+    const maxScroll = element.scrollWidth - element.clientWidth;
+    if (maxScroll <= 1) {
+      setScrollThumb({ width: 100, left: 0, visible: false });
+      return;
+    }
+
+    const width = Math.min(100, (element.clientWidth / element.scrollWidth) * 100);
+    const left = (element.scrollLeft / maxScroll) * (100 - width);
+    setScrollThumb({ width, left, visible: true });
+  }, []);
 
   // Keep the customer catalogue synchronized with Manufacturer availability changes.
   useEffect(() => {
@@ -88,6 +105,23 @@ export function CatalogueBrowser({
     [filteredProducts]
   );
 
+  useEffect(() => {
+    const element = carouselRef.current;
+    if (!element) return;
+
+    updateScrollThumb();
+    element.addEventListener("scroll", updateScrollThumb, { passive: true });
+    const resizeObserver = new ResizeObserver(updateScrollThumb);
+    resizeObserver.observe(element);
+    window.addEventListener("resize", updateScrollThumb);
+
+    return () => {
+      element.removeEventListener("scroll", updateScrollThumb);
+      resizeObserver.disconnect();
+      window.removeEventListener("resize", updateScrollThumb);
+    };
+  }, [catalogueCards.length, updateScrollThumb]);
+
   return (
     <section
       id="catalogue"
@@ -108,7 +142,6 @@ export function CatalogueBrowser({
         </span>
       </div>
 
-      {/* Product carousel on mobile; retain the existing grid on larger screens. */}
       {filteredProducts.length === 0 ? (
         <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-12 text-center flex flex-col items-center gap-3 shadow-sm">
           <Search className="w-8 h-8 text-secondary" aria-hidden="true" />
@@ -122,14 +155,15 @@ export function CatalogueBrowser({
       ) : (
         <>
           <div
-            className="flex md:hidden gap-3 overflow-x-auto overflow-y-hidden pb-3 snap-x snap-mandatory touch-pan-x overscroll-x-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            ref={carouselRef}
+            className="flex gap-3 overflow-x-auto overflow-y-hidden pb-3 snap-x snap-mandatory touch-pan-x overscroll-x-contain scroll-smooth [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             aria-label="Browse products horizontally"
             tabIndex={0}
           >
             {catalogueCards.map(({ product, option, title }) => (
               <div
                 key={`${product.id}-${option.label}`}
-                className="min-w-0 flex-[0_0_calc((100%-0.75rem)/2)] snap-start"
+                className="min-w-0 flex-[0_0_calc((100%-0.75rem)/2)] sm:flex-[0_0_calc((100%-1.5rem)/3)] lg:flex-[0_0_calc((100%-2.25rem)/4)] snap-start"
               >
                 <ProductCard
                   product={product}
@@ -141,26 +175,24 @@ export function CatalogueBrowser({
             ))}
           </div>
 
-          {catalogueCards.length > 2 && (
-            <div className="md:hidden mt-1 flex justify-center">
-              <span className="inline-flex items-center gap-2 rounded-full border border-[#E8D8A8] bg-[#FFFDF7] px-3 py-1.5 font-label text-[11px] font-semibold tracking-wide text-primary shadow-sm">
-                Swipe to explore
-                <ArrowRight className="h-3.5 w-3.5 animate-pulse" aria-hidden="true" />
-              </span>
+          {scrollThumb.visible && (
+            <div
+              className="relative mx-auto mt-2 h-1 w-24 sm:w-32 overflow-hidden rounded-full bg-[#E9E1D2]"
+              role="progressbar"
+              aria-label="Product carousel scroll position"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round((scrollThumb.left / (100 - scrollThumb.width)) * 100) || 0}
+            >
+              <div
+                className="absolute inset-y-0 left-0 rounded-full bg-[#6B234D] transition-[width,left] duration-100"
+                style={{
+                  width: `${scrollThumb.width}%`,
+                  left: `${scrollThumb.left}%`,
+                }}
+              />
             </div>
           )}
-
-          <div className="hidden md:grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 items-stretch">
-            {catalogueCards.map(({ product, option, title }) => (
-              <ProductCard
-                key={`${product.id}-${option.label}`}
-                product={product}
-                initialSize={option.label}
-                cardTitle={title}
-                showQuickAdd={false}
-              />
-            ))}
-          </div>
         </>
       )}
     </section>
