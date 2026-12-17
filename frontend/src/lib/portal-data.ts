@@ -244,10 +244,26 @@ export function writeApplications(applications: SharedAmbassadorApplication[]): 
 }
 
 export function readApprovedAmbassadors(): ApprovedAmbassador[] {
-  if (typeof window === "undefined") return [];
-  return parseArray<ApprovedAmbassador>(
+  const seeded: ApprovedAmbassador[] = DEMO_AMBASSADOR_ACCOUNTS.map((account) => ({
+    id: account.id,
+    name: account.name,
+    email: account.email,
+    password: account.password,
+    referralCode: account.referralCode,
+    college: account.college,
+    pincode: account.pincode,
+    approvedAt: "2026-12-01T00:00:00.000Z",
+    applicationId: "DEMO-SEED",
+    active: true,
+  }));
+  if (typeof window === "undefined") return seeded;
+  const overrides = parseArray<ApprovedAmbassador>(
     window.localStorage.getItem(APPROVED_AMBASSADORS_KEY)
   );
+  const overrideById = new Map(overrides.map((account) => [account.id, account]));
+  const mergedSeeded = seeded.map((account) => overrideById.get(account.id) || account);
+  const seededIds = new Set(seeded.map((account) => account.id));
+  return [...mergedSeeded, ...overrides.filter((account) => !seededIds.has(account.id))];
 }
 
 export function createAdminAmbassadorAccount(input: { name: string; email: string; phone?: string; college?: string }): { ok: boolean; error?: string; account?: ApprovedAmbassador; temporaryPassword?: string } {
