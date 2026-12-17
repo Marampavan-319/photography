@@ -236,6 +236,41 @@ function ProductDetailsInner({
     )
     .slice(0, 3);
 
+  const relatedCarouselRef = useRef<HTMLDivElement>(null);
+  const [relatedScrollThumb, setRelatedScrollThumb] = useState({
+    width: 100,
+    left: 0,
+    visible: false,
+  });
+
+  useEffect(() => {
+    const element = relatedCarouselRef.current;
+    if (!element) return;
+
+    const updateThumb = () => {
+      const maxScroll = element.scrollWidth - element.clientWidth;
+      if (maxScroll <= 1) {
+        setRelatedScrollThumb({ width: 100, left: 0, visible: false });
+        return;
+      }
+      const width = Math.min(100, (element.clientWidth / element.scrollWidth) * 100);
+      const left = (element.scrollLeft / maxScroll) * (100 - width);
+      setRelatedScrollThumb({ width, left, visible: true });
+    };
+
+    updateThumb();
+    element.addEventListener("scroll", updateThumb, { passive: true });
+    const resizeObserver = new ResizeObserver(updateThumb);
+    resizeObserver.observe(element);
+    window.addEventListener("resize", updateThumb);
+
+    return () => {
+      element.removeEventListener("scroll", updateThumb);
+      resizeObserver.disconnect();
+      window.removeEventListener("resize", updateThumb);
+    };
+  }, [relatedProducts.length]);
+
   function handleAddToCart() {
     if (qty > availableStock) {
       setPhotoError(`Only ${availableStock} unit(s) are currently available.`);
@@ -789,13 +824,44 @@ function ProductDetailsInner({
 
       {/* Related Products */}
       <section className="mt-14 pt-10 border-t border-outline-variant">
-        <h2 className="font-headline text-2xl md:text-3xl font-semibold text-secondary mb-6">Related Studio Keepsakes
+        <h2 className="font-headline text-2xl md:text-3xl font-semibold text-secondary mb-6">
+          Related Studio Keepsakes
         </h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div
+          ref={relatedCarouselRef}
+          className="flex gap-3 overflow-x-auto overflow-y-hidden pb-3 snap-x snap-mandatory touch-pan-x overscroll-x-contain scroll-smooth [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          aria-label="Browse related studio keepsakes horizontally"
+          tabIndex={0}
+        >
           {relatedProducts.map((rel) => (
-            <ProductCard key={rel.id} product={rel} />
+            <div
+              key={rel.id}
+              className="min-w-0 flex-[0_0_calc((100%-0.75rem)/2)] snap-start"
+            >
+              <ProductCard product={rel} />
+            </div>
           ))}
         </div>
+        {relatedScrollThumb.visible && (
+          <div
+            className="relative mx-auto mt-2 h-1 w-24 sm:w-32 overflow-hidden rounded-full bg-[#E9E1D2]"
+            role="progressbar"
+            aria-label="Related keepsakes scroll position"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(
+              (relatedScrollThumb.left / (100 - relatedScrollThumb.width)) * 100
+            ) || 0}
+          >
+            <div
+              className="absolute inset-y-0 left-0 rounded-full bg-[#6B234D] transition-[width,left] duration-100"
+              style={{
+                width: `${relatedScrollThumb.width}%`,
+                left: `${relatedScrollThumb.left}%`,
+              }}
+            />
+          </div>
+        )}
       </section>
     </main>
   );
