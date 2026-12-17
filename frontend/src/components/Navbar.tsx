@@ -6,6 +6,7 @@ import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Camera,
+  Search,
   ChevronDown,
   Grid2X2,
   Heart,
@@ -39,6 +40,8 @@ export function Navbar() {
   const catRef = useRef<HTMLDivElement>(null);
   const profRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLFormElement>(null);
+  const searchToggleRef = useRef<HTMLButtonElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     function handleOutside(e: PointerEvent) {
@@ -49,13 +52,21 @@ export function Navbar() {
       if (profRef.current && !profRef.current.contains(target)) {
         setProfOpen(false);
       }
-      if (searchRef.current && !searchRef.current.contains(target)) {
+      const clickedSearchToggle = searchToggleRef.current?.contains(target);
+      const clickedSearchForm = searchRef.current?.contains(target);
+      if (!clickedSearchToggle && !clickedSearchForm) {
         setSearchOpen(false);
       }
     }
     document.addEventListener("pointerdown", handleOutside);
     return () => document.removeEventListener("pointerdown", handleOutside);
   }, []);
+
+  useEffect(() => {
+    if (searchOpen && window.matchMedia("(max-width: 639px)").matches) {
+      searchInputRef.current?.focus();
+    }
+  }, [searchOpen]);
 
   // Manufacturer and the remaining Ambassador portal pages use their own portal headers.
   if (pathname.startsWith("/manufacturer") || pathname.startsWith("/ambassador")) {
@@ -113,6 +124,21 @@ export function Navbar() {
         </nav>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button
+            ref={searchToggleRef}
+            type="button"
+            onClick={() => {
+              setSearchOpen((open) => !open);
+              setCatOpen(false);
+              setProfOpen(false);
+            }}
+            aria-label={searchOpen ? "Close search" : "Open search"}
+            aria-expanded={searchOpen}
+            aria-controls="customer-navbar-search"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-tertiary/70 bg-surface-container-lowest text-primary shadow-sm transition-colors hover:bg-primary-container sm:hidden"
+          >
+            <Search className="h-4 w-4" aria-hidden="true" />
+          </button>
           {hydrated && isLoggedIn ? (
             <div className="relative" ref={profRef}>
               <button
@@ -162,9 +188,15 @@ export function Navbar() {
 
       <div className="w-full min-w-0 border-t border-outline-variant bg-surface px-3 sm:px-4 md:px-8 py-2.5">
         <div className="w-full max-w-4xl mx-auto flex items-center gap-1.5 sm:gap-3 min-w-0">
-          <form ref={searchRef} onSubmit={handleSearchSubmit} className="flex-1 min-w-0">
+          <form
+            id="customer-navbar-search"
+            ref={searchRef}
+            onSubmit={handleSearchSubmit}
+            className={`${searchOpen ? "flex" : "hidden"} sm:flex flex-1 min-w-0`}
+          >
             <div className="relative w-full">
               <input
+                ref={searchInputRef}
                 type="search"
                 aria-label="Search products"
                 value={searchText}
