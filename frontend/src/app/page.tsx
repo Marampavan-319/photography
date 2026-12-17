@@ -39,27 +39,27 @@ export default function StorefrontHomePage() {
 
         <div className="relative z-10 max-w-7xl mx-auto px-4 md:px-8 py-10 lg:py-14 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
           <div className="lg:col-span-5 flex flex-col gap-6">
-            <h1 className="font-headline text-4xl md:text-5xl font-semibold text-on-primary leading-tight tracking-tight text-balance">
-              Every picture has a story. Let&apos;s make it last forever
+            <h1 className="max-w-[15ch] font-headline text-3xl sm:text-4xl md:text-[2.65rem] font-semibold text-on-primary leading-[1.12] tracking-tight text-balance">
+              Every picture has a story . Lets make it last forever.
             </h1>
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex w-full flex-row flex-nowrap items-center gap-3">
               <a
                 href="#individual-products"
-                className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold shadow-md hover:opacity-95 transition-opacity"
+                className="inline-flex min-w-0 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-gold-shimmer px-2 py-3.5 text-[13px] font-label font-semibold text-on-tertiary shadow-md transition-opacity hover:opacity-95 sm:gap-2 sm:px-5 sm:text-sm"
               >
-                <span>Individual Products</span>
+                <span className="whitespace-nowrap">Individual Products</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </a>
               <a
                 href="#combo-collection"
-                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-secondary text-on-secondary border border-tertiary font-label text-sm font-semibold hover:opacity-95 transition-opacity"
+                className="inline-flex min-w-0 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full border border-tertiary bg-secondary px-2 py-3.5 text-[13px] font-label font-semibold text-on-secondary transition-opacity hover:opacity-95 sm:gap-2 sm:px-5 sm:text-sm"
               >
-                <span>Combo Collection</span>
+                <span className="whitespace-nowrap">Combo Collection</span>
               </a>
             </div>
           </div>
 
-          <div className="lg:col-span-7">
+          <div className="hidden sm:block lg:col-span-7">
             <div className="rounded-2xl overflow-hidden border-4 border-tertiary border-gold-frame shadow-xl bg-primary">
               <img
                 src="/images/portal_customer.jpg"
@@ -71,14 +71,15 @@ export default function StorefrontHomePage() {
         </div>
       </section>
 
-      {/* 2. Individual Products (6 Catalogue Categories) */}
+      {/* 2. Compact Company Highlights */}
+      <CompanyAchievementsSection />
+
+      {/* 3. Individual Products (6 Catalogue Categories) */}
       <IndividualProductsSection />
 
-      {/* 3. Combo Collection (All Catalogue Combos, No Prices on Home Page) */}
+      {/* 4. Combo Collection (All Catalogue Combos, No Prices on Home Page) */}
       <ComboCollectionSection />
 
-      {/* 4. Company Achievements */}
-      <CompanyAchievementsSection />
     </main>
   );
 }

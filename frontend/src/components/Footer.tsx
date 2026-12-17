@@ -17,15 +17,6 @@ export function Footer() {
   return (
     <footer className="bg-primary text-on-primary border-t-4 border-tertiary border-gold-frame py-12 mt-auto">
       <div className="max-w-7xl mx-auto px-4 md:px-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8">
-        <div className="md:col-span-1">
-          <p className="font-headline text-2xl font-semibold text-on-primary">
-            Mindful Photography
-          </p>
-          <p className="text-sm text-on-primary/80 mt-2 leading-relaxed">
-            Every picture has a story. Let&apos;s make it last forever.
-          </p>
-        </div>
-
         <div className="flex flex-col gap-2.5">
           <p className="font-label text-sm font-semibold text-tertiary">
             Partner Program
@@ -42,31 +33,31 @@ export function Footer() {
           </Link>
         </div>
 
-        <div className="flex flex-col gap-2">
-          <p className="font-label text-sm font-semibold text-tertiary mb-1">
+        <div className="grid grid-cols-2 sm:flex sm:flex-col gap-x-3 gap-y-2 sm:gap-2">
+          <p className="col-span-2 sm:col-span-1 font-label text-sm font-semibold text-tertiary mb-1">
             Customer Links
           </p>
           <Link
             href="/products"
-            className="text-sm text-on-primary/85 hover:text-tertiary transition-colors"
+            className="whitespace-nowrap text-sm text-on-primary/85 hover:text-tertiary transition-colors"
           >
             Product Catalogue
           </Link>
           <Link
             href="/wishlist"
-            className="text-sm text-on-primary/85 hover:text-tertiary transition-colors"
+            className="whitespace-nowrap text-sm text-on-primary/85 hover:text-tertiary transition-colors"
           >
             Wishlist / Favourites
           </Link>
           <Link
             href="/cart"
-            className="text-sm text-on-primary/85 hover:text-tertiary transition-colors"
+            className="whitespace-nowrap text-sm text-on-primary/85 hover:text-tertiary transition-colors"
           >
             Shopping Cart
           </Link>
           <Link
             href="/profile?tab=orders"
-            className="text-sm text-on-primary/85 hover:text-tertiary transition-colors"
+            className="whitespace-nowrap text-sm text-on-primary/85 hover:text-tertiary transition-colors"
           >
             Order Tracking
           </Link>
@@ -74,23 +65,23 @@ export function Footer() {
 
 
 
-        <div className="flex flex-col gap-2">
-          <p className="font-label text-sm font-semibold text-tertiary mb-1">
+        <div className="grid grid-cols-2 sm:flex sm:flex-col gap-x-3 gap-y-2 sm:gap-2">
+          <p className="col-span-2 sm:col-span-1 font-label text-sm font-semibold text-tertiary mb-1">
             Studio Care
           </p>
-          <span className="text-sm text-on-primary/85">
+          <span className="whitespace-nowrap text-sm text-on-primary/85">
             care@mindfulphoto.in
           </span>
-          <span className="text-sm text-on-primary/85">+91 80 4123 7890</span>
+          <span className="whitespace-nowrap text-sm text-on-primary/85">+91 80 4123 7890</span>
           <Link
             href="/support#reviews"
-            className="text-sm text-on-primary/85 hover:text-tertiary transition-colors"
+            className="whitespace-nowrap text-sm text-on-primary/85 hover:text-tertiary transition-colors"
           >
             Customer Reviews
           </Link>
           <Link
             href="/support#support"
-            className="text-sm text-tertiary underline hover:opacity-90"
+            className="whitespace-nowrap text-sm text-tertiary underline hover:opacity-90"
           >
             Contact Support &amp; FAQ
           </Link>
@@ -98,7 +89,7 @@ export function Footer() {
 
 
 
-        <div className="flex flex-col gap-2">
+        <div className="hidden sm:flex sm:flex-col gap-2">
           <p className="font-label text-sm font-semibold text-tertiary mb-1">
             Our Studio
           </p>

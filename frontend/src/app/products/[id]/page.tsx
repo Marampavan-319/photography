@@ -17,6 +17,7 @@ import {
 import { PRODUCTS, getProductById, resolveProductPrice } from "@/data/catalogue";
 import { useStore } from "@/context/StoreContext";
 import { ProductCard } from "@/components/ProductCard";
+import { VariantDropdown } from "@/components/VariantDropdown";
 import { CustomerPhotoUpload } from "@/components/CustomerPhotoUpload";
 import { GoogleDriveLinkInput } from "@/components/GoogleDriveLinkInput";
 import {
@@ -143,6 +144,8 @@ function ProductDetailsInner({
   const [isImageViewerOpen, setIsImageViewerOpen] = useState(false);
   const touchStartX = useRef<number | null>(null);
   const [qty, setQty] = useState(1);
+  const [mobileDetailsOpen, setMobileDetailsOpen] = useState(false);
+  const [mobileDescriptionExpanded, setMobileDescriptionExpanded] = useState(false);
 
   useEffect(() => {
     // Pause the automatic slideshow whenever the customer opens the image viewer.
@@ -177,9 +180,7 @@ function ProductDetailsInner({
       (current - 1 + galleryImages.length) % galleryImages.length
     );
   }
-
-  function showNextImage() {
-    setSelectedImageIdx((current) => (current + 1) % galleryImages.length);
+  function showNextImage() {    setSelectedImageIdx((current) => (current + 1) % galleryImages.length);
   }
   const [monogram, setMonogram] = useState("");
   const [uploadedPhotos, setUploadedPhotos] =
@@ -235,6 +236,41 @@ function ProductDetailsInner({
       )
     )
     .slice(0, 3);
+
+  const relatedCarouselRef = useRef<HTMLDivElement>(null);
+  const [relatedScrollThumb, setRelatedScrollThumb] = useState({
+    width: 100,
+    left: 0,
+    visible: false,
+  });
+
+  useEffect(() => {
+    const element = relatedCarouselRef.current;
+    if (!element) return;
+
+    const updateThumb = () => {
+      const maxScroll = element.scrollWidth - element.clientWidth;
+      if (maxScroll <= 1) {
+        setRelatedScrollThumb({ width: 100, left: 0, visible: false });
+        return;
+      }
+      const width = Math.min(100, (element.clientWidth / element.scrollWidth) * 100);
+      const left = (element.scrollLeft / maxScroll) * (100 - width);
+      setRelatedScrollThumb({ width, left, visible: true });
+    };
+
+    updateThumb();
+    element.addEventListener("scroll", updateThumb, { passive: true });
+    const resizeObserver = new ResizeObserver(updateThumb);
+    resizeObserver.observe(element);
+    window.addEventListener("resize", updateThumb);
+
+    return () => {
+      element.removeEventListener("scroll", updateThumb);
+      resizeObserver.disconnect();
+      window.removeEventListener("resize", updateThumb);
+    };
+  }, [relatedProducts.length]);
 
   function handleAddToCart() {
     if (qty > availableStock) {
@@ -330,23 +366,13 @@ function ProductDetailsInner({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 xl:gap-10 items-start">
         {/* Product Information Above the Image Gallery */}
         <div className="lg:col-span-7 flex flex-col gap-4 w-full">
-          <section className="w-full max-w-[560px] px-0 pt-1 flex flex-col gap-3">
-            <h1 className="font-headline text-2xl sm:text-3xl font-semibold text-primary leading-tight">
+          <section className="w-full max-w-[560px] px-0 pt-1 flex flex-col gap-2">
+            <h1 className="font-headline text-lg sm:text-3xl font-semibold text-primary leading-tight">
               {activeSizeOption?.variantName || product.name}
             </h1>
-            <p className="text-sm sm:text-base text-on-surface-variant leading-relaxed">
+            <p className="hidden lg:block text-sm xl:text-base text-on-surface-variant leading-relaxed">
               {activeSizeOption?.description || product.description}
             </p>
-            {activeSizeOption?.specs && activeSizeOption.specs.length > 0 && (
-              <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest px-3.5 py-2.5 text-xs text-primary">
-                {activeSizeOption.specs.map((spec) => (
-                  <li key={spec} className="flex items-center gap-2 font-medium">
-                    <span className="h-1.5 w-1.5 rounded-full bg-tertiary shrink-0" aria-hidden="true" />
-                    <span>{spec}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
           </section>
 
           <div className="relative w-full max-w-[560px] rounded-xl overflow-hidden border border-outline-variant bg-[#FAF6EE] shadow-sm">
@@ -369,8 +395,7 @@ function ProductDetailsInner({
                     >
                       <img
                         src={imgUrl}
-                        alt={`${product.name} image ${idx + 1}`}
-                        className="w-full h-full object-contain"
+                        alt={`${product.name} image ${idx + 1}`}                        className="w-full h-full object-contain"
                       />
                     </button>
                   </div>
@@ -409,15 +434,70 @@ function ProductDetailsInner({
             </button>
           </div>
 
-          <div className="mt-4 w-full max-w-[560px] flex items-center justify-between gap-3">
-              <p className="font-headline text-3xl sm:text-4xl md:text-5xl font-bold text-black tabular-nums leading-none">
+          <div className="lg:hidden w-full max-w-[560px] flex items-start gap-1 min-w-0">
+            <p
+              className={`min-w-0 flex-1 text-[11px] sm:text-xs text-on-surface-variant leading-relaxed ${mobileDescriptionExpanded ? "whitespace-normal break-words" : "truncate"}`}
+            >
+              {activeSizeOption?.description || product.description}
+            </p>
+            <button
+              type="button"
+              onClick={() => setMobileDescriptionExpanded((expanded) => !expanded)}
+              aria-expanded={mobileDescriptionExpanded}
+              className="shrink-0 text-[11px] sm:text-xs font-semibold text-primary hover:underline whitespace-nowrap"
+            >
+              {mobileDescriptionExpanded ? "...less" : "...more"}
+            </button>
+          </div>
+
+          <div className="mt-2 lg:mt-4 w-full max-w-[560px] flex items-center justify-between gap-3">
+              <p className="font-headline text-xl sm:text-4xl md:text-5xl font-bold text-black tabular-nums leading-none">
                 {priceInfo.display}
               </p>
-              <a href="#product-reviews" className="inline-flex items-center gap-1.5 text-sm font-semibold text-secondary hover:underline">
+              <a href="#product-reviews" className="inline-flex items-center gap-1.5 text-[11px] sm:text-sm font-semibold text-secondary hover:underline">
                 <Star className="w-4 h-4 fill-tertiary text-tertiary" aria-hidden="true" />
                 <span className="tabular-nums">{product.rating.toFixed(1)}</span>
                 <span className="text-on-surface-variant font-normal">({product.reviewCount + productReviews.length} reviews)</span>
               </a>
+          </div>
+
+          <div className="lg:hidden w-full max-w-[560px] flex flex-col gap-3">
+            <div className="grid grid-cols-2 gap-2">
+              {product.optionGroups
+                .filter((group) => group.label === "Size" || group.label === "Photo Capacity")
+                .map((group) => (
+                  <label key={group.label} className="flex min-w-0 flex-col gap-1">
+                    <span className="font-label text-[10px] sm:text-[11px] font-semibold text-primary">
+                      {group.label}
+                    </span>
+<VariantDropdown
+                      label={group.label}
+                      value={selectedOptions[group.label] || group.choices[0]}
+                      choices={group.choices}
+                      onChange={(nextVal) => {
+                        setSelectedOptions((prev) => ({ ...prev, [group.label]: nextVal }));
+                        if (group.label === "Size") {
+                          const nextOpt = product.sizeOptions.find((opt) => opt.label === nextVal);
+                          if (nextOpt?.img) {
+                            const idx = galleryImages.indexOf(nextOpt.img);
+                            if (idx >= 0) setSelectedImageIdx(idx);
+                          }
+                        }
+                      }}
+                      buttonClassName="w-full min-w-0 px-2.5 py-2 text-[11px] sm:text-xs"
+                    />
+                  </label>
+                ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setMobileDetailsOpen(true)}
+              aria-expanded={mobileDetailsOpen}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-gold-shimmer px-5 py-3 text-xs sm:text-sm font-semibold text-on-tertiary shadow-sm"
+            >
+              <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+              Continue to Order
+            </button>
           </div>
 
           {galleryImages.length > 1 && (
@@ -503,46 +583,63 @@ function ProductDetailsInner({
         </div>
 
         {/* Product Customization & Mandatory Customer Photo Upload */}
-        <div className="lg:col-span-5 lg:-translate-x-4 bg-surface-container-lowest rounded-xl border border-outline-variant p-6 md:p-8 flex flex-col gap-4 shadow-sm">
+        <div
+          className={`${mobileDetailsOpen ? "fixed inset-0 z-[80] flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4" : "hidden"} lg:!static lg:!z-auto lg:!flex lg:!items-start lg:!justify-start lg:!bg-transparent lg:!p-0 w-full lg:col-span-5 lg:-translate-x-4`}
+          onClick={() => setMobileDetailsOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Order details for ${product.name}`}
+            onClick={(event) => event.stopPropagation()}
+            className="relative w-full max-w-xl max-h-[92dvh] overflow-y-auto overscroll-contain bg-surface-container-lowest rounded-t-2xl sm:rounded-2xl border border-outline-variant p-4 sm:p-6 md:p-8 flex flex-col gap-4 shadow-2xl lg:max-w-none lg:max-h-none lg:overflow-visible lg:rounded-xl lg:shadow-sm"
+          >
+            <div className="flex items-center justify-between gap-3 lg:hidden">
+              <div>
+                <h2 className="font-headline text-lg font-semibold text-primary">Customize your order</h2>
+                <p className="text-xs text-on-surface-variant mt-0.5">{product.name}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileDetailsOpen(false)}
+                aria-label="Close order details"
+                className="h-9 w-9 shrink-0 rounded-full border border-outline-variant text-primary text-xl inline-flex items-center justify-center hover:bg-primary-container"
+              >
+                ×
+              </button>
+            </div>
           {/* Customization Options */}
           <div className="flex flex-col gap-3 pt-2 border-t border-outline-variant">
             {product.optionGroups.map((group) => (
-              <label key={group.label} className="flex flex-col gap-1.5">
-                <span className="font-label text-xs font-semibold text-primary">
+              <label
+                key={group.label}
+                className={group.label === "Size" || group.label === "Photo Capacity" ? "hidden lg:flex flex-col gap-1.5" : "flex flex-col gap-1.5"}
+              >
+                <span className="font-label text-[10px] sm:text-xs font-semibold text-primary">
                   {group.label}
                 </span>
-                <select
+<VariantDropdown
+                  label={group.label}
                   value={selectedOptions[group.label] || group.choices[0]}
-                  onChange={(e) => {
-                    const nextVal = e.target.value;
-                    setSelectedOptions((prev) => ({
-                      ...prev,
-                      [group.label]: nextVal,
-                    }));
+                  choices={group.choices}
+                  onChange={(nextVal) => {
+                    setSelectedOptions((prev) => ({ ...prev, [group.label]: nextVal }));
                     if (group.label === "Size") {
-                      const nextOpt = product.sizeOptions.find(
-                        (opt) => opt.label === nextVal
-                      );
+                      const nextOpt = product.sizeOptions.find((opt) => opt.label === nextVal);
                       if (nextOpt?.img) {
                         const idx = galleryImages.indexOf(nextOpt.img);
                         if (idx >= 0) setSelectedImageIdx(idx);
                       }
                     }
                   }}
-                  className="rounded-md border border-outline-variant bg-surface px-3.5 py-2.5 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                >
-                  {group.choices.map((choice) => (
-                    <option key={choice} value={choice}>
-                      {choice}
-                    </option>
-                  ))}
-                </select>
+                  buttonClassName="w-full px-3.5 py-2.5 text-[11px] sm:text-sm"
+                />
               </label>
             ))}
 
             {product.allowMonogram && (
               <label className="flex flex-col gap-1.5">
-                <span className="font-label text-xs font-semibold text-primary">
+                <span className="font-label text-[10px] sm:text-xs font-semibold text-primary">
                   {product.monogramLabel || "Custom Engraving / Monogram"}
                 </span>
                 <input
@@ -550,8 +647,7 @@ function ProductDetailsInner({
                   value={monogram}
                   onChange={(e) => setMonogram(e.target.value)}
                   placeholder={product.monogramPlaceholder || "Optional text"}
-                  className="rounded-md border border-outline-variant bg-surface px-3.5 py-2.5 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                />
+                  className="rounded-md border border-outline-variant bg-surface px-3.5 py-2.5 text-[11px] sm:text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"                />
               </label>
             )}
 
@@ -599,7 +695,7 @@ function ProductDetailsInner({
                 value={qty}
                 onChange={(e) => setQty(Math.min(availableStock, Math.max(1, Number(e.target.value) || 1)))}
                 aria-label="Quantity"
-                className="w-12 text-center border-0 bg-transparent font-label text-sm font-semibold tabular-nums focus:outline-none"
+                className="w-12 text-center border-0 bg-transparent font-label text-[11px] sm:text-sm font-semibold tabular-nums focus:outline-none"
               />
               <button
                 type="button"
@@ -611,7 +707,7 @@ function ProductDetailsInner({
                 <Plus className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
-            <p className="text-xs text-on-surface-variant shrink-0">{availableStock} unit(s) currently available</p>
+            <p className="text-[10px] sm:text-xs text-on-surface-variant shrink-0">{availableStock} unit(s) currently available</p>
 
             {priceInfo.priceOnRequest ? (
               <Link
@@ -639,6 +735,7 @@ function ProductDetailsInner({
                 )}
               </button>
             )}
+          </div>
           </div>
         </div>
       </div>
@@ -720,11 +817,41 @@ function ProductDetailsInner({
         <h2 className="font-headline text-2xl md:text-3xl font-semibold text-secondary mb-6">
           Related Studio Keepsakes
         </h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div
+          ref={relatedCarouselRef}
+          className="flex gap-3 overflow-x-auto overflow-y-hidden pb-3 snap-x snap-mandatory touch-pan-x overscroll-x-contain scroll-smooth [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          aria-label="Browse related studio keepsakes horizontally"
+          tabIndex={0}
+        >
           {relatedProducts.map((rel) => (
-            <ProductCard key={rel.id} product={rel} />
+            <div
+              key={rel.id}
+              className="min-w-0 flex-[0_0_calc((100%-0.75rem)/2)] snap-start"
+            >
+              <ProductCard product={rel} />
+            </div>
           ))}
         </div>
+        {relatedScrollThumb.visible && (
+          <div
+            className="relative mx-auto mt-2 h-1 w-24 sm:w-32 overflow-hidden rounded-full bg-[#E9E1D2]"
+            role="progressbar"
+            aria-label="Related keepsakes scroll position"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(
+              (relatedScrollThumb.left / (100 - relatedScrollThumb.width)) * 100
+            ) || 0}
+          >
+            <div
+              className="absolute inset-y-0 left-0 rounded-full bg-[#6B234D] transition-[width,left] duration-100"
+              style={{
+                width: `${relatedScrollThumb.width}%`,
+                left: `${relatedScrollThumb.left}%`,
+              }}
+            />
+          </div>
+        )}
       </section>
     </main>
   );

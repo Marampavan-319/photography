@@ -1,6 +1,7 @@
 import type { CustomerOrder, CustomerProfile, SupportTicket } from "@/types/store";
 import { CATEGORIES, PRODUCTS } from "@/data/catalogue";
 import { COMBO_COLLECTIONS } from "@/data/combos";
+import { DEMO_AMBASSADOR_ACCOUNTS, DEMO_MANUFACTURER_ACCOUNTS as HARDCODED_MANUFACTURER_ACCOUNTS } from "@/data/demo-accounts";
 
 export const AMBASSADOR_APPLICATIONS_KEY = "mp_ambassador_applications_v1";
 export const APPROVED_AMBASSADORS_KEY = "mp_approved_ambassadors_v1";
@@ -119,17 +120,7 @@ export type ManufacturerAccount = {
  * layer for accounts created or activated/deactivated from the Admin UI.
  * This keeps the demo database-free while all portals use one shared reader.
  */
-export const DEMO_MANUFACTURER_ACCOUNTS: ManufacturerAccount[] = [
-  {
-    id: "MFG-DEMO",
-    name: "Mindful Photography Bindery & Print Lab",
-    email: "manufacturer@test.com",
-    phone: "",
-    password: "Test@123",
-    active: true,
-    createdAt: "2026-01-01T00:00:00.000Z",
-  },
-];
+export const DEMO_MANUFACTURER_ACCOUNTS: ManufacturerAccount[] = HARDCODED_MANUFACTURER_ACCOUNTS;
 
 export function readManufacturerAccounts(): ManufacturerAccount[] {
   if (typeof window === "undefined") return DEMO_MANUFACTURER_ACCOUNTS;
@@ -253,10 +244,26 @@ export function writeApplications(applications: SharedAmbassadorApplication[]): 
 }
 
 export function readApprovedAmbassadors(): ApprovedAmbassador[] {
-  if (typeof window === "undefined") return [];
-  return parseArray<ApprovedAmbassador>(
+  const seeded: ApprovedAmbassador[] = DEMO_AMBASSADOR_ACCOUNTS.map((account) => ({
+    id: account.id,
+    name: account.name,
+    email: account.email,
+    password: account.password,
+    referralCode: account.referralCode,
+    college: account.college,
+    pincode: account.pincode,
+    approvedAt: "2026-12-01T00:00:00.000Z",
+    applicationId: "DEMO-SEED",
+    active: true,
+  }));
+  if (typeof window === "undefined") return seeded;
+  const overrides = parseArray<ApprovedAmbassador>(
     window.localStorage.getItem(APPROVED_AMBASSADORS_KEY)
   );
+  const overrideById = new Map(overrides.map((account) => [account.id, account]));
+  const mergedSeeded = seeded.map((account) => overrideById.get(account.id) || account);
+  const seededIds = new Set(seeded.map((account) => account.id));
+  return [...mergedSeeded, ...overrides.filter((account) => !seededIds.has(account.id))];
 }
 
 export function createAdminAmbassadorAccount(input: { name: string; email: string; phone?: string; college?: string }): { ok: boolean; error?: string; account?: ApprovedAmbassador; temporaryPassword?: string } {

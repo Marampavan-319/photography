@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { DEMO_CUSTOMER_ACCOUNTS } from "@/data/demo-accounts";
 
 type AuthView = "login" | "register";
 
@@ -29,7 +30,7 @@ export default function CustomerAuthPage() {
     showToast,
   } = useStore();
 
-  const [authView, setAuthView] = useState<AuthView>("login");
+  const authView: AuthView = "login";
 
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPass, setLoginPass] = useState("");
@@ -52,12 +53,6 @@ export default function CustomerAuthPage() {
 
   const [confirmLogout, setConfirmLogout] = useState(false);
 
-  function switchAuthView(view: AuthView) {
-    setAuthView(view);
-    setShowForgot(false);
-    setLoginError("");
-    setRegError("");
-  }
 
   function handleSignIn(e: React.FormEvent) {
     e.preventDefault();
@@ -193,6 +188,7 @@ export default function CustomerAuthPage() {
             </div>
 
             {!showForgot ? (
+              <>
               <form onSubmit={handleSignIn} className="flex flex-col gap-4">
                 {loginError && (
                   <div role="alert" className="p-3 rounded-lg bg-error-container text-on-error-container text-xs font-semibold">
@@ -242,6 +238,27 @@ export default function CustomerAuthPage() {
                 </button>
 
               </form>
+              <div className="rounded-xl border border-outline-variant bg-surface-container-low p-4">
+                <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Predefined demo accounts</p>
+                <div className="mt-3 grid gap-2">
+                  {DEMO_CUSTOMER_ACCOUNTS.map((account) => (
+                    <button
+                      key={account.id}
+                      type="button"
+                      onClick={() => {
+                        setLoginEmail(account.email);
+                        setLoginPass(account.password);
+                        setLoginError("");
+                      }}
+                      className="rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-left hover:border-primary"
+                    >
+                      <span className="block text-xs font-semibold text-primary">{account.name}</span>
+                      <span className="mt-1 block text-xs text-on-surface-variant">{account.email}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              </>
             ) : (
               <form onSubmit={handleForgotSubmit} className="flex flex-col gap-4 bg-primary-container/35 p-4 rounded-xl border border-outline-variant">
                 <div className="flex items-center gap-2 text-primary">
@@ -287,11 +304,8 @@ export default function CustomerAuthPage() {
               </form>
             )}
 
-            <p className="text-center text-sm text-on-surface-variant pt-1">
-              New to Mindful Photography?{" "}
-              <button type="button" onClick={() => switchAuthView("register")} className="font-semibold text-secondary hover:text-primary underline underline-offset-2 cursor-pointer">
-                Create an account
-              </button>
+            <p className="text-center text-xs text-on-surface-variant pt-1">
+              This demo uses predefined customer accounts. Select an account above to sign in.
             </p>
           </div>
         ) : (

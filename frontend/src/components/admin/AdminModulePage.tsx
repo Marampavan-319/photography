@@ -39,7 +39,7 @@ type Row = Record<string, string>;
 const config: Record<AdminContentModuleKey, { title:string; eyebrow:string; description:string; icon:ElementType }> = {
   orders:{title:"Orders Management",eyebrow:"Fulfilment",description:"Monitor the complete order lifecycle, identify delays and review order history.",icon:ShoppingBag},
   customers:{title:"Customer Management",eyebrow:"Accounts",description:"View customer profiles and order summaries; activate or deactivate access without deleting linked records.",icon:Users},
-  ambassadors:{title:"Ambassador Management",eyebrow:"Partners",description:"Review applications, manage ambassador access and inspect referral and commission performance.",icon:UserRound},
+  ambassadors:{title:"Ambassador Management",eyebrow:"Partners",description:"Review customer-submitted applications, approve or reject applicants, manage ambassador access and inspect referral and commission performance.",icon:UserRound},
   manufacturers:{title:"Manufacturer Management",eyebrow:"Production partners",description:"Review applications, manage manufacturer access and inspect production activity.",icon:Store},
   histories:{title:"History Management",eyebrow:"Audit trail",description:"Browse separate history sections for customers, ambassadors, manufacturers, orders, payments, Admin actions and published posts.",icon:History},
 };

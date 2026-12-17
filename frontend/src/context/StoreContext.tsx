@@ -11,7 +11,6 @@ import {
   DEFAULT_AMBASSADORS,
   DEFAULT_AMBASSADOR_APPLICATIONS,
   DEFAULT_AMBASSADOR_PROFILE,
-  DEFAULT_CUSTOMERS,
   DEFAULT_REVIEWS,
   DEMO_CUSTOMER_PROFILE,
   ORDER_STAGES,
@@ -30,6 +29,8 @@ import {
   recordPortalActivity,
 } from "@/lib/portal-data";
 import { seedDemoDataset } from "@/lib/demo-seed";
+import { DEMO_CUSTOMER_ACCOUNTS } from "@/data/demo-accounts";
+import { authenticateAmbassador } from "@/lib/ambassador-demo";
 import {
   comboRequirementUsesDriveLink,
   requiresGoogleDriveLink,
@@ -77,6 +78,16 @@ const STORAGE_KEYS = {
   REVIEWS: "mp_reviews_v1",
   TICKETS: "mp_support_tickets_v1",
 } as const;
+
+const DEMO_CUSTOMER_PROFILES: CustomerProfile[] = DEMO_CUSTOMER_ACCOUNTS.map((account) => ({
+  id: account.id,
+  name: account.name,
+  email: account.email,
+  phone: account.phone,
+  city: account.city,
+  status: account.status,
+  registeredAt: account.registeredAt,
+}));
 
 const EMPTY_CUSTOMER_PROFILE: CustomerProfile = {
   id: "guest",
@@ -355,7 +366,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [accountEmail, setAccountEmail] = useState<string | null>(null);
   const [profile, setProfile] = useState<CustomerProfile>(EMPTY_CUSTOMER_PROFILE);
-  const [customers, setCustomers] = useState<CustomerProfile[]>(DEFAULT_CUSTOMERS);
+  const [customers, setCustomers] = useState<CustomerProfile[]>(DEMO_CUSTOMER_PROFILES);
   const [isAmbassadorLoggedIn, setIsAmbassadorLoggedIn] = useState(false);
   const [ambassadorProfile, setAmbassadorProfile] = useState<AmbassadorProfile>(
     DEFAULT_AMBASSADOR_PROFILE
@@ -422,10 +433,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       const storedDirectory = readLS<CustomerProfile[]>(
         STORAGE_KEYS.CUSTOMERS,
-        DEFAULT_CUSTOMERS
+        DEMO_CUSTOMER_PROFILES
       );
       const perAccountProfiles = listManufacturerCustomers();
-      const mergedCustomers = [...storedDirectory];
+      const mergedCustomers = [...DEMO_CUSTOMER_PROFILES, ...storedDirectory.filter((customer) => !DEMO_CUSTOMER_PROFILES.some((seeded) => seeded.email.toLowerCase() === customer.email.toLowerCase()))];
       perAccountProfiles.forEach((p) => {
         const idx = mergedCustomers.findIndex(
           (existing) => existing.email.toLowerCase() === p.email.toLowerCase()
@@ -517,9 +528,26 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           return;
         }
         setProfile(storedProfile);
-        setOrders(readLS<CustomerOrder[]>(accountStorageKey(STORAGE_KEYS.ORDERS, accountEmail), []));
       }
-      setTickets(readLS<SupportTicket[]>(accountStorageKey(STORAGE_KEYS.TICKETS, accountEmail), []));
+
+      // Keep every customer-owned feature in sync when another portal or tab
+      // changes the browser-side records.
+      setWishlistIds(
+        readLS<string[]>(accountStorageKey(STORAGE_KEYS.WISHLIST, accountEmail), [])
+      );
+      setCart(
+        readLS<CartItem[]>(accountStorageKey(STORAGE_KEYS.CART, accountEmail), [])
+      );
+      setAddresses(
+        readLS<SavedAddress[]>(accountStorageKey(STORAGE_KEYS.ADDRESSES, accountEmail), [])
+      );
+      setOrders(
+        readLS<CustomerOrder[]>(accountStorageKey(STORAGE_KEYS.ORDERS, accountEmail), [])
+      );
+      setTickets(
+        readLS<SupportTicket[]>(accountStorageKey(STORAGE_KEYS.TICKETS, accountEmail), [])
+      );
+      setReviews(readLS<ProductReview[]>(STORAGE_KEYS.REVIEWS, DEFAULT_REVIEWS));
     };
     window.addEventListener("mp-portal-data-updated", refreshCustomerData);
     window.addEventListener("storage", refreshCustomerData);
@@ -617,11 +645,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (!trimmedEmail || !trimmedEmail.includes("@")) {
         return { ok: false, error: "Please enter a valid email address." };
       }
-      if (!password || password.trim().length < 4) {
-        return {
-          ok: false,
-          error: "Password must be at least 4 characters.",
-        };
+      const demoAccount = DEMO_CUSTOMER_ACCOUNTS.find(
+        (account) => account.email.toLowerCase() === trimmedEmail
+      );
+      if (!demoAccount || demoAccount.password !== password) {
+        return { ok: false, error: "Invalid email address or password." };
       }
 
       const existingDir = customers.find(
@@ -642,9 +670,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       const fallbackProfile =
         existingDir ??
-        (trimmedEmail === DEMO_CUSTOMER_PROFILE.email.toLowerCase()
-          ? DEMO_CUSTOMER_PROFILE
-          : createProfileForEmail(trimmedEmail));
+        DEMO_CUSTOMER_PROFILES.find((customer) => customer.email.toLowerCase() === trimmedEmail) ??
+        createProfileForEmail(trimmedEmail);
 
       const accountProfile = readLS<CustomerProfile>(
         accountStorageKey(STORAGE_KEYS.PROFILE, trimmedEmail),
@@ -675,7 +702,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const loginDemo = useCallback(() => {
-    const email = DEMO_CUSTOMER_PROFILE.email.toLowerCase();
+    const email = DEMO_CUSTOMER_ACCOUNTS[0].email.toLowerCase();
     const existingDemo = customers.find(
       (c) => c.email.toLowerCase() === email
     );
@@ -693,7 +720,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     loadCustomerData(email);
     const demoProfile = readLS<CustomerProfile>(
       accountStorageKey(STORAGE_KEYS.PROFILE, email),
-      existingDemo ?? DEMO_CUSTOMER_PROFILE
+      existingDemo ?? DEMO_CUSTOMER_PROFILES[0]
     );
     const resolvedDemo: CustomerProfile = {
       ...demoProfile,
@@ -701,7 +728,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       registeredAt:
         demoProfile.registeredAt ??
         existingDemo?.registeredAt ??
-        DEMO_CUSTOMER_PROFILE.registeredAt,
+        DEMO_CUSTOMER_PROFILES[0].registeredAt,
     };
     writeLS(accountStorageKey(STORAGE_KEYS.PROFILE, email), resolvedDemo);
     setProfile(resolvedDemo);
@@ -853,6 +880,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           error:
             "This Ambassador account is currently Inactive. Please contact the Manufacturer Team.",
         };
+      }
+
+      if (!authenticateAmbassador(trimmedEmail, password)) {
+        return { ok: false, error: "Invalid email address or password." };
       }
 
       setIsAmbassadorLoggedIn(true);
@@ -1250,7 +1281,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
       window.dispatchEvent(new Event("mp-portal-data-updated"));
       showToast(
-        "Ambassador application submitted to the Manufacturer Team for review."
+        "Ambassador application submitted to the Admin Team for review."
       );
       return { ok: true, application: app };
     },
