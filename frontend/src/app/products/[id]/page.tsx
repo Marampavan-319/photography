@@ -329,10 +329,10 @@ function ProductDetailsInner({
         {/* Product Information Above the Image Gallery */}
         <div className="lg:col-span-7 flex flex-col gap-4 w-full">
           <section className="w-full max-w-[560px] px-0 pt-1 flex flex-col gap-3">
-            <h1 className="font-headline text-xl sm:text-3xl font-semibold text-primary leading-tight">
+            <h1 className="font-headline text-lg sm:text-3xl font-semibold text-primary leading-tight">
               {activeSizeOption?.variantName || product.name}
             </h1>
-            <p className="text-xs sm:text-base text-on-surface-variant leading-relaxed">
+            <p className="text-[11px] sm:text-base text-on-surface-variant leading-relaxed">
               {activeSizeOption?.description || product.description}
             </p>
           </section>
@@ -397,10 +397,10 @@ function ProductDetailsInner({
           </div>
 
           <div className="mt-4 w-full max-w-[560px] flex items-center justify-between gap-3">
-              <p className="font-headline text-2xl sm:text-4xl md:text-5xl font-bold text-black tabular-nums leading-none">
+              <p className="font-headline text-xl sm:text-4xl md:text-5xl font-bold text-black tabular-nums leading-none">
                 {priceInfo.display}
               </p>
-              <a href="#product-reviews" className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-secondary hover:underline">
+              <a href="#product-reviews" className="inline-flex items-center gap-1.5 text-[11px] sm:text-sm font-semibold text-secondary hover:underline">
                 <Star className="w-4 h-4 fill-tertiary text-tertiary" aria-hidden="true" />
                 <span className="tabular-nums">{product.rating.toFixed(1)}</span>
                 <span className="text-on-surface-variant font-normal">({product.reviewCount + productReviews.length} reviews)</span>
@@ -495,7 +495,7 @@ function ProductDetailsInner({
           <div className="flex flex-col gap-3 pt-2 border-t border-outline-variant">
             {product.optionGroups.map((group) => (
               <label key={group.label} className="flex flex-col gap-1.5">
-                <span className="font-label text-[11px] sm:text-xs font-semibold text-primary">
+                <span className="font-label text-[10px] sm:text-xs font-semibold text-primary">
                   {group.label}
                 </span>
                 <select
@@ -516,7 +516,7 @@ function ProductDetailsInner({
                       }
                     }
                   }}
-                  className="rounded-md border border-outline-variant bg-surface px-3.5 py-2.5 text-xs sm:text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                  className="rounded-md border border-outline-variant bg-surface px-3.5 py-2.5 text-[11px] sm:text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                 >
                   {group.choices.map((choice) => (
                     <option key={choice} value={choice}>
@@ -529,7 +529,7 @@ function ProductDetailsInner({
 
             {product.allowMonogram && (
               <label className="flex flex-col gap-1.5">
-                <span className="font-label text-[11px] sm:text-xs font-semibold text-primary">
+                <span className="font-label text-[10px] sm:text-xs font-semibold text-primary">
                   {product.monogramLabel || "Custom Engraving / Monogram"}
                 </span>
                 <input
@@ -537,7 +537,7 @@ function ProductDetailsInner({
                   value={monogram}
                   onChange={(e) => setMonogram(e.target.value)}
                   placeholder={product.monogramPlaceholder || "Optional text"}
-                  className="rounded-md border border-outline-variant bg-surface px-3.5 py-2.5 text-xs sm:text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"                />
+                  className="rounded-md border border-outline-variant bg-surface px-3.5 py-2.5 text-[11px] sm:text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"                />
               </label>
             )}
 
@@ -585,7 +585,7 @@ function ProductDetailsInner({
                 value={qty}
                 onChange={(e) => setQty(Math.min(availableStock, Math.max(1, Number(e.target.value) || 1)))}
                 aria-label="Quantity"
-                className="w-12 text-center border-0 bg-transparent font-label text-xs sm:text-sm font-semibold tabular-nums focus:outline-none"
+                className="w-12 text-center border-0 bg-transparent font-label text-[11px] sm:text-sm font-semibold tabular-nums focus:outline-none"
               />
               <button
                 type="button"
@@ -597,7 +597,7 @@ function ProductDetailsInner({
                 <Plus className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
-            <p className="text-[11px] sm:text-xs text-on-surface-variant shrink-0">{availableStock} unit(s) currently available</p>
+            <p className="text-[10px] sm:text-xs text-on-surface-variant shrink-0">{availableStock} unit(s) currently available</p>
 
             {priceInfo.priceOnRequest ? (
               <Link
