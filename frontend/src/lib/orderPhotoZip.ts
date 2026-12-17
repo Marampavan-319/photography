@@ -100,6 +100,50 @@ export function extractOrderPhotoGroups(
   return Array.from(groupMap.values());
 }
 
+export interface OrderDriveLinkEntry {
+  productLabel: string;
+  url: string;
+}
+
+/**
+ * Extracts validated Google Drive links attached to order items OR combo
+ * component groups (for Albums, Polaroids, Journal Books, and Mini Albums).
+ */
+export function extractOrderDriveLinks(
+  order: Pick<ManufacturerOrder, "items">
+): OrderDriveLinkEntry[] {
+  const entries: OrderDriveLinkEntry[] = [];
+  order.items.forEach((item) => {
+    const raw = item.googleDriveLink?.trim();
+    if (raw && /^https?:\/\//i.test(raw)) {
+      entries.push({
+        productLabel: item.name,
+        url: raw,
+      });
+    }
+    (item.uploadedPhotos ?? []).forEach((grp) => {
+      const grpLink = grp.googleDriveLink?.trim();
+      if (grpLink && /^https?:\/\//i.test(grpLink)) {
+        entries.push({
+          productLabel: `${item.name} — ${grp.groupLabel}`,
+          url: grpLink,
+        });
+      }
+    });
+  });
+  return entries;
+}
+
+export function openOrderDriveLinks(
+  links: OrderDriveLinkEntry[]
+): { openedCount: number; urls: string[] } {
+  const uniqueUrls = Array.from(new Set(links.map((entry) => entry.url)));
+  uniqueUrls.forEach((url) => {
+    window.open(url, "_blank", "noopener,noreferrer");
+  });
+  return { openedCount: uniqueUrls.length, urls: uniqueUrls };
+}
+
 export function countOrderUploadedPhotos(order: ManufacturerOrder): number {
   return extractOrderPhotoGroups(order).reduce(
     (total, grp) => total + grp.photos.length,

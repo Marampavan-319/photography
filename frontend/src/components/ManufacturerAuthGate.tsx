@@ -12,17 +12,18 @@ export function ManufacturerAuthGate({ children }: { children: React.ReactNode }
       router.replace("/manufacturer/login");
       return;
     }
-    setReady(true);
+    const timer = window.setTimeout(() => setReady(true), 0);
     const recheck = () => {
       if (!getManufacturerSession()) router.replace("/manufacturer/login");
     };
     window.addEventListener("mp-portal-data-updated", recheck);
     window.addEventListener("storage", recheck);
     return () => {
+      window.clearTimeout(timer);
       window.removeEventListener("mp-portal-data-updated", recheck);
       window.removeEventListener("storage", recheck);
     };
   }, [router]);
-  if (!ready) return <div className="grid min-h-[40vh] place-items-center text-sm text-[#77736D]">Checking manufacturer access…</div>;
+  if (!ready) return <div className="grid min-h-screen place-items-center bg-[#FFFFFF] text-sm text-[#6B7280]">Checking manufacturer access…</div>;
   return children;
 }

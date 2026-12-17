@@ -1,6 +1,8 @@
 import {
   listManufacturerCustomers,
   listManufacturerOrders,
+  listPostNotificationsForAmbassador,
+  markPostNotificationRead,
   readApprovedAmbassadors,
   type ManufacturerCustomer,
   type ManufacturerOrder,
@@ -12,6 +14,8 @@ export type AmbassadorAccount = {
   email: string;
   password: string;
   referralCode: string;
+  college?: string;
+  pincode?: string;
 };
 
 export type AmbassadorSession = {
@@ -19,6 +23,7 @@ export type AmbassadorSession = {
   email: string;
   name: string;
   referralCode: string;
+  college?: string;
   signedInAt: string;
 };
 
@@ -28,6 +33,13 @@ export type AmbassadorNotification = {
   message: string;
   createdAt: string;
   read: boolean;
+  kind?: "post" | "system";
+  postId?: string;
+  postType?: "gallery" | "text";
+  excerpt?: string;
+  college?: string;
+  thumbnailUrl?: string;
+  postedAt?: string;
 };
 
 export type AmbassadorProfileRecord = {
@@ -36,6 +48,8 @@ export type AmbassadorProfileRecord = {
   email: string;
   phone: string;
   city: string;
+  college?: string;
+  pincode?: string;
   social: string;
   bio: string;
   referralCode: string;
@@ -64,6 +78,8 @@ export function getAmbassadorAccounts(): AmbassadorAccount[] {
         email: account.email,
         password: account.password,
         referralCode: account.referralCode,
+        college: account.college,
+        pincode: account.pincode,
       });
     }
   });
@@ -83,6 +99,7 @@ export function createAmbassadorSession(account: AmbassadorAccount): AmbassadorS
     email: account.email,
     name: account.name,
     referralCode: account.referralCode,
+    college: account.college,
     signedInAt: new Date().toISOString(),
   };
 }
@@ -118,6 +135,8 @@ export function getAmbassadorProfile(ambassadorId: string): AmbassadorProfileRec
     email: account.email,
     phone: String(saved?.phone || ""),
     city: String(saved?.city || ""),
+    college: String(account.college || saved?.college || ""),
+    pincode: String(account.pincode || saved?.pincode || ""),
     social: String(saved?.social || ""),
     bio: String(saved?.bio || ""),
     referralCode: account.referralCode,
@@ -219,11 +238,41 @@ export function getAmbassadorWorkspace(ambassadorId: string): AmbassadorWorkspac
     }
   });
 
-  const existingNotificationIds = new Set(notifications.map((item) => item.id));
+  const postNotifications: AmbassadorNotification[] = listPostNotificationsForAmbassador(
+    ambassadorId
+  ).map((n) => ({
+    id: n.id,
+    title: n.title,
+    message: n.message,
+    createdAt: n.postedAt,
+    postedAt: n.postedAt,
+    read: n.read,
+    kind: "post" as const,
+    postId: n.postId,
+    postType: n.postType ?? (n.thumbnailUrl ? "gallery" : "text"),
+    excerpt: n.excerpt,
+    college: n.college,
+    thumbnailUrl: n.thumbnailUrl,
+  }));
+
+  const allowedPostNotifIds = new Set(postNotifications.map((n) => n.id));
+  const systemNotifications = notifications.filter(
+    (item) => item.kind !== "post" && !item.postId
+  );
+
+  const existingNotificationIds = new Set(
+    systemNotifications.map((item) => item.id)
+  );
   const mergedNotifications = [
+    ...postNotifications.map((pn) => {
+      const prev = notifications.find((n) => n.id === pn.id);
+      return prev?.read ? { ...pn, read: true } : pn;
+    }),
     ...generated.filter((item) => !existingNotificationIds.has(item.id)),
-    ...notifications,
-  ].slice(0, 100);
+    ...systemNotifications.filter((item) => !allowedPostNotifIds.has(item.id)),
+  ]
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, 100);
 
   const workspace: AmbassadorWorkspace = {
     ambassadorId,
@@ -248,6 +297,7 @@ export function markAmbassadorNotificationRead(
   ambassadorId: string,
   notificationId?: string
 ): AmbassadorWorkspace {
+  markPostNotificationRead(ambassadorId, notificationId);
   const workspace = getAmbassadorWorkspace(ambassadorId);
   const updatedWorkspace: AmbassadorWorkspace = {
     ...workspace,

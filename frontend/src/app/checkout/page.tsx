@@ -8,6 +8,7 @@ import {
   Building2,
   CheckCircle2,
   CreditCard,
+  Link2,
   Lock,
   Plus,
   QrCode,
@@ -517,9 +518,23 @@ function CheckoutInner() {
                                 key={grp.groupId}
                                 className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-primary-container/60 border border-outline-variant text-[11px] font-label font-semibold text-primary"
                               >
-                                {grp.groupLabel}: {grp.photos.length}/{grp.requiredCount}
+                                {grp.googleDriveLink
+                                  ? `${grp.groupLabel}: Drive Link`
+                                  : `${grp.groupLabel}: ${grp.photos.length}/${grp.requiredCount}`}
                               </span>
                             ))}
+                          </div>
+                        ) : item.googleDriveLink ? (
+                          <div className="mt-1.5 inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-primary-container/60 border border-outline-variant max-w-full">
+                            <Link2 className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
+                            <a
+                              href={item.googleDriveLink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[11px] font-label font-semibold text-primary hover:underline truncate max-w-56"
+                            >
+                              Drive Link: {item.googleDriveLink}
+                            </a>
                           </div>
                         ) : (
                           item.uploadedPhoto && (
@@ -793,6 +808,11 @@ function CheckoutInner() {
                             Uploaded Photo: {item.uploadedPhoto.fileName}
                           </p>
                         )}
+                        {item.googleDriveLink && (
+                          <p className="text-[11px] text-on-surface-variant truncate">
+                            Google Drive Link: {item.googleDriveLink}
+                          </p>
+                        )}
                       </div>
                     </div>
                     <span className="font-title text-sm font-semibold text-primary tabular-nums shrink-0">
@@ -844,6 +864,8 @@ function CheckoutInner() {
                     Qty {item.qty}
                     {item.uploadedPhoto
                       ? ` · ${item.uploadedPhoto.fileName}`
+                      : item.googleDriveLink
+                      ? " · Google Drive Link"
                       : ""}
                   </p>
                 </div>

@@ -19,6 +19,11 @@ import {
 import { getComboBySlug } from "@/data/combos";
 import { formatINR } from "@/data/catalogue";
 import { MultiPhotoUploadField } from "@/components/MultiPhotoUploadField";
+import { GoogleDriveLinkInput } from "@/components/GoogleDriveLinkInput";
+import {
+  comboRequirementUsesDriveLink,
+  validateGoogleDriveLink,
+} from "@/lib/driveLink";
 import { useStore } from "@/context/StoreContext";
 import type { UploadedCustomerPhoto, UploadedPhotoGroup } from "@/types/store";
 import { comboOptionStockKey, isProductPaused, readProductStock } from "@/lib/portal-data";
@@ -37,6 +42,7 @@ export default function ComboDetailPage() {
   const [photoMap, setPhotoMap] = useState<
     Record<string, UploadedCustomerPhoto[]>
   >({});
+  const [driveLinkMap, setDriveLinkMap] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
   const [justAdded, setJustAdded] = useState(false);
   const [stockMap, setStockMap] = useState<Record<string, number>>({});
@@ -148,6 +154,7 @@ export default function ComboDetailPage() {
     setQty(1);
     setUpgradeSelected(false);
     setPhotoMap({});
+    setDriveLinkMap({});
     setFormError("");
     setJustAdded(false);
   };
@@ -164,15 +171,30 @@ export default function ComboDetailPage() {
     }));
   };
 
-  const totalMinRequiredPhotos = selectedOption.photoRequirements.reduce(
+  const handleDriveLinkChange = (reqId: string, nextUrl: string) => {
+    setFormError("");
+    setJustAdded(false);
+    setDriveLinkMap((prev) => ({
+      ...prev,
+      [reqId]: nextUrl,
+    }));
+  };
+
+  const uploadRequirements = selectedOption.photoRequirements.filter(
+    (r) => !comboRequirementUsesDriveLink(r)
+  );
+  const totalMinRequiredPhotos = uploadRequirements.reduce(
     (sum, r) => sum + (r.minRequiredCount ?? r.requiredCount),
     0
   );
-  const totalUploadedPhotos = selectedOption.photoRequirements.reduce(
+  const totalUploadedPhotos = uploadRequirements.reduce(
     (sum, r) => sum + (photoMap[r.id]?.length ?? 0),
     0
   );
   const completedProductsCount = selectedOption.photoRequirements.filter((r) => {
+    if (comboRequirementUsesDriveLink(r)) {
+      return validateGoogleDriveLink(driveLinkMap[r.id] || "").ok;
+    }
     const count = photoMap[r.id]?.length ?? 0;
     const minReq = r.minRequiredCount ?? r.requiredCount;
     return count >= minReq && count <= r.requiredCount;
@@ -199,24 +221,41 @@ export default function ComboDetailPage() {
       return;
     }
 
-    const uploadedGroups: UploadedPhotoGroup[] =
-      selectedOption.photoRequirements.map((req) => ({
-        groupId: req.id,
-        groupLabel: req.label,
-        requiredCount: req.requiredCount,
-        minRequiredCount: req.minRequiredCount,
-        photos: photoMap[req.id] ?? [],
-      }));
-
-    for (const grp of uploadedGroups) {
-      const minReq = grp.minRequiredCount ?? grp.requiredCount;
-      if (grp.photos.length < minReq || grp.photos.length > grp.requiredCount) {
-        setFormError(
-          `Please upload at least ${minReq} required photo${
-            minReq > 1 ? "s" : ""
-          } for "${grp.groupLabel}" before adding this combo to your cart.`
-        );
-        return;
+    const uploadedGroups: UploadedPhotoGroup[] = [];
+    for (const req of selectedOption.photoRequirements) {
+      if (comboRequirementUsesDriveLink(req)) {
+        const validation = validateGoogleDriveLink(driveLinkMap[req.id] || "");
+        if (!validation.ok) {
+          setFormError(`${req.label}: ${validation.error}`);
+          return;
+        }
+        uploadedGroups.push({
+          groupId: req.id,
+          groupLabel: req.label,
+          requiredCount: 0,
+          photos: [],
+          submissionType: "drive",
+          googleDriveLink: validation.url,
+        });
+      } else {
+        const photos = photoMap[req.id] ?? [];
+        const minReq = req.minRequiredCount ?? req.requiredCount;
+        if (photos.length < minReq || photos.length > req.requiredCount) {
+          setFormError(
+            `Please upload at least ${minReq} required photo${
+              minReq > 1 ? "s" : ""
+            } for "${req.label}" before adding this combo to your cart.`
+          );
+          return;
+        }
+        uploadedGroups.push({
+          groupId: req.id,
+          groupLabel: req.label,
+          requiredCount: req.requiredCount,
+          minRequiredCount: req.minRequiredCount,
+          photos,
+          submissionType: "upload",
+        });
       }
     }
 
@@ -546,15 +585,64 @@ export default function ComboDetailPage() {
               </div>
 
               <div className="space-y-3.5">
-                {selectedOption.photoRequirements.map((req) => (
-                  <MultiPhotoUploadField
-                    key={`${selectedOption.id}-${req.id}`}
-                    requirement={req}
-                    photos={photoMap[req.id] ?? []}
-                    onChange={(next) => handleRequirementChange(req.id, next)}
-                    disabled={selectedOption.priceOnRequest}
-                  />
-                ))}
+                {selectedOption.photoRequirements.map((req) => {
+                  const usesDrive = comboRequirementUsesDriveLink(req);
+                  if (usesDrive) {
+                    const driveValue = driveLinkMap[req.id] || "";
+                    const isDriveReady =
+                      validateGoogleDriveLink(driveValue).ok;
+                    return (
+                      <div
+                        key={`${selectedOption.id}-${req.id}`}
+                        className={`rounded-xl border p-4 transition-colors space-y-3 ${
+                          isDriveReady
+                            ? "border-emerald-300 bg-emerald-50/40"
+                            : "border-outline-variant bg-surface"
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div>
+                            <p className="font-label text-xs font-semibold uppercase tracking-wider text-primary">
+                              {req.label} <span className="text-error">*</span>
+                            </p>
+                            <p className="text-xs text-on-surface-variant mt-0.5">
+                              {req.hint}
+                            </p>
+                          </div>
+                          <span
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-label text-[11px] font-semibold shrink-0 ${
+                              isDriveReady
+                                ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
+                                : "bg-primary-container text-primary border border-outline-variant"
+                            }`}
+                          >
+                            {isDriveReady
+                              ? "Drive Link Ready"
+                              : "Google Drive Required"}
+                          </span>
+                        </div>
+
+                        <GoogleDriveLinkInput
+                          value={driveValue}
+                          onChange={(nextUrl) =>
+                            handleDriveLinkChange(req.id, nextUrl)
+                          }
+                          inputId={`combo-${selectedOption.id}-${req.id}-drive`}
+                        />
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <MultiPhotoUploadField
+                      key={`${selectedOption.id}-${req.id}`}
+                      requirement={req}
+                      photos={photoMap[req.id] ?? []}
+                      onChange={(next) => handleRequirementChange(req.id, next)}
+                      disabled={selectedOption.priceOnRequest}
+                    />
+                  );
+                })}
               </div>
 
               {selectedOption.albumNote && (
@@ -638,13 +726,19 @@ export default function ComboDetailPage() {
                         : `Complete ${
                             selectedOption.photoRequirements.length -
                             completedProductsCount
-                          } Remaining Product Upload${
+                          } Remaining Product Submission${
                             selectedOption.photoRequirements.length -
                               completedProductsCount ===
                             1
                               ? ""
                               : "s"
-                          } (Min ${totalMinRequiredPhotos} Photos)`}
+                          }${
+                            totalMinRequiredPhotos > 0
+                              ? ` (Min ${totalMinRequiredPhotos} Upload${
+                                  totalMinRequiredPhotos === 1 ? "" : "s"
+                                })`
+                              : ""
+                          }`}
                     </span>
                   </button>
                 </div>

@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { ArrowRight, Award, BookOpen, Frame } from "lucide-react";
+import { CompanyAchievementsSection } from "@/components/CompanyAchievementsSection";
 import { IndividualProductsSection } from "@/components/IndividualProductsSection";
 import { ComboCollectionSection } from "@/components/ComboCollectionSection";
 import { useStore } from "@/context/StoreContext";
@@ -41,20 +42,12 @@ export default function StorefrontHomePage() {
           />
         </svg>
 
-        <div className="relative z-10 max-w-7xl mx-auto px-4 md:px-8 py-12 lg:py-16 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-          <div className="lg:col-span-5 flex flex-col gap-5">
-            <span className="self-start px-3.5 py-1 rounded-full bg-primary/80 border border-tertiary font-label text-xs font-semibold text-on-primary">
-              Bengaluru Fine-Art Print Studio
-            </span>
+        <div className="relative z-10 max-w-7xl mx-auto px-4 md:px-8 py-10 lg:py-14 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+          <div className="lg:col-span-5 flex flex-col gap-6">
             <h1 className="font-headline text-4xl md:text-5xl font-semibold text-on-primary leading-tight tracking-tight text-balance">
-              Heirloom Frames &amp; Archival Albums for Your Story.
+              Every picture has a story. Let&apos;s make it last forever
             </h1>
-            <p className="text-base text-on-primary/90 leading-relaxed max-w-prose">
-              From raw mulberry silk wedding albums to 310gsm cotton rag prints
-              and solid walnut frames—Mindful Photography crafts keepsakes meant
-              to be held for generations.
-            </p>
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+            <div className="flex flex-wrap items-center gap-3">
               <a
                 href="#individual-products"
                 className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold shadow-md hover:opacity-95 transition-opacity"
@@ -88,6 +81,9 @@ export default function StorefrontHomePage() {
 
       {/* 3. Combo Collection (All Catalogue Combos, No Prices on Home Page) */}
       <ComboCollectionSection />
+
+      {/* 4. Company Achievements */}
+      <CompanyAchievementsSection />
 
       {showPreLoginSections && (
         <>

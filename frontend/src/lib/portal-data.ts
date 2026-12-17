@@ -1,4 +1,6 @@
 import type { CustomerOrder, CustomerProfile, SupportTicket } from "@/types/store";
+import { CATEGORIES, PRODUCTS } from "@/data/catalogue";
+import { COMBO_COLLECTIONS } from "@/data/combos";
 
 export const AMBASSADOR_APPLICATIONS_KEY = "mp_ambassador_applications_v1";
 export const APPROVED_AMBASSADORS_KEY = "mp_approved_ambassadors_v1";
@@ -6,6 +8,19 @@ export const PAUSED_PRODUCTS_KEY = "mp_paused_products_v1";
 export const CUSTOMER_PROFILE_PREFIX = "mp_customer_profile_v1:";
 export const CUSTOMER_ORDERS_PREFIX = "mp_orders_v1:";
 export const CUSTOMER_SUPPORT_PREFIX = "mp_support_tickets_v1:";
+export const ADMIN_POSTS_KEY = "mp_admin_posts_v1";
+export const AMBASSADOR_POST_NOTIFICATIONS_KEY = "mp_ambassador_post_notifications_v1";
+
+export const DEFAULT_COLLEGES: string[] = [
+  "Christ University, Bengaluru",
+  "Mount Carmel College, Bengaluru",
+  "St. Joseph's University, Bengaluru",
+  "BMS College of Engineering, Bengaluru",
+  "RV College of Engineering, Bengaluru",
+  "PES University, Bengaluru",
+  "Jain University, Bengaluru",
+  "Manipal Institute of Technology",
+];
 
 export type ApplicationStatus = "Pending" | "Approved" | "Rejected";
 
@@ -14,6 +29,9 @@ export type SharedAmbassadorApplication = {
   name: string;
   email: string;
   phone: string;
+  college?: string;
+  pincode?: string;
+  isCustomCollege?: boolean;
   social: string;
   about: string;
   submittedAt: string;
@@ -31,9 +49,57 @@ export type ApprovedAmbassador = {
   email: string;
   password: string;
   referralCode: string;
+  college?: string;
+  pincode?: string;
   approvedAt: string;
   applicationId: string;
   active?: boolean;
+};
+
+export type GalleryImageAsset = {
+  id: string;
+  title: string;
+  category: string;
+  url: string;
+};
+
+export type AdminPostImage = {
+  id: string;
+  url: string;
+  title: string;
+  source?: string;
+};
+
+export type AdminPostStatus = "Published" | "Draft";
+export type AdminPostType = "gallery" | "text";
+
+export type AdminPost = {
+  id: string;
+  postType?: AdminPostType;
+  title: string;
+  caption?: string;
+  images: AdminPostImage[];
+  college: string;
+  ambassadorIds: string[];
+  ambassadorNames: string[];
+  status: AdminPostStatus;
+  createdAt: string;
+  publishedAt?: string;
+  createdBy: string;
+};
+
+export type CollegePostNotification = {
+  id: string;
+  postId: string;
+  postType?: AdminPostType;
+  ambassadorId: string;
+  college: string;
+  title: string;
+  message: string;
+  excerpt?: string;
+  thumbnailUrl: string;
+  postedAt: string;
+  read: boolean;
 };
 
 export const MANUFACTURER_ACCOUNTS_KEY = "mp_manufacturer_accounts_v1";
@@ -166,6 +232,9 @@ export function readApplications(): SharedAmbassadorApplication[] {
       name: typeof raw.name === "string" ? raw.name : typeof raw.fullName === "string" ? raw.fullName : "Applicant",
       email: typeof raw.email === "string" ? raw.email.trim().toLowerCase() : "",
       phone: typeof raw.phone === "string" ? raw.phone : "",
+      college: typeof raw.college === "string" && raw.college.trim() ? raw.college.trim() : undefined,
+      pincode: typeof raw.pincode === "string" && raw.pincode.trim() ? raw.pincode.trim() : undefined,
+      isCustomCollege: Boolean(raw.isCustomCollege),
       social: typeof raw.social === "string" ? raw.social : typeof raw.socialLinks === "string" ? raw.socialLinks : "",
       about: typeof raw.about === "string" ? raw.about : typeof raw.reason === "string" ? raw.reason : "",
       submittedAt: typeof raw.submittedAt === "string" ? raw.submittedAt : "",
@@ -190,11 +259,12 @@ export function readApprovedAmbassadors(): ApprovedAmbassador[] {
   );
 }
 
-export function createAdminAmbassadorAccount(input: { name: string; email: string; phone?: string }): { ok: boolean; error?: string; account?: ApprovedAmbassador; temporaryPassword?: string } {
+export function createAdminAmbassadorAccount(input: { name: string; email: string; phone?: string; college?: string }): { ok: boolean; error?: string; account?: ApprovedAmbassador; temporaryPassword?: string } {
   if (typeof window === "undefined") return { ok: false, error: "Ambassador accounts are unavailable." };
   const name = input.name.trim();
   const email = input.email.trim().toLowerCase();
   const phone = (input.phone || "").trim();
+  const college = (input.college || "").trim();
   if (name.length < 2) return { ok: false, error: "Enter a name with at least two characters." };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: "Enter a valid email address." };
   if (phone && phone.length < 7) return { ok: false, error: "Enter a valid phone number." };
@@ -213,6 +283,7 @@ export function createAdminAmbassadorAccount(input: { name: string; email: strin
     email,
     password: temporaryPassword,
     referralCode,
+    college: college || undefined,
     approvedAt: new Date().toISOString(),
     applicationId: "ADMIN-CREATED",
     active: true,
@@ -220,12 +291,12 @@ export function createAdminAmbassadorAccount(input: { name: string; email: strin
   window.localStorage.setItem(APPROVED_AMBASSADORS_KEY, JSON.stringify([...accounts, account]));
   const profiles = parseArray<Record<string, unknown>>(window.localStorage.getItem("mp_ambassadors_v1"));
   window.localStorage.setItem("mp_ambassadors_v1", JSON.stringify([{
-    id: account.id, name, email, phone, city: "", social: "", bio: "",
+    id: account.id, name, email, phone, college, city: "", social: "", bio: "",
     referralCode, status: "Active", tier: "2% commission", registeredAt: account.approvedAt,
   }, ...profiles]));
   recordPortalActivity({
     actor: "Admin", portal: "Admin", action: "Ambassador account created",
-    recordId: account.id, details: name + " added with referral code " + referralCode + ".",
+    recordId: account.id, details: name + (college ? " (" + college + ")" : "") + " added with referral code " + referralCode + ".",
   });
   window.dispatchEvent(new Event("mp-portal-data-updated"));
   return { ok: true, account, temporaryPassword };
@@ -472,7 +543,12 @@ export function approveAmbassadorApplication(applicationId: string, actor = "Adm
     (item) => item.email.toLowerCase() === target.email.toLowerCase()
   );
   if (existing) {
-    const reactivated = { ...existing, active: true };
+    const reactivated: ApprovedAmbassador = {
+      ...existing,
+      active: true,
+      college: existing.college || target.college?.trim() || undefined,
+      pincode: existing.pincode || target.pincode?.trim() || undefined,
+    };
     window.localStorage.setItem(
       APPROVED_AMBASSADORS_KEY,
       JSON.stringify(existingAccounts.map((item) => item.id === existing.id ? reactivated : item))
@@ -509,6 +585,8 @@ export function approveAmbassadorApplication(applicationId: string, actor = "Adm
     email: target.email.trim().toLowerCase(),
     password: `MP-${suffix}-2026`,
     referralCode: `MP-${suffix}`,
+    college: target.college?.trim() || undefined,
+    pincode: target.pincode?.trim() || undefined,
     approvedAt: new Date().toISOString(),
     applicationId,
   };
@@ -532,6 +610,8 @@ export function approveAmbassadorApplication(applicationId: string, actor = "Adm
     name: target.name,
     email: account.email,
     phone: target.phone,
+    college: target.college?.trim() || "",
+    pincode: target.pincode?.trim() || "",
     city: "",
     social: target.social,
     bio: target.about,
@@ -927,4 +1007,400 @@ export function setCatalogStockForTesting(
 
 export function isProductOutOfStock(productId: string): boolean {
   return (readProductStock()[productId] ?? 0) <= 0;
+}
+
+export function getStudioGalleryImages(): GalleryImageAsset[] {
+  const seen = new Set<string>();
+  const assets: GalleryImageAsset[] = [];
+
+  function pushAsset(id: string, title: string, category: string, url: string) {
+    if (!url || seen.has(url)) return;
+    seen.add(url);
+    assets.push({ id, title, category, url });
+  }
+
+  pushAsset("gallery-hero", "Heirloom Albums & Walnut Frames Showcase", "Studio Highlights", "/images/hero_studio.jpg");
+  pushAsset("gallery-catalogue-cover", "Mindful Memories Complete Collection", "Studio Highlights", "/images/catalogue/catalogue_showcase.jpg");
+  pushAsset("gallery-customer-portal", "Customer Memory Keepsake Showcase", "Studio Highlights", "/images/portal_customer.jpg");
+  pushAsset("gallery-ambassador-portal", "Campus & Event Showcase Table", "Studio Highlights", "/images/portal_ambassador.jpg");
+  pushAsset("gallery-family-hero", "Family Collection Portrait Showcase", "Studio Highlights", "/images/catalogue/family_hero.jpg");
+  pushAsset("gallery-teacher-hero", "Teacher's Appreciation Keepsakes", "Studio Highlights", "/images/catalogue/teacher_hero.jpg");
+  pushAsset("gallery-timeless-hero", "Timeless Memories Family Reading", "Studio Highlights", "/images/catalogue/timeless_hero.jpg");
+
+  CATEGORIES.forEach((cat) => {
+    pushAsset(`gallery-cat-${cat.name}`, `${cat.name} Collection`, cat.name, cat.img);
+  });
+
+  PRODUCTS.forEach((product) => {
+    product.gallery.forEach((imgUrl, idx) => {
+      pushAsset(
+        `gallery-${product.id}-${idx}`,
+        `${product.name}${idx > 0 ? ` · View ${idx + 1}` : ""}`,
+        product.category,
+        imgUrl
+      );
+    });
+  });
+
+  COMBO_COLLECTIONS.forEach((combo) => {
+    combo.options.forEach((opt) => {
+      pushAsset(
+        `gallery-combo-${opt.id}`,
+        `${combo.name} — ${opt.tierLabel}`,
+        "Combo Collection",
+        opt.img
+      );
+    });
+  });
+
+  return assets;
+}
+
+export type AmbassadorDirectoryEntry = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  college: string;
+  pincode: string;
+  referralCode: string;
+  active: boolean;
+};
+
+export function listAmbassadorsWithCollege(): AmbassadorDirectoryEntry[] {
+  if (typeof window === "undefined") return [];
+  const accounts = readApprovedAmbassadors();
+  const profiles = parseArray<Record<string, unknown>>(
+    window.localStorage.getItem("mp_ambassadors_v1")
+  );
+  return accounts.map((acc) => {
+    const profile = profiles.find(
+      (item) =>
+        item.id === acc.id ||
+        String(item.email || "").toLowerCase() === acc.email.toLowerCase()
+    );
+    const college = String(acc.college || profile?.college || "").trim();
+    const pincode = String(acc.pincode || profile?.pincode || "").trim();
+    return {
+      id: acc.id,
+      name: String(profile?.name || acc.name),
+      email: acc.email,
+      phone: String(profile?.phone || ""),
+      college,
+      pincode,
+      referralCode: acc.referralCode,
+      active: acc.active !== false,
+    };
+  });
+}
+
+export function updateAmbassadorCollege(
+  ambassadorId: string,
+  college: string
+): { ok: boolean; error?: string } {
+  if (typeof window === "undefined") {
+    return { ok: false, error: "Storage is unavailable." };
+  }
+  const cleanCollege = college.trim();
+  if (!cleanCollege) {
+    return { ok: false, error: "Select or enter a college name." };
+  }
+  const accounts = readApprovedAmbassadors();
+  const target = accounts.find((a) => a.id === ambassadorId);
+  if (!target) {
+    return { ok: false, error: "Ambassador account not found." };
+  }
+
+  const nextAccounts = accounts.map((a) =>
+    a.id === ambassadorId ? { ...a, college: cleanCollege } : a
+  );
+  window.localStorage.setItem(APPROVED_AMBASSADORS_KEY, JSON.stringify(nextAccounts));
+
+  const profiles = parseArray<Record<string, unknown>>(
+    window.localStorage.getItem("mp_ambassadors_v1")
+  );
+  const exists = profiles.some(
+    (p) =>
+      p.id === ambassadorId ||
+      String(p.email || "").toLowerCase() === target.email.toLowerCase()
+  );
+  const nextProfiles = exists
+    ? profiles.map((p) =>
+        p.id === ambassadorId ||
+        String(p.email || "").toLowerCase() === target.email.toLowerCase()
+          ? { ...p, college: cleanCollege }
+          : p
+      )
+    : [
+        {
+          id: target.id,
+          name: target.name,
+          email: target.email,
+          college: cleanCollege,
+          referralCode: target.referralCode,
+          status: target.active === false ? "Inactive" : "Active",
+        },
+        ...profiles,
+      ];
+  window.localStorage.setItem("mp_ambassadors_v1", JSON.stringify(nextProfiles));
+
+  recordPortalActivity({
+    actor: "Admin",
+    portal: "Admin",
+    action: "Ambassador college updated",
+    recordId: ambassadorId,
+    details: `${target.name} assigned to ${cleanCollege}.`,
+  });
+  window.dispatchEvent(new Event("mp-portal-data-updated"));
+  return { ok: true };
+}
+
+export function listAvailableColleges(): string[] {
+  const collegeMap = new Map<string, string>();
+  function addCollege(name?: string) {
+    const clean = (name || "").trim();
+    if (!clean) return;
+    const key = clean.toLowerCase();
+    if (!collegeMap.has(key)) {
+      collegeMap.set(key, clean);
+    }
+  }
+
+  DEFAULT_COLLEGES.forEach(addCollege);
+  if (typeof window !== "undefined") {
+    listAmbassadorsWithCollege().forEach((a) => addCollege(a.college));
+    readApplications()
+      .filter((app) => app.status === "Approved")
+      .forEach((app) => addCollege(app.college));
+    listAdminPosts().forEach((post) => addCollege(post.college));
+  }
+
+  return Array.from(collegeMap.values());
+}
+
+export function listAmbassadorsByCollege(
+  college: string
+): AmbassadorDirectoryEntry[] {
+  const target = college.trim().toLowerCase();
+  if (!target) return [];
+  return listAmbassadorsWithCollege().filter(
+    (amb) => amb.active && amb.college.trim().toLowerCase() === target
+  );
+}
+
+export function listAdminPosts(): AdminPost[] {
+  if (typeof window === "undefined") return [];
+  return parseArray<AdminPost>(window.localStorage.getItem(ADMIN_POSTS_KEY)).sort(
+    (a, b) => (b.publishedAt || b.createdAt).localeCompare(a.publishedAt || a.createdAt)
+  );
+}
+
+export function readPostNotifications(): CollegePostNotification[] {
+  if (typeof window === "undefined") return [];
+  return parseArray<CollegePostNotification>(
+    window.localStorage.getItem(AMBASSADOR_POST_NOTIFICATIONS_KEY)
+  );
+}
+
+export function publishAdminPost(input: {
+  postType?: AdminPostType;
+  title?: string;
+  caption?: string;
+  images?: AdminPostImage[];
+  college: string;
+  ambassadorIds?: string[];
+  createdBy?: string;
+}): { ok: boolean; error?: string; post?: AdminPost; notificationCount?: number } {
+  if (typeof window === "undefined") {
+    return { ok: false, error: "Storage unavailable in this environment." };
+  }
+
+  const images = Array.isArray(input.images) ? input.images : [];
+  const postType: AdminPostType =
+    input.postType ?? (images.length > 0 ? "gallery" : "text");
+  const cleanTitle = (input.title || "").trim();
+  const cleanCaption = (input.caption || "").trim();
+  const college = input.college.trim();
+
+  if (images.length === 0 && !cleanCaption && !cleanTitle) {
+    return {
+      ok: false,
+      error: "Please enter post text or select at least one gallery image.",
+    };
+  }
+  if (!college) {
+    return { ok: false, error: "Please select a college before publishing." };
+  }
+
+  // Enforce strict automatic college matching: retrieve all active approved ambassadors for the selected college.
+  const eligibleInCollege = listAmbassadorsByCollege(college);
+  const selectedIds = input.ambassadorIds?.length
+    ? Array.from(new Set(input.ambassadorIds))
+    : eligibleInCollege.map((amb) => amb.id);
+  const selectedRecipients = eligibleInCollege.filter((amb) =>
+    selectedIds.includes(amb.id)
+  );
+
+  if (selectedRecipients.length === 0) {
+    return {
+      ok: false,
+      error: `No active approved ambassadors are registered under ${college}.`,
+    };
+  }
+
+  const now = new Date().toISOString();
+  const postId = `post-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const firstLine = cleanCaption.split(/\r?\n/)[0]?.trim() || "";
+  const derivedFromText =
+    firstLine.length > 60 ? `${firstLine.slice(0, 57)}...` : firstLine;
+  const resolvedTitle =
+    cleanTitle ||
+    derivedFromText ||
+    (postType === "gallery"
+      ? `${college} Gallery Post`
+      : `${college} Announcement`);
+
+  const newPost: AdminPost = {
+    id: postId,
+    postType,
+    title: resolvedTitle,
+    caption: cleanCaption || undefined,
+    images,
+    college,
+    ambassadorIds: selectedRecipients.map((a) => a.id),
+    ambassadorNames: selectedRecipients.map((a) => a.name),
+    status: "Published",
+    createdAt: now,
+    publishedAt: now,
+    createdBy: input.createdBy || "Admin",
+  };
+
+  const existingPosts = listAdminPosts();
+  window.localStorage.setItem(
+    ADMIN_POSTS_KEY,
+    JSON.stringify([newPost, ...existingPosts])
+  );
+
+  // Deduplicate notifications strictly per (postId, ambassadorId).
+  const existingNotifications = readPostNotifications();
+  const existingKeySet = new Set(
+    existingNotifications.map((n) => `${n.postId}::${n.ambassadorId}`)
+  );
+
+  const summaryMessage =
+    postType === "gallery"
+      ? `${newPost.title} for ${college} · ${newPost.images.length} photo${
+          newPost.images.length === 1 ? "" : "s"
+        } shared.${cleanCaption ? ` ${cleanCaption}` : ""}`
+      : `${newPost.title} for ${college}: ${cleanCaption.slice(0, 140)}${
+          cleanCaption.length > 140 ? "..." : ""
+        }`;
+
+  const createdNotifications: CollegePostNotification[] = [];
+  selectedRecipients.forEach((amb) => {
+    const dedupKey = `${newPost.id}::${amb.id}`;
+    if (existingKeySet.has(dedupKey)) return;
+    existingKeySet.add(dedupKey);
+    createdNotifications.push({
+      id: `postnotif-${newPost.id}-${amb.id}`,
+      postId: newPost.id,
+      postType,
+      ambassadorId: amb.id,
+      college,
+      title: "New Post Available",
+      message: summaryMessage,
+      excerpt: cleanCaption || undefined,
+      thumbnailUrl: newPost.images[0]?.url || "",
+      postedAt: now,
+      read: false,
+    });
+  });
+
+  window.localStorage.setItem(
+    AMBASSADOR_POST_NOTIFICATIONS_KEY,
+    JSON.stringify([...createdNotifications, ...existingNotifications])
+  );
+
+  recordPortalActivity({
+    actor: "Admin",
+    portal: "Admin",
+    action: `${postType === "gallery" ? "Gallery" : "Text"} post published`,
+    recordId: newPost.id,
+    details: `Published ${postType} post "${newPost.title}"${
+      postType === "gallery" ? ` (${newPost.images.length} image(s))` : ""
+    } to ${selectedRecipients.length} active ambassador(s) at ${college}.`,
+  });
+
+  window.dispatchEvent(new Event("mp-portal-data-updated"));
+  return {
+    ok: true,
+    post: newPost,
+    notificationCount: createdNotifications.length,
+  };
+}
+
+export function getAmbassadorCollegeById(ambassadorId: string): string {
+  const entry = listAmbassadorsWithCollege().find((a) => a.id === ambassadorId);
+  return entry?.college || "";
+}
+
+export function listPublishedPostsForAmbassador(ambassadorId: string): AdminPost[] {
+  const college = getAmbassadorCollegeById(ambassadorId).trim().toLowerCase();
+  if (!college) return [];
+  return listAdminPosts().filter(
+    (post) =>
+      post.status === "Published" &&
+      post.ambassadorIds.includes(ambassadorId) &&
+      post.college.trim().toLowerCase() === college
+  );
+}
+
+export function getPublishedPostForAmbassador(
+  postId: string,
+  ambassadorId: string
+): AdminPost | null {
+  return (
+    listPublishedPostsForAmbassador(ambassadorId).find(
+      (post) => post.id === decodeURIComponent(postId)
+    ) ?? null
+  );
+}
+
+export function listPostNotificationsForAmbassador(
+  ambassadorId: string
+): CollegePostNotification[] {
+  const college = getAmbassadorCollegeById(ambassadorId).trim().toLowerCase();
+  if (!college) return [];
+  const allowedPostIds = new Set(
+    listPublishedPostsForAmbassador(ambassadorId).map((p) => p.id)
+  );
+  return readPostNotifications().filter(
+    (n) =>
+      n.ambassadorId === ambassadorId &&
+      n.college.trim().toLowerCase() === college &&
+      allowedPostIds.has(n.postId)
+  );
+}
+
+export function markPostNotificationRead(
+  ambassadorId: string,
+  notificationId?: string
+): void {
+  if (typeof window === "undefined") return;
+  const current = readPostNotifications();
+  let changed = false;
+  const next = current.map((n) => {
+    if (n.ambassadorId !== ambassadorId) return n;
+    if (!notificationId || n.id === notificationId) {
+      if (!n.read) changed = true;
+      return { ...n, read: true };
+    }
+    return n;
+  });
+  if (changed) {
+    window.localStorage.setItem(
+      AMBASSADOR_POST_NOTIFICATIONS_KEY,
+      JSON.stringify(next)
+    );
+  }
 }

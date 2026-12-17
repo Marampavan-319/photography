@@ -14,6 +14,10 @@ export interface ProductOptionGroup {
 export interface ProductSizeOption {
   label: string;
   price: number;
+  img?: string;
+  variantName?: string;
+  description?: string;
+  specs?: string[];
   priceOnRequest?: boolean;
   priceLabel?: string;
 }
@@ -59,6 +63,8 @@ export interface UploadedPhotoGroup {
   requiredCount: number;
   minRequiredCount?: number;
   photos: UploadedCustomerPhoto[];
+  submissionType?: "upload" | "drive";
+  googleDriveLink?: string;
 }
 
 export interface ComboPhotoRequirement {
@@ -119,6 +125,7 @@ export interface CartItem {
   monogram?: string;
   uploadedPhoto?: UploadedCustomerPhoto;
   uploadedPhotos?: UploadedPhotoGroup[];
+  googleDriveLink?: string;
   isCombo?: boolean;
   comboSlug?: string;
   comboOptionId?: string;
@@ -145,6 +152,8 @@ export interface AmbassadorProfile {
   email: string;
   phone: string;
   city: string;
+  college?: string;
+  pincode?: string;
   social: string;
   bio: string;
   referralCode: string;
@@ -169,6 +178,9 @@ export interface AmbassadorApplication {
   fullName: string;
   email: string;
   phone: string;
+  college?: string;
+  pincode?: string;
+  isCustomCollege?: boolean;
   avatarUrl?: string;
   socialLinks: string;
   reason: string;
@@ -227,6 +239,7 @@ export interface OrderItemSummary {
   comboOptionId?: string;
   uploadedPhoto?: UploadedCustomerPhoto;
   uploadedPhotos?: UploadedPhotoGroup[];
+  googleDriveLink?: string;
   priceNote?: string;
 }
 

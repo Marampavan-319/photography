@@ -11,7 +11,6 @@ import {
   Heart,
   Minus,
   Plus,
-  ShieldCheck,
   ShoppingBag,
   Star,
 } from "lucide-react";
@@ -19,7 +18,13 @@ import { PRODUCTS, getProductById, resolveProductPrice } from "@/data/catalogue"
 import { useStore } from "@/context/StoreContext";
 import { ProductCard } from "@/components/ProductCard";
 import { CustomerPhotoUpload } from "@/components/CustomerPhotoUpload";
-import type { Product, UploadedCustomerPhoto } from "@/types/store";
+import { GoogleDriveLinkInput } from "@/components/GoogleDriveLinkInput";
+import {
+  requiresGoogleDriveLink,
+  resolveProductRequiredPhotoCount,
+  validateGoogleDriveLink,
+} from "@/lib/driveLink";
+import type { Product, UploadedCustomerPhoto, UploadedPhotoGroup } from "@/types/store";
 import { isProductPaused, readProductStock, productVariantStockKey, type ProductStock } from "@/lib/portal-data";
 
 export default function ProductDetailsPage({
@@ -106,7 +111,7 @@ function ProductDetailsResolver({
 
   return (
     <ProductDetailsInner
-      key={product.id}
+      key={`${product.id}-${initialSizeParam}`}
       product={product}
       stockMap={stockMap}
       initialSize={initialSizeParam}
@@ -126,12 +131,18 @@ function ProductDetailsInner({
   const { addToCart, toggleWishlist, isWishlisted, reviews, hydrated } =
     useStore();
 
-  const [selectedImageIdx, setSelectedImageIdx] = useState(0);
+  const galleryImages = product.gallery.length > 0 ? product.gallery : [product.img];
+  const initialMatchedOpt = product.sizeOptions.find(
+    (opt) => opt.label === initialSize
+  );
+  const initialImgIdx = initialMatchedOpt?.img
+    ? Math.max(0, galleryImages.indexOf(initialMatchedOpt.img))
+    : 0;
+
+  const [selectedImageIdx, setSelectedImageIdx] = useState(initialImgIdx);
   const [isImageViewerOpen, setIsImageViewerOpen] = useState(false);
   const touchStartX = useRef<number | null>(null);
   const [qty, setQty] = useState(1);
-
-  const galleryImages = product.gallery.length > 0 ? product.gallery : [product.img];
 
   useEffect(() => {
     // Pause the automatic slideshow whenever the customer opens the image viewer.
@@ -171,10 +182,13 @@ function ProductDetailsInner({
     setSelectedImageIdx((current) => (current + 1) % galleryImages.length);
   }
   const [monogram, setMonogram] = useState("");
-  const [uploadedPhoto, setUploadedPhoto] =
-    useState<UploadedCustomerPhoto | null>(null);
+  const [uploadedPhotos, setUploadedPhotos] =
+    useState<UploadedCustomerPhoto[]>([]);
+  const [googleDriveLink, setGoogleDriveLink] = useState("");
   const [photoError, setPhotoError] = useState("");
   const [addedJustNow, setAddedJustNow] = useState(false);
+
+  const usesDriveLink = requiresGoogleDriveLink(product.category);
 
   const initialOptions = useMemo(() => {
     const map: Record<string, string> = {};
@@ -196,6 +210,13 @@ function ProductDetailsInner({
 
   const selectedSize =
     selectedOptions["Size"] || product.sizeOptions[0]?.label || "";
+  const activeSizeOption =
+    product.sizeOptions.find((opt) => opt.label === selectedSize) ??
+    product.sizeOptions[0];
+  const requiredPhotoCount = resolveProductRequiredPhotoCount(
+    product,
+    selectedOptions
+  );
 
   const priceInfo = resolveProductPrice(
     product,
@@ -220,24 +241,65 @@ function ProductDetailsInner({
       setPhotoError(`Only ${availableStock} unit(s) are currently available.`);
       return;
     }
-    if (!uploadedPhoto) {
-      setPhotoError(
-        "Please upload your photo before adding this product to cart."
-      );
-      return;
-    }
+
     const resolved: Record<string, string> = {};
     product.optionGroups.forEach((g) => {
       resolved[g.label] = selectedOptions[g.label] || g.choices[0];
     });
-    const res = addToCart(product, qty, resolved, monogram, uploadedPhoto);
-    if (!res.ok) {
-      setPhotoError(
-        res.error ||
-          "Please upload your photo before adding this product to cart."
+
+    if (usesDriveLink) {
+      const validation = validateGoogleDriveLink(googleDriveLink);
+      if (!validation.ok) {
+        setPhotoError(validation.error);
+        return;
+      }
+      const res = addToCart(product, qty, resolved, monogram, undefined, validation.url);
+      if (!res.ok) {
+        setPhotoError(res.error || "Please enter a valid Google Drive link.");
+        return;
+      }
+    } else {
+      if (uploadedPhotos.length < requiredPhotoCount) {
+        setPhotoError(
+          requiredPhotoCount > 1
+            ? `Please upload all ${requiredPhotoCount} required photos (${uploadedPhotos.length}/${requiredPhotoCount} uploaded).`
+            : "Please upload your photo before adding this product to cart."
+        );
+        return;
+      }
+      const photosSlice = uploadedPhotos.slice(0, requiredPhotoCount);
+      const photoGroups: UploadedPhotoGroup[] | undefined =
+        requiredPhotoCount > 1
+          ? [
+              {
+                groupId: `${product.id}-${selectedSize || "default"}`,
+                groupLabel: selectedSize
+                  ? `${product.name} (${selectedSize})`
+                  : product.name,
+                requiredCount: requiredPhotoCount,
+                photos: photosSlice,
+                submissionType: "upload",
+              },
+            ]
+          : undefined;
+      const res = addToCart(
+        product,
+        qty,
+        resolved,
+        monogram,
+        photosSlice[0],
+        undefined,
+        photoGroups
       );
-      return;
+      if (!res.ok) {
+        setPhotoError(
+          res.error ||
+            "Please upload your required photo(s) before adding this product to cart."
+        );
+        return;
+      }
     }
+
     setPhotoError("");
     setAddedJustNow(true);
     window.setTimeout(() => setAddedJustNow(false), 1800);
@@ -270,11 +332,21 @@ function ProductDetailsInner({
         <div className="lg:col-span-7 flex flex-col gap-4 w-full">
           <section className="w-full max-w-[560px] px-0 pt-1 flex flex-col gap-3">
             <h1 className="font-headline text-2xl sm:text-3xl font-semibold text-primary leading-tight">
-              {product.name}
+              {activeSizeOption?.variantName || product.name}
             </h1>
             <p className="text-sm sm:text-base text-on-surface-variant leading-relaxed">
-              {product.description}
+              {activeSizeOption?.description || product.description}
             </p>
+            {activeSizeOption?.specs && activeSizeOption.specs.length > 0 && (
+              <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest px-3.5 py-2.5 text-xs text-primary">
+                {activeSizeOption.specs.map((spec) => (
+                  <li key={spec} className="flex items-center gap-2 font-medium">
+                    <span className="h-1.5 w-1.5 rounded-full bg-tertiary shrink-0" aria-hidden="true" />
+                    <span>{spec}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
 
           <div className="relative w-full max-w-[560px] rounded-xl overflow-hidden border border-outline-variant bg-[#FAF6EE] shadow-sm">
@@ -441,12 +513,22 @@ function ProductDetailsInner({
                 </span>
                 <select
                   value={selectedOptions[group.label] || group.choices[0]}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const nextVal = e.target.value;
                     setSelectedOptions((prev) => ({
                       ...prev,
-                      [group.label]: e.target.value,
-                    }))
-                  }
+                      [group.label]: nextVal,
+                    }));
+                    if (group.label === "Size") {
+                      const nextOpt = product.sizeOptions.find(
+                        (opt) => opt.label === nextVal
+                      );
+                      if (nextOpt?.img) {
+                        const idx = galleryImages.indexOf(nextOpt.img);
+                        if (idx >= 0) setSelectedImageIdx(idx);
+                      }
+                    }
+                  }}
                   className="rounded-md border border-outline-variant bg-surface px-3.5 py-2.5 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                 >
                   {group.choices.map((choice) => (
@@ -473,24 +555,35 @@ function ProductDetailsInner({
               </label>
             )}
 
-            {/* Mandatory Customer Photo Upload */}
+            {/* Mandatory Customer Photo Upload or Google Drive Link */}
             <div className="pt-1">
-              <CustomerPhotoUpload
-                photo={uploadedPhoto}
-                onChange={(nextPhoto) => {
-                  setUploadedPhoto(nextPhoto);
-                  if (nextPhoto) setPhotoError("");
-                }}
-                validationError={photoError}
-                onClearError={() => setPhotoError("")}
-                inputId={`product-photo-${product.id}`}
-              />
+              {usesDriveLink ? (
+                <GoogleDriveLinkInput
+                  value={googleDriveLink}
+                  onChange={setGoogleDriveLink}
+                  validationError={photoError}
+                  onClearError={() => setPhotoError("")}
+                  inputId={`product-drive-${product.id}`}
+                />
+              ) : (
+                <CustomerPhotoUpload
+                  photos={uploadedPhotos}
+                  requiredCount={requiredPhotoCount}
+                  onChange={(nextPhotos) => {
+                    setUploadedPhotos(nextPhotos);
+                    if (nextPhotos.length >= requiredPhotoCount) setPhotoError("");
+                  }}
+                  validationError={photoError}
+                  onClearError={() => setPhotoError("")}
+                  inputId={`product-photo-${product.id}`}
+                />
+              )}
             </div>
           </div>
 
           {/* Quantity & Add to Cart */}
-          <div className="flex items-center gap-3 pt-2">
-            <div className="inline-flex items-center border border-outline-variant rounded-full bg-surface px-2 py-1">
+          <div className="flex flex-wrap items-center gap-3 pt-2">
+            <div className="inline-flex items-center border border-outline-variant rounded-full bg-surface px-2 py-1 shrink-0">
               <button
                 type="button"
                 aria-label="Decrease quantity"
@@ -518,12 +611,12 @@ function ProductDetailsInner({
                 <Plus className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
-            <p className="text-xs text-on-surface-variant">{availableStock} unit(s) currently available</p>
+            <p className="text-xs text-on-surface-variant shrink-0">{availableStock} unit(s) currently available</p>
 
             {priceInfo.priceOnRequest ? (
               <Link
                 href={`/support?product=${encodeURIComponent(product.name)}`}
-                className="flex-1 inline-flex items-center justify-center gap-2 py-3 px-6 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold shadow-sm hover:opacity-95 transition-opacity"
+                className="flex-1 min-w-[160px] inline-flex items-center justify-center gap-2 py-3 px-6 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold shadow-sm hover:opacity-95 transition-opacity whitespace-nowrap"
               >
                 <span>Contact Studio for Price</span>
               </Link>
@@ -531,32 +624,21 @@ function ProductDetailsInner({
               <button
                 type="button"
                 onClick={handleAddToCart}
-                className="flex-1 inline-flex items-center justify-center gap-2 py-3 px-6 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold shadow-sm hover:opacity-95 transition-opacity cursor-pointer"
+                className="flex-1 min-w-[160px] inline-flex items-center justify-center gap-2 py-3 px-6 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold shadow-sm hover:opacity-95 transition-opacity cursor-pointer whitespace-nowrap"
               >
                 {addedJustNow ? (
                   <>
-                    <Check className="w-4 h-4" aria-hidden="true" />
+                    <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Added to Cart</span>
                   </>
                 ) : (
                   <>
-                    <ShoppingBag className="w-4 h-4" aria-hidden="true" />
+                    <ShoppingBag className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Add to Cart</span>
                   </>
                 )}
               </button>
             )}
-          </div>
-
-          <div className="mt-2 p-3.5 rounded-lg bg-primary-container/60 border border-outline-variant flex items-start gap-2.5">
-            <ShieldCheck
-              className="w-5 h-5 text-primary shrink-0 mt-0.5"
-              aria-hidden="true"
-            />
-            <p className="text-xs text-on-surface-variant leading-relaxed">
-              Handcrafted in Bengaluru with a 3-point archival inspection.
-              Complimentary insured delivery across India.
-            </p>
           </div>
         </div>
       </div>

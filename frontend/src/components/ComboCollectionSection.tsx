@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Heart, Layers } from "lucide-react";
+import { ArrowRight, Heart } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { COMBO_COLLECTIONS } from "@/data/combos";
 import { comboOptionStockKey, PAUSED_PRODUCTS_KEY, readProductStock, type ProductStock } from "@/lib/portal-data";
@@ -27,18 +27,11 @@ export function ComboCollectionSection() {
       className="bg-surface-container-low border-b border-outline-variant py-14 scroll-mt-20"
     >
       <div className="max-w-7xl mx-auto px-4 md:px-8">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-8">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-6">
           <div>
-            <span className="inline-flex items-center gap-1.5 font-label text-xs font-semibold uppercase tracking-widest text-secondary">
-              <Layers className="w-3.5 h-3.5 text-tertiary" aria-hidden="true" />
-              Exclusive Studio Packages
-            </span>
-            <h2 className="font-headline text-3xl md:text-4xl font-semibold text-primary mt-1">
+            <h2 className="font-headline text-3xl md:text-4xl font-semibold text-primary">
               COMBO COLLECTION
             </h2>
-            <p className="text-sm md:text-base text-on-surface-variant mt-1 max-w-2xl">
-              Explore all 10 curated photo studio combo collections from our catalogue. Select a collection to compare options, inspect included keepsakes, upload your photos, and view pricing.
-            </p>
           </div>
           <span className="font-label text-xs font-semibold text-secondary px-3 py-1 rounded-full bg-primary-container self-start sm:self-auto">
             {COMBO_COLLECTIONS.length} Combo Collections
@@ -51,7 +44,7 @@ export function ComboCollectionSection() {
               key={combo.slug}
               className="group relative bg-surface-container-lowest rounded-2xl border border-outline-variant overflow-hidden flex flex-col shadow-sm hover:shadow-md hover:border-tertiary transition-all"
             >
-              <div className="relative h-28 sm:h-32 lg:h-36 w-full overflow-hidden bg-surface-container border-b border-outline-variant">
+              <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#FAF6EE] border-b border-outline-variant">
                 <Link
                   href={`/combos/${combo.slug}`}
                   className="block h-full w-full"
@@ -59,7 +52,7 @@ export function ComboCollectionSection() {
                   <img
                     src={combo.coverImg}
                     alt={combo.name}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
                   />
                 </Link>
                 <button

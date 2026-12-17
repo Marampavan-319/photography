@@ -5,6 +5,8 @@ import Link from "next/link";
 import {
   ArrowLeft,
   ArrowRight,
+  ExternalLink,
+  Link2,
   Minus,
   Plus,
   ShieldCheck,
@@ -155,29 +157,62 @@ export default function ShoppingCartPage() {
                                 {grp.groupLabel}
                               </span>
                               <span className="font-label text-[11px] font-semibold text-emerald-700">
-                                {grp.minRequiredCount &&
-                                grp.minRequiredCount < grp.requiredCount
+                                {grp.googleDriveLink
+                                  ? "Google Drive Link"
+                                  : grp.minRequiredCount &&
+                                    grp.minRequiredCount < grp.requiredCount
                                   ? `${grp.photos.length} Photo${grp.photos.length === 1 ? "" : "s"} (${grp.requiredCount} Cap.)`
                                   : `${grp.photos.length}/${grp.requiredCount} Photos`}
                               </span>
                             </div>
-                            <div className="flex flex-wrap gap-1.5">
-                              {grp.photos.slice(0, 6).map((photo, idx) => (
-                                <img
-                                  key={`${grp.groupId}-${idx}`}
-                                  src={photo.dataUrl}
-                                  alt={`${grp.groupLabel} #${idx + 1}`}
-                                  className="w-8 h-8 rounded object-cover border border-tertiary"
-                                />
-                              ))}
-                              {grp.photos.length > 6 && (
-                                <span className="w-8 h-8 rounded bg-surface-container border border-outline-variant inline-flex items-center justify-center font-label text-[10px] font-semibold text-primary">
-                                  +{grp.photos.length - 6}
-                                </span>
-                              )}
-                            </div>
+                            {grp.googleDriveLink ? (
+                              <a
+                                href={grp.googleDriveLink}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-[11px] text-secondary hover:underline max-w-full truncate"
+                              >
+                                <Link2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+                                <span className="truncate">{grp.googleDriveLink}</span>
+                                <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+                              </a>
+                            ) : (
+                              <div className="flex flex-wrap gap-1.5">
+                                {grp.photos.slice(0, 6).map((photo, idx) => (
+                                  <img
+                                    key={`${grp.groupId}-${idx}`}
+                                    src={photo.dataUrl}
+                                    alt={`${grp.groupLabel} #${idx + 1}`}
+                                    className="w-8 h-8 rounded object-cover border border-tertiary"
+                                  />
+                                ))}
+                                {grp.photos.length > 6 && (
+                                  <span className="w-8 h-8 rounded bg-surface-container border border-outline-variant inline-flex items-center justify-center font-label text-[10px] font-semibold text-primary">
+                                    +{grp.photos.length - 6}
+                                  </span>
+                                )}
+                              </div>
+                            )}
                           </div>
                         ))}
+                      </div>
+                    ) : item.googleDriveLink ? (
+                      <div className="mt-2.5 inline-flex items-center gap-2.5 px-3 py-1.5 rounded-lg bg-primary-container/50 border border-outline-variant max-w-full">
+                        <Link2 className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
+                        <div className="min-w-0">
+                          <span className="block font-label text-[11px] font-semibold text-primary">
+                            Google Drive Link
+                          </span>
+                          <a
+                            href={item.googleDriveLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[11px] text-secondary hover:underline truncate max-w-60"
+                          >
+                            <span className="truncate">{item.googleDriveLink}</span>
+                            <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+                          </a>
+                        </div>
                       </div>
                     ) : (
                       item.uploadedPhoto && (

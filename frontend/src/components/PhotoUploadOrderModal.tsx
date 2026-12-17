@@ -3,9 +3,15 @@
 import React, { useMemo, useState } from "react";
 import { ShoppingBag, X } from "lucide-react";
 import Link from "next/link";
-import type { Product, UploadedCustomerPhoto } from "@/types/store";
+import type { Product, UploadedCustomerPhoto, UploadedPhotoGroup } from "@/types/store";
 import { resolveProductPrice } from "@/data/catalogue";
 import { CustomerPhotoUpload } from "@/components/CustomerPhotoUpload";
+import { GoogleDriveLinkInput } from "@/components/GoogleDriveLinkInput";
+import {
+  requiresGoogleDriveLink,
+  resolveProductRequiredPhotoCount,
+  validateGoogleDriveLink,
+} from "@/lib/driveLink";
 import { useStore } from "@/context/StoreContext";
 
 interface PhotoUploadOrderModalProps {
@@ -66,9 +72,16 @@ function PhotoUploadOrderModalInner({
   const [selectedOptions, setSelectedOptions] =
     useState<Record<string, string>>(initialOptions);
   const [monogram, setMonogram] = useState("");
-  const [uploadedPhoto, setUploadedPhoto] =
-    useState<UploadedCustomerPhoto | null>(null);
+  const [uploadedPhotos, setUploadedPhotos] =
+    useState<UploadedCustomerPhoto[]>([]);
+  const [googleDriveLink, setGoogleDriveLink] = useState("");
   const [validationError, setValidationError] = useState("");
+
+  const usesDriveLink = requiresGoogleDriveLink(product.category);
+  const requiredPhotoCount = resolveProductRequiredPhotoCount(
+    product,
+    selectedOptions
+  );
 
   const priceInfo = resolveProductPrice(
     product,
@@ -77,22 +90,74 @@ function PhotoUploadOrderModalInner({
   );
 
   function handleConfirm() {
-    if (!uploadedPhoto) {
+    if (usesDriveLink) {
+      const validation = validateGoogleDriveLink(googleDriveLink);
+      if (!validation.ok) {
+        setValidationError(validation.error);
+        return;
+      }
+      const res =
+        mode === "moveFromWishlist"
+          ? moveWishlistToCart(product.id, selectedOptions, monogram, undefined, validation.url)
+          : addToCart(product, 1, selectedOptions, monogram, undefined, validation.url);
+      if (!res.ok) {
+        setValidationError(res.error || "Please enter a valid Google Drive link.");
+        return;
+      }
+      onClose();
+      return;
+    }
+
+    if (uploadedPhotos.length < requiredPhotoCount) {
       setValidationError(
-        "Please upload your photo before adding this product to cart."
+        requiredPhotoCount > 1
+          ? `Please upload all ${requiredPhotoCount} required photos (${uploadedPhotos.length}/${requiredPhotoCount} uploaded).`
+          : "Please upload your photo before adding this product to cart."
       );
       return;
     }
 
+    const photosSlice = uploadedPhotos.slice(0, requiredPhotoCount);
+    const selectedSize = selectedOptions["Size"] || "";
+    const photoGroups: UploadedPhotoGroup[] | undefined =
+      requiredPhotoCount > 1
+        ? [
+            {
+              groupId: `${product.id}-${selectedSize || "default"}`,
+              groupLabel: selectedSize
+                ? `${product.name} (${selectedSize})`
+                : product.name,
+              requiredCount: requiredPhotoCount,
+              photos: photosSlice,
+              submissionType: "upload",
+            },
+          ]
+        : undefined;
+
     const res =
       mode === "moveFromWishlist"
-        ? moveWishlistToCart(product.id, selectedOptions, monogram, uploadedPhoto)
-        : addToCart(product, 1, selectedOptions, monogram, uploadedPhoto);
+        ? moveWishlistToCart(
+            product.id,
+            selectedOptions,
+            monogram,
+            photosSlice[0],
+            undefined,
+            photoGroups
+          )
+        : addToCart(
+            product,
+            1,
+            selectedOptions,
+            monogram,
+            photosSlice[0],
+            undefined,
+            photoGroups
+          );
 
     if (!res.ok) {
       setValidationError(
         res.error ||
-          "Please upload your photo before adding this product to cart."
+          "Please upload your required photo(s) before adding this product to cart."
       );
       return;
     }
@@ -181,16 +246,27 @@ function PhotoUploadOrderModalInner({
             </label>
           )}
 
-          <CustomerPhotoUpload
-            photo={uploadedPhoto}
-            onChange={(nextPhoto) => {
-              setUploadedPhoto(nextPhoto);
-              if (nextPhoto) setValidationError("");
-            }}
-            validationError={validationError}
-            onClearError={() => setValidationError("")}
-            inputId={`modal-photo-${product.id}`}
-          />
+          {usesDriveLink ? (
+            <GoogleDriveLinkInput
+              value={googleDriveLink}
+              onChange={setGoogleDriveLink}
+              validationError={validationError}
+              onClearError={() => setValidationError("")}
+              inputId={`modal-drive-${product.id}`}
+            />
+          ) : (
+            <CustomerPhotoUpload
+              photos={uploadedPhotos}
+              requiredCount={requiredPhotoCount}
+              onChange={(nextPhotos) => {
+                setUploadedPhotos(nextPhotos);
+                if (nextPhotos.length >= requiredPhotoCount) setValidationError("");
+              }}
+              validationError={validationError}
+              onClearError={() => setValidationError("")}
+              inputId={`modal-photo-${product.id}`}
+            />
+          )}
         </div>
 
         <div className="pt-3 border-t border-outline-variant flex items-center justify-end gap-3">
