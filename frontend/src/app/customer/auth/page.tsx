@@ -194,6 +194,7 @@ export default function CustomerAuthPage() {
             </div>
 
             {!showForgot ? (
+              <>
               <form onSubmit={handleSignIn} className="flex flex-col gap-4">
                 {loginError && (
                   <div role="alert" className="p-3 rounded-lg bg-error-container text-on-error-container text-xs font-semibold">
@@ -263,6 +264,7 @@ export default function CustomerAuthPage() {
                   ))}
                 </div>
               </div>
+              </>
             ) : (
               <form onSubmit={handleForgotSubmit} className="flex flex-col gap-4 bg-primary-container/35 p-4 rounded-xl border border-outline-variant">
                 <div className="flex items-center gap-2 text-primary">
