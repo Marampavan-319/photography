@@ -310,11 +310,8 @@ export default function CustomerAuthPage() {
               </form>
             )}
 
-            <p className="text-center text-sm text-on-surface-variant pt-1">
-              New to Mindful Photography?{" "}
-              <button type="button" onClick={() => switchAuthView("register")} className="font-semibold text-secondary hover:text-primary underline underline-offset-2 cursor-pointer">
-                Create an account
-              </button>
+            <p className="text-center text-xs text-on-surface-variant pt-1">
+              This demo uses predefined customer accounts. Select an account above to sign in.
             </p>
           </div>
         ) : (
