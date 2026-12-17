@@ -187,13 +187,13 @@ export function Navbar() {
         </div>
       </div>
 
-      <div className={`${searchOpen ? "block" : "hidden"} md:block w-full min-w-0 border-t border-outline-variant bg-surface px-3 sm:px-4 md:px-8 py-2.5`}>
+      <div className="w-full min-w-0 border-t border-outline-variant bg-surface px-3 sm:px-4 md:px-8 py-2.5">
         <div className="w-full max-w-4xl mx-auto flex flex-col md:flex-row items-stretch md:items-center gap-2 md:gap-3 min-w-0">
           <form
             id="customer-navbar-search"
             ref={searchRef}
             onSubmit={handleSearchSubmit}
-            className="flex flex-1 min-w-0 w-full"
+            className={`${searchOpen ? "flex" : "hidden"} md:flex flex-1 min-w-0 w-full`}
           >
             <div className="relative w-full">
               <input
@@ -236,12 +236,12 @@ export function Navbar() {
             </div>
           </form>
 
-          <div className="relative shrink-0 hidden md:block" ref={catRef}>
+          <div className="relative shrink-0 w-full md:w-auto flex justify-end" ref={catRef}>
             <button type="button" onClick={() => { setCatOpen((v) => !v); setProfOpen(false); setSearchOpen(false); }} aria-expanded={catOpen} className="inline-flex shrink-0 items-center gap-1 px-2.5 sm:px-4 py-2.5 rounded-full border border-tertiary bg-surface-container-lowest font-label text-[11px] sm:text-sm font-semibold text-primary hover:bg-primary-container transition-colors cursor-pointer shadow-sm">
               <span>Categories</span>
               <ChevronDown className={`w-4 h-4 transition-transform ${catOpen ? "rotate-180" : ""}`} aria-hidden="true" />
             </button>
-            <div aria-hidden={!catOpen} className={`absolute right-0 top-full mt-2 w-72 origin-top-right rounded-2xl border border-black/5 bg-white py-2 text-gray-800 shadow-[0_16px_40px_rgba(0,0,0,0.16)] z-50 transition-all duration-150 ease-out motion-reduce:transition-none ${catOpen ? "pointer-events-auto translate-y-0 scale-100 opacity-100" : "pointer-events-none -translate-y-1 scale-95 opacity-0"}`}>
+            <div aria-hidden={!catOpen} className={`absolute right-0 top-full mt-2 w-[min(18rem,calc(100vw-1.5rem))] max-h-[min(70vh,28rem)] overflow-y-auto origin-top-right rounded-2xl border border-black/5 bg-white py-2 text-gray-800 shadow-[0_16px_40px_rgba(0,0,0,0.16)] z-[80] transition-all duration-150 ease-out motion-reduce:transition-none ${catOpen ? "pointer-events-auto translate-y-0 scale-100 opacity-100" : "pointer-events-none -translate-y-1 scale-95 opacity-0"}`}>
               <div className="flex items-center gap-3 px-4 py-3">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#f5e8c8] text-[#6b3d52]"><Camera className="h-5 w-5" aria-hidden="true" /></span>
                 <div><p className="text-sm font-semibold text-gray-900">Explore categories</p><p className="text-xs text-gray-500">Find the perfect photo product</p></div>
@@ -255,21 +255,6 @@ export function Navbar() {
             </div>
           </div>
 
-          <div className="md:hidden w-full min-w-0">
-            <p className="mb-1.5 px-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-on-surface-variant">Quick categories</p>
-            <div className="flex w-full gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {CATEGORIES.map((cat) => (
-                <Link
-                  key={cat.name}
-                  href={`/products?category=${encodeURIComponent(cat.name)}`}
-                  onClick={() => setSearchOpen(false)}
-                  className="shrink-0 rounded-full border border-tertiary/70 bg-surface-container-lowest px-3.5 py-2 text-xs font-semibold text-primary shadow-sm transition-colors hover:bg-primary-container"
-                >
-                  {cat.name}
-                </Link>
-              ))}
-            </div>
-          </div>
         </div>
       </div>
 
