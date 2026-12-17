@@ -177,8 +177,7 @@ function ProductDetailsInner({
       (current - 1 + galleryImages.length) % galleryImages.length
     );
   }
-  function showNextImage() {
-    setSelectedImageIdx((current) => (current + 1) % galleryImages.length);
+  function showNextImage() {    setSelectedImageIdx((current) => (current + 1) % galleryImages.length);
   }
   const [monogram, setMonogram] = useState("");
   const [uploadedPhotos, setUploadedPhotos] =
@@ -346,7 +345,8 @@ function ProductDetailsInner({
               >
                 {galleryImages.map((imgUrl, idx) => (
                   <div
-                    key={`${imgUrl}-${idx}`}                    className="w-full h-full shrink-0 flex items-center justify-center"
+                    key={`${imgUrl}-${idx}`}
+                    className="w-full h-full shrink-0 flex items-center justify-center"
                     aria-hidden={selectedImageIdx !== idx}
                   >
                     <button
@@ -357,8 +357,7 @@ function ProductDetailsInner({
                     >
                       <img
                         src={imgUrl}
-                        alt={`${product.name} image ${idx + 1}`}
-                        className="w-full h-full object-contain"
+                        alt={`${product.name} image ${idx + 1}`}                        className="w-full h-full object-contain"
                       />
                     </button>
                   </div>
@@ -525,7 +524,8 @@ function ProductDetailsInner({
                     </option>
                   ))}
                 </select>
-              </label>            ))}
+              </label>
+            ))}
 
             {product.allowMonogram && (
               <label className="flex flex-col gap-1.5">
@@ -537,8 +537,7 @@ function ProductDetailsInner({
                   value={monogram}
                   onChange={(e) => setMonogram(e.target.value)}
                   placeholder={product.monogramPlaceholder || "Optional text"}
-                  className="rounded-md border border-outline-variant bg-surface px-3.5 py-2.5 text-xs sm:text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                />
+                  className="rounded-md border border-outline-variant bg-surface px-3.5 py-2.5 text-xs sm:text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"                />
               </label>
             )}
 
@@ -704,4 +703,14 @@ function ProductDetailsInner({
 
       {/* Related Products */}
       <section className="mt-14 pt-10 border-t border-outline-variant">
-        <h2 className="font-headline text-2xl md:text-3xl font-semibold text-secondary mb-6">
+        <h2 className="font-headline text-2xl md:text-3xl font-semibold text-secondary mb-6">Related Studio Keepsakes
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {relatedProducts.map((rel) => (
+            <ProductCard key={rel.id} product={rel} />
+          ))}
+        </div>
+      </section>
+    </main>
+  );
+}
