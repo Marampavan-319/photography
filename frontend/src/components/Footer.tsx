@@ -22,8 +22,7 @@ export function Footer() {
             Mindful Photography
           </p>
           <p className="text-sm text-on-primary/80 mt-2 leading-relaxed">
-            Heirloom photo frames, archival prints, and hand-bound albums crafted
-            in Bengaluru.
+            Every picture has a story. Let&apos;s make it last forever.
           </p>
         </div>
 
@@ -32,8 +31,8 @@ export function Footer() {
             Partner Program
           </p>
           <p className="text-xs text-on-primary/80 leading-relaxed">
-            Photographers and storytellers can partner with our Bengaluru studio
-            to share heirloom keepsakes.
+            Photographers and storytellers can partner with our studio to share
+            crafted photography keepsakes.
           </p>
           <Link
             href="/apply-ambassador"
@@ -115,9 +114,9 @@ export function Footer() {
 
       <div className="max-w-7xl mx-auto px-4 md:px-8 mt-8 pt-6 border-t border-on-primary/15 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-on-primary/70">
         <span>
-          © 2026 Mindful Photography · Bengaluru Fine-Art Print Studio
+          © 2026 Mindful Photography
         </span>
-        <span>Archival Cotton Rag · Solid Indian Walnut · Raw Mulberry Silk</span>
+        <span>Every Picture Has a Story. Let&apos;s Make It Last Forever.</span>
       </div>
     </footer>
   );

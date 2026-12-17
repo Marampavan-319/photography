@@ -25,13 +25,18 @@ type NavId =
   | "notifications"
   | "showcase";
 
-const NAV_ITEMS: { id: NavId; label: string; icon: React.ElementType }[] = [
+const NAV_ITEMS: {
+  id: NavId;
+  label: string;
+  icon: React.ElementType;
+  accent?: "indigo" | "magenta";
+}[] = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { id: "customers", label: "Customer Details", icon: Users },
-  { id: "orders", label: "Customer Orders", icon: ClipboardList },
+  { id: "orders", label: "Customer Orders", icon: ClipboardList, accent: "indigo" },
   { id: "commissions", label: "Commission & Payments", icon: Wallet },
-  { id: "notifications", label: "Notifications", icon: Bell },
-  { id: "showcase", label: "Product Showcase", icon: Package },
+  { id: "notifications", label: "Notifications", icon: Bell, accent: "indigo" },
+  { id: "showcase", label: "Our Product", icon: Package, accent: "magenta" },
 ];
 
 interface AmbassadorShellProps {
@@ -88,14 +93,14 @@ export function AmbassadorShell({
   }
 
   return (
-    <div className="admin-shell min-h-screen">
-      <header className="fixed left-0 right-0 top-0 z-30 flex h-16 items-center justify-between border-b border-[#E6E2DC] bg-white px-4 text-[#45413D] shadow-sm sm:px-5 md:left-[256px] md:px-8">
+    <div className="admin-shell min-h-screen bg-[#FFFFFF] text-[#111827]">
+      <header className="fixed left-0 right-0 top-0 z-30 flex h-16 items-center justify-between border-b border-[#E5E7EB] bg-[#FFFFFF] px-4 text-[#111827] sm:px-5 md:left-[256px] md:px-8">
         <div className="flex w-full items-center justify-between gap-4">
           <div>
-            <p className="text-sm font-semibold text-[#45413D]">
+            <p className="text-sm font-semibold text-[#111827]">
               Mindful Photography
             </p>
-            <p className="text-xs text-[#77736D]">
+            <p className="text-xs text-[#6B7280]">
               Ambassador Workspace{session.college ? ` · ${session.college}` : ""}
             </p>
           </div>
@@ -106,9 +111,9 @@ export function AmbassadorShell({
               else router.push("/ambassador/dashboard?section=profile");
             }}
             aria-label="Open my profile"
-            className="flex shrink-0 items-center gap-2 rounded-full border border-[#E6E2DC] bg-white px-3 py-2 text-sm font-semibold text-[#45413D] transition-colors hover:bg-[#EFEBE6] sm:px-4"
+            className="flex shrink-0 items-center gap-2 rounded-full border border-[#E5E7EB] bg-[#FFFFFF] px-3 py-2 text-sm font-semibold text-[#111827] transition-colors hover:bg-[#F8F9FA] sm:px-4 cursor-pointer"
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#EFEBE6] text-[#756B63]">
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#FFF4F0] text-[#FF5C35]">
               <UserRound className="h-4 w-4" aria-hidden="true" />
             </span>
             <span className="max-w-[120px] truncate sm:max-w-none">
@@ -124,7 +129,7 @@ export function AmbassadorShell({
           onClick={() => setMobileNavOpen(true)}
           aria-expanded={mobileNavOpen}
           aria-controls="ambassador-main-menu"
-          className="inline-flex items-center gap-2 rounded-lg border border-[#E6E2DC] bg-white px-3 py-2 text-sm font-semibold text-[#45413D] shadow-sm"
+          className="inline-flex items-center gap-2 rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] px-3 py-2 text-sm font-semibold text-[#111827] shadow-sm"
         >
           <Menu className="h-5 w-5" aria-hidden="true" />
           Open Main Menu
@@ -136,7 +141,7 @@ export function AmbassadorShell({
           type="button"
           aria-label="Close main menu overlay"
           onClick={() => setMobileNavOpen(false)}
-          className="fixed inset-0 z-40 bg-black/40 md:hidden"
+          className="fixed inset-0 z-40 bg-[#111827]/40 md:hidden"
         />
       )}
 
@@ -149,19 +154,32 @@ export function AmbassadorShell({
               : "-translate-x-full md:translate-x-0"
           }`}
         >
-          <div className="mb-8 flex items-center justify-between gap-2 px-2 pt-2">
-            <p className="text-sm font-bold text-[#34312E]">
-              Main menu
-            </p>
+          <div className="mb-6 flex items-center justify-between gap-2 px-2 pt-2">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-[#18181B] text-sm font-bold text-[#FFFFFF]">
+                MP
+              </span>
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-[#111827] leading-tight">
+                  Mindful Photography
+                </span>
+                <span className="block text-xs text-[#6B7280]">
+                  Ambassador Portal
+                </span>
+              </span>
+            </div>
             <button
               type="button"
               onClick={() => setMobileNavOpen(false)}
               aria-label="Close main menu"
-              className="rounded-lg p-2 text-[#77736D] hover:bg-[#EFEBE6] md:hidden"
+              className="rounded-lg p-2 text-[#6B7280] hover:bg-[#FFFFFF] md:hidden"
             >
               <ArrowLeft className="h-5 w-5" aria-hidden="true" />
             </button>
           </div>
+          <p className="mb-3 border-t border-[#E5E7EB] px-3 pt-4 text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">
+            Main menu
+          </p>
           <nav className="flex flex-col gap-1" aria-label="Ambassador menu">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
@@ -172,16 +190,25 @@ export function AmbassadorShell({
                   type="button"
                   onClick={() => handleNavClick(item.id)}
                   aria-current={active ? "page" : undefined}
-                  className={`admin-nav-link w-full text-left ${
-                    active
-                      ? "admin-nav-link-active"
-                      : "text-[#77736D] hover:bg-[#EFEBE6] hover:text-[#34312E]"
+                  className={`admin-nav-link w-full text-left cursor-pointer ${
+                    active ? "admin-nav-link-active" : ""
                   }`}
                 >
-                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <Icon
+                    className={`h-4 w-4 shrink-0 ${
+                      active
+                        ? "text-[#FF5C35]"
+                        : item.accent === "magenta"
+                          ? "text-[#DB2777]"
+                          : item.accent === "indigo"
+                            ? "text-[#4F46E5]"
+                            : "text-[#6B7280]"
+                    }`}
+                    aria-hidden="true"
+                  />
                   <span className="flex-1">{item.label}</span>
                   {item.id === "notifications" && computedUnread > 0 && (
-                    <span className="rounded-full bg-[#34312E] px-2 py-0.5 text-[10px] font-bold text-white">
+                    <span className="rounded-full bg-[#FF5C35] px-2 py-0.5 text-[10px] font-bold text-[#FFFFFF]">
                       {computedUnread}
                     </span>
                   )}
@@ -189,11 +216,11 @@ export function AmbassadorShell({
               );
             })}
           </nav>
-          <div className="mt-auto border-t border-[#E6E2DC] pt-4">
+          <div className="mt-auto border-t border-[#E5E7EB] pt-4">
             <button
               type="button"
               onClick={handleLogout}
-              className="admin-nav-link w-full text-left"
+              className="admin-nav-link w-full text-left cursor-pointer"
             >
               <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
               Sign Out
@@ -203,13 +230,13 @@ export function AmbassadorShell({
 
         <div aria-hidden="true" className="h-16" /><main className="mx-auto max-w-7xl p-4 pt-8 sm:p-5 md:p-8">
           <div className="mb-6">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#8B8178]">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#6B7280]">
               Ambassador Portal
             </p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#34312E]">
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#111827]">
               {title}
             </h1>
-            <p className="mt-1 text-sm text-[#77736D]">{subtitle}</p>
+            <p className="mt-1 text-sm text-[#6B7280]">{subtitle}</p>
           </div>
 
           {children}

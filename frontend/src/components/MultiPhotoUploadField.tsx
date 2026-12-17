@@ -48,11 +48,32 @@ export function MultiPhotoUploadField({
       return;
     }
 
-    const slice = selected.slice(0, remainingSlots);
-    if (selected.length > remainingSlots) {
-      setLocalError(
+    const errors: string[] = [];
+    const uniqueFiles: File[] = [];
+    const seenKeys = new Set(
+      photos.map((p) => `${p.fileName.toLowerCase()}::${p.fileSize}`)
+    );
+    for (const file of selected) {
+      const key = `${file.name.toLowerCase()}::${file.size}`;
+      if (seenKeys.has(key)) {
+        errors.push(`"${file.name}" is already uploaded (duplicate skipped).`);
+        continue;
+      }
+      seenKeys.add(key);
+      uniqueFiles.push(file);
+    }
+
+    const slice = uniqueFiles.slice(0, remainingSlots);
+    if (uniqueFiles.length > remainingSlots) {
+      errors.push(
         `Only ${remainingSlots} slot${remainingSlots > 1 ? "s" : ""} remaining — extra selected files were skipped.`
       );
+    }
+
+    if (slice.length === 0) {
+      if (errors.length > 0) setLocalError(errors[0]);
+      if (inputRef.current) inputRef.current.value = "";
+      return;
     }
 
     setProcessing(true);
@@ -63,10 +84,13 @@ export function MultiPhotoUploadField({
     for (const file of slice) {
       const res = await processCustomerPhotoUpload(file, compressOptions);
       if (!res.ok) {
-        setLocalError(res.error);
+        errors.push(res.error);
       } else {
         nextUploaded.push(res.photo);
       }
+    }
+    if (errors.length > 0) {
+      setLocalError(errors[0]);
     }
     onChange(nextUploaded);
     setProcessing(false);

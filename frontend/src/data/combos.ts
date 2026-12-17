@@ -20,8 +20,8 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "1 (One)", name: "Wall-Mounted 3-Page Calendar", size: "3 Pages" },
           { qty: "5 (Five)", name: "Polaroid Photos", size: "5 Photos" },
         ],
-        price: 799,
-        priceSubtitle: "Suggested Selling Price",
+        price: 749,
+        priceSubtitle: "Budget Combo Price",
         photoRequirements: [
           {
             id: "frame-portrait",
@@ -56,11 +56,9 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "1 (One)", name: "100-Photo A4 Album", size: "A4 · 100 Photos" },
           { qty: "1 (One)", name: "Wall-Mounted 6-Page Calendar", size: "6 Pages" },
           { qty: "10 (Ten)", name: "Polaroid Photos", size: "10 Photos" },
-          { qty: "1 (One)", name: "Journey Book", size: "₹799" },
         ],
-        price: 4546,
-        priceSubtitle: "Total Combo Price (including Journey Book)",
-        extraNote: "Includes Journey Book — ₹799",
+        price: 3599,
+        priceSubtitle: "Premium Combo Price",
         photoRequirements: [
           {
             id: "frame-portrait",
@@ -91,14 +89,6 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
             requiredCount: 10,
             kind: "polaroid",
           },
-          {
-            id: "journey-book",
-            label: "Journey Book",
-            hint: "Upload at least 1 story/cover photo for your Journey Book (up to 20 photos).",
-            requiredCount: 20,
-            minRequiredCount: 1,
-            kind: "journal",
-          },
         ],
       },
     ],
@@ -118,8 +108,8 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "1 ×", name: "Framed Father-Daughter Portrait", size: "12 × 8" },
           { qty: "5 ×", name: "Polaroid Photos", size: "5 Photos" },
         ],
-        price: 449,
-        priceSubtitle: "Suggested Selling Price",
+        price: 649,
+        priceSubtitle: "Budget Combo Price",
         photoRequirements: [
           {
             id: "frame-portrait",
@@ -145,12 +135,10 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
         includedItems: [
           { qty: "1 ×", name: "Hero Photo Frame", size: "12 × 18" },
           { qty: "6 ×", name: "Polaroid Photos", size: "6 Photos" },
-          { qty: "1 ×", name: "80-Photo A4 Album", size: "A4 · 80 Photos" },
-          { qty: "1 ×", name: "Journey Book", size: "₹799" },
+          { qty: "1 ×", name: "5 × 7 – 36 Photo Journey Book", size: "5 × 7 · 36 Photos" },
         ],
-        price: 3657,
-        priceSubtitle: "Total Combo Price (including Journey Book)",
-        extraNote: "Includes Journey Book — ₹799",
+        price: 1399,
+        priceSubtitle: "Premium Combo Price",
         photoRequirements: [
           {
             id: "frame-portrait",
@@ -167,18 +155,10 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
             kind: "polaroid",
           },
           {
-            id: "photo-album",
-            label: "80-Photo A4 Album",
-            hint: "80-Photo A4 Album capacity — upload at least 1 cover/featured photo (or up to 80 photos).",
-            requiredCount: 80,
-            minRequiredCount: 1,
-            kind: "album",
-          },
-          {
             id: "journey-book",
-            label: "Journey Book",
-            hint: "Upload at least 1 story/cover photo for your Journey Book (up to 20 photos).",
-            requiredCount: 20,
+            label: "5 × 7 – 36 Photo Journey Book",
+            hint: "Upload at least 1 story/cover photo for your Journey Book (up to 36 photos).",
+            requiredCount: 36,
             minRequiredCount: 1,
             kind: "journal",
           },
@@ -229,11 +209,9 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "One", name: "Hero Photo Frame", size: "12 × 18" },
           { qty: "6", name: "Polaroid Photos", size: "6 Photos" },
           { qty: "1 ×", name: "80-Photo A4 Album", size: "A4 · 80 Photos" },
-          { qty: "1 ×", name: "Journey Book", size: "₹799" },
         ],
-        price: 3657,
-        priceSubtitle: "Total Combo Price (including Journey Book)",
-        extraNote: "Includes Journey Book — ₹799",
+        price: 2749,
+        priceSubtitle: "Premium Combo Price",
         photoRequirements: [
           {
             id: "frame-portrait",
@@ -256,14 +234,6 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
             requiredCount: 80,
             minRequiredCount: 1,
             kind: "album",
-          },
-          {
-            id: "journey-book",
-            label: "Journey Book",
-            hint: "Upload at least 1 story/cover photo for your Journey Book (up to 20 photos).",
-            requiredCount: 20,
-            minRequiredCount: 1,
-            kind: "journal",
           },
         ],
       },
@@ -353,8 +323,9 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
         includedItems: [
           { qty: "1 ×", name: "12 × 8 Frame", size: "12 × 8" },
           { qty: "1 ×", name: "3-Page Calendar", size: "3 Pages" },
+          { qty: "10 ×", name: "Polaroid Photos", size: "10 Photos" },
         ],
-        price: 699,
+        price: 799,
         photoRequirements: [
           {
             id: "frame-portrait",
@@ -369,6 +340,13 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
             hint: "Upload 3 photos for your 3-Page Calendar.",
             requiredCount: 3,
             kind: "calendar",
+          },
+          {
+            id: "polaroids",
+            label: "Polaroid Photos",
+            hint: "Upload 10 photos for your Polaroid prints.",
+            requiredCount: 10,
+            kind: "polaroid",
           },
         ],
       },
@@ -425,7 +403,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "1 ×", name: "3-Page Calendar", size: "3 Pages" },
           { qty: "15 ×", name: "Polaroid Photos", size: "15 Photos" },
         ],
-        price: 849,
+        price: 799,
         photoRequirements: [
           {
             id: "frame-portrait",
@@ -489,8 +467,8 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
         ],
         price: 2799,
         upgradeOption: {
-          label: "Pay ₹600 extra to upgrade to Premium Album",
-          extraPrice: 600,
+          label: "Pay ₹599 extra to upgrade to Premium Album",
+          extraPrice: 599,
         },
         photoRequirements: [
           {
@@ -537,8 +515,8 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
         ],
         price: 3299,
         upgradeOption: {
-          label: "Pay ₹600 extra to upgrade to Premium Album",
-          extraPrice: 600,
+          label: "Pay ₹599 extra to upgrade to Premium Album",
+          extraPrice: 599,
         },
         photoRequirements: [
           {
@@ -577,8 +555,8 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
         ],
         price: 3199,
         upgradeOption: {
-          label: "Pay ₹600 extra to upgrade to Premium Album",
-          extraPrice: 600,
+          label: "Pay ₹599 extra to upgrade to Premium Album",
+          extraPrice: 599,
         },
         photoRequirements: [
           {
@@ -718,7 +696,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "1 ×", name: "6-Page Calendar", size: "6 Pages" },
           { qty: "1 ×", name: "80 Photos Album", size: "80 Photos" },
         ],
-        price: 2799,
+        price: 2749,
         upgradeOption: {
           label: "Pay ₹600 extra to upgrade to Premium Album",
           extraPrice: 600,
@@ -760,8 +738,8 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
         ],
         price: 3349,
         upgradeOption: {
-          label: "Pay ₹500 extra to upgrade to Signature Album (Pad with Bag)",
-          extraPrice: 500,
+          label: "Pay ₹499 extra to upgrade to Signature Album (Pad with Bag)",
+          extraPrice: 499,
         },
         photoRequirements: [
           {
@@ -820,8 +798,8 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
         ],
         price: 3499,
         upgradeOption: {
-          label: "Pay ₹500 extra to upgrade to Signature Album (Pad with Bag)",
-          extraPrice: 500,
+          label: "Pay ₹499 extra to upgrade to Signature Album (Pad with Bag)",
+          extraPrice: 499,
         },
         photoRequirements: [
           {
@@ -880,8 +858,8 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
         ],
         price: 4999,
         upgradeOption: {
-          label: "Pay ₹400 extra to upgrade to Signature Album (Pad with Bag)",
-          extraPrice: 400,
+          label: "Pay ₹399 extra to upgrade to Signature Album (Pad with Bag)",
+          extraPrice: 399,
         },
         photoRequirements: [
           {
@@ -910,7 +888,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "1 ×", name: "200 Photos Signature (Pad with Bag) Album", size: "Signature · 200 Photos" },
           { qty: "1 ×", name: "12 × 18 Frame", size: "12 × 18" },
         ],
-        price: 5299,
+        price: 5199,
         photoRequirements: [
           {
             id: "photo-album",
@@ -1043,17 +1021,17 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
         comboTitle: "Combo 5",
         img: "/images/catalogue/mygang_c5.jpg",
         includedItems: [
-          { qty: "1 ×", name: "Journey Book", size: "₹799" },
+          { qty: "1 ×", name: "5 × 7 Journey Book", size: "5 × 7" },
           { qty: "1 ×", name: "12 × 8 Frame", size: "12 × 8" },
         ],
-        price: 1098,
+        price: 1199,
         priceSubtitle: "Total Combo Price",
         photoRequirements: [
           {
             id: "journey-book",
-            label: "Journey Book",
-            hint: "Upload 1–20 story or cover photos for your Journey Book.",
-            requiredCount: 20,
+            label: "5 × 7 Journey Book",
+            hint: "Upload 1–36 story or cover photos for your Journey Book.",
+            requiredCount: 36,
             minRequiredCount: 1,
             kind: "journal",
           },
@@ -1073,9 +1051,9 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
         img: "/images/catalogue/mygang_c6.jpg",
         includedItems: [
           { qty: "1 ×", name: "12 × 18 Frame", size: "12 × 18" },
-          { qty: "1 ×", name: "Journey Book", size: "₹799" },
+          { qty: "1 ×", name: "8 × 10 Journey Book", size: "8 × 10" },
         ],
-        price: 1398,
+        price: 1499,
         priceSubtitle: "Total Combo Price",
         photoRequirements: [
           {
@@ -1087,9 +1065,9 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           },
           {
             id: "journey-book",
-            label: "Journey Book",
-            hint: "Upload 1–20 story or cover photos for your Journey Book.",
-            requiredCount: 20,
+            label: "8 × 10 Journey Book",
+            hint: "Upload 1–72 story or cover photos for your Journey Book.",
+            requiredCount: 72,
             minRequiredCount: 1,
             kind: "journal",
           },

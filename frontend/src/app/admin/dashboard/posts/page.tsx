@@ -34,13 +34,13 @@ export default function AdminCreatePostPage() {
     <div className="space-y-6">
       <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#8B8178]">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#4F46E5]">
             Campus Outreach
           </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#34312E]">
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#111827]">
             Create Post
           </h1>
-          <p className="mt-1 text-sm text-[#77736D]">
+          <p className="mt-1 text-sm text-[#6B7280]">
             Publish text or gallery posts directly to all active ambassadors of
             a selected college.
           </p>
@@ -49,14 +49,14 @@ export default function AdminCreatePostPage() {
         <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/admin/dashboard"
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#E6E2DC] bg-white px-4 py-2 text-xs font-semibold text-[#625A53] hover:bg-[#EFEBE6]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-[#FFFFFF] px-4 py-2 text-xs font-semibold text-[#111827] hover:bg-[#F8F9FA]"
           >
             <ArrowLeft size={14} aria-hidden="true" />
             <span>Back to Dashboard</span>
           </Link>
           <Link
             href="/admin/dashboard/histories?tab=Posts"
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#E6E2DC] bg-white px-4 py-2 text-xs font-semibold text-[#34312E] hover:bg-[#EFEBE6]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-[#FFFFFF] px-4 py-2 text-xs font-semibold text-[#111827] hover:bg-[#F8F9FA]"
           >
             <History size={14} aria-hidden="true" />
             <span>Posts History</span>
@@ -67,7 +67,7 @@ export default function AdminCreatePostPage() {
               setSuccessMessage("");
               setOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#756B63] px-4 py-2 text-xs font-semibold text-white hover:bg-[#5E5751] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#FF5C35] px-4 py-2 text-xs font-semibold text-[#FFFFFF] hover:bg-[#E04A26] cursor-pointer"
           >
             <Plus size={14} aria-hidden="true" />
             <span>Open Post Composer</span>
@@ -78,10 +78,10 @@ export default function AdminCreatePostPage() {
       {successMessage && (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#CFC8BF] bg-[#EFEBE6] px-4 py-3 text-xs text-[#34312E]"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#1E9E63]/25 bg-[#E6F7EE] px-4 py-3 text-xs text-[#1E9E63]"
         >
           <span className="inline-flex items-center gap-2 font-semibold">
-            <CheckCircle2 size={16} className="text-emerald-700 shrink-0" />
+            <CheckCircle2 size={16} className="text-[#1E9E63] shrink-0" />
             {successMessage}
           </span>
           <Link
