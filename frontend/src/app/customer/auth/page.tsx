@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { DEMO_CUSTOMER_ACCOUNTS } from "@/data/demo-accounts";
 
 type AuthView = "login" | "register";
 
@@ -242,6 +243,26 @@ export default function CustomerAuthPage() {
                 </button>
 
               </form>
+              <div className="rounded-xl border border-outline-variant bg-surface-container-low p-4">
+                <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Predefined demo accounts</p>
+                <div className="mt-3 grid gap-2">
+                  {DEMO_CUSTOMER_ACCOUNTS.map((account) => (
+                    <button
+                      key={account.id}
+                      type="button"
+                      onClick={() => {
+                        setLoginEmail(account.email);
+                        setLoginPass(account.password);
+                        setLoginError("");
+                      }}
+                      className="rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-left hover:border-primary"
+                    >
+                      <span className="block text-xs font-semibold text-primary">{account.name}</span>
+                      <span className="mt-1 block text-xs text-on-surface-variant">{account.email}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
             ) : (
               <form onSubmit={handleForgotSubmit} className="flex flex-col gap-4 bg-primary-container/35 p-4 rounded-xl border border-outline-variant">
                 <div className="flex items-center gap-2 text-primary">
