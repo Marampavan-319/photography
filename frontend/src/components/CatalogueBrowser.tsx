@@ -108,7 +108,7 @@ export function CatalogueBrowser({
         </span>
       </div>
 
-      {/* Product Grid or Empty State */}
+      {/* Product carousel on mobile; retain the existing grid on larger screens. */}
       {filteredProducts.length === 0 ? (
         <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-12 text-center flex flex-col items-center gap-3 shadow-sm">
           <Search className="w-8 h-8 text-secondary" aria-hidden="true" />
@@ -120,17 +120,39 @@ export function CatalogueBrowser({
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 items-stretch">
-          {catalogueCards.map(({ product, option, title }) => (
-            <ProductCard
-              key={`${product.id}-${option.label}`}
-              product={product}
-              initialSize={option.label}
-              cardTitle={title}
-              showQuickAdd={false}
-            />
-          ))}
-        </div>
+        <>
+          <div
+            className="flex md:hidden gap-3 overflow-x-auto overflow-y-hidden pb-3 snap-x snap-mandatory touch-pan-x overscroll-x-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            aria-label="Browse products horizontally"
+            tabIndex={0}
+          >
+            {catalogueCards.map(({ product, option, title }) => (
+              <div
+                key={`${product.id}-${option.label}`}
+                className="min-w-0 flex-[0_0_calc((100%-0.75rem)/2)] snap-start"
+              >
+                <ProductCard
+                  product={product}
+                  initialSize={option.label}
+                  cardTitle={title}
+                  showQuickAdd={false}
+                />
+              </div>
+            ))}
+          </div>
+
+          <div className="hidden md:grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 items-stretch">
+            {catalogueCards.map(({ product, option, title }) => (
+              <ProductCard
+                key={`${product.id}-${option.label}`}
+                product={product}
+                initialSize={option.label}
+                cardTitle={title}
+                showQuickAdd={false}
+              />
+            ))}
+          </div>
+        </>
       )}
     </section>
   );
