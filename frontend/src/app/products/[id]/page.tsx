@@ -443,12 +443,12 @@ function ProductDetailsInner({
             </div>
             <button
               type="button"
-              onClick={() => setMobileDetailsOpen((open) => !open)}
+              onClick={() => setMobileDetailsOpen(true)}
               aria-expanded={mobileDetailsOpen}
               className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-gold-shimmer px-5 py-3 text-xs sm:text-sm font-semibold text-on-tertiary shadow-sm"
             >
               <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-              {mobileDetailsOpen ? "Continue to Order" : "Buy Now"}
+              Continue to Order
             </button>
           </div>
 
@@ -535,10 +535,35 @@ function ProductDetailsInner({
         </div>
 
         {/* Product Customization & Mandatory Customer Photo Upload */}
-        <div className={`${mobileDetailsOpen ? "flex" : "hidden"} lg:flex w-full lg:col-span-5 lg:-translate-x-4 bg-surface-container-lowest rounded-xl border border-outline-variant p-4 sm:p-6 md:p-8 flex-col gap-4 shadow-sm`}>
+        <div
+          className={`${mobileDetailsOpen ? "fixed inset-0 z-[80] flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4" : "hidden"} lg:!static lg:!z-auto lg:!flex lg:!items-start lg:!justify-start lg:!bg-transparent lg:!p-0 w-full lg:col-span-5 lg:-translate-x-4`}
+          onClick={() => setMobileDetailsOpen(false)}
+          aria-hidden={!mobileDetailsOpen}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Order details for ${product.name}`}
+            onClick={(event) => event.stopPropagation()}
+            className="relative w-full max-w-xl max-h-[92dvh] overflow-y-auto overscroll-contain bg-surface-container-lowest rounded-t-2xl sm:rounded-2xl border border-outline-variant p-4 sm:p-6 md:p-8 flex flex-col gap-4 shadow-2xl lg:max-w-none lg:max-h-none lg:overflow-visible lg:rounded-xl lg:shadow-sm"
+          >
+            <div className="flex items-center justify-between gap-3 lg:hidden">
+              <div>
+                <h2 className="font-headline text-lg font-semibold text-primary">Customize your order</h2>
+                <p className="text-xs text-on-surface-variant mt-0.5">{product.name}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileDetailsOpen(false)}
+                aria-label="Close order details"
+                className="h-9 w-9 shrink-0 rounded-full border border-outline-variant text-primary text-xl inline-flex items-center justify-center hover:bg-primary-container"
+              >
+                ×
+              </button>
+            </div>
           {/* Customization Options */}
-          <div className="hidden lg:flex flex-col gap-3 pt-2 border-t border-outline-variant">
-            {product.optionGroups.map((group) => (
+          <div className="flex flex-col gap-3 pt-2 border-t border-outline-variant">
+            {product.optionGroups.filter((group) => group.label !== "Size" && group.label !== "Photo Capacity").map((group) => (
               <label key={group.label} className="flex flex-col gap-1.5">
                 <span className="font-label text-[10px] sm:text-xs font-semibold text-primary">
                   {group.label}
@@ -670,6 +695,7 @@ function ProductDetailsInner({
                 )}
               </button>
             )}
+          </div>
           </div>
         </div>
       </div>
