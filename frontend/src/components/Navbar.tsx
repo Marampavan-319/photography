@@ -46,7 +46,8 @@ export function Navbar() {
   useEffect(() => {
     function handleOutside(e: PointerEvent) {
       const target = e.target as Node;
-      if (catRef.current && !catRef.current.contains(target)) {
+      const clickedCategory = catRef.current?.contains(target) ?? false;
+      if (!clickedCategory) {
         setCatOpen(false);
       }
       if (profRef.current && !profRef.current.contains(target)) {
@@ -54,8 +55,9 @@ export function Navbar() {
       }
       const clickedSearchToggle = searchToggleRef.current?.contains(target);
       const clickedSearchForm = searchRef.current?.contains(target);
-      if (!clickedSearchToggle && !clickedSearchForm) {
+      if (!clickedSearchToggle && !clickedSearchForm && !clickedCategory) {
         setSearchOpen(false);
+        setCatOpen(false);
       }
     }
     document.addEventListener("pointerdown", handleOutside);
@@ -188,12 +190,12 @@ export function Navbar() {
       </div>
 
       <div className="w-full min-w-0 border-t border-outline-variant bg-surface px-3 sm:px-4 md:px-8 py-2.5">
-        <div className="w-full max-w-4xl mx-auto flex flex-col md:flex-row items-stretch md:items-center gap-2 md:gap-3 min-w-0">
+        <div className="w-full max-w-4xl mx-auto flex flex-row items-center gap-2 md:gap-3 min-w-0">
           <form
             id="customer-navbar-search"
             ref={searchRef}
             onSubmit={handleSearchSubmit}
-            className={`${searchOpen ? "flex" : "hidden"} md:flex flex-1 min-w-0 w-full`}
+            className={`${searchOpen ? "flex" : "hidden"} md:flex flex-1 min-w-0 w-auto`}
           >
             <div className="relative w-full">
               <input
@@ -236,8 +238,8 @@ export function Navbar() {
             </div>
           </form>
 
-          <div className="relative shrink-0 w-full md:w-auto flex justify-end" ref={catRef}>
-            <button type="button" onClick={() => { setCatOpen((v) => !v); setProfOpen(false); setSearchOpen(false); }} aria-expanded={catOpen} className="inline-flex shrink-0 items-center gap-1 px-2.5 sm:px-4 py-2.5 rounded-full border border-tertiary bg-surface-container-lowest font-label text-[11px] sm:text-sm font-semibold text-primary hover:bg-primary-container transition-colors cursor-pointer shadow-sm">
+          <div className={`${searchOpen ? "flex" : "hidden"} md:flex relative shrink-0 w-auto justify-end`} ref={catRef}>
+            <button type="button" onClick={() => { setCatOpen((v) => !v); setProfOpen(false); }} aria-expanded={catOpen} aria-haspopup="true" className="inline-flex shrink-0 items-center gap-1 px-2.5 sm:px-4 py-2.5 rounded-full border border-tertiary bg-surface-container-lowest font-label text-[11px] sm:text-sm font-semibold text-primary hover:bg-primary-container transition-colors cursor-pointer shadow-sm">
               <span>Categories</span>
               <ChevronDown className={`w-4 h-4 transition-transform ${catOpen ? "rotate-180" : ""}`} aria-hidden="true" />
             </button>
