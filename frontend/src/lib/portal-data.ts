@@ -1,7 +1,7 @@
 import type { CustomerOrder, CustomerProfile, SupportTicket } from "@/types/store";
 import { CATEGORIES, PRODUCTS } from "@/data/catalogue";
 import { COMBO_COLLECTIONS } from "@/data/combos";
-import { DEMO_MANUFACTURER_ACCOUNTS as HARDCODED_MANUFACTURER_ACCOUNTS } from "@/data/demo-accounts";
+import { DEMO_AMBASSADOR_ACCOUNTS, DEMO_MANUFACTURER_ACCOUNTS as HARDCODED_MANUFACTURER_ACCOUNTS } from "@/data/demo-accounts";
 
 export const AMBASSADOR_APPLICATIONS_KEY = "mp_ambassador_applications_v1";
 export const APPROVED_AMBASSADORS_KEY = "mp_approved_ambassadors_v1";
