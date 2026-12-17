@@ -50,6 +50,8 @@ export default function ComboDetailPage() {
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [isImageViewerOpen, setIsImageViewerOpen] = useState(false);
   const [isProductDetailsOpen, setIsProductDetailsOpen] = useState(false);
+  const [isOrderFlowOpen, setIsOrderFlowOpen] = useState(false);
+  const orderFlowRef = useRef<HTMLDivElement>(null);
   const touchStartX = useRef<number | null>(null);
 
   useEffect(() => {
@@ -117,6 +119,11 @@ export default function ComboDetailPage() {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isImageViewerOpen, galleryImages.length]);
+
+  useEffect(() => {
+    if (!isOrderFlowOpen) return;
+    orderFlowRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [isOrderFlowOpen]);
 
   useEffect(() => {
     if (!isImageViewerOpen) return;
@@ -501,6 +508,23 @@ export default function ComboDetailPage() {
                 )}
               </div>
 
+              {!isOrderFlowOpen && !selectedOption.priceOnRequest && (
+                <div className="mt-5 w-full max-w-[560px]">
+                  <button type="button" onClick={() => setIsOrderFlowOpen(true)} className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-primary px-6 py-3.5 font-label text-sm font-semibold text-on-primary shadow-sm transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
+                    <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+                    Continue to Order
+                  </button>
+                </div>
+              )}
+              {!isOrderFlowOpen && selectedOption.priceOnRequest && (
+                <div className="mt-5 w-full max-w-[560px]">
+                  <Link href="/support" className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-secondary px-6 py-3.5 font-label text-sm font-semibold text-on-secondary shadow-sm hover:opacity-95">
+                    <PhoneCall className="h-4 w-4" aria-hidden="true" />
+                    Contact Studio for Price
+                  </Link>
+                </div>
+              )}
+
               {isProductDetailsOpen && (
                 <div
                   className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 p-4"
@@ -561,8 +585,8 @@ export default function ComboDetailPage() {
 
           {/* RIGHT SIDE: Combo Details, Photo Uploads & Order */}
           <div className="lg:col-span-5 lg:-translate-x-4 space-y-6">
-            {/* Separate Portrait / Frame vs Polaroid Photo Uploads */}
-            <div className="rounded-2xl border border-outline-variant bg-surface-container-lowest p-6 shadow-sm space-y-4">
+            {isOrderFlowOpen && (
+            <div ref={orderFlowRef} className="scroll-mt-24 rounded-2xl border border-outline-variant bg-surface-container-lowest p-4 sm:p-6 shadow-sm space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="font-headline text-2xl font-semibold text-primary flex items-center gap-2">
@@ -744,6 +768,7 @@ export default function ComboDetailPage() {
                 </div>
               )}
             </div>
+            )}
           </div>
         </div>
       </section>
