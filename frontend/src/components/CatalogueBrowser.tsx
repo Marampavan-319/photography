@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import { ArrowRight, Search } from "lucide-react";
 import { PRODUCTS } from "@/data/catalogue";
 import { ProductCard } from "@/components/ProductCard";
 import { PAUSED_PRODUCTS_KEY } from "@/lib/portal-data";
@@ -140,6 +140,15 @@ export function CatalogueBrowser({
               </div>
             ))}
           </div>
+
+          {catalogueCards.length > 2 && (
+            <div className="md:hidden mt-1 flex justify-center">
+              <span className="inline-flex items-center gap-2 rounded-full border border-[#E8D8A8] bg-[#FFFDF7] px-3 py-1.5 font-label text-[11px] font-semibold tracking-wide text-primary shadow-sm">
+                Swipe to explore
+                <ArrowRight className="h-3.5 w-3.5 animate-pulse" aria-hidden="true" />
+              </span>
+            </div>
+          )}
 
           <div className="hidden md:grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 items-stretch">
             {catalogueCards.map(({ product, option, title }) => (
