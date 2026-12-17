@@ -30,6 +30,7 @@ import {
 } from "@/lib/portal-data";
 import { seedDemoDataset } from "@/lib/demo-seed";
 import { DEMO_CUSTOMER_ACCOUNTS } from "@/data/demo-accounts";
+import { authenticateAmbassador } from "@/lib/ambassador-demo";
 import {
   comboRequirementUsesDriveLink,
   requiresGoogleDriveLink,
@@ -879,6 +880,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           error:
             "This Ambassador account is currently Inactive. Please contact the Manufacturer Team.",
         };
+      }
+
+      if (!authenticateAmbassador(trimmedEmail, password)) {
+        return { ok: false, error: "Invalid email address or password." };
       }
 
       setIsAmbassadorLoggedIn(true);
