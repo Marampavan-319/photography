@@ -225,19 +225,19 @@ export function Navbar() {
       </div>
 
       <nav aria-label="Mobile navigation" className="customer-mobile-bottom-nav fixed inset-x-0 bottom-0 z-[70] grid grid-cols-4 border-t border-tertiary/70 bg-surface-container-lowest/95 shadow-[0_-8px_24px_rgba(84,22,56,0.10)] backdrop-blur-lg lg:hidden">
-        <Link href="/" aria-current={isHome ? "page" : undefined} className={`flex min-h-16 flex-col items-center justify-center gap-1 px-2 py-2 transition-colors ${isHome ? "text-primary" : "text-on-surface-variant"}`}>
+        <Link href="/" aria-current={isHome ? "page" : undefined} className={`flex min-h-14 flex-col items-center justify-center gap-0.5 px-2 py-1.5 transition-colors ${isHome ? "text-primary" : "text-on-surface-variant"}`}>
           <Home className={`h-5 w-5 ${isHome ? "fill-primary/10" : ""}`} aria-hidden="true" />
           <span className="text-[11px] font-semibold">Home</span>
         </Link>
-        <Link href="/products" aria-current={isProducts ? "page" : undefined} className={`flex min-h-16 flex-col items-center justify-center gap-1 px-2 py-2 transition-colors ${isProducts ? "text-primary" : "text-on-surface-variant"}`}>
+        <Link href="/products" aria-current={isProducts ? "page" : undefined} className={`flex min-h-14 flex-col items-center justify-center gap-0.5 px-2 py-1.5 transition-colors ${isProducts ? "text-primary" : "text-on-surface-variant"}`}>
           <Grid2X2 className="h-5 w-5" aria-hidden="true" />
           <span className="text-[11px] font-semibold">Products</span>
         </Link>
-        <Link href="/cart" aria-current={isCart ? "page" : undefined} className={`relative flex min-h-16 flex-col items-center justify-center gap-1 px-2 py-2 transition-colors ${isCart ? "text-primary" : "text-on-surface-variant"}`}>
+        <Link href="/cart" aria-current={isCart ? "page" : undefined} className={`relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-2 py-1.5 transition-colors ${isCart ? "text-primary" : "text-on-surface-variant"}`}>
           <span className="relative"><ShoppingCart className="h-5 w-5" aria-hidden="true" />{hydrated && cartCount > 0 && <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-on-primary">{cartCount}</span>}</span>
           <span className="text-[11px] font-semibold">Cart</span>
         </Link>
-        <Link href="/wishlist" aria-current={isWishlist ? "page" : undefined} className={`relative flex min-h-16 flex-col items-center justify-center gap-1 px-2 py-2 transition-colors ${isWishlist ? "text-primary" : "text-on-surface-variant"}`}>
+        <Link href="/wishlist" aria-current={isWishlist ? "page" : undefined} className={`relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-2 py-1.5 transition-colors ${isWishlist ? "text-primary" : "text-on-surface-variant"}`}>
           <span className="relative"><Heart className="h-5 w-5" aria-hidden="true" />{hydrated && wishlistCount > 0 && <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-on-primary">{wishlistCount}</span>}</span>
           <span className="text-[11px] font-semibold">Favorite</span>
         </Link>
