@@ -5,6 +5,12 @@ import { mapSupabaseDatabaseError } from '../utils/supabaseError';
 
 export type CustomerProfileRecord = Record<string, unknown>;
 
+export interface CustomerProfileUpdateInput {
+  name?: string;
+  phone?: string;
+  city?: string;
+}
+
 export interface CustomerStateRecord {
   addresses: SavedAddressInput[];
   wishlist: string[];
@@ -30,16 +36,62 @@ function normalizeCustomerStateRow(row: RawCustomerStateRow): CustomerStateRecor
 
 /**
  * Reads the authenticated customer's record from `photo_profiles` under RLS.
- * Profile mutations are intentionally omitted because `photo_profiles` lacks an UPDATE table grant.
  */
 export async function getCustomerProfile(
   client: SupabaseClient,
+  userId: string,
 ): Promise<CustomerProfileRecord | null> {
   try {
     const { data, error } = await client
       .from('photo_profiles')
       .select('*')
+      .eq('id', userId)
       .limit(1)
+      .maybeSingle();
+
+    if (error) {
+      throw mapSupabaseDatabaseError(error);
+    }
+
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      return null;
+    }
+
+    return data as CustomerProfileRecord;
+  } catch (err) {
+    if (err instanceof Error && 'statusCode' in err) {
+      throw err;
+    }
+    throw new ServiceUnavailableError('Customer profile service is temporarily unavailable');
+  }
+}
+
+/**
+ * Updates allowed profile fields (`name`, `phone`, `city`) on the authenticated customer's
+ * `photo_profiles` record under RLS using column-level UPDATE privileges.
+ */
+export async function updateCustomerProfile(
+  client: SupabaseClient,
+  userId: string,
+  patch: CustomerProfileUpdateInput,
+): Promise<CustomerProfileRecord | null> {
+  const updatePayload: CustomerProfileUpdateInput = {};
+  if (patch.name !== undefined) {
+    updatePayload.name = patch.name;
+  }
+  if (patch.phone !== undefined) {
+    updatePayload.phone = patch.phone;
+  }
+  if (patch.city !== undefined) {
+    updatePayload.city = patch.city;
+  }
+
+  try {
+    const { data, error } = await client
+      .from('photo_profiles')
+      .update(updatePayload)
+      .eq('id', userId)
+      .select('*')
       .maybeSingle();
 
     if (error) {

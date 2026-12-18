@@ -57,6 +57,51 @@ function buildCartItem(index: number, qty = 1) {
   };
 }
 
+function withCustomerAccessMock(
+  userId: string,
+  cartHandler: () => unknown,
+  overrides: {
+    staff?: { user_id: string; active: boolean } | null;
+    profile?: { id: string; active: boolean } | null;
+    ambassador?: { user_id: string; active: boolean } | null;
+  } = {},
+) {
+  return vi.fn((table: string) => {
+    if (table === 'photo_staff') {
+      return {
+        select: vi.fn().mockReturnValue({
+          eq: vi.fn().mockReturnValue({
+            maybeSingle: vi.fn().mockResolvedValue({ data: overrides.staff ?? null, error: null }),
+          }),
+        }),
+      };
+    }
+    if (table === 'photo_ambassadors') {
+      return {
+        select: vi.fn().mockReturnValue({
+          eq: vi.fn().mockReturnValue({
+            maybeSingle: vi
+              .fn()
+              .mockResolvedValue({ data: overrides.ambassador ?? null, error: null }),
+          }),
+        }),
+      };
+    }
+    if (table === 'photo_profiles') {
+      const profileData =
+        overrides.profile === undefined ? { id: userId, active: true } : overrides.profile;
+      return {
+        select: vi.fn().mockReturnValue({
+          eq: vi.fn().mockReturnValue({
+            maybeSingle: vi.fn().mockResolvedValue({ data: profileData, error: null }),
+          }),
+        }),
+      };
+    }
+    return cartHandler();
+  });
+}
+
 describe('Saved Cart API (/api/v1/cart)', () => {
   beforeEach(() => {
     requestScopedClientRef.current = null;
@@ -88,16 +133,16 @@ describe('Saved Cart API (/api/v1/cart)', () => {
     const selectGet = vi.fn().mockReturnValue({ eq });
 
     const single = vi.fn().mockResolvedValue({
-      data: { user_id: user.id, items: [item] },
+      data: { user_id: user.id, lines: [item] },
       error: null,
     });
     const selectUpsert = vi.fn().mockReturnValue({ single });
     const upsert = vi.fn().mockReturnValue({ select: selectUpsert });
 
-    const scopedFrom = vi.fn().mockReturnValue({
+    const scopedFrom = withCustomerAccessMock(user.id, () => ({
       select: selectGet,
       upsert,
-    });
+    }));
     requestScopedClientRef.current = { from: scopedFrom } as unknown as SupabaseClient;
 
     const app = createApp({
@@ -118,19 +163,19 @@ describe('Saved Cart API (/api/v1/cart)', () => {
       .send({ items: [item] });
     expect(putRes.status).toBe(200);
     expect(upsert).toHaveBeenCalledWith(
-      { user_id: user.id, items: [item] },
+      { user_id: user.id, lines: [item] },
       { onConflict: 'user_id' },
     );
     expect(putRes.body.data).toEqual({ items: [item], itemCount: 2 });
   });
 
-  it('rejects client-supplied user_id, excessive item counts, and oversized payloads', async () => {
+  it('rejects client-supplied user_id, >20 distinct items, excessive quantities, and oversized payloads', async () => {
     const config = createConfiguredEnv();
     const user = createFakeUser();
     const getUser = vi.fn().mockResolvedValue({ data: { user }, error: null });
     const upsert = vi.fn();
     requestScopedClientRef.current = {
-      from: vi.fn().mockReturnValue({ upsert }),
+      from: withCustomerAccessMock(user.id, () => ({ upsert })),
     } as unknown as SupabaseClient;
 
     const app = createApp({
@@ -148,7 +193,7 @@ describe('Saved Cart API (/api/v1/cart)', () => {
     const tooManyDistinctRes = await request(app)
       .put('/api/v1/cart')
       .set('Authorization', 'Bearer verified.cart.jwt')
-      .send({ items: Array.from({ length: 51 }, (_, i) => buildCartItem(i)) });
+      .send({ items: Array.from({ length: 21 }, (_, i) => buildCartItem(i)) });
     expect(tooManyDistinctRes.status).toBe(422);
 
     const tooManyUnitsRes = await request(app)
@@ -187,7 +232,7 @@ describe('Saved Cart API (/api/v1/cart)', () => {
     const getUser = vi.fn().mockResolvedValue({ data: { user }, error: null });
     const upsert = vi.fn();
     requestScopedClientRef.current = {
-      from: vi.fn().mockReturnValue({ upsert }),
+      from: withCustomerAccessMock(user.id, () => ({ upsert })),
     } as unknown as SupabaseClient;
 
     const app = createApp({
@@ -213,5 +258,178 @@ describe('Saved Cart API (/api/v1/cart)', () => {
     expect(largeCartRes.status).toBe(422);
     expect(largeCartRes.body.error.code).toBe('VALIDATION_ERROR');
     expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it('supports up to 20 items, Google Drive links, and upload/drive submission types while rejecting invalid Drive URLs', async () => {
+    const config = createConfiguredEnv();
+    const user = createFakeUser();
+    const getUser = vi.fn().mockResolvedValue({ data: { user }, error: null });
+
+    const driveAndUploadComboItem = {
+      ...buildCartItem(1, 1),
+      isCombo: true,
+      comboSlug: 'family-collection',
+      comboOptionId: 'family-premium',
+      googleDriveLink: 'https://drive.google.com/drive/folders/abc123XYZ',
+      uploadedPhotos: [
+        {
+          groupId: 'frame-portrait',
+          groupLabel: 'Framed Family Portrait (12 × 18)',
+          requiredCount: 1,
+          submissionType: 'upload' as const,
+          photos: [
+            {
+              fileName: 'portrait.jpg',
+              fileSize: 204800,
+              mimeType: 'image/jpeg',
+              storagePath: `${user.id}/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.jpg`,
+            },
+          ],
+        },
+        {
+          groupId: 'photo-album',
+          groupLabel: '100-Photo A4 Album',
+          requiredCount: 100,
+          minRequiredCount: 1,
+          submissionType: 'drive' as const,
+          googleDriveLink: 'https://www.drive.google.com/drive/folders/albumFolder999',
+          photos: [],
+        },
+      ],
+    };
+
+    const single = vi.fn().mockResolvedValue({
+      data: { user_id: user.id, lines: [driveAndUploadComboItem] },
+      error: null,
+    });
+    const upsert = vi.fn().mockReturnValue({
+      select: vi.fn().mockReturnValue({ single }),
+    });
+    requestScopedClientRef.current = {
+      from: withCustomerAccessMock(user.id, () => ({ upsert })),
+    } as unknown as SupabaseClient;
+
+    const app = createApp({
+      config,
+      supabaseClient: { auth: { getUser } } as unknown as SupabaseClient,
+    });
+
+    const okComboRes = await request(app)
+      .put('/api/v1/cart')
+      .set('Authorization', 'Bearer verified.cart.jwt')
+      .send({ items: [driveAndUploadComboItem] });
+    expect(okComboRes.status).toBe(200);
+    expect(upsert).toHaveBeenCalledWith(
+      { user_id: user.id, lines: [driveAndUploadComboItem] },
+      { onConflict: 'user_id' },
+    );
+
+    const twentyItems = Array.from({ length: 20 }, (_, i) => buildCartItem(i));
+    single.mockResolvedValueOnce({
+      data: { user_id: user.id, lines: twentyItems },
+      error: null,
+    });
+    const twentyItemsRes = await request(app)
+      .put('/api/v1/cart')
+      .set('Authorization', 'Bearer verified.cart.jwt')
+      .send({ items: twentyItems });
+    expect(twentyItemsRes.status).toBe(200);
+    expect(twentyItemsRes.body.data.items).toHaveLength(20);
+
+    // Invalid Drive host
+    const badHostRes = await request(app)
+      .put('/api/v1/cart')
+      .set('Authorization', 'Bearer verified.cart.jwt')
+      .send({
+        items: [
+          {
+            ...buildCartItem(2),
+            googleDriveLink: 'https://evil.example.com/share/123',
+          },
+        ],
+      });
+    expect(badHostRes.status).toBe(422);
+
+    // Missing googleDriveLink when submissionType is 'drive'
+    const missingDriveRes = await request(app)
+      .put('/api/v1/cart')
+      .set('Authorization', 'Bearer verified.cart.jwt')
+      .send({
+        items: [
+          {
+            ...buildCartItem(3),
+            uploadedPhotos: [
+              {
+                groupId: 'photo-album',
+                groupLabel: 'Album',
+                requiredCount: 100,
+                submissionType: 'drive',
+                photos: [],
+              },
+            ],
+          },
+        ],
+      });
+    expect(missingDriveRes.status).toBe(422);
+
+    // Disallow googleDriveLink when submissionType is 'upload'
+    const driveOnUploadRes = await request(app)
+      .put('/api/v1/cart')
+      .set('Authorization', 'Bearer verified.cart.jwt')
+      .send({
+        items: [
+          {
+            ...buildCartItem(4),
+            uploadedPhotos: [
+              {
+                groupId: 'frame-portrait',
+                groupLabel: 'Frame',
+                requiredCount: 1,
+                submissionType: 'upload',
+                googleDriveLink: 'https://drive.google.com/drive/folders/abc',
+                photos: [],
+              },
+            ],
+          },
+        ],
+      });
+    expect(driveOnUploadRes.status).toBe(422);
+  });
+
+  it('denies ambassadors and inactive accounts access to /api/v1/cart via requireRole', async () => {
+    const config = createConfiguredEnv();
+    const user = createFakeUser();
+    const getUser = vi.fn().mockResolvedValue({ data: { user }, error: null });
+    const app = createApp({
+      config,
+      supabaseClient: { auth: { getUser } } as unknown as SupabaseClient,
+    });
+
+    requestScopedClientRef.current = {
+      from: withCustomerAccessMock(
+        user.id,
+        () => ({}),
+        { ambassador: { user_id: user.id, active: true } },
+      ),
+    } as unknown as SupabaseClient;
+    const ambRes = await request(app)
+      .get('/api/v1/cart')
+      .set('Authorization', 'Bearer verified.ambassador.jwt');
+    expect(ambRes.status).toBe(403);
+    expect(ambRes.body.error.code).toBe('INSUFFICIENT_PERMISSIONS');
+
+    requestScopedClientRef.current = {
+      from: withCustomerAccessMock(
+        user.id,
+        () => ({}),
+        { profile: { id: user.id, active: false } },
+      ),
+    } as unknown as SupabaseClient;
+    const inactiveRes = await request(app)
+      .put('/api/v1/cart')
+      .set('Authorization', 'Bearer verified.inactive.jwt')
+      .send({ items: [] });
+    expect(inactiveRes.status).toBe(403);
+    expect(inactiveRes.body.error.code).toBe('ACCOUNT_INACTIVE');
   });
 });

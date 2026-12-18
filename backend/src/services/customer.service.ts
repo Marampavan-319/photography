@@ -2,11 +2,15 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   getCustomerProfile,
   getCustomerState,
+  updateCustomerProfile,
   upsertCustomerState,
   type CustomerProfileRecord,
   type CustomerStateRecord,
 } from '../repositories';
-import type { UpdateCustomerStateBody } from '../schemas/customer.schema';
+import type {
+  UpdateCustomerProfileBody,
+  UpdateCustomerStateBody,
+} from '../schemas/customer.schema';
 import { NotFoundError } from '../utils/AppError';
 
 export interface CustomerProfileResult {
@@ -15,12 +19,33 @@ export interface CustomerProfileResult {
 
 /**
  * Returns the authenticated customer's `photo_profiles` record under RLS.
- * Note: Profile UPDATE is intentionally unimplemented because `photo_profiles` lacks an UPDATE grant.
  */
 export async function fetchCustomerProfile(
   client: SupabaseClient,
+  userId: string,
 ): Promise<CustomerProfileResult> {
-  const profile = await getCustomerProfile(client);
+  const profile = await getCustomerProfile(client, userId);
+  if (!profile) {
+    throw new NotFoundError('Customer profile not found');
+  }
+
+  return { profile };
+}
+
+/**
+ * Updates allowed profile fields (`name`, `phone`, `city`) for the authenticated customer
+ * on `photo_profiles` under RLS.
+ */
+export async function modifyCustomerProfile(
+  client: SupabaseClient,
+  userId: string,
+  input: UpdateCustomerProfileBody,
+): Promise<CustomerProfileResult> {
+  const profile = await updateCustomerProfile(client, userId, {
+    ...(input.name !== undefined ? { name: input.name } : {}),
+    ...(input.phone !== undefined ? { phone: input.phone } : {}),
+    ...(input.city !== undefined ? { city: input.city } : {}),
+  });
   if (!profile) {
     throw new NotFoundError('Customer profile not found');
   }

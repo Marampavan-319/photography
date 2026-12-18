@@ -10,13 +10,20 @@ export interface SavedCartRecord {
 
 interface RawSavedCartRow {
   user_id?: string;
+  lines?: unknown;
   items?: unknown;
   updated_at?: string;
 }
 
 function normalizeSavedCartRow(row: RawSavedCartRow): SavedCartRecord {
+  const rawLines = Array.isArray(row.lines)
+    ? row.lines
+    : Array.isArray(row.items)
+      ? row.items
+      : [];
+
   return {
-    items: Array.isArray(row.items) ? (row.items as CartItemInput[]) : [],
+    items: rawLines as CartItemInput[],
     ...(typeof row.updated_at === 'string' ? { updatedAt: row.updated_at } : {}),
   };
 }
@@ -66,7 +73,7 @@ export async function upsertSavedCart(
       .upsert(
         {
           user_id: userId,
-          items,
+          lines: items,
         },
         { onConflict: 'user_id' },
       )

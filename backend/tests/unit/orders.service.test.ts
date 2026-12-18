@@ -17,13 +17,13 @@ const ORDER_ID = '22222222-2222-4222-8222-222222222222';
 
 describe('Orders service', () => {
   describe('fetchCustomerOrders', () => {
-    it('filters by customer_id, orders newest-first, calculates total as subtotal + gst, and maps stage accurately', async () => {
+    it('filters by customer_id, orders newest-first, calculates total as subtotal + gst, maps numeric smallint stages, and includes item summaries', async () => {
       const orderRow = {
         id: ORDER_ID,
         customer_id: CUSTOMER_ID,
         request_id: 'req-abc-123',
         created_at: '2026-12-16T08:00:00.000Z',
-        stage: 'Production',
+        stage: 0,
         subtotal: 4899,
         gst: 588,
         payment_method: 'UPI / QR (GPay, PhonePe, BHIM)',
@@ -34,6 +34,20 @@ describe('Orders service', () => {
         id: '33333333-3333-4333-8333-333333333333',
         customer_id: OTHER_CUSTOMER_ID,
       };
+      const orderItemRow = {
+        id: '55555555-5555-4555-8555-555555555555',
+        order_id: ORDER_ID,
+        product_id: 'mp-wa-01',
+        snapshot: {
+          name: 'Royal Ivory Silk Wedding Album',
+          category: 'Wedding Albums',
+          img: '/images/cat_wedding_albums.jpg',
+        },
+        qty: 2,
+        price: 4899,
+        options: { Size: '10 x 10 in' },
+        photo_path: 'orders/user-1/photo-1.jpg',
+      };
 
       const range = vi.fn().mockResolvedValue({
         data: [orderRow, staffVisibleForeignRow],
@@ -43,7 +57,16 @@ describe('Orders service', () => {
       const order = vi.fn().mockReturnValue({ range });
       const eqCustomer = vi.fn().mockReturnValue({ order });
       const select = vi.fn().mockReturnValue({ eq: eqCustomer });
-      const from = vi.fn().mockReturnValue({ select });
+
+      const itemsOrder = vi.fn().mockResolvedValue({ data: [orderItemRow], error: null });
+      const itemsIn = vi.fn().mockReturnValue({ order: itemsOrder });
+      const itemsSelect = vi.fn().mockReturnValue({ in: itemsIn });
+
+      const from = vi.fn((table: string) => {
+        if (table === 'photo_orders') return { select };
+        if (table === 'photo_order_items') return { select: itemsSelect };
+        throw new Error(`Unexpected table: ${table}`);
+      });
       const client = { from } as unknown as SupabaseClient;
 
       const result = await fetchCustomerOrders(client, CUSTOMER_ID, { page: 2, limit: 5 });
@@ -56,17 +79,32 @@ describe('Orders service', () => {
       expect(eqCustomer).toHaveBeenCalledWith('customer_id', CUSTOMER_ID);
       expect(order).toHaveBeenCalledWith('created_at', { ascending: false });
       expect(range).toHaveBeenCalledWith(5, 9);
+      expect(itemsIn).toHaveBeenCalledWith('order_id', [ORDER_ID]);
       expect(result).toEqual({
         items: [
           {
             id: ORDER_ID,
             requestId: 'req-abc-123',
-            stage: 'Production',
+            stage: 'Order Placed',
             subtotal: 4899,
             gst: 588,
             total: 5487,
             paymentMethod: 'UPI / QR (GPay, PhonePe, BHIM)',
             createdAt: '2026-12-16T08:00:00.000Z',
+            items: [
+              {
+                id: orderItemRow.id,
+                orderId: ORDER_ID,
+                productId: 'mp-wa-01',
+                name: 'Royal Ivory Silk Wedding Album',
+                category: 'Wedding Albums',
+                img: '/images/cat_wedding_albums.jpg',
+                qty: 2,
+                price: 4899,
+                options: { Size: '10 x 10 in' },
+                photoPath: 'orders/user-1/photo-1.jpg',
+              },
+            ],
           },
         ],
         total: 12,
@@ -224,15 +262,21 @@ describe('Orders service', () => {
 
       const historyRows = [
         {
+          id: 'hist-3',
+          order_id: ORDER_ID,
+          stage: 7,
+          changed_at: '2026-12-16T11:00:00.000Z',
+        },
+        {
           id: 'hist-2',
           order_id: ORDER_ID,
-          stage: 'Production',
+          stage: '3',
           changed_at: '2026-12-16T10:00:00.000Z',
         },
         {
           id: 'hist-1',
           order_id: ORDER_ID,
-          stage: 'Order Confirmed',
+          stage: 0,
           changed_at: '2026-12-16T08:00:00.000Z',
         },
       ];
@@ -258,7 +302,7 @@ describe('Orders service', () => {
           {
             id: 'hist-1',
             orderId: ORDER_ID,
-            stage: 'Order Confirmed',
+            stage: 'Order Placed',
             changedAt: '2026-12-16T08:00:00.000Z',
           },
           {
@@ -266,6 +310,12 @@ describe('Orders service', () => {
             orderId: ORDER_ID,
             stage: 'Production',
             changedAt: '2026-12-16T10:00:00.000Z',
+          },
+          {
+            id: 'hist-3',
+            orderId: ORDER_ID,
+            stage: 'Delivered',
+            changedAt: '2026-12-16T11:00:00.000Z',
           },
         ],
       });

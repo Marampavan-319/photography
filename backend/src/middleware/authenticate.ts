@@ -102,6 +102,7 @@ export function createAuthenticateMiddleware({
       }
 
       req.user = data.user;
+      req.accessToken = parsed.token;
       req.supabase = requestScopedClient;
       next();
     } catch {

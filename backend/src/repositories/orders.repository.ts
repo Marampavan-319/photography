@@ -4,8 +4,10 @@ import type {
   OrderDetail,
   OrderHistoryEntry,
   OrderItemDetail,
+  OrderItemSummary,
   OrderSummary,
 } from '../types/orders';
+import { mapRawOrderStageLabel, type OrderStageMode } from '../utils/rowNormalization';
 import { ServiceUnavailableError } from '../utils/AppError';
 import { mapSupabaseDatabaseError } from '../utils/supabaseError';
 import type { PaginatedResult } from './index';
@@ -18,10 +20,16 @@ const ORDER_ITEM_COLUMNS =
   'id, order_id, product_id, snapshot, qty, price, options, photo_path';
 const ORDER_HISTORY_COLUMNS = 'id, order_id, stage, changed_at';
 
+const CUSTOMER_ORDER_STAGE_MODE: OrderStageMode = '0-7';
+
 type RawRow = Record<string, unknown>;
 
 function asStringOrNull(value: unknown): string | null {
   return typeof value === 'string' && value.trim().length > 0 ? value : null;
+}
+
+function mapOrderStage(value: unknown): string | null {
+  return mapRawOrderStageLabel(value, CUSTOMER_ORDER_STAGE_MODE);
 }
 
 function asNumber(value: unknown, fallback = 0): number {
@@ -44,19 +52,42 @@ function isOwnedOrderRow(row: RawRow, customerId: string): boolean {
   return typeof row.customer_id === 'string' && row.customer_id === customerId;
 }
 
-function mapOrderSummary(row: RawRow): OrderSummary {
+function mapOrderSummaryFields(row: RawRow): Omit<OrderSummary, 'items'> {
   const subtotal = asNumber(row.subtotal, 0);
   const gst = asNumber(row.gst, 0);
 
   return {
     id: String(row.id ?? ''),
     requestId: asStringOrNull(row.request_id),
-    stage: asStringOrNull(row.stage),
+    stage: mapOrderStage(row.stage),
     subtotal,
     gst,
     total: subtotal + gst,
     paymentMethod: asStringOrNull(row.payment_method),
     createdAt: asStringOrNull(row.created_at),
+  };
+}
+
+function mapOrderSummary(row: RawRow, items: OrderItemSummary[] = []): OrderSummary {
+  return {
+    ...mapOrderSummaryFields(row),
+    items,
+  };
+}
+
+function mapOrderItemSummary(row: RawRow, fallbackOrderId = ''): OrderItemSummary {
+  const snapshot = asRecordOrNull(row.snapshot);
+  return {
+    id: String(row.id ?? ''),
+    orderId: asStringOrNull(row.order_id) ?? fallbackOrderId,
+    productId: asStringOrNull(row.product_id),
+    name: snapshot ? asStringOrNull(snapshot.name) : null,
+    category: snapshot ? asStringOrNull(snapshot.category) : null,
+    img: snapshot ? asStringOrNull(snapshot.img) : null,
+    qty: Math.max(1, asNumber(row.qty, 1)),
+    price: asNumber(row.price, 0),
+    options: asRecordOrNull(row.options) ?? {},
+    photoPath: asStringOrNull(row.photo_path),
   };
 }
 
@@ -77,7 +108,7 @@ function mapOrderHistory(row: RawRow, fallbackOrderId: string): OrderHistoryEntr
   return {
     id: String(row.id ?? ''),
     orderId: asStringOrNull(row.order_id) ?? fallbackOrderId,
-    stage: asStringOrNull(row.stage),
+    stage: mapOrderStage(row.stage),
     changedAt: asStringOrNull(row.changed_at),
   };
 }
@@ -133,7 +164,40 @@ export async function listCustomerOrders(
     const ownedRows = ((data ?? []) as RawRow[]).filter((row) =>
       isOwnedOrderRow(row, customerId),
     );
-    const items = ownedRows.map(mapOrderSummary);
+    const ownedOrderIds = ownedRows
+      .map((row) => asStringOrNull(row.id))
+      .filter((id): id is string => id !== null);
+
+    const itemsByOrderId = new Map<string, OrderItemSummary[]>();
+    if (ownedOrderIds.length > 0) {
+      const { data: itemRows, error: itemsError } = await client
+        .from('photo_order_items')
+        .select(ORDER_ITEM_COLUMNS)
+        .in('order_id', ownedOrderIds)
+        .order('id', { ascending: true });
+
+      if (itemsError) {
+        throw mapSupabaseDatabaseError(itemsError);
+      }
+
+      for (const rawItem of (itemRows ?? []) as RawRow[]) {
+        const mappedItem = mapOrderItemSummary(rawItem);
+        if (!mappedItem.orderId) {
+          continue;
+        }
+        const group = itemsByOrderId.get(mappedItem.orderId);
+        if (group) {
+          group.push(mappedItem);
+        } else {
+          itemsByOrderId.set(mappedItem.orderId, [mappedItem]);
+        }
+      }
+    }
+
+    const items = ownedRows.map((row) => {
+      const orderId = String(row.id ?? '');
+      return mapOrderSummary(row, itemsByOrderId.get(orderId) ?? []);
+    });
     const total = count ?? items.length;
     const totalPages = total === 0 ? 0 : Math.ceil(total / params.limit);
 
@@ -189,11 +253,11 @@ export async function getCustomerOrderById(
       throw mapSupabaseDatabaseError(itemsError);
     }
 
-    const summary = mapOrderSummary(orderRow);
+    const orderBase = mapOrderSummaryFields(orderRow);
     const items = ((itemsData ?? []) as RawRow[]).map((item) => mapOrderItem(item, orderId));
 
     return {
-      ...summary,
+      ...orderBase,
       customerName: asStringOrNull(orderRow.customer_name),
       customerEmail: asStringOrNull(orderRow.customer_email),
       customerPhone: asStringOrNull(orderRow.customer_phone),

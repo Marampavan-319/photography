@@ -48,6 +48,51 @@ function createFakeUser(overrides: Partial<User> = {}): User {
   };
 }
 
+function withCustomerAccessTables(
+  userId: string,
+  orderTableHandler: (table: string) => unknown,
+  overrides: {
+    staff?: { user_id: string; active: boolean } | null;
+    profile?: { id: string; active: boolean } | null;
+    ambassador?: { user_id: string; active: boolean } | null;
+  } = {},
+) {
+  return vi.fn((table: string) => {
+    if (table === 'photo_staff') {
+      return {
+        select: vi.fn().mockReturnValue({
+          eq: vi.fn().mockReturnValue({
+            maybeSingle: vi.fn().mockResolvedValue({ data: overrides.staff ?? null, error: null }),
+          }),
+        }),
+      };
+    }
+    if (table === 'photo_ambassadors') {
+      return {
+        select: vi.fn().mockReturnValue({
+          eq: vi.fn().mockReturnValue({
+            maybeSingle: vi
+              .fn()
+              .mockResolvedValue({ data: overrides.ambassador ?? null, error: null }),
+          }),
+        }),
+      };
+    }
+    if (table === 'photo_profiles') {
+      const profileData =
+        overrides.profile === undefined ? { id: userId, active: true } : overrides.profile;
+      return {
+        select: vi.fn().mockReturnValue({
+          eq: vi.fn().mockReturnValue({
+            maybeSingle: vi.fn().mockResolvedValue({ data: profileData, error: null }),
+          }),
+        }),
+      };
+    }
+    return orderTableHandler(table);
+  });
+}
+
 describe('Customer Orders Read APIs (/api/v1/orders)', () => {
   beforeEach(() => {
     requestScopedClientRef.current = null;
@@ -87,17 +132,44 @@ describe('Customer Orders Read APIs (/api/v1/orders)', () => {
         customer_id: CUSTOMER_ID,
         request_id: 'req-123',
         created_at: '2026-12-16T09:00:00.000Z',
-        stage: 'Quality Check',
+        stage: 4,
         subtotal: 2899,
         gst: 348,
         payment_method: 'UPI / QR (GPay, PhonePe, BHIM)',
+      },
+    ];
+    const orderItemId = '99999999-1111-4111-8111-111111111111';
+    const orderItemRows = [
+      {
+        id: orderItemId,
+        order_id: ORDER_ID,
+        product_id: 'mp-pa-01',
+        snapshot: {
+          name: 'Heirloom Linen Layflat Album',
+          category: 'Photo Albums',
+          img: '/images/cat_photo_albums.jpg',
+        },
+        qty: 1,
+        price: 2899,
+        options: { Format: '10 x 10 in' },
+        photo_path: 'orders/user-6/album.jpg',
       },
     ];
     const range = vi.fn().mockResolvedValue({ data: orderRows, error: null, count: 6 });
     const order = vi.fn().mockReturnValue({ range });
     const eqCustomer = vi.fn().mockReturnValue({ order });
     const select = vi.fn().mockReturnValue({ eq: eqCustomer });
-    const scopedFrom = vi.fn().mockReturnValue({ select });
+
+    const itemsIn = vi.fn().mockReturnValue({
+      order: vi.fn().mockResolvedValue({ data: orderItemRows, error: null }),
+    });
+    const scopedFrom = withCustomerAccessTables(user.id, (table: string) => {
+      if (table === 'photo_orders') return { select };
+      if (table === 'photo_order_items') {
+        return { select: vi.fn().mockReturnValue({ in: itemsIn }) };
+      }
+      throw new Error(`Unexpected table: ${table}`);
+    });
     requestScopedClientRef.current = { from: scopedFrom } as unknown as SupabaseClient;
 
     const app = createApp({
@@ -116,6 +188,7 @@ describe('Customer Orders Read APIs (/api/v1/orders)', () => {
     expect(eqCustomer).toHaveBeenCalledWith('customer_id', CUSTOMER_ID);
     expect(order).toHaveBeenCalledWith('created_at', { ascending: false });
     expect(range).toHaveBeenCalledWith(5, 9);
+    expect(itemsIn).toHaveBeenCalledWith('order_id', [ORDER_ID]);
     expect(res.body.data).toEqual({
       total: 6,
       page: 2,
@@ -131,6 +204,20 @@ describe('Customer Orders Read APIs (/api/v1/orders)', () => {
           total: 3247,
           paymentMethod: 'UPI / QR (GPay, PhonePe, BHIM)',
           createdAt: '2026-12-16T09:00:00.000Z',
+          items: [
+            {
+              id: orderItemId,
+              orderId: ORDER_ID,
+              productId: 'mp-pa-01',
+              name: 'Heirloom Linen Layflat Album',
+              category: 'Photo Albums',
+              img: '/images/cat_photo_albums.jpg',
+              qty: 1,
+              price: 2899,
+              options: { Format: '10 x 10 in' },
+              photoPath: 'orders/user-6/album.jpg',
+            },
+          ],
         },
       ],
     });
@@ -155,7 +242,7 @@ describe('Customer Orders Read APIs (/api/v1/orders)', () => {
       payment_method: 'Net Banking',
     };
 
-    const scopedFrom = vi.fn().mockReturnValue({
+    const scopedFrom = withCustomerAccessTables(staffUser.id, () => ({
       select: vi.fn().mockReturnValue({
         eq: vi.fn().mockReturnValue({
           eq: vi.fn().mockReturnValue({
@@ -166,7 +253,7 @@ describe('Customer Orders Read APIs (/api/v1/orders)', () => {
           }),
         }),
       }),
-    });
+    }));
     requestScopedClientRef.current = { from: scopedFrom } as unknown as SupabaseClient;
 
     const app = createApp({
@@ -197,7 +284,9 @@ describe('Customer Orders Read APIs (/api/v1/orders)', () => {
     const config = createConfiguredEnv();
     const user = createFakeUser();
     const getUser = vi.fn().mockResolvedValue({ data: { user }, error: null });
-    requestScopedClientRef.current = { from: vi.fn() } as unknown as SupabaseClient;
+    requestScopedClientRef.current = {
+      from: withCustomerAccessTables(user.id, () => ({})),
+    } as unknown as SupabaseClient;
 
     const app = createApp({
       config,
@@ -238,7 +327,7 @@ describe('Customer Orders Read APIs (/api/v1/orders)', () => {
       customer_phone: '+91 98450 00000',
       delivery_address: 'Bengaluru 560038',
       delivery_notes: 'Ring bell',
-      stage: 'Production',
+      stage: 7,
       subtotal: 4899,
       gst: 588,
       payment_method: 'Credit or Debit Card',
@@ -254,7 +343,7 @@ describe('Customer Orders Read APIs (/api/v1/orders)', () => {
       photo_path: 'orders/user-6/item-1.jpg',
     };
 
-    const scopedFrom = vi.fn((table: string) => {
+    const scopedFrom = withCustomerAccessTables(user.id, (table: string) => {
       if (table === 'photo_orders') {
         return {
           select: vi.fn().mockReturnValue({
@@ -289,7 +378,7 @@ describe('Customer Orders Read APIs (/api/v1/orders)', () => {
     expect(res.body.data.order).toEqual({
       id: ORDER_ID,
       requestId: 'req-detail-99',
-      stage: 'Production',
+      stage: 'Delivered',
       subtotal: 4899,
       gst: 588,
       total: 5487,
@@ -320,7 +409,7 @@ describe('Customer Orders Read APIs (/api/v1/orders)', () => {
     const user = createFakeUser();
     const getUser = vi.fn().mockResolvedValue({ data: { user }, error: null });
 
-    const scopedFrom = vi.fn().mockReturnValue({
+    const scopedFrom = withCustomerAccessTables(user.id, () => ({
       select: vi.fn().mockReturnValue({
         eq: vi.fn().mockReturnValue({
           eq: vi.fn().mockReturnValue({
@@ -328,7 +417,7 @@ describe('Customer Orders Read APIs (/api/v1/orders)', () => {
           }),
         }),
       }),
-    });
+    }));
     requestScopedClientRef.current = { from: scopedFrom } as unknown as SupabaseClient;
 
     const app = createApp({
@@ -370,7 +459,7 @@ describe('Customer Orders Read APIs (/api/v1/orders)', () => {
     ];
     const historyOrderMock = vi.fn().mockResolvedValue({ data: historyRows, error: null });
 
-    const scopedFrom = vi.fn((table: string) => {
+    const scopedFrom = withCustomerAccessTables(user.id, (table: string) => {
       if (table === 'photo_orders') {
         return {
           select: vi.fn().mockReturnValue({
@@ -426,7 +515,7 @@ describe('Customer Orders Read APIs (/api/v1/orders)', () => {
 
     // Verify DB error masking
     requestScopedClientRef.current = {
-      from: vi.fn().mockReturnValue({
+      from: withCustomerAccessTables(user.id, () => ({
         select: vi.fn().mockReturnValue({
           eq: vi.fn().mockReturnValue({
             eq: vi.fn().mockReturnValue({
@@ -437,7 +526,7 @@ describe('Customer Orders Read APIs (/api/v1/orders)', () => {
             }),
           }),
         }),
-      }),
+      })),
     } as unknown as SupabaseClient;
 
     const errRes = await request(app)
@@ -453,5 +542,41 @@ describe('Customer Orders Read APIs (/api/v1/orders)', () => {
       .set('Authorization', 'Bearer verified.orders.jwt')
       .send({});
     expect(postRes.status).toBe(404);
+  });
+
+  it('rejects ambassadors, inactive accounts, and staff accounts on Customer order routes', async () => {
+    const config = createConfiguredEnv();
+    const user = createFakeUser();
+    const getUser = vi.fn().mockResolvedValue({ data: { user }, error: null });
+    const app = createApp({
+      config,
+      supabaseClient: { auth: { getUser } } as unknown as SupabaseClient,
+    });
+
+    requestScopedClientRef.current = {
+      from: withCustomerAccessTables(
+        user.id,
+        () => ({}),
+        { ambassador: { user_id: user.id, active: true } },
+      ),
+    } as unknown as SupabaseClient;
+    const ambRes = await request(app)
+      .get('/api/v1/orders')
+      .set('Authorization', 'Bearer verified.ambassador.jwt');
+    expect(ambRes.status).toBe(403);
+    expect(ambRes.body.error.code).toBe('INSUFFICIENT_PERMISSIONS');
+
+    requestScopedClientRef.current = {
+      from: withCustomerAccessTables(
+        user.id,
+        () => ({}),
+        { staff: { user_id: user.id, active: false } },
+      ),
+    } as unknown as SupabaseClient;
+    const inactiveStaffRes = await request(app)
+      .get(`/api/v1/orders/${ORDER_ID}`)
+      .set('Authorization', 'Bearer verified.staff.jwt');
+    expect(inactiveStaffRes.status).toBe(403);
+    expect(inactiveStaffRes.body.error.code).toBe('ACCOUNT_INACTIVE');
   });
 });

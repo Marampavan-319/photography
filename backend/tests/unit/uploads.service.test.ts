@@ -2,11 +2,13 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { describe, expect, it, vi } from 'vitest';
 import { PHOTO_STORAGE_BUCKET } from '../../src/repositories';
 import {
+  deleteCustomerPhotos,
   generateCustomerPhotoSignedUrls,
   uploadCustomerPhoto,
 } from '../../src/services/uploads.service';
 import {
   AppError,
+  ConflictError,
   ForbiddenError,
   NotFoundError,
   ServiceUnavailableError,
@@ -382,6 +384,169 @@ describe('Uploads service', () => {
       await expect(
         generateCustomerPhotoSignedUrls(client, USER_ID, [ownedPath], 300),
       ).rejects.toBeInstanceOf(NotFoundError);
+    });
+  });
+
+  describe('deleteCustomerPhotos', () => {
+    const ownedPath1 = `${USER_ID}/550e8400-e29b-41d4-a716-446655440000.jpg`;
+    const ownedPath2 = `${USER_ID}/660e8400-e29b-41d4-a716-446655440001.png`;
+
+    it('rejects cross-user, traversal, bucket-prefixed, and non-generated paths before checking DB or Storage', async () => {
+      const fromDb = vi.fn();
+      const existsMock = vi.fn();
+      const removeMock = vi.fn();
+      const client = {
+        from: fromDb,
+        storage: { from: vi.fn().mockReturnValue({ exists: existsMock, remove: removeMock }) },
+      } as unknown as SupabaseClient;
+
+      for (const badPath of [
+        `${OTHER_USER_ID}/550e8400-e29b-41d4-a716-446655440000.jpg`,
+        `${USER_ID}/../${OTHER_USER_ID}/550e8400-e29b-41d4-a716-446655440000.jpg`,
+        `${USER_ID}/%2e%2e/secret.jpg`,
+        `${PHOTO_STORAGE_BUCKET}/${ownedPath1}`,
+        `${USER_ID}\\550e8400-e29b-41d4-a716-446655440000.jpg`,
+      ]) {
+        await expect(deleteCustomerPhotos(client, USER_ID, [badPath])).rejects.toBeInstanceOf(
+          ForbiddenError,
+        );
+      }
+
+      for (const badOwned of [
+        `${USER_ID}/arbitrary.jpg`,
+        `${USER_ID}/sub/550e8400-e29b-41d4-a716-446655440000.jpg`,
+      ]) {
+        await expect(deleteCustomerPhotos(client, USER_ID, [badOwned])).rejects.toBeInstanceOf(
+          ValidationError,
+        );
+      }
+
+      expect(fromDb).not.toHaveBeenCalled();
+      expect(existsMock).not.toHaveBeenCalled();
+      expect(removeMock).not.toHaveBeenCalled();
+    });
+
+    it('refuses deletion with 409 ConflictError when any photo is attached to photo_order_items', async () => {
+      const inMock = vi.fn().mockResolvedValue({
+        data: [{ photo_path: ownedPath1 }],
+        error: null,
+      });
+      const selectMock = vi.fn().mockReturnValue({ in: inMock });
+      const existsMock = vi.fn();
+      const removeMock = vi.fn();
+
+      const client = {
+        from: vi.fn().mockReturnValue({ select: selectMock }),
+        storage: { from: vi.fn().mockReturnValue({ exists: existsMock, remove: removeMock }) },
+      } as unknown as SupabaseClient;
+
+      await expect(
+        deleteCustomerPhotos(client, USER_ID, [ownedPath1, ownedPath2]),
+      ).rejects.toBeInstanceOf(ConflictError);
+
+      expect(inMock).toHaveBeenCalledWith('photo_path', [ownedPath1, ownedPath2]);
+      expect(existsMock).not.toHaveBeenCalled();
+      expect(removeMock).not.toHaveBeenCalled();
+    });
+
+    it('refuses deletion with 404 NotFoundError when any photo does not exist in Storage', async () => {
+      const inMock = vi.fn().mockResolvedValue({ data: [], error: null });
+      const existsMock = vi
+        .fn()
+        .mockResolvedValueOnce({ data: true, error: null })
+        .mockResolvedValueOnce({ data: false, error: null });
+      const removeMock = vi.fn();
+
+      const client = {
+        from: vi.fn().mockReturnValue({ select: vi.fn().mockReturnValue({ in: inMock }) }),
+        storage: { from: vi.fn().mockReturnValue({ exists: existsMock, remove: removeMock }) },
+      } as unknown as SupabaseClient;
+
+      await expect(
+        deleteCustomerPhotos(client, USER_ID, [ownedPath1, ownedPath2]),
+      ).rejects.toBeInstanceOf(NotFoundError);
+
+      expect(removeMock).not.toHaveBeenCalled();
+    });
+
+    it('deletes confirmed unattached existing photos and catches silent RLS removal omissions', async () => {
+      const inMock = vi.fn().mockResolvedValue({ data: [], error: null });
+      const existsMock = vi.fn().mockResolvedValue({ data: true, error: null });
+      const removeMock = vi
+        .fn()
+        .mockResolvedValueOnce({
+          data: [{ name: ownedPath1 }, { name: ownedPath2 }],
+          error: null,
+        })
+        .mockResolvedValueOnce({
+          data: [{ name: ownedPath1 }],
+          error: null,
+        });
+
+      const client = {
+        from: vi.fn().mockReturnValue({ select: vi.fn().mockReturnValue({ in: inMock }) }),
+        storage: { from: vi.fn().mockReturnValue({ exists: existsMock, remove: removeMock }) },
+      } as unknown as SupabaseClient;
+
+      const okRes = await deleteCustomerPhotos(client, USER_ID, [ownedPath1, ownedPath2]);
+      expect(okRes).toEqual({
+        deletedPaths: [ownedPath1, ownedPath2],
+        deletedCount: 2,
+      });
+      expect(removeMock).toHaveBeenNthCalledWith(1, [ownedPath1, ownedPath2]);
+
+      await expect(
+        deleteCustomerPhotos(client, USER_ID, [ownedPath1, ownedPath2]),
+      ).rejects.toBeInstanceOf(ConflictError);
+    });
+
+    it('maps Storage permission and DB attachment lookup errors safely', async () => {
+      const clientPermDb = {
+        from: vi.fn().mockReturnValue({
+          select: vi.fn().mockReturnValue({
+            in: vi.fn().mockResolvedValue({
+              data: null,
+              error: { code: '42501', message: 'permission denied for table photo_order_items' },
+            }),
+          }),
+        }),
+        storage: { from: vi.fn() },
+      } as unknown as SupabaseClient;
+
+      let dbErr: unknown;
+      try {
+        await deleteCustomerPhotos(clientPermDb, USER_ID, [ownedPath1]);
+      } catch (err) {
+        dbErr = err;
+      }
+      expect(dbErr).toBeInstanceOf(ForbiddenError);
+      expect((dbErr as Error).message).not.toContain('photo_order_items');
+
+      const clientPermStorage = {
+        from: vi.fn().mockReturnValue({
+          select: vi.fn().mockReturnValue({
+            in: vi.fn().mockResolvedValue({ data: [], error: null }),
+          }),
+        }),
+        storage: {
+          from: vi.fn().mockReturnValue({
+            exists: vi.fn().mockResolvedValue({ data: true, error: null }),
+            remove: vi.fn().mockResolvedValue({
+              data: null,
+              error: { statusCode: 403, message: 'violates storage.objects delete policy' },
+            }),
+          }),
+        },
+      } as unknown as SupabaseClient;
+
+      let storageErr: unknown;
+      try {
+        await deleteCustomerPhotos(clientPermStorage, USER_ID, [ownedPath1]);
+      } catch (err) {
+        storageErr = err;
+      }
+      expect(storageErr).toBeInstanceOf(ForbiddenError);
+      expect((storageErr as Error).message).not.toContain('storage.objects');
     });
   });
 });

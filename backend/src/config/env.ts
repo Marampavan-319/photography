@@ -39,6 +39,8 @@ const envSchema = z
       .default('100kb'),
     RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).max(86_400_000).default(900_000),
     RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().min(1).max(100_000).default(100),
+    AUTH_RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().min(1).max(10_000).default(15),
+    PASSWORD_RESET_RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().min(1).max(10_000).default(5),
     HEALTH_RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().min(1).max(100_000).default(300),
     UPLOAD_RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().min(1).max(10_000).default(120),
     SIGNED_URL_RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().min(1).max(100_000).default(300),
@@ -148,6 +150,8 @@ export interface EnvConfig {
   requestBodyLimit: string;
   rateLimitWindowMs: number;
   rateLimitMaxRequests: number;
+  authRateLimitMaxRequests: number;
+  passwordResetRateLimitMaxRequests: number;
   healthRateLimitMaxRequests: number;
   uploadRateLimitMaxRequests: number;
   signedUrlRateLimitMaxRequests: number;
@@ -226,6 +230,8 @@ export function parseEnv(rawEnv: NodeJS.ProcessEnv): EnvConfig {
     requestBodyLimit: data.REQUEST_BODY_LIMIT,
     rateLimitWindowMs: data.RATE_LIMIT_WINDOW_MS,
     rateLimitMaxRequests: data.RATE_LIMIT_MAX_REQUESTS,
+    authRateLimitMaxRequests: data.AUTH_RATE_LIMIT_MAX_REQUESTS,
+    passwordResetRateLimitMaxRequests: data.PASSWORD_RESET_RATE_LIMIT_MAX_REQUESTS,
     healthRateLimitMaxRequests: data.HEALTH_RATE_LIMIT_MAX_REQUESTS,
     uploadRateLimitMaxRequests: data.UPLOAD_RATE_LIMIT_MAX_REQUESTS,
     signedUrlRateLimitMaxRequests: data.SIGNED_URL_RATE_LIMIT_MAX_REQUESTS,

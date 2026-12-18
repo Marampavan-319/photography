@@ -88,6 +88,33 @@ function createLogCapture() {
   };
 }
 
+function createCustomerAccessFrom(
+  userId: string = USER_ID,
+  overrides: {
+    staff?: { user_id: string; active: boolean } | null;
+    profile?: { id: string; active: boolean } | null;
+    ambassador?: { user_id: string; active: boolean } | null;
+  } = {},
+) {
+  return vi.fn((table: string) => {
+    const data =
+      table === 'photo_staff'
+        ? (overrides.staff ?? null)
+        : table === 'photo_ambassadors'
+          ? (overrides.ambassador ?? null)
+          : table === 'photo_profiles'
+            ? (overrides.profile === undefined ? { id: userId, active: true } : overrides.profile)
+            : null;
+    return {
+      select: vi.fn().mockReturnValue({
+        eq: vi.fn().mockReturnValue({
+          maybeSingle: vi.fn().mockResolvedValue({ data, error: null }),
+        }),
+      }),
+    };
+  });
+}
+
 describe('Customer Photo Upload API (/api/v1/uploads)', () => {
   beforeEach(() => {
     requestScopedClientRef.current = null;
@@ -154,7 +181,10 @@ describe('Customer Photo Upload API (/api/v1/uploads)', () => {
       }),
     );
     const fromMock = vi.fn().mockReturnValue({ upload: uploadMock });
-    requestScopedClientRef.current = { storage: { from: fromMock } } as unknown as SupabaseClient;
+    requestScopedClientRef.current = {
+      from: createCustomerAccessFrom(),
+      storage: { from: fromMock },
+    } as unknown as SupabaseClient;
 
     const app = createApp({
       config,
@@ -209,6 +239,7 @@ describe('Customer Photo Upload API (/api/v1/uploads)', () => {
       }),
     );
     requestScopedClientRef.current = {
+      from: createCustomerAccessFrom(),
       storage: { from: vi.fn().mockReturnValue({ upload: uploadMock }) },
     } as unknown as SupabaseClient;
 
@@ -240,6 +271,7 @@ describe('Customer Photo Upload API (/api/v1/uploads)', () => {
     const getUser = vi.fn().mockResolvedValue({ data: { user }, error: null });
     const uploadMock = vi.fn();
     requestScopedClientRef.current = {
+      from: createCustomerAccessFrom(),
       storage: { from: vi.fn().mockReturnValue({ upload: uploadMock }) },
     } as unknown as SupabaseClient;
 
@@ -328,6 +360,7 @@ describe('Customer Photo Upload API (/api/v1/uploads)', () => {
     const user = createFakeUser();
     const getUser = vi.fn().mockResolvedValue({ data: { user }, error: null });
     requestScopedClientRef.current = {
+      from: createCustomerAccessFrom(),
       storage: { from: vi.fn() },
     } as unknown as SupabaseClient;
 
@@ -362,7 +395,10 @@ describe('Customer Photo Upload API (/api/v1/uploads)', () => {
       error: null,
     });
     const fromMock = vi.fn().mockReturnValue({ createSignedUrls: createSignedUrlsMock });
-    requestScopedClientRef.current = { storage: { from: fromMock } } as unknown as SupabaseClient;
+    requestScopedClientRef.current = {
+      from: createCustomerAccessFrom(),
+      storage: { from: fromMock },
+    } as unknown as SupabaseClient;
 
     const app = createApp({
       config,
@@ -414,6 +450,7 @@ describe('Customer Photo Upload API (/api/v1/uploads)', () => {
       error: null,
     });
     requestScopedClientRef.current = {
+      from: createCustomerAccessFrom(),
       storage: { from: vi.fn().mockReturnValue({ createSignedUrls: createSignedUrlsMock }) },
     } as unknown as SupabaseClient;
 
@@ -465,6 +502,7 @@ describe('Customer Photo Upload API (/api/v1/uploads)', () => {
     const uploadMock = vi.fn();
     const createSignedUrlsMock = vi.fn();
     requestScopedClientRef.current = {
+      from: createCustomerAccessFrom(),
       storage: {
         from: vi.fn().mockReturnValue({
           upload: uploadMock,
@@ -542,6 +580,7 @@ describe('Customer Photo Upload API (/api/v1/uploads)', () => {
       error: null,
     });
     requestScopedClientRef.current = {
+      from: createCustomerAccessFrom(),
       storage: {
         from: vi.fn().mockReturnValue({
           upload: uploadMock,
@@ -598,5 +637,277 @@ describe('Customer Photo Upload API (/api/v1/uploads)', () => {
     expect(sign4.status).toBe(429);
     expect(sign4.body.error.code).toBe('RATE_LIMIT_EXCEEDED');
     expect(createSignedUrlsMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('rejects inactive accounts, ambassadors, and staff before buffering or generating signed URLs', async () => {
+    const config = createConfiguredEnv();
+    const user = createFakeUser();
+    const getUser = vi.fn().mockResolvedValue({ data: { user }, error: null });
+    const uploadMock = vi.fn();
+    const app = createApp({
+      config,
+      supabaseClient: { auth: { getUser } } as unknown as SupabaseClient,
+    });
+
+    // Ambassador denied on customer upload route
+    requestScopedClientRef.current = {
+      from: createCustomerAccessFrom(user.id, {
+        ambassador: { user_id: user.id, active: true },
+      }),
+      storage: { from: vi.fn().mockReturnValue({ upload: uploadMock }) },
+    } as unknown as SupabaseClient;
+    const ambUploadRes = await request(app)
+      .post('/api/v1/uploads/photos')
+      .set('Authorization', 'Bearer verified.ambassador.jwt')
+      .attach('file', JPEG_BYTES, { filename: 'photo.jpg', contentType: 'image/jpeg' });
+    expect(ambUploadRes.status).toBe(403);
+    expect(ambUploadRes.body.error.code).toBe('INSUFFICIENT_PERMISSIONS');
+    expect(uploadMock).not.toHaveBeenCalled();
+
+    // Inactive customer denied
+    requestScopedClientRef.current = {
+      from: createCustomerAccessFrom(user.id, {
+        profile: { id: user.id, active: false },
+      }),
+      storage: { from: vi.fn() },
+    } as unknown as SupabaseClient;
+    const inactiveSignRes = await request(app)
+      .post('/api/v1/uploads/photos/signed-urls')
+      .set('Authorization', 'Bearer verified.inactive.jwt')
+      .send({ paths: [`${USER_ID}/550e8400-e29b-41d4-a716-446655440000.jpg`] });
+    expect(inactiveSignRes.status).toBe(403);
+    expect(inactiveSignRes.body.error.code).toBe('ACCOUNT_INACTIVE');
+  });
+
+  describe('DELETE /api/v1/uploads/photos', () => {
+    const ownedPath1 = `${USER_ID}/550e8400-e29b-41d4-a716-446655440000.jpg`;
+    const ownedPath2 = `${USER_ID}/660e8400-e29b-41d4-a716-446655440001.png`;
+
+    it('rejects unauthenticated requests, ambassadors, staff, and inactive customers', async () => {
+      const config = createConfiguredEnv();
+      const user = createFakeUser();
+      const getUser = vi.fn().mockResolvedValue({ data: { user }, error: null });
+      const removeMock = vi.fn();
+
+      const app = createApp({
+        config,
+        supabaseClient: { auth: { getUser } } as unknown as SupabaseClient,
+      });
+
+      const unauthRes = await request(app)
+        .delete('/api/v1/uploads/photos')
+        .send({ paths: [ownedPath1] });
+      expect(unauthRes.status).toBe(401);
+      expect(unauthRes.body.error.code).toBe('UNAUTHORIZED');
+      expect(factoryCalls).not.toHaveBeenCalled();
+
+      requestScopedClientRef.current = {
+        from: createCustomerAccessFrom(user.id, {
+          ambassador: { user_id: user.id, active: true },
+        }),
+        storage: { from: vi.fn().mockReturnValue({ remove: removeMock }) },
+      } as unknown as SupabaseClient;
+      const ambRes = await request(app)
+        .delete('/api/v1/uploads/photos')
+        .set('Authorization', 'Bearer verified.ambassador.jwt')
+        .send({ paths: [ownedPath1] });
+      expect(ambRes.status).toBe(403);
+      expect(ambRes.body.error.code).toBe('INSUFFICIENT_PERMISSIONS');
+
+      requestScopedClientRef.current = {
+        from: createCustomerAccessFrom(user.id, {
+          staff: { user_id: user.id, active: true },
+        }),
+        storage: { from: vi.fn().mockReturnValue({ remove: removeMock }) },
+      } as unknown as SupabaseClient;
+      const staffRes = await request(app)
+        .delete('/api/v1/uploads/photos')
+        .set('Authorization', 'Bearer verified.staff.jwt')
+        .send({ paths: [ownedPath1] });
+      expect(staffRes.status).toBe(403);
+      expect(staffRes.body.error.code).toBe('FORBIDDEN');
+
+      requestScopedClientRef.current = {
+        from: createCustomerAccessFrom(user.id, {
+          profile: { id: user.id, active: false },
+        }),
+        storage: { from: vi.fn().mockReturnValue({ remove: removeMock }) },
+      } as unknown as SupabaseClient;
+      const inactiveRes = await request(app)
+        .delete('/api/v1/uploads/photos')
+        .set('Authorization', 'Bearer verified.inactive.jwt')
+        .send({ paths: [ownedPath1] });
+      expect(inactiveRes.status).toBe(403);
+      expect(inactiveRes.body.error.code).toBe('ACCOUNT_INACTIVE');
+      expect(removeMock).not.toHaveBeenCalled();
+    });
+
+    it('deletes confirmed unattached owned photos using request-scoped client', async () => {
+      const config = createConfiguredEnv();
+      const user = createFakeUser();
+      const getUser = vi.fn().mockResolvedValue({ data: { user }, error: null });
+
+      const inMock = vi.fn().mockResolvedValue({ data: [], error: null });
+      const existsMock = vi.fn().mockResolvedValue({ data: true, error: null });
+      const removeMock = vi.fn().mockResolvedValue({
+        data: [{ name: ownedPath1 }, { name: ownedPath2 }],
+        error: null,
+      });
+
+      const baseFrom = createCustomerAccessFrom();
+      const scopedFrom = vi.fn((table: string) => {
+        if (table === 'photo_order_items') {
+          return { select: vi.fn().mockReturnValue({ in: inMock }) };
+        }
+        return baseFrom(table);
+      });
+
+      requestScopedClientRef.current = {
+        from: scopedFrom,
+        storage: {
+          from: vi.fn().mockReturnValue({ exists: existsMock, remove: removeMock }),
+        },
+      } as unknown as SupabaseClient;
+
+      const app = createApp({
+        config,
+        supabaseClient: { auth: { getUser } } as unknown as SupabaseClient,
+      });
+
+      const res = await request(app)
+        .delete('/api/v1/uploads/photos')
+        .set('Authorization', 'Bearer verified.delete.jwt')
+        .send({ paths: [ownedPath1, ownedPath2, ownedPath1] });
+
+      expect(res.status).toBe(200);
+      expect(res.body.data).toEqual({
+        deletedPaths: [ownedPath1, ownedPath2],
+        deletedCount: 2,
+      });
+      expect(inMock).toHaveBeenCalledWith('photo_path', [ownedPath1, ownedPath2]);
+      expect(existsMock).toHaveBeenCalledTimes(2);
+      expect(removeMock).toHaveBeenCalledWith([ownedPath1, ownedPath2]);
+      expect(factoryCalls).toHaveBeenCalledWith('verified.delete.jwt');
+    });
+
+    it('enforces batch limit, path traversal/cross-user rejection, attachment conflicts, missing objects, and safe error mapping', async () => {
+      const config = createConfiguredEnv();
+      const user = createFakeUser();
+      const getUser = vi.fn().mockResolvedValue({ data: { user }, error: null });
+
+      const inMock = vi
+        .fn()
+        .mockResolvedValueOnce({ data: [{ photo_path: ownedPath1 }], error: null })
+        .mockResolvedValueOnce({ data: [], error: null })
+        .mockResolvedValueOnce({ data: [], error: null })
+        .mockResolvedValueOnce({ data: [], error: null });
+      const existsMock = vi
+        .fn()
+        .mockResolvedValueOnce({ data: false, error: null })
+        .mockResolvedValueOnce({ data: true, error: null })
+        .mockResolvedValueOnce({ data: true, error: null });
+      const removeMock = vi
+        .fn()
+        .mockResolvedValueOnce({
+          data: null,
+          error: { statusCode: 403, message: 'storage.objects delete policy violation' },
+        })
+        .mockRejectedValueOnce(new Error('unexpected network failure on storage.objects'));
+
+      const baseFrom = createCustomerAccessFrom();
+      requestScopedClientRef.current = {
+        from: vi.fn((table: string) => {
+          if (table === 'photo_order_items') {
+            return { select: vi.fn().mockReturnValue({ in: inMock }) };
+          }
+          return baseFrom(table);
+        }),
+        storage: {
+          from: vi.fn().mockReturnValue({ exists: existsMock, remove: removeMock }),
+        },
+      } as unknown as SupabaseClient;
+
+      const app = createApp({
+        config,
+        supabaseClient: { auth: { getUser } } as unknown as SupabaseClient,
+      });
+
+      // Empty & > 20 paths rejected (422)
+      const emptyRes = await request(app)
+        .delete('/api/v1/uploads/photos')
+        .set('Authorization', 'Bearer verified.delete.jwt')
+        .send({ paths: [] });
+      expect(emptyRes.status).toBe(422);
+
+      const tooManyPaths = Array.from(
+        { length: 21 },
+        (_, i) => `${USER_ID}/550e8400-e29b-41d4-a716-4466554400${String(i).padStart(2, '0')}.jpg`,
+      );
+      const batchRes = await request(app)
+        .delete('/api/v1/uploads/photos')
+        .set('Authorization', 'Bearer verified.delete.jwt')
+        .send({ paths: tooManyPaths });
+      expect(batchRes.status).toBe(422);
+      expect(batchRes.body.error.code).toBe('VALIDATION_ERROR');
+
+      // Cross-user, bucket-prefixed, and traversal rejected (403)
+      for (const forbiddenPath of [
+        `${OTHER_USER_ID}/550e8400-e29b-41d4-a716-446655440000.jpg`,
+        `${USER_ID}/../${OTHER_USER_ID}/550e8400-e29b-41d4-a716-446655440000.jpg`,
+        `${PHOTO_STORAGE_BUCKET}/${ownedPath1}`,
+      ]) {
+        const forbiddenRes = await request(app)
+          .delete('/api/v1/uploads/photos')
+          .set('Authorization', 'Bearer verified.delete.jwt')
+          .send({ paths: [forbiddenPath] });
+        expect(forbiddenRes.status).toBe(403);
+        expect(forbiddenRes.body.error.code).toBe('FORBIDDEN');
+      }
+
+      // Malformed owned path rejected (422)
+      const malformedRes = await request(app)
+        .delete('/api/v1/uploads/photos')
+        .set('Authorization', 'Bearer verified.delete.jwt')
+        .send({ paths: [`${USER_ID}/not-a-uuid.jpg`] });
+      expect(malformedRes.status).toBe(422);
+
+      expect(removeMock).not.toHaveBeenCalled();
+
+      // Order-attached photo rejected with 409 CONFLICT without calling Storage remove
+      const attachedRes = await request(app)
+        .delete('/api/v1/uploads/photos')
+        .set('Authorization', 'Bearer verified.delete.jwt')
+        .send({ paths: [ownedPath1] });
+      expect(attachedRes.status).toBe(409);
+      expect(attachedRes.body.error.code).toBe('CONFLICT');
+      expect(removeMock).not.toHaveBeenCalled();
+
+      // Missing Storage object rejected with 404 NOT_FOUND without calling Storage remove
+      const missingRes = await request(app)
+        .delete('/api/v1/uploads/photos')
+        .set('Authorization', 'Bearer verified.delete.jwt')
+        .send({ paths: [ownedPath1] });
+      expect(missingRes.status).toBe(404);
+      expect(missingRes.body.error.code).toBe('NOT_FOUND');
+      expect(removeMock).not.toHaveBeenCalled();
+
+      // Storage 403 error masked safely
+      const permRes = await request(app)
+        .delete('/api/v1/uploads/photos')
+        .set('Authorization', 'Bearer verified.delete.jwt')
+        .send({ paths: [ownedPath1] });
+      expect(permRes.status).toBe(403);
+      expect(permRes.body.error.code).toBe('FORBIDDEN');
+      expect(JSON.stringify(permRes.body)).not.toContain('storage.objects');
+
+      // Unexpected Storage error returns 503 safely
+      const errRes = await request(app)
+        .delete('/api/v1/uploads/photos')
+        .set('Authorization', 'Bearer verified.delete.jwt')
+        .send({ paths: [ownedPath1] });
+      expect(errRes.status).toBe(503);
+      expect(errRes.body.error.code).toBe('SERVICE_UNAVAILABLE');
+      expect(JSON.stringify(errRes.body)).not.toContain('storage.objects');
+    });
   });
 });

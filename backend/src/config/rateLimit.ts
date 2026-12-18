@@ -40,6 +40,8 @@ export function createRateLimiters(
     EnvConfig,
     | 'rateLimitWindowMs'
     | 'rateLimitMaxRequests'
+    | 'authRateLimitMaxRequests'
+    | 'passwordResetRateLimitMaxRequests'
     | 'healthRateLimitMaxRequests'
     | 'uploadRateLimitMaxRequests'
     | 'signedUrlRateLimitMaxRequests'
@@ -50,6 +52,16 @@ export function createRateLimiters(
       windowMs: config.rateLimitWindowMs,
       max: config.rateLimitMaxRequests,
       message: 'API rate limit exceeded. Please try again later.',
+    }),
+    auth: createRateLimiter({
+      windowMs: config.rateLimitWindowMs,
+      max: config.authRateLimitMaxRequests,
+      message: 'Too many authentication attempts. Please try again later.',
+    }),
+    passwordReset: createRateLimiter({
+      windowMs: config.rateLimitWindowMs,
+      max: config.passwordResetRateLimitMaxRequests,
+      message: 'Too many password reset attempts. Please try again later.',
     }),
     health: createRateLimiter({
       windowMs: config.rateLimitWindowMs,

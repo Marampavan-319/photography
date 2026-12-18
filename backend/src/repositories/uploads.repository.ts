@@ -10,6 +10,7 @@ import {
   UnauthorizedError,
   ValidationError,
 } from '../utils/AppError';
+import { mapSupabaseDatabaseError } from '../utils/supabaseError';
 
 export const PHOTO_STORAGE_BUCKET = 'photo-order-images';
 
@@ -176,6 +177,104 @@ export async function createSignedPhotoUrls(
     }
 
     return result;
+  } catch (err) {
+    if (err instanceof AppError) {
+      throw err;
+    }
+    throw new ServiceUnavailableError('Photo storage service is temporarily unavailable');
+  }
+}
+
+/**
+ * Checks whether any of the candidate Storage paths are referenced in `photo_order_items`.
+ */
+export async function findAttachedOrderPhotoPaths(
+  client: SupabaseClient,
+  paths: string[],
+): Promise<string[]> {
+  try {
+    const { data, error } = await client
+      .from('photo_order_items')
+      .select('photo_path')
+      .in('photo_path', paths);
+
+    if (error) {
+      throw mapSupabaseDatabaseError(error);
+    }
+
+    return ((data ?? []) as Array<{ photo_path?: unknown }>)
+      .map((row) => row.photo_path)
+      .filter((value): value is string => typeof value === 'string' && value.length > 0);
+  } catch (err) {
+    if (err instanceof AppError) {
+      throw err;
+    }
+    throw new ServiceUnavailableError('Unable to verify photo order attachment status');
+  }
+}
+
+/**
+ * Verifies every Storage object exists and is accessible under the authenticated customer's RLS.
+ */
+export async function verifyPhotoObjectsExist(
+  client: SupabaseClient,
+  paths: string[],
+): Promise<void> {
+  try {
+    const bucket = client.storage.from(PHOTO_STORAGE_BUCKET);
+    for (const storagePath of paths) {
+      const { data, error } = await bucket.exists(storagePath);
+      if (error) {
+        throw mapStorageError(
+          error as StorageErrorLike,
+          'Photo storage service is temporarily unavailable',
+        );
+      }
+      if (!data) {
+        throw new NotFoundError('One or more requested photos were not found');
+      }
+    }
+  } catch (err) {
+    if (err instanceof AppError) {
+      throw err;
+    }
+    throw new ServiceUnavailableError('Photo storage service is temporarily unavailable');
+  }
+}
+
+/**
+ * Deletes confirmed unattached customer photo objects from `photo-order-images`
+ * using the request-scoped Storage client (`photo_unattached_remove` RLS).
+ */
+export async function deletePhotoObjects(
+  client: SupabaseClient,
+  paths: string[],
+): Promise<string[]> {
+  try {
+    const { data, error } = await client.storage
+      .from(PHOTO_STORAGE_BUCKET)
+      .remove(paths);
+
+    if (error) {
+      throw mapStorageError(
+        error as StorageErrorLike,
+        'Photo storage service is temporarily unavailable',
+      );
+    }
+
+    const deletedSet = new Set(
+      (data ?? [])
+        .map((entry) => entry.name)
+        .filter((name): name is string => typeof name === 'string' && name.length > 0),
+    );
+    const missingFromDelete = paths.filter((storagePath) => !deletedSet.has(storagePath));
+    if (missingFromDelete.length > 0) {
+      throw new ConflictError(
+        'One or more photos could not be deleted because they are attached to an order or unavailable',
+      );
+    }
+
+    return paths;
   } catch (err) {
     if (err instanceof AppError) {
       throw err;

@@ -2,9 +2,25 @@ import { z } from 'zod';
 import { sanitizeText } from '../utils/sanitize';
 import { sanitizedNonEmptyString } from './common.schema';
 
-export const MAX_CART_ITEMS = 50;
+export const MAX_CART_ITEMS = 20;
 export const MAX_TOTAL_CART_QUANTITY = 200;
 export const MAX_CART_PAYLOAD_BYTES = 64 * 1024;
+
+const googleDriveLinkSchema = sanitizedNonEmptyString(2000).refine((value) => {
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return false;
+    }
+    if (parsed.username || parsed.password) {
+      return false;
+    }
+    const host = parsed.hostname.toLowerCase();
+    return host === 'drive.google.com' || host === 'www.drive.google.com';
+  } catch {
+    return false;
+  }
+}, 'Google Drive link must be a valid URL on drive.google.com');
 
 const optionalSanitizedText = (maxLength: number) =>
   z
@@ -26,11 +42,29 @@ const uploadedPhotoGroupSchema = z
   .object({
     groupId: sanitizedNonEmptyString(100),
     groupLabel: sanitizedNonEmptyString(150),
-    requiredCount: z.number().int().min(1).max(50),
-    minRequiredCount: z.number().int().min(1).max(50).optional(),
+    requiredCount: z.number().int().min(1).max(100),
+    minRequiredCount: z.number().int().min(1).max(100).optional(),
     photos: z.array(uploadedPhotoMetaSchema).max(50),
+    submissionType: z.enum(['upload', 'drive']).optional(),
+    googleDriveLink: googleDriveLinkSchema.optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((group, ctx) => {
+    if (group.submissionType === 'drive' && !group.googleDriveLink) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['googleDriveLink'],
+        message: 'Google Drive link is required when submissionType is drive',
+      });
+    }
+    if (group.submissionType === 'upload' && group.googleDriveLink) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['googleDriveLink'],
+        message: 'Google Drive link cannot be supplied when submissionType is upload',
+      });
+    }
+  });
 
 export const cartItemSchema = z
   .object({
@@ -49,6 +83,7 @@ export const cartItemSchema = z
     monogram: optionalSanitizedText(100).optional(),
     uploadedPhoto: uploadedPhotoMetaSchema.optional(),
     uploadedPhotos: z.array(uploadedPhotoGroupSchema).max(20).optional(),
+    googleDriveLink: googleDriveLinkSchema.optional(),
     isCombo: z.boolean().optional(),
     comboSlug: sanitizedNonEmptyString(120).optional(),
     comboOptionId: sanitizedNonEmptyString(120).optional(),

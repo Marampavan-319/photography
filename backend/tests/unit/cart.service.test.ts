@@ -30,9 +30,34 @@ describe('Cart service', () => {
     expect(result).toEqual({ items: [], itemCount: 0 });
   });
 
-  it('persists cart items in photo_saved_cart using the authenticated user_id', async () => {
+  it('reads existing cart from photo_saved_cart.lines column', async () => {
+    const maybeSingle = vi.fn().mockResolvedValue({
+      data: {
+        user_id: 'user-123',
+        lines: [SAMPLE_ITEM],
+        updated_at: '2026-12-16T06:00:00.000Z',
+      },
+      error: null,
+    });
+    const eq = vi.fn().mockReturnValue({ maybeSingle });
+    const select = vi.fn().mockReturnValue({ eq });
+    const from = vi.fn().mockReturnValue({ select });
+    const client = { from } as unknown as SupabaseClient;
+
+    const result = await fetchSavedCart(client, 'user-123');
+
+    expect(from).toHaveBeenCalledWith('photo_saved_cart');
+    expect(eq).toHaveBeenCalledWith('user_id', 'user-123');
+    expect(result).toEqual({
+      items: [SAMPLE_ITEM],
+      itemCount: 2,
+      updatedAt: '2026-12-16T06:00:00.000Z',
+    });
+  });
+
+  it('persists cart items in photo_saved_cart.lines using the authenticated user_id', async () => {
     const single = vi.fn().mockResolvedValue({
-      data: { user_id: 'user-123', items: [SAMPLE_ITEM], updated_at: '2026-12-16T06:00:00.000Z' },
+      data: { user_id: 'user-123', lines: [SAMPLE_ITEM], updated_at: '2026-12-16T06:00:00.000Z' },
       error: null,
     });
     const select = vi.fn().mockReturnValue({ single });
@@ -44,7 +69,7 @@ describe('Cart service', () => {
 
     expect(from).toHaveBeenCalledWith('photo_saved_cart');
     expect(upsert).toHaveBeenCalledWith(
-      { user_id: 'user-123', items: [SAMPLE_ITEM] },
+      { user_id: 'user-123', lines: [SAMPLE_ITEM] },
       { onConflict: 'user_id' },
     );
     expect(result).toEqual({

@@ -63,10 +63,10 @@ export class UnauthorizedError extends AppError {
 }
 
 export class ForbiddenError extends AppError {
-  constructor(message = 'Access denied') {
+  constructor(message = 'Access denied', code: ErrorCode | string = ERROR_CODES.FORBIDDEN) {
     super({
       statusCode: HTTP_STATUS.FORBIDDEN,
-      code: ERROR_CODES.FORBIDDEN,
+      code,
       message,
     });
   }

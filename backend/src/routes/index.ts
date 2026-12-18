@@ -1,35 +1,66 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import type { RateLimitRequestHandler } from 'express-rate-limit';
 import type { EnvConfig } from '../config/env';
+import type { EphemeralSupabaseClientFactory } from '../config/supabase';
+import { createRoleGuard } from '../middleware/authorize';
+import { createAccessContextResolver } from '../services/access.service';
+import type { PortalRole } from '../types/auth';
+import { createApplicationsRouter } from './applications.routes';
 import { createAuthRouter } from './auth.routes';
 import { createCartRouter } from './cart.routes';
 import { createCatalogueRouter } from './catalogue.routes';
 import { createCustomerRouter } from './customer.routes';
 import { createHealthRouter } from './health.routes';
+import { createAmbassadorsRouter } from './ambassadors.routes';
+import { createNotificationsRouter } from './notifications.routes';
 import { createOrdersRouter } from './orders.routes';
+import { createReviewsRouter } from './reviews.routes';
+import { createSupportRouter } from './support.routes';
 import { createUploadsRouter } from './uploads.routes';
 
 export interface ApiRouterDependencies {
   config: EnvConfig;
   rateLimiters: {
     api: RateLimitRequestHandler;
+    auth: RateLimitRequestHandler;
+    passwordReset: RateLimitRequestHandler;
     health: RateLimitRequestHandler;
     upload: RateLimitRequestHandler;
     signedUrl: RateLimitRequestHandler;
   };
   supabaseClient?: SupabaseClient | null;
+  authClientFactory?: EphemeralSupabaseClientFactory;
 }
 
 export function createApiV1Router({
   config,
   rateLimiters,
   supabaseClient,
+  authClientFactory,
 }: ApiRouterDependencies): Router {
   const router = Router();
+  const requireRole: (...allowedRoles: PortalRole[]) => RequestHandler = createRoleGuard({
+    resolveAccessContext: createAccessContextResolver(),
+  });
 
   // Dedicated health endpoint with its own rate-limit policy
   router.use('/health', rateLimiters.health, createHealthRouter(config, supabaseClient));
+
+  // Dedicated rate-limit policies for authentication & password recovery endpoints
+  router.use(
+    '/auth',
+    createAuthRouter({
+      config,
+      supabaseClient: supabaseClient ?? null,
+      authClientFactory,
+      rateLimiters: {
+        api: rateLimiters.api,
+        auth: rateLimiters.auth,
+        passwordReset: rateLimiters.passwordReset,
+      },
+    }),
+  );
 
   // Dedicated rate-limit policies for photo upload & signed URL endpoints
   router.use(
@@ -37,6 +68,7 @@ export function createApiV1Router({
     createUploadsRouter({
       config,
       supabaseClient: supabaseClient ?? null,
+      requireRole,
       rateLimiters: {
         upload: rateLimiters.upload,
         signedUrl: rateLimiters.signedUrl,
@@ -47,14 +79,40 @@ export function createApiV1Router({
   // General API rate limiter for all other /api/v1/* endpoints
   router.use(rateLimiters.api);
 
-  // Phase 1 authentication routes
-  router.use('/auth', createAuthRouter({ config, supabaseClient: supabaseClient ?? null }));
-
-  // Phase 2 public & customer APIs
+  // Public & role-protected customer APIs
   router.use('/catalogue', createCatalogueRouter(supabaseClient ?? null));
-  router.use('/customers', createCustomerRouter({ config, supabaseClient: supabaseClient ?? null }));
-  router.use('/cart', createCartRouter({ config, supabaseClient: supabaseClient ?? null }));
-  router.use('/orders', createOrdersRouter({ config, supabaseClient: supabaseClient ?? null }));
+  router.use(
+    '/customers',
+    createCustomerRouter({ config, supabaseClient: supabaseClient ?? null, requireRole }),
+  );
+  router.use(
+    '/cart',
+    createCartRouter({ config, supabaseClient: supabaseClient ?? null, requireRole }),
+  );
+  router.use(
+    '/orders',
+    createOrdersRouter({ config, supabaseClient: supabaseClient ?? null, requireRole }),
+  );
+  router.use(
+    '/reviews',
+    createReviewsRouter({ config, supabaseClient: supabaseClient ?? null, requireRole }),
+  );
+  router.use(
+    '/support',
+    createSupportRouter({ config, supabaseClient: supabaseClient ?? null, requireRole }),
+  );
+  router.use(
+    '/ambassadors',
+    createAmbassadorsRouter({ config, supabaseClient: supabaseClient ?? null, requireRole }),
+  );
+  router.use(
+    '/ambassador-applications',
+    createApplicationsRouter({ config, supabaseClient: supabaseClient ?? null, requireRole }),
+  );
+  router.use(
+    '/notifications',
+    createNotificationsRouter({ config, supabaseClient: supabaseClient ?? null, requireRole }),
+  );
 
   return router;
 }

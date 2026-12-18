@@ -2,9 +2,12 @@ import { randomUUID } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   createSignedPhotoUrls,
+  deletePhotoObjects,
+  findAttachedOrderPhotoPaths,
   uploadPhotoObject,
+  verifyPhotoObjectsExist,
 } from '../repositories';
-import { ForbiddenError, ValidationError } from '../utils/AppError';
+import { ConflictError, ForbiddenError, ValidationError } from '../utils/AppError';
 import {
   validateUploadedImageFile,
   type SupportedImageMimeType,
@@ -28,6 +31,11 @@ export interface SignedPhotoUrlsResult {
   expiresIn: number;
   expiresAt: string;
   urls: Record<string, SignedPhotoUrlEntry>;
+}
+
+export interface DeleteCustomerPhotosResult {
+  deletedPaths: string[];
+  deletedCount: number;
 }
 
 const SAFE_SEGMENT_REGEX = /^[a-zA-Z0-9._-]+$/;
@@ -147,5 +155,42 @@ export async function generateCustomerPhotoSignedUrls(
     expiresIn: expiresInSeconds,
     expiresAt,
     urls,
+  };
+}
+
+/**
+ * Validates ownership/format of every requested path, verifies none are referenced in
+ * `photo_order_items`, verifies each object exists in private Storage, and removes only
+ * confirmed unattached objects under caller RLS.
+ */
+export async function deleteCustomerPhotos(
+  client: SupabaseClient,
+  userId: string,
+  paths: string[],
+): Promise<DeleteCustomerPhotosResult> {
+  for (const storagePath of paths) {
+    if (!isPathOwnedByUser(storagePath, userId)) {
+      throw new ForbiddenError('Access denied for one or more requested storage paths');
+    }
+    if (!isExpectedGeneratedPhotoPath(storagePath, userId)) {
+      throw new ValidationError(
+        'Requested storage path does not match the generated image filename format',
+      );
+    }
+  }
+
+  const attachedPaths = await findAttachedOrderPhotoPaths(client, paths);
+  if (attachedPaths.length > 0) {
+    throw new ConflictError(
+      'One or more photos are attached to an existing order and cannot be deleted',
+    );
+  }
+
+  await verifyPhotoObjectsExist(client, paths);
+  const deletedPaths = await deletePhotoObjects(client, paths);
+
+  return {
+    deletedPaths,
+    deletedCount: deletedPaths.length,
   };
 }

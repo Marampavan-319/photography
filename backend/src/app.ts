@@ -30,8 +30,11 @@ export function createApp(options: CreateAppOptions = {}): Express {
   const config = options.config ?? getEnv();
   const logger = options.logger ?? createLogger(config);
   const rateLimiters = createRateLimiters(config);
-  const supabaseClient =
-    options.supabaseClient === undefined ? createSupabaseClient(config) : options.supabaseClient;
+  const hasInjectedClient = options.supabaseClient !== undefined;
+  const supabaseClient = hasInjectedClient ? options.supabaseClient! : createSupabaseClient(config);
+  const authClientFactory = hasInjectedClient
+    ? () => supabaseClient
+    : () => createSupabaseClient(config);
 
   const app = express();
 
@@ -57,7 +60,10 @@ export function createApp(options: CreateAppOptions = {}): Express {
   app.get('/', rateLimiters.health, asyncHandler(rootController.getRoot));
 
   // Versioned API routes
-  app.use(config.apiPrefix, createApiV1Router({ config, rateLimiters, supabaseClient }));
+  app.use(
+    config.apiPrefix,
+    createApiV1Router({ config, rateLimiters, supabaseClient, authClientFactory }),
+  );
 
   // 404 & centralized error handling
   app.use(notFoundMiddleware);

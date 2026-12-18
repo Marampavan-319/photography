@@ -11,6 +11,8 @@ export type RequestScopedSupabaseClientFactory = (
   verifiedAccessToken: string,
 ) => SupabaseClient | null;
 
+export type EphemeralSupabaseClientFactory = () => SupabaseClient | null;
+
 /**
  * Creates a stateless server-side Supabase client using the project's publishable key.
  * Returns `null` when Supabase configuration is absent or uses placeholder values.

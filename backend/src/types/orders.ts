@@ -1,3 +1,16 @@
+export interface OrderItemSummary {
+  id: string;
+  orderId: string;
+  productId: string | null;
+  name: string | null;
+  category: string | null;
+  img: string | null;
+  qty: number;
+  price: number;
+  options: Record<string, unknown>;
+  photoPath: string | null;
+}
+
 export interface OrderSummary {
   id: string;
   requestId: string | null;
@@ -7,6 +20,7 @@ export interface OrderSummary {
   total: number;
   paymentMethod: string | null;
   createdAt: string | null;
+  items: OrderItemSummary[];
 }
 
 export interface OrderItemDetail {
@@ -20,7 +34,7 @@ export interface OrderItemDetail {
   photoPath: string | null;
 }
 
-export interface OrderDetail extends OrderSummary {
+export interface OrderDetail extends Omit<OrderSummary, 'items'> {
   customerName: string | null;
   customerEmail: string | null;
   customerPhone: string | null;
