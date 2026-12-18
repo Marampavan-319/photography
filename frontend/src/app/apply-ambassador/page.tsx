@@ -14,6 +14,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
+import { DEMO_CUSTOMER_PROFILE } from "@/data/catalogue";
 import { UserAvatar } from "@/components/UserAvatar";
 import { processCustomerPhotoUpload } from "@/lib/photoUpload";
 import { DEFAULT_COLLEGES, listAvailableColleges } from "@/lib/portal-data";
@@ -100,6 +101,9 @@ function ApplyAmbassadorInner() {
     isLoggedIn ? profile.email : email
   );
   const currentStatus = appInfo.status;
+  const demoLoginAvailable = Boolean(
+    DEMO_CUSTOMER_PROFILE.email && DEMO_CUSTOMER_PROFILE.email.includes("@")
+  );
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -153,7 +157,11 @@ function ApplyAmbassadorInner() {
       </div>
 
       {/* Require Customer Login before applying */}
-      {hydrated && !isLoggedIn ? (
+      {!hydrated ? (
+        <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-8 shadow-sm text-center text-sm text-on-surface-variant">
+          Checking customer session...
+        </div>
+      ) : !isLoggedIn ? (
         <div className="bg-surface-container-lowest rounded-xl border-4 border-tertiary border-gold-frame p-8 shadow-sm text-center flex flex-col items-center gap-4">
           <span className="w-12 h-12 rounded-full bg-primary-container text-primary inline-flex items-center justify-center">
             <UserCheck className="w-6 h-6" aria-hidden="true" />
@@ -168,18 +176,20 @@ function ApplyAmbassadorInner() {
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
             <Link
-              href="/auth"
+              href="/customer/auth"
               className="px-6 py-2.5 rounded-full bg-primary text-on-primary font-label text-sm font-semibold hover:bg-secondary"
             >
               Customer Login / Register
             </Link>
-            <button
-              type="button"
-              onClick={loginDemo}
-              className="px-6 py-2.5 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold hover:opacity-95 cursor-pointer"
-            >
-              Demo Customer Login (Meera Nair)
-            </button>
+            {demoLoginAvailable && (
+              <button
+                type="button"
+                onClick={loginDemo}
+                className="px-6 py-2.5 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold hover:opacity-95 cursor-pointer"
+              >
+                Demo Customer Login
+              </button>
+            )}
           </div>
         </div>
       ) : currentStatus === "Pending" || submittedAppId ? (

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import {
   Package, Users, ShoppingBag, CreditCard, UserRoundCheck, Store,
   ArrowUpRight, Activity, Boxes, Clock3, Wallet,
@@ -44,6 +44,62 @@ const emptySnapshot: DashboardSnapshot = {
   deliveredOrders: 0, stockUnits: 0, stockMovements: 0, recentActivity: [],
 };
 
+let cachedSnapshotJson = JSON.stringify(emptySnapshot);
+let cachedSnapshot: DashboardSnapshot = emptySnapshot;
+
+function buildDashboardSnapshot(): DashboardSnapshot {
+  const customers = listManufacturerCustomers();
+  const orders = listManufacturerOrders();
+  const ambassadors = readApprovedAmbassadors();
+  const applications = readApplications();
+  const payouts = listAmbassadorPayouts();
+  const stock = readProductStock();
+  const movements = listStockMovements();
+  const activity = listPortalActivity().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+  return {
+    customers: customers.length,
+    orders: orders.length,
+    ambassadors: ambassadors.length,
+    pendingApplications: applications.filter(item => item.status === "Pending").length,
+    products: PRODUCTS.length,
+    combos: COMBO_COLLECTIONS.length,
+    manufacturers: readManufacturerAccounts().filter(account => account.active).length,
+    confirmedRevenue: orders.filter(order => order.paymentStatus === "Confirmed").reduce((sum, order) => sum + (Number(order.total) || 0), 0),
+    pendingCustomerPayments: orders.filter(order => !order.paymentStatus || order.paymentStatus === "Pending").length,
+    pendingAmbassadorPayouts: payouts.filter(item => item.status === "Requested").length,
+    deliveredOrders: orders.filter(order => order.status === "Delivered").length,
+    stockUnits: Object.values(stock).reduce((sum, quantity) => sum + (Number(quantity) || 0), 0),
+    stockMovements: movements.length,
+    recentActivity: activity.slice(0, 8),
+  };
+}
+
+function getDashboardSnapshot(): DashboardSnapshot {
+  const next = buildDashboardSnapshot();
+  const nextJson = JSON.stringify(next);
+  if (nextJson !== cachedSnapshotJson) {
+    cachedSnapshotJson = nextJson;
+    cachedSnapshot = next;
+  }
+  return cachedSnapshot;
+}
+
+function getDashboardServerSnapshot(): DashboardSnapshot {
+  return emptySnapshot;
+}
+
+function subscribeDashboard(listener: () => void) {
+  window.addEventListener("mp-portal-data-updated", listener);
+  window.addEventListener("mp-catalogue-updated", listener);
+  window.addEventListener("storage", listener);
+  return () => {
+    window.removeEventListener("mp-portal-data-updated", listener);
+    window.removeEventListener("mp-catalogue-updated", listener);
+    window.removeEventListener("storage", listener);
+  };
+}
+
 const modules = [
   { title: "Our Product", description: "Browse the active product catalogue and combo collections.", href: "/admin/dashboard/products", icon: Package, accent: "magenta" as const },
   { title: "Customers", description: "Review registered customers, profiles and order history.", href: "/admin/dashboard/customers", icon: Users },
@@ -82,47 +138,11 @@ function StatCard({ label, value, hint, href, icon: Icon, accent }: {
 }
 
 export default function AdminDashboardPage() {
-  const [snapshot, setSnapshot] = useState<DashboardSnapshot>(emptySnapshot);
-
-  const refresh = useCallback(() => {
-    const customers = listManufacturerCustomers();
-    const orders = listManufacturerOrders();
-    const ambassadors = readApprovedAmbassadors();
-    const applications = readApplications();
-    const payouts = listAmbassadorPayouts();
-    const stock = readProductStock();
-    const movements = listStockMovements();
-    const activity = listPortalActivity().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-
-    setSnapshot({
-      customers: customers.length,
-      orders: orders.length,
-      ambassadors: ambassadors.length,
-      pendingApplications: applications.filter(item => item.status === "Pending").length,
-      products: PRODUCTS.length,
-      combos: COMBO_COLLECTIONS.length,
-      manufacturers: readManufacturerAccounts().filter(account => account.active).length,
-      confirmedRevenue: orders.filter(order => order.paymentStatus === "Confirmed").reduce((sum, order) => sum + (Number(order.total) || 0), 0),
-      pendingCustomerPayments: orders.filter(order => !order.paymentStatus || order.paymentStatus === "Pending").length,
-      pendingAmbassadorPayouts: payouts.filter(item => item.status === "Requested").length,
-      deliveredOrders: orders.filter(order => order.status === "Delivered").length,
-      stockUnits: Object.values(stock).reduce((sum, quantity) => sum + (Number(quantity) || 0), 0),
-      stockMovements: movements.length,
-      recentActivity: activity.slice(0, 8),
-    });
-  }, []);
-
-  useEffect(() => {
-    refresh();
-    window.addEventListener("mp-portal-data-updated", refresh);
-    window.addEventListener("mp-catalogue-updated", refresh);
-    window.addEventListener("storage", refresh);
-    return () => {
-      window.removeEventListener("mp-portal-data-updated", refresh);
-      window.removeEventListener("mp-catalogue-updated", refresh);
-      window.removeEventListener("storage", refresh);
-    };
-  }, [refresh]);
+  const snapshot = useSyncExternalStore(
+    subscribeDashboard,
+    getDashboardSnapshot,
+    getDashboardServerSnapshot,
+  );
 
   const metrics = [
     { label: "Customers", value: snapshot.customers.toLocaleString("en-IN"), hint: "Registered customer accounts", href: "/admin/dashboard/customers", icon: Users },

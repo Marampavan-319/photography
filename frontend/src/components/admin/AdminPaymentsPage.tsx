@@ -25,11 +25,12 @@ export function AdminPaymentsPage() {
   }
 
   useEffect(() => {
-    refresh();
     const onRefresh = () => refresh();
+    const timer = window.setTimeout(onRefresh, 0);
     window.addEventListener("mp-portal-data-updated", onRefresh);
     window.addEventListener("storage", onRefresh);
     return () => {
+      window.clearTimeout(timer);
       window.removeEventListener("mp-portal-data-updated", onRefresh);
       window.removeEventListener("storage", onRefresh);
     };

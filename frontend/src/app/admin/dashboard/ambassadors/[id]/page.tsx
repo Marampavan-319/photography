@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useParams, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import { ArrowLeft, UserRound, Users, Wallet, Activity, CalendarDays, CreditCard, Gift, Clock3 } from "lucide-react";
 import { formatINR } from "@/data/catalogue";
 import {
@@ -11,7 +11,11 @@ import {
   listAvailableColleges,
   listManufacturerCustomers,
   markAmbassadorPayoutPaid,
+
   updateAmbassadorCollege,
+
+  readApprovedAmbassadors,
+
   type AmbassadorCommissionSummary,
 } from "@/lib/portal-data";
 
@@ -41,6 +45,15 @@ function Pill({ value }: { value: string }) {
 }
 
 export default function AdminAmbassadorDetailPage() {
+  return (
+    <Suspense fallback={<div className="mx-auto max-w-4xl rounded-2xl border border-[#E6E2DC] bg-white p-8 text-center text-sm text-[#77736D]">Loading ambassador details...</div>}>
+      <AdminAmbassadorDetailContent />
+    </Suspense>
+  );
+}
+
+function AdminAmbassadorDetailContent() {
+  const routeParams = useParams<{ id: string }>();
   const params = useSearchParams();
   const [summary, setSummary] = useState<AmbassadorCommissionSummary | null>(null);
   const [referralCount, setReferralCount] = useState(0);
@@ -49,25 +62,80 @@ export default function AdminAmbassadorDetailPage() {
   const [payoutNotice, setPayoutNotice] = useState("");
   const [assignedCollege, setAssignedCollege] = useState("");
   const [collegeNotice, setCollegeNotice] = useState("");
-  let ambassador: Ambassador | null = null;
+
+  const [fallbackAmbassador, setFallbackAmbassador] = useState<Ambassador | null>(null);
+
+  let parsedRecord: Ambassador | null = null;
+
   try {
     const raw = params.get("record");
-    if (raw) ambassador = JSON.parse(raw) as Ambassador;
+    if (raw) parsedRecord = JSON.parse(raw) as Ambassador;
   } catch {
-    ambassador = null;
+    parsedRecord = null;
   }
+
+  useEffect(() => {
+    if (parsedRecord) return;
+    const targetId = routeParams.id ? decodeURIComponent(routeParams.id) : "";
+    if (!targetId) return;
+
+    const loadFallback = () => {
+      const approved = readApprovedAmbassadors().find(
+        (account) => account.id === targetId
+      );
+      if (!approved) {
+        setFallbackAmbassador(null);
+        return;
+      }
+      let profiles: Array<Record<string, unknown>> = [];
+      try {
+        profiles = JSON.parse(
+          window.localStorage.getItem("mp_ambassadors_v1") || "[]"
+        ) as Array<Record<string, unknown>>;
+      } catch {
+        profiles = [];
+      }
+      const profile = profiles.find(
+        (item) =>
+          item.id === approved.id ||
+          String(item.email || "").toLowerCase() === approved.email.toLowerCase()
+      );
+      setFallbackAmbassador({
+        id: approved.id,
+        name: approved.name,
+        email: approved.email,
+        phone: String(profile?.phone || ""),
+        joined: approved.approvedAt
+          ? new Date(approved.approvedAt).toLocaleDateString("en-IN")
+          : String(profile?.registeredAt || ""),
+        referralCode: approved.referralCode,
+        status: approved.active === false ? "Inactive" : "Active",
+      });
+    };
+    const timer = window.setTimeout(loadFallback, 0);
+    window.addEventListener("mp-portal-data-updated", loadFallback);
+    window.addEventListener("storage", loadFallback);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("mp-portal-data-updated", loadFallback);
+      window.removeEventListener("storage", loadFallback);
+    };
+  }, [parsedRecord, routeParams.id]);
+
+  const ambassador = parsedRecord ?? fallbackAmbassador;
 
   useEffect(() => {
     if (!ambassador?.id || !ambassador.referralCode) return;
     const refresh = () => {
-      setSummary(getAmbassadorCommissionSummary(ambassador!.id, ambassador!.referralCode!));
-      setReferralCount(listManufacturerCustomers().filter(customer => customer.referredBy === ambassador!.referralCode).length);
-      setAssignedCollege(getAmbassadorCollegeById(ambassador!.id) || ambassador!.college || "");
+      setSummary(getAmbassadorCommissionSummary(ambassador.id, ambassador.referralCode!));
+      setReferralCount(listManufacturerCustomers().filter(customer => customer.referredBy === ambassador.referralCode).length);
+      setAssignedCollege(getAmbassadorCollegeById(ambassador.id) || ambassador.college || "");
     };
-    refresh();
+    const timer = window.setTimeout(refresh, 0);
     window.addEventListener("mp-portal-data-updated", refresh);
     window.addEventListener("storage", refresh);
     return () => {
+      window.clearTimeout(timer);
       window.removeEventListener("mp-portal-data-updated", refresh);
       window.removeEventListener("storage", refresh);
     };
@@ -91,7 +159,11 @@ export default function AdminAmbassadorDetailPage() {
 
     <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5"><div className="mb-4 flex items-center gap-2"><Users size={18} className="text-[#4F46E5]" /><h2 className="font-semibold text-[#111827]">Referral order activity</h2></div>{rows.length === 0 ? <p className="rounded-xl bg-[#F8F9FA] p-4 text-sm text-[#6B7280]">No referred orders have been recorded for this Ambassador yet.</p> : <div className="space-y-3">{rows.map(row => <div key={row.order.id} className="rounded-xl border border-[#E5E7EB] p-4 transition-colors hover:bg-[#FFF4F0]/40"><div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start"><div><p className="text-xs text-[#6B7280]">{row.order.orderNumber} · {row.order.date}</p><h3 className="mt-1 font-semibold text-[#111827]">{row.order.customerName}</h3><p className="mt-1 text-xs text-[#6B7280]">{row.order.customerEmail} · {row.order.referralCode}</p></div><Pill value={row.status} /></div><div className="mt-3 grid grid-cols-2 gap-3 border-t border-[#E5E7EB] pt-3 sm:grid-cols-4"><Field label="Order status" value={row.order.status} /><Field label="Payment status" value={row.order.paymentStatus || "Pending"} /><Field label="Order value" value={formatINR(row.order.total)} /><Field label="2% commission" value={formatINR(row.commission)} /></div></div>)}</div>}</section>
 
+
     <div className="grid gap-4 sm:grid-cols-2"><section className="rounded-2xl border border-[#E5E7EB] bg-white p-5"><div className="mb-3 flex items-center gap-2"><Wallet size={17} className="text-[#4F46E5]" /><h2 className="font-semibold text-[#111827]">Commission and payout summary</h2></div><div className="grid gap-4 sm:grid-cols-2"><Field label="Lifetime commission generated" value={formatINR(total)} /><Field label="Available to request" value={formatINR(summary?.availableBalance ?? 0)} /><Field label="Payout requests awaiting action" value={formatINR(requested)} /><Field label="Lifetime paid" value={formatINR(paid)} /></div></section><section className="rounded-2xl border border-[#E5E7EB] bg-white p-5"><div className="mb-3 flex items-center gap-2"><CalendarDays size={17} className="text-[#4F46E5]" /><h2 className="font-semibold text-[#111827]">Payout eligibility</h2></div><p className="text-sm leading-6 text-[#6B7280]">Commission becomes available only after the referred customer&apos;s payment is confirmed and the order reaches Delivered. Refunded orders are reversed. A payout is not marked paid until the actual transfer is completed and its transaction reference is recorded.</p></section></div>
+
+    <div className="grid gap-4 sm:grid-cols-2"><section className="rounded-2xl border border-[#E6E2DC] bg-white p-5 shadow-sm"><div className="mb-3 flex items-center gap-2"><Wallet size={17} className="text-[#756B63]" /><h2 className="font-semibold text-[#34312E]">Commission and payout summary</h2></div><div className="grid gap-4 sm:grid-cols-2"><Field label="Lifetime commission generated" value={formatINR(total)} /><Field label="Available to request" value={formatINR(summary?.availableBalance ?? 0)} /><Field label="Payout requests awaiting action" value={formatINR(requested)} /><Field label="Lifetime paid" value={formatINR(paid)} /></div></section><section className="rounded-2xl border border-[#E6E2DC] bg-white p-5 shadow-sm"><div className="mb-3 flex items-center gap-2"><CalendarDays size={17} className="text-[#756B63]" /><h2 className="font-semibold text-[#34312E]">Payout eligibility</h2></div><p className="text-sm leading-6 text-[#77736D]">Commission becomes available only after the referred customer&apos;s payment is confirmed and the order reaches Delivered. Refunded orders are reversed. A payout is not marked paid until the actual transfer is completed and its transaction reference is recorded.</p></section></div>
+
 
     <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5"><div className="mb-4 flex items-center gap-2"><Clock3 size={18} className="text-[#FF5C35]" /><h2 className="font-semibold text-[#111827]">Ambassador payout requests</h2></div>{payoutNotice && <p role="status" className="mb-3 rounded-lg border border-[#E6F7EE] bg-[#E6F7EE] p-3 text-xs text-[#1E9E63]">{payoutNotice}</p>}{payouts.length === 0 ? <p className="rounded-xl bg-[#F8F9FA] p-4 text-sm text-[#6B7280]">No payout requests have been recorded for this Ambassador.</p> : <div className="space-y-3">{payouts.map(payout => <article key={payout.id} className="rounded-xl border border-[#E5E7EB] p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-semibold text-[#111827]">{payout.id}</p><p className="mt-1 text-xs text-[#6B7280]">Requested {new Date(payout.requestedAt).toLocaleString("en-IN")}</p>{payout.transactionReference && <p className="mt-1 text-xs text-[#6B7280]">Transaction reference: {payout.transactionReference}</p>}</div><div className="text-right"><p className="font-semibold text-[#111827]">{formatINR(payout.amount)}</p><Pill value={payout.status} /></div></div>{payout.status === "Requested" && <div className="mt-4 flex flex-col gap-2 border-t border-[#E5E7EB] pt-3 sm:flex-row"><input value={transactionReferences[payout.id] || ""} onChange={event => setTransactionReferences(current => ({ ...current, [payout.id]: event.target.value }))} placeholder="Bank / UPI transaction reference" className="min-w-0 flex-1 rounded-lg border border-[#E5E7EB] bg-[#F8F9FA] px-3 py-2 text-xs text-[#111827] outline-none focus:border-[#FF5C35]" /><button type="button" disabled={busyPayoutId === payout.id} onClick={() => { const reference = (transactionReferences[payout.id] || "").trim(); if (!reference) { setPayoutNotice("Enter the bank or UPI transaction reference first."); return; } if (!window.confirm(`Have you transferred ${formatINR(payout.amount)} to ${ambassador!.name}?`)) return; setBusyPayoutId(payout.id); const result = markAmbassadorPayoutPaid(payout.id, reference, "Admin"); setBusyPayoutId(null); setPayoutNotice(result.ok ? `Payout ${payout.id} recorded as paid.` : result.error || "Payout could not be processed."); if (result.ok) setTransactionReferences(current => ({ ...current, [payout.id]: "" })); setSummary(getAmbassadorCommissionSummary(ambassador!.id, ambassador!.referralCode!)); }} className="rounded-lg bg-[#FF5C35] px-4 py-2 text-xs font-semibold text-white hover:bg-[#e84e29] disabled:cursor-not-allowed disabled:opacity-50">{busyPayoutId === payout.id ? "Processing…" : "Pay commission"}</button></div>}{payout.note && <p className="mt-2 text-xs text-[#6B7280]">{payout.note}</p>}</article>)}</div>}</section>
   </div>;

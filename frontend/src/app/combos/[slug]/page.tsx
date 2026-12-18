@@ -84,11 +84,6 @@ export default function ComboDetailPage() {
   };
 
   useEffect(() => {
-    setCurrentImageIndex(0);
-    setIsImageViewerOpen(false);
-  }, [selectedOption?.id]);
-
-  useEffect(() => {
     if (galleryImages.length < 2 || isImageViewerOpen) return;
     if (window.matchMedia("(max-width: 767px)").matches) return;
 
@@ -151,6 +146,8 @@ export default function ComboDetailPage() {
 
   const handleSelectOption = (nextOptionId: string) => {
     setSelectedOptionId(nextOptionId);
+    setCurrentImageIndex(0);
+    setIsImageViewerOpen(false);
     setQty(1);
     setUpgradeSelected(false);
     setPhotoMap({});

@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import { ArrowLeft, Factory, PackageCheck, Boxes, History, ClipboardCheck, ShoppingBag, CreditCard } from "lucide-react";
-import { listManufacturerOrders, listPortalActivity, listStockMovements } from "@/lib/portal-data";
+import { listManufacturerOrders, listPortalActivity, listStockMovements, readManufacturerAccounts } from "@/lib/portal-data";
 
 type Manufacturer={id:string;name:string;email:string;phone:string;joined:string;activeOrders?:string;completed?:string;status:string};
 function Metric({label,value,icon:Icon,caption}:{label:string;value:string;icon:React.ElementType;caption?:string}){
@@ -17,13 +18,57 @@ function Pill({value}:{value:string}){
  const warn=["Pending","Pending application","Order Placed","Order Confirmed","Manufacturer Processing","Production","Quality Check"].includes(value);
  return <span className={`inline-flex rounded-full border px-2.5 py-1 text-[11px] font-semibold ${good?"border-[#E6F7EE] bg-[#E6F7EE] text-[#1E9E63]":warn?"border-[#FF5C35]/25 bg-[#FFF4F0] text-[#FF5C35]":"border-[#E5E7EB] bg-[#F8F9FA] text-[#6B7280]"}`}>{value}</span>;
 }
-export default function AdminManufacturerDetailPage(){
- const params=useSearchParams();let manufacturer:Manufacturer|null=null;
- try{const raw=params.get("record");if(raw)manufacturer=JSON.parse(raw) as Manufacturer;}catch{manufacturer=null;}
+export default function AdminManufacturerDetailPage() {
+  return (
+    <Suspense fallback={<div className="mx-auto max-w-4xl rounded-2xl border border-[#E5E7EB] bg-[#FFFFFF] p-8 text-center text-sm text-[#6B7280]">Loading manufacturer details...</div>}>
+      <AdminManufacturerDetailContent />
+    </Suspense>
+  );
+}
+
+function AdminManufacturerDetailContent(){
+ const routeParams=useParams<{id:string}>();
+ const params=useSearchParams();
+ const [fallbackManufacturer,setFallbackManufacturer]=useState<Manufacturer|null>(null);
+ const [allOrders,setAllOrders]=useState<ReturnType<typeof listManufacturerOrders>>([]);
+ const [allStock,setAllStock]=useState<ReturnType<typeof listStockMovements>>([]);
+ const [allHistory,setAllHistory]=useState<ReturnType<typeof listPortalActivity>>([]);
+
+ let parsedManufacturer:Manufacturer|null=null;
+ try{const raw=params.get("record");if(raw)parsedManufacturer=JSON.parse(raw) as Manufacturer;}catch{parsedManufacturer=null;}
+
+ useEffect(()=>{
+   const targetId=routeParams.id?decodeURIComponent(routeParams.id):"";
+   const refresh=()=>{
+     setAllOrders(listManufacturerOrders());
+     setAllStock(listStockMovements());
+     setAllHistory(listPortalActivity());
+     if(parsedManufacturer||!targetId) return;
+     const match=readManufacturerAccounts().find(account=>account.id===targetId);
+     if(!match){setFallbackManufacturer(null);return;}
+     setFallbackManufacturer({
+       id:match.id,
+       name:match.name,
+       email:match.email,
+       phone:match.phone||"",
+       joined:match.createdAt?new Date(match.createdAt).toLocaleDateString("en-IN"):"—",
+       status:match.active===false?"Inactive":"Active",
+     });
+   };
+   const timer=window.setTimeout(refresh,0);
+   window.addEventListener("mp-portal-data-updated",refresh);
+   window.addEventListener("storage",refresh);
+   return()=>{
+     window.clearTimeout(timer);
+     window.removeEventListener("mp-portal-data-updated",refresh);
+     window.removeEventListener("storage",refresh);
+   };
+ },[parsedManufacturer,routeParams.id]);
+
+ const manufacturer=parsedManufacturer??fallbackManufacturer;
  if(!manufacturer)return <div className="mx-auto max-w-4xl rounded-2xl border border-[#E5E7EB] bg-[#FFFFFF] p-8 text-center"><h1 className="text-xl font-semibold text-[#111827]">Manufacturer details unavailable</h1><p className="mt-2 text-sm text-[#6B7280]">Return to Manufacturer Management and select a manufacturer.</p><Link href="/admin/dashboard/manufacturers" className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#FF5C35] px-4 py-2.5 text-sm font-semibold text-[#FFFFFF] hover:bg-[#E04A26]"><ArrowLeft size={15}/> Back to manufacturers</Link></div>;
 
  const identity=[manufacturer.id,manufacturer.name,manufacturer.email].map(value=>value.trim().toLowerCase());
- const allOrders=listManufacturerOrders();
  const orders=allOrders.filter(order=>{
    const linked=order as typeof order & {manufacturerId?:string;manufacturerName?:string};
    return [linked.manufacturerId,linked.manufacturerName].some(value=>!!value&&identity.includes(value.trim().toLowerCase()));
@@ -32,8 +77,8 @@ export default function AdminManufacturerDetailPage(){
    const linked=order as typeof order & {manufacturerId?:string;manufacturerName?:string};
    return !linked.manufacturerId&&!linked.manufacturerName;
  });
- const stock=listStockMovements().filter(item=>!!item.actor&&identity.includes(item.actor.trim().toLowerCase()));
- const history=listPortalActivity().filter(item=>identity.includes(item.actor.trim().toLowerCase()));
+ const stock=allStock.filter(item=>!!item.actor&&identity.includes(item.actor.trim().toLowerCase()));
+ const history=allHistory.filter(item=>identity.includes(item.actor.trim().toLowerCase()));
  const active=orders.filter(order=>order.status!=="Delivered").length;
  const completed=orders.filter(order=>order.status==="Delivered").length;
 

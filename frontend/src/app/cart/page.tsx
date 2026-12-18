@@ -111,7 +111,11 @@ export default function ShoppingCartPage() {
                   className="bg-surface-container-lowest rounded-xl border border-outline-variant p-4 sm:p-6 shadow-sm flex flex-col sm:flex-row gap-4 items-start sm:items-center"
                 >
                   <Link
-                    href={`/products/${item.productId}`}
+                    href={
+                      item.isCombo && item.comboSlug
+                        ? `/combos/${item.comboSlug}`
+                        : `/products/${item.productId}`
+                    }
                     className="w-full sm:w-28 h-40 sm:h-28 shrink-0 overflow-hidden rounded-lg border border-outline-variant"
                   >
                     <img

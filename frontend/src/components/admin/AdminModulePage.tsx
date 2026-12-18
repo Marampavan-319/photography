@@ -60,24 +60,28 @@ function OrderStageActions({ row, open, onToggle, onClose, onChange }: { row: Ro
   const [mode,setMode] = useState<"advance"|"revert"|null>(null);
   const [target,setTarget] = useState("");
   const [reason,setReason] = useState("");
-  useEffect(() => { if (!open) { setMode(null); setTarget(""); setReason(""); } }, [open]);
+  const effectiveMode = open ? mode : null;
   const currentIndex = stageIndexFor(row.status);
-  const available = mode === "advance"
+  const available = effectiveMode === "advance"
     ? currentIndex >= 0 ? ORDER_STAGES.slice(currentIndex + 1, currentIndex + 2) : []
-    : mode === "revert" && row.status !== "Delivered"
+    : effectiveMode === "revert" && row.status !== "Delivered"
       ? ORDER_STAGES.slice(Math.max(0,currentIndex - 1), Math.max(0,currentIndex))
       : [];
+  const handleToggle = () => {
+    setMode(null);
+    onToggle();
+  };
   const close = () => { onClose(); setMode(null); setTarget(""); setReason(""); };
   return <div className="relative" data-order-action-menu>
-    <button type="button" aria-label={`Order actions for ${row.id}`} onClick={onToggle} className="grid h-8 w-8 place-items-center rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] text-[#111827] hover:bg-[#F8F9FA]"><MoreHorizontal size={17}/></button>
+    <button type="button" aria-label={`Order actions for ${row.id}`} onClick={handleToggle} className="grid h-8 w-8 place-items-center rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] text-[#111827] hover:bg-[#F8F9FA]"><MoreHorizontal size={17}/></button>
     {open && <div className="absolute right-0 z-30 mt-2 w-56 rounded-xl border border-[#E5E7EB] bg-[#FFFFFF] p-1.5 shadow-xl">
-      {!mode ? <>
+      {!effectiveMode ? <>
         <button type="button" onClick={()=>setMode("advance")} className="flex w-full items-center rounded-lg px-3 py-2.5 text-left text-xs font-medium text-[#111827] hover:bg-[#FFF4F0]">Advance stage <span className="ml-auto text-[#6B7280]">›</span></button>
         <button type="button" onClick={()=>setMode("revert")} className="flex w-full items-center rounded-lg px-3 py-2.5 text-left text-xs font-medium text-[#111827] hover:bg-[#FFF4F0]">Revert stage <span className="ml-auto text-[#6B7280]">›</span></button>
       </> : <>
-        <div className="flex items-center justify-between border-b border-[#E5E7EB] px-2 pb-2 pt-1"><span className="text-xs font-semibold text-[#111827]">{mode==="advance"?"Select next stage":"Select completed stage"}</span><button type="button" onClick={()=>setMode(null)} className="text-[11px] font-semibold text-[#FF5C35] hover:underline">Back</button></div>
+        <div className="flex items-center justify-between border-b border-[#E5E7EB] px-2 pb-2 pt-1"><span className="text-xs font-semibold text-[#111827]">{effectiveMode==="advance"?"Select next stage":"Select completed stage"}</span><button type="button" onClick={()=>setMode(null)} className="text-[11px] font-semibold text-[#FF5C35] hover:underline">Back</button></div>
         <div className="max-h-56 overflow-y-auto py-1">
-          {available.length ? available.map(stage=><button type="button" key={stage} onClick={()=>{if(mode==="advance"){onChange(stage,"advance");close();}else{setTarget(stage);setMode(null);}}} className="block w-full rounded-lg px-3 py-2 text-left text-xs text-[#111827] hover:bg-[#FFF4F0]">{stage}</button>) : <p className="px-3 py-3 text-xs leading-5 text-[#6B7280]">{mode==="advance"?"This order is already at the final stage.":"There are no completed stages before the current stage."}</p>}
+          {available.length ? available.map(stage=><button type="button" key={stage} onClick={()=>{if(effectiveMode==="advance"){onChange(stage,"advance");close();}else{setTarget(stage);setMode(null);}}} className="block w-full rounded-lg px-3 py-2 text-left text-xs text-[#111827] hover:bg-[#FFF4F0]">{stage}</button>) : <p className="px-3 py-3 text-xs leading-5 text-[#6B7280]">{effectiveMode==="advance"?"This order is already at the final stage.":"There are no completed stages before the current stage."}</p>}
         </div>
       </>}
     </div>}
@@ -197,6 +201,9 @@ function AdminModuleContent({ module }: { module: AdminContentModuleKey }) {
         social: String(profile?.social || ""),
         about: String(profile?.bio || ""),
         referralCode: account.referralCode,
+        joined: account.approvedAt
+          ? new Date(account.approvedAt).toLocaleDateString("en-IN")
+          : String(profile?.registeredAt || "—"),
         status: account.active === false ? "Inactive" : "Active",
         recordType: "account",
       };
@@ -285,11 +292,12 @@ function AdminModuleContent({ module }: { module: AdminContentModuleKey }) {
         ? window.setTimeout(() => setHistoryTab(requestedTab), 0)
         : undefined;
     const refresh = () => refreshRecords();
-    refresh();
+    const timer = window.setTimeout(refresh, 0);
     window.addEventListener("mp-portal-data-updated", refresh);
     window.addEventListener("storage", refresh);
     return () => {
       if (tabTimer !== undefined) window.clearTimeout(tabTimer);
+      window.clearTimeout(timer);
       window.removeEventListener("mp-portal-data-updated", refresh);
       window.removeEventListener("storage", refresh);
     };
@@ -401,7 +409,7 @@ function AdminModuleContent({ module }: { module: AdminContentModuleKey }) {
       <div className="flex items-center justify-between border-t border-[#E5E7EB] px-4 py-3 text-[11px] text-[#6B7280]"><span>Showing {filtered.length} of {rows.length} records</span><span>Operational records</span></div>
     </section>
 
-    {module==="orders" && <section className="admin-card p-5"><h3 className="font-semibold text-[#111827]">Order lifecycle</h3><div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-[#6B7280]">{ORDER_STAGES.map((s,i)=><span key={s} className="flex items-center gap-2"><span className="rounded-lg border border-[#E5E7EB] bg-[#F8F9FA] px-2.5 py-2 text-[#111827]">{s}</span>{i!==7&&<span>→</span>}</span>)}</div><p className="mt-3 text-xs text-[#6B7280]">Use the three-dot action menu to move an order one stage forward or back. Reverting requires a reason, and delivered orders cannot be moved back. Every change updates the shared order record and activity history.</p></section>}
+    {module==="orders" && <section className="admin-card p-5"><h3 className="font-semibold text-[#111827]">Order lifecycle</h3><div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-[#6B7280]">{ORDER_STAGES.map((s,i)=><span key={s} className="flex items-center gap-2"><span className="rounded-lg border border-[#E5E7EB] bg-[#F8F9FA] px-2.5 py-2 text-[#111827]">{s}</span>{i<ORDER_STAGES.length-1&&<span>→</span>}</span>)}</div><p className="mt-3 text-xs text-[#6B7280]">Use the three-dot action menu to move an order one stage forward or back. Reverting requires a reason, and delivered orders cannot be moved back. Every change updates the shared order record and activity history.</p></section>}
     {module==="histories" && <p className="text-xs text-[#6B7280]">History records are immutable in the live system. This view shows recorded customer, ambassador, manufacturer, stock and order actions. Existing customer and order records are retained; activity entries are append-only in this browser preview.</p>}
 
     {selected && <div className="fixed inset-0 z-[80] grid place-items-center bg-[#111827]/40 p-4" onClick={()=>setSelected(null)}><div role="dialog" aria-modal="true" className="w-full max-w-lg rounded-2xl border border-[#E5E7EB] bg-[#FFFFFF] p-5 shadow-xl" onClick={e=>e.stopPropagation()}><div className="flex items-start justify-between"><div><p className="text-xs uppercase tracking-wider text-[#6B7280]">Record details</p><h3 className="mt-1 text-lg font-semibold text-[#111827]">{selected.name||selected.customer||selected.activity||selected.id}</h3></div><button onClick={()=>setSelected(null)} className="rounded-lg p-2 text-[#6B7280] hover:bg-[#F8F9FA]"><X size={18}/></button></div>{module==="orders"&&<div className="mt-4 space-y-4">

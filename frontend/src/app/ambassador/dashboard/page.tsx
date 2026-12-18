@@ -204,17 +204,17 @@ export default function AmbassadorDashboardPage() {
     );
   }
 
-  const activeLabel = activeSection === "profile"
-    ? "My Profile"
-    : ({
-        dashboard: "Dashboard",
-        profile: "My Profile",
-        customers: "Customer Details",
-        orders: "Customer Orders",
-        commissions: "Commission & Payments",
-        notifications: "Notifications",
-        showcase: "Our Product",
-      } satisfies Record<Section, string>)[activeSection];
+  const activeLabel = (
+    {
+      dashboard: "Dashboard",
+      profile: "My Profile",
+      customers: "Customer Details",
+      orders: "Customer Orders",
+      commissions: "Commission & Payments",
+      notifications: "Notifications",
+      showcase: "Our Product",
+    } satisfies Record<Section, string>
+  )[activeSection];
 
   return (
     <AmbassadorShell

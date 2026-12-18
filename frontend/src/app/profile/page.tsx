@@ -577,7 +577,11 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
                           {formatINR(item.price * item.qty)}
                         </p>
                         <Link
-                          href={`/products/${item.productId}`}
+                          href={
+                            item.isCombo && item.comboSlug
+                              ? `/combos/${item.comboSlug}`
+                              : `/products/${item.productId}`
+                          }
                           className="px-4 py-2 rounded-full border border-outline-variant font-label text-xs font-semibold text-primary hover:bg-primary-container"
                         >
                           View Item

@@ -45,12 +45,35 @@ export function CatalogueBrowser({
     };
   }, []);
 
+  const selectedCategory = activeCategory ?? initialCategory;
+  const normalizedQuery = initialQuery.trim().toLowerCase();
+
   const filteredProducts = useMemo(() => {
-    return PRODUCTS.filter((p) =>
-      (initialCategory === "All" || p.category === initialCategory) &&
-      !pausedProductIds.includes(p.id)
-    );
-  }, [initialCategory, pausedProductIds]);
+    return PRODUCTS.filter((p) => {
+      if (pausedProductIds.includes(p.id)) {
+        return false;
+      }
+      if (selectedCategory !== "All" && p.category !== selectedCategory) {
+        return false;
+      }
+      if (!normalizedQuery) {
+        return true;
+      }
+
+      const searchableText = [
+        p.name,
+        p.category,
+        p.description,
+        p.dimensionsLabel,
+        p.materialLabel,
+        ...p.sizeOptions.map((s) => s.label),
+      ]
+        .join(" ")
+        .toLowerCase();
+
+      return searchableText.includes(normalizedQuery);
+    });
+  }, [selectedCategory, normalizedQuery, pausedProductIds]);
 
   // Show every selectable product edition as its own catalogue card.
   const catalogueCards = useMemo(
