@@ -35,7 +35,9 @@ export function IndividualProductsSection() {
     element.addEventListener("scroll", updateScrollThumb, { passive: true });
     const resizeObserver = new ResizeObserver(updateScrollThumb);
     resizeObserver.observe(element);
-    // Observe cards too: their widths change at Tailwind breakpoints even when\n    // the carousel viewport itself keeps the same dimensions.\n    Array.from(element.children).forEach((child) => resizeObserver.observe(child));
+    // Observe cards too: their widths change at Tailwind breakpoints even when
+    // the carousel viewport itself keeps the same dimensions.
+    Array.from(element.children).forEach((child) => resizeObserver.observe(child));
     window.addEventListener("resize", updateScrollThumb);
 
     return () => {
