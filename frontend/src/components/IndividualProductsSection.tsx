@@ -35,6 +35,7 @@ export function IndividualProductsSection() {
     element.addEventListener("scroll", updateScrollThumb, { passive: true });
     const resizeObserver = new ResizeObserver(updateScrollThumb);
     resizeObserver.observe(element);
+    // Observe cards too: their widths change at Tailwind breakpoints even when\n    // the carousel viewport itself keeps the same dimensions.\n    Array.from(element.children).forEach((child) => resizeObserver.observe(child));
     window.addEventListener("resize", updateScrollThumb);
 
     return () => {
@@ -69,7 +70,7 @@ export function IndividualProductsSection() {
               <Link
                 key={cat.name}
                 href={href}
-                className="group min-w-0 flex-[0_0_calc((100%-0.75rem)/2)] md:flex-[0_0_calc((100%-1rem)/2)] snap-start bg-surface-container-lowest rounded-xl border border-outline-variant overflow-hidden flex flex-col shadow-sm hover:shadow-md hover:border-tertiary transition-all"
+                className="group min-w-0 flex-[0_0_calc((100%-0.75rem)/2)] md:flex-[0_0_calc((100%-2rem)/3)] lg:flex-[0_0_calc((100%-3rem)/4)] snap-start bg-surface-container-lowest rounded-xl border border-outline-variant overflow-hidden flex flex-col shadow-sm hover:shadow-md hover:border-tertiary transition-all"
               >
                 <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#FAF6EE] border-b border-outline-variant shrink-0">
                   <img
