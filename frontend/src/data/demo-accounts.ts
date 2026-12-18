@@ -102,10 +102,4 @@ export const DEMO_ADMIN_ACCOUNTS: DemoPortalAccount[] = [
     email: "admin@mindful.demo",
     password: "Admin@123",
   },
-  {
-    id: "ADMIN-DEMO-002",
-    name: "Operations Administrator",
-    email: "operations.admin@mindful.demo",
-    password: "Admin@123",
-  },
 ];
