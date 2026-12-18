@@ -263,6 +263,8 @@ function ProductDetailsInner({
     element.addEventListener("scroll", updateThumb, { passive: true });
     const resizeObserver = new ResizeObserver(updateThumb);
     resizeObserver.observe(element);
+    // Card widths change at responsive breakpoints; observe them as well.
+    Array.from(element.children).forEach((child) => resizeObserver.observe(child));
     window.addEventListener("resize", updateThumb);
 
     return () => {
@@ -819,14 +821,14 @@ function ProductDetailsInner({
         </h2>
         <div
           ref={relatedCarouselRef}
-          className="flex gap-3 overflow-x-auto overflow-y-hidden pb-3 snap-x snap-mandatory touch-pan-x overscroll-x-contain scroll-smooth [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex gap-3 md:gap-4 overflow-x-auto overflow-y-hidden pb-3 snap-x snap-mandatory touch-pan-x overscroll-x-contain scroll-smooth [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           aria-label="Browse related studio keepsakes horizontally"
           tabIndex={0}
         >
           {relatedProducts.map((rel) => (
             <div
               key={rel.id}
-              className="min-w-0 flex-[0_0_calc((100%-0.75rem)/2)] snap-start"
+              className="min-w-0 flex-[0_0_calc((100%-0.75rem)/2)] md:flex-[0_0_calc((100%-2rem)/3)] lg:flex-[0_0_calc((100%-3rem)/4)] snap-start"
             >
               <ProductCard product={rel} />
             </div>
