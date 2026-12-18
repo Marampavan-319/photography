@@ -17,7 +17,7 @@ export default function AdminLoginPage() {
     event.preventDefault();
 
     if (DEMO_ADMIN_ACCOUNTS.some((account) => account.email.toLowerCase() === email.trim().toLowerCase() && account.password === password)) {
-      sessionStorage.setItem(ADMIN_SESSION_KEY, "true");
+      sessionStorage.setItem(ADMIN_SESSION_KEY, email.trim().toLowerCase());
       setError("");
       router.replace("/admin/dashboard");
       return;
