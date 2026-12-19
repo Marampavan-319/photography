@@ -28,7 +28,7 @@ export default function WishlistPage() {
           <p className="font-label text-xs font-semibold text-secondary uppercase tracking-wider max-md:hidden">
             Saved Keepsakes
           </p>
-          <h1 className="font-headline text-3xl md:text-4xl max-md:text-2xl font-semibold text-primary mt-1">
+          <h1 className="wishlist-mobile-page-title font-headline text-3xl md:text-4xl max-md:text-2xl font-semibold text-primary mt-1">
             Wishlist &amp; Favourites
           </h1>
           <p className="text-sm md:text-base text-on-surface-variant mt-1 max-md:hidden">
@@ -87,7 +87,7 @@ export default function WishlistPage() {
                     <img src={combo.coverImg} alt={combo.name} className="h-24 w-24 aspect-square rounded-lg object-cover bg-[#FAF6EE]" />
                   </Link>
                   <div className="min-w-0 flex-1 self-stretch flex flex-col items-start justify-center">
-                    <span className="font-label text-[10px] max-md:text-[9px] font-semibold uppercase tracking-wide text-secondary">Combo Collection</span>
+                    <span className="wishlist-mobile-category font-label text-[10px] max-md:text-[9px] font-semibold uppercase tracking-wide text-secondary">Combo Collection</span>
                     <Link href={href} className="mt-0.5 max-w-full">
                       <h2 className="wishlist-mobile-title font-headline text-base max-md:text-sm font-semibold leading-tight text-primary line-clamp-1">{combo.name}</h2>
                     </Link>
@@ -130,7 +130,7 @@ export default function WishlistPage() {
                   <img src={product.img} alt={product.name} className="h-24 w-24 aspect-square rounded-lg object-cover bg-[#FAF6EE]" />
                 </Link>
                 <div className="min-w-0 flex-1 self-stretch flex flex-col items-start justify-center">
-                  {product.category && <span className="font-label text-[10px] max-md:text-[9px] font-semibold uppercase tracking-wide text-secondary">{product.category}</span>}
+                  {product.category && <span className="wishlist-mobile-category font-label text-[10px] max-md:text-[9px] font-semibold uppercase tracking-wide text-secondary">{product.category}</span>}
                   <Link href={`/products/${product.id}`} className="mt-0.5 max-w-full">
                     <h2 className="wishlist-mobile-title font-headline text-base max-md:text-sm font-semibold leading-tight text-primary line-clamp-1">{product.name}</h2>
                   </Link>
