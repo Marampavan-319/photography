@@ -51,7 +51,7 @@ export function CompanyAchievementsSection() {
               </div>
 
               <div className="min-w-0 w-full lg:border-t lg:border-outline-variant/60 lg:pt-4 xl:pt-5 max-md:flex max-md:min-h-[2.25rem] max-md:items-center max-md:justify-center max-md:border-t max-md:border-outline-variant/60 max-md:pt-1.5">
-                <h2 className="text-[10px] font-semibold leading-tight tracking-wide text-on-surface-variant sm:text-xs sm:tracking-normal lg:text-base lg:font-semibold lg:leading-snug lg:text-primary xl:text-xl max-md:line-clamp-2 max-md:w-full max-md:px-0.5 max-md:whitespace-normal max-md:text-center max-md:text-[18px] max-md:leading-[1.15] max-md:tracking-normal max-md:[overflow-wrap:normal] max-md:[word-break:normal] max-md:[hyphens:none]">
+                <h2 className="company-achievements-label text-[10px] font-semibold leading-tight tracking-wide text-on-surface-variant sm:text-xs sm:tracking-normal lg:text-base lg:font-semibold lg:leading-snug lg:text-primary xl:text-xl max-md:line-clamp-2 max-md:w-full max-md:px-0.5 max-md:whitespace-normal max-md:text-center max-md:text-[18px] max-md:leading-[1.15] max-md:tracking-normal max-md:[overflow-wrap:normal] max-md:[word-break:normal] max-md:[hyphens:none]">
                   {item.label}
                 </h2>
                 <p className="mt-2 hidden text-sm leading-relaxed text-on-surface-variant lg:block xl:mt-2.5 xl:text-base">
