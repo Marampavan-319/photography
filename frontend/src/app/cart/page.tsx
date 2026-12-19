@@ -101,7 +101,11 @@ export default function ShoppingCartPage() {
                   className="bg-surface-container-lowest rounded-xl border border-outline-variant p-3 sm:p-6 shadow-sm flex flex-row gap-3 sm:gap-4 items-start sm:items-center cursor-pointer"
                 >
                   <Link
-                    href={`/products/${item.productId}`}
+                    href={
+                      item.isCombo && item.comboSlug
+                        ? `/combos/${item.comboSlug}`
+                        : `/products/${item.productId}`
+                    }
                     onClick={(event) => event.stopPropagation()}
                     className="w-20 h-20 sm:w-28 sm:h-28 shrink-0 overflow-hidden rounded-lg border border-outline-variant"
                   >
@@ -160,6 +164,7 @@ export default function ShoppingCartPage() {
                             {grp.googleDriveLink ? (
                               <a
                                 href={grp.googleDriveLink}
+                                onClick={(event) => event.stopPropagation()}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="inline-flex items-center gap-1 text-[11px] text-secondary hover:underline max-w-full truncate"
@@ -197,6 +202,7 @@ export default function ShoppingCartPage() {
                           </span>
                           <a
                             href={item.googleDriveLink}
+                            onClick={(event) => event.stopPropagation()}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 text-[11px] text-secondary hover:underline truncate max-w-60"
