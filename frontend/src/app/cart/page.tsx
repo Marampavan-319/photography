@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   Trash2,
+  X,
 } from "lucide-react";
 import { formatINR } from "@/data/catalogue";
 import { useStore } from "@/context/StoreContext";
@@ -32,6 +33,16 @@ export default function ShoppingCartPage() {
   } = useStore();
 
   const [pendingRemoveId, setPendingRemoveId] = useState<string | null>(null);
+  const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mobileSummaryOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileSummaryOpen(false);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [mobileSummaryOpen]);
   const pendingItem = cart.find((c) => c.cartItemId === pendingRemoveId);
 
   return (
@@ -284,8 +295,84 @@ export default function ShoppingCartPage() {
             )}
           </section>
 
+
+          {cart.length > 0 && (
+            <div className="lg:hidden">
+              <button
+                type="button"
+                onClick={() => setMobileSummaryOpen(true)}
+                className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold shadow-sm hover:opacity-95 transition-opacity"
+              >
+                Proceed to Order
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+
+          {mobileSummaryOpen && (
+            <div
+              className="lg:hidden fixed inset-0 z-[100] flex items-end justify-center bg-black/50"
+              onClick={() => setMobileSummaryOpen(false)}
+              role="presentation"
+            >
+              <section
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="mobile-order-summary-title"
+                onClick={(event) => event.stopPropagation()}
+                className="w-full max-h-[85dvh] overflow-y-auto rounded-t-2xl bg-surface-container-lowest border border-outline-variant p-5 pb-8 shadow-2xl"
+              >
+                <div className="flex items-center justify-between gap-4 pb-3 border-b border-outline-variant">
+                  <h2 id="mobile-order-summary-title" className="font-headline text-xl font-semibold text-primary">
+                    Order Summary
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => setMobileSummaryOpen(false)}
+                    aria-label="Close order summary"
+                    className="w-9 h-9 inline-flex items-center justify-center rounded-full hover:bg-surface-container text-primary"
+                  >
+                    <X className="w-5 h-5" aria-hidden="true" />
+                  </button>
+                </div>
+                <dl className="flex flex-col gap-3 py-4 border-b border-outline-variant text-sm">
+                  <div className="flex items-center justify-between gap-4">
+                    <dt className="text-on-surface-variant">Subtotal ({cartCount} {cartCount === 1 ? "item" : "items"})</dt>
+                    <dd className="font-title font-semibold text-on-surface tabular-nums">{formatINR(cartSubtotal)}</dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-4">
+                    <dt className="text-on-surface-variant">Archival Packaging &amp; Shipping</dt>
+                    <dd className="font-label text-xs font-semibold text-primary">Complimentary</dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-4">
+                    <dt className="text-on-surface-variant">Estimated GST (12%)</dt>
+                    <dd className="font-title font-semibold text-on-surface tabular-nums">{formatINR(cartGst)}</dd>
+                  </div>
+                </dl>
+                <div className="flex items-center justify-between gap-4 py-4">
+                  <span className="font-headline text-lg font-semibold text-primary">Total Payable</span>
+                  <span className="font-headline text-2xl font-semibold text-primary tabular-nums">{formatINR(cartTotal)}</span>
+                </div>
+                <div className="mb-4 p-3.5 rounded-lg bg-primary-container/60 border border-outline-variant flex items-start gap-2.5">
+                  <ShieldCheck className="w-5 h-5 text-primary shrink-0 mt-0.5" aria-hidden="true" />
+                  <p className="text-xs text-on-surface-variant leading-relaxed">
+                    Every custom album and framed print undergoes a 3-point archival inspection at our Bengaluru studio before dispatch.
+                  </p>
+                </div>
+                <Link
+                  href="/checkout"
+                  onClick={() => setMobileSummaryOpen(false)}
+                  className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold shadow-sm hover:opacity-95 transition-opacity"
+                >
+                  <span>Proceed to Checkout</span>
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                </Link>
+              </section>
+            </div>
+          )}
+
           {/* Order Summary Panel */}
-          <aside className="lg:col-span-4 bg-surface-container-lowest rounded-xl border border-outline-variant p-6 shadow-sm sticky top-24">
+          <aside className="hidden lg:block lg:col-span-4 bg-surface-container-lowest rounded-xl border border-outline-variant p-6 shadow-sm sticky top-24">
             <h2 className="font-headline text-2xl font-semibold text-primary pb-3 border-b border-outline-variant">
               Order Summary
             </h2>
