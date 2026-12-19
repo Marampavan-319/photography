@@ -61,7 +61,7 @@ export function IndividualProductsSection() {
 
         <div
           ref={carouselRef}
-          className="flex gap-3 md:gap-4 overflow-x-auto overflow-y-hidden pb-3 snap-x snap-mandatory touch-pan-x overscroll-x-contain scroll-smooth [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex gap-3 md:grid md:grid-cols-3 md:gap-4 overflow-x-auto md:overflow-x-visible overflow-y-hidden md:overflow-y-visible pb-3 md:pb-0 snap-x snap-mandatory md:snap-none touch-pan-x md:touch-auto overscroll-x-contain md:overscroll-x-auto scroll-smooth md:scroll-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           aria-label="Browse product categories horizontally"
           tabIndex={0}
         >
@@ -72,7 +72,7 @@ export function IndividualProductsSection() {
               <Link
                 key={cat.name}
                 href={href}
-                className="group min-w-0 flex-[0_0_calc((100%-0.75rem)/2)] md:flex-[0_0_calc((100%-2rem)/3)] lg:flex-[0_0_calc((100%-3rem)/4)] snap-start bg-surface-container-lowest rounded-xl border border-outline-variant overflow-hidden flex flex-col shadow-sm hover:shadow-md hover:border-tertiary transition-all"
+                className="group min-w-0 flex-[0_0_calc((100%-0.75rem)/2)] md:w-auto md:flex-none snap-start md:snap-none bg-surface-container-lowest rounded-xl border border-outline-variant overflow-hidden flex flex-col shadow-sm hover:shadow-md hover:border-tertiary transition-all"
               >
                 <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#FAF6EE] border-b border-outline-variant shrink-0">
                   <img
@@ -99,7 +99,7 @@ export function IndividualProductsSection() {
 
         {scrollThumb.visible && (
           <div
-            className="relative mx-auto mt-2 h-1 w-24 sm:w-32 overflow-hidden rounded-full bg-[#E9E1D2]"
+            className="relative mx-auto mt-2 h-1 w-24 sm:w-32 overflow-hidden rounded-full bg-[#E9E1D2] md:hidden"
             role="progressbar"
             aria-label="Product categories scroll position"
             aria-valuemin={0}
