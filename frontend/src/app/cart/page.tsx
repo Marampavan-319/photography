@@ -107,7 +107,7 @@ export default function ShoppingCartPage() {
                         : `/products/${item.productId}`
                     }
                     onClick={(event) => event.stopPropagation()}
-                    className="w-20 h-20 sm:w-28 sm:h-28 shrink-0 overflow-hidden rounded-lg border border-outline-variant"
+                    className="w-24 h-24 sm:w-28 sm:h-28 shrink-0 overflow-hidden rounded-lg border border-outline-variant"
                   >
                     <img
                       src={item.img}
