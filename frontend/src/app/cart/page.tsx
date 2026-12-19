@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -18,6 +19,7 @@ import { useStore } from "@/context/StoreContext";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 
 export default function ShoppingCartPage() {
+  const router = useRouter();
   const {
     hydrated,
     cart,
@@ -87,11 +89,21 @@ export default function ShoppingCartPage() {
               cart.map((item) => (
                 <article
                   key={item.cartItemId}
-                  className="bg-surface-container-lowest rounded-xl border border-outline-variant p-4 sm:p-6 shadow-sm flex flex-col sm:flex-row gap-4 items-start sm:items-center"
+                  role="link"
+                  tabIndex={0}
+                  onClick={() => router.push(item.isCombo && item.comboSlug ? `/combos/${item.comboSlug}` : `/products/${item.productId}`)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      router.push(item.isCombo && item.comboSlug ? `/combos/${item.comboSlug}` : `/products/${item.productId}`);
+                    }
+                  }}
+                  className="bg-surface-container-lowest rounded-xl border border-outline-variant p-3 sm:p-6 shadow-sm flex flex-row gap-3 sm:gap-4 items-start sm:items-center cursor-pointer"
                 >
                   <Link
                     href={`/products/${item.productId}`}
-                    className="w-full sm:w-28 h-40 sm:h-28 shrink-0 overflow-hidden rounded-lg border border-outline-variant"
+                    onClick={(event) => event.stopPropagation()}
+                    className="w-20 h-20 sm:w-28 sm:h-28 shrink-0 overflow-hidden rounded-lg border border-outline-variant"
                   >
                     <img
                       src={item.img}
@@ -101,7 +113,7 @@ export default function ShoppingCartPage() {
                   </Link>
 
                   <div className="flex-1 min-w-0 w-full">
-                    <span className="inline-block px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container font-label text-xs font-semibold mb-1.5">
+                    <span className="inline-block px-2.5 py-0.5 max-md:px-2 rounded-full bg-primary-container text-on-primary-container font-label text-xs max-md:text-[10px] font-semibold mb-1.5">
                       {item.category}
                     </span>
                     <Link
@@ -110,16 +122,17 @@ export default function ShoppingCartPage() {
                           ? `/combos/${item.comboSlug}`
                           : `/products/${item.productId}`
                       }
+                      onClick={(event) => event.stopPropagation()}
                     >
-                      <h2 className="font-headline text-xl font-semibold text-primary hover:text-secondary">
+                      <h2 className="cart-mobile-title font-headline text-xl max-md:text-sm font-semibold text-primary hover:text-secondary">
                         {item.name}
                       </h2>
                     </Link>
-                    <p className="text-xs text-on-surface-variant mt-0.5">
+                    <p className="cart-mobile-meta text-xs max-md:text-[11px] text-on-surface-variant mt-0.5">
                       {item.meta}
                     </p>
                     {item.priceNote && (
-                      <p className="text-[11px] font-medium text-secondary mt-0.5">
+                      <p className="text-[11px] max-md:text-[10px] font-medium text-secondary mt-0.5">
                         {item.priceNote}
                       </p>
                     )}
@@ -213,11 +226,11 @@ export default function ShoppingCartPage() {
                       )
                     )}
 
-                    <div className="flex flex-wrap items-center justify-between gap-3 mt-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3 max-md:gap-2 mt-4 max-md:mt-2">
                       <div className="inline-flex items-center rounded-full border border-outline-variant bg-surface">
                         <button
                           type="button"
-                          onClick={() => updateCartQty(item.cartItemId, -1)}
+                          onClick={(event) => { event.stopPropagation(); updateCartQty(item.cartItemId, -1); }}
                           aria-label="Decrease quantity"
                           disabled={item.qty <= 1}
                           className="w-9 h-9 inline-flex items-center justify-center text-primary hover:bg-primary-container rounded-l-full disabled:opacity-40 cursor-pointer"
@@ -229,7 +242,7 @@ export default function ShoppingCartPage() {
                         </span>
                         <button
                           type="button"
-                          onClick={() => updateCartQty(item.cartItemId, 1)}
+                          onClick={(event) => { event.stopPropagation(); updateCartQty(item.cartItemId, 1); }}
                           aria-label="Increase quantity"
                           className="w-9 h-9 inline-flex items-center justify-center text-primary hover:bg-primary-container rounded-r-full cursor-pointer"
                         >
@@ -239,7 +252,7 @@ export default function ShoppingCartPage() {
 
                       <div className="flex items-center gap-4">
                         <div className="text-right">
-                          <p className="font-title text-lg font-semibold text-primary tabular-nums">
+                          <p className="cart-mobile-price font-title text-lg max-md:text-xs font-semibold text-primary tabular-nums">
                             {formatINR(item.price * item.qty)}
                           </p>
                           {item.qty > 1 && (
@@ -250,7 +263,7 @@ export default function ShoppingCartPage() {
                         </div>
                         <button
                           type="button"
-                          onClick={() => setPendingRemoveId(item.cartItemId)}
+                          onClick={(event) => { event.stopPropagation(); setPendingRemoveId(item.cartItemId); }}
                           aria-label={`Remove ${item.name}`}
                           className="inline-flex items-center gap-1 text-xs font-label font-semibold text-secondary hover:text-error cursor-pointer"
                         >
