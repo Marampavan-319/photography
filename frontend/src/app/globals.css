@@ -260,3 +260,12 @@ body:not(:has(.admin-shell)) p {
     padding-bottom: calc(3.5rem + env(safe-area-inset-bottom));
   }
 }
+
+
+/* Company highlights: override the global storefront h2 sizing on mobile only. */
+@media (max-width: 767px) {
+  .company-achievements-label {
+    font-size: 18px !important;
+    line-height: 1.15 !important;
+  }
+}
