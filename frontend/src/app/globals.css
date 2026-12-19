@@ -260,3 +260,73 @@ body:not(:has(.admin-shell)) p {
     padding-bottom: calc(3.5rem + env(safe-area-inset-bottom));
   }
 }
+
+
+/* Company highlights: higher-specificity override for the global storefront h2 rule.
+   Keep this limited to the three highlights labels on mobile screens. */
+@media (max-width: 767px) {
+  body:not(:has(.admin-shell)) h2.company-achievements-label {
+    font-size: 18px !important;
+    line-height: 1.15 !important;
+  }
+}
+
+/* Wishlist mobile typography: override storefront-wide !important heading/paragraph rules.
+   Scoped to the mobile wishlist cards only; desktop and other customer pages are untouched. */
+@media (max-width: 767px) {
+  body:not(:has(.admin-shell)) .wishlist-mobile-page-title {
+    font-size: 24px !important;
+    line-height: 1.2 !important;
+  }
+
+  body:not(:has(.admin-shell)) .wishlist-mobile-items .wishlist-mobile-category {
+    font-size: 9px !important;
+    line-height: 1.2 !important;
+  }
+
+  body:not(:has(.admin-shell)) .wishlist-mobile-items .wishlist-mobile-title {
+    font-size: 14px !important;
+    line-height: 1.2 !important;
+  }
+
+  body:not(:has(.admin-shell)) .wishlist-mobile-items .wishlist-mobile-description {
+    font-size: 11px !important;
+    line-height: 1.35 !important;
+  }
+
+  body:not(:has(.admin-shell)) .wishlist-mobile-items .wishlist-mobile-price {
+    font-size: 12px !important;
+    line-height: 1.25 !important;
+  }
+
+  body:not(:has(.admin-shell)) .wishlist-mobile-items .wishlist-mobile-category {
+    font-size: 9px !important;
+    line-height: 1.2 !important;
+  }
+}
+
+
+/* Match mobile cart item typography to the Wishlist & Favourites cards.
+   Higher-specificity selectors override storefront-wide !important h2/p rules. */
+@media (max-width: 767px) {
+  body:not(:has(.admin-shell)) .cart-mobile-title {
+    font-size: 14px !important;
+    line-height: 1.2 !important;
+  }
+
+  body:not(:has(.admin-shell)) .cart-mobile-meta,
+  body:not(:has(.admin-shell)) .cart-mobile-price-note {
+    font-size: 11px !important;
+    line-height: 1.35 !important;
+  }
+
+  body:not(:has(.admin-shell)) .cart-mobile-price {
+    font-size: 12px !important;
+    line-height: 1.25 !important;
+  }
+
+  body:not(:has(.admin-shell)) .cart-mobile-category {
+    font-size: 9px !important;
+    line-height: 1.2 !important;
+  }
+}

@@ -147,6 +147,18 @@ function ProductDetailsInner({
   const [mobileDetailsOpen, setMobileDetailsOpen] = useState(false);
   const [mobileDescriptionExpanded, setMobileDescriptionExpanded] = useState(false);
 
+  // Dismiss the mobile order sheet with Escape, without affecting desktop layout.
+  useEffect(() => {
+    if (!mobileDetailsOpen) return;
+
+    const handleOrderSheetKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileDetailsOpen(false);
+    };
+
+    window.addEventListener("keydown", handleOrderSheetKeyDown);
+    return () => window.removeEventListener("keydown", handleOrderSheetKeyDown);
+  }, [mobileDetailsOpen]);
+
   useEffect(() => {
     // Pause the automatic slideshow whenever the customer opens the image viewer.
     if (
@@ -341,6 +353,11 @@ function ProductDetailsInner({
     setPhotoError("");
     setAddedJustNow(true);
     window.setTimeout(() => setAddedJustNow(false), 1800);
+
+    // Close the customization sheet only on mobile and only after a successful cart add.
+    if (window.matchMedia("(max-width: 767px)").matches) {
+      setMobileDetailsOpen(false);
+    }
   }
 
   return (
