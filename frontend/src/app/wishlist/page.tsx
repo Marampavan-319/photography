@@ -64,7 +64,7 @@ export default function WishlistPage() {
       ) : (
         <>
           {/* Compact mobile wishlist rows. Desktop cards below remain unchanged. */}
-          <div className="flex flex-col gap-3 md:hidden">
+          <div className="wishlist-mobile-items flex flex-col gap-3 md:hidden">
             {savedCombos.map((combo) => {
               const pricedOptions = combo.options.filter((option) => !option.priceOnRequest);
               const lowestPrice = pricedOptions.length ? Math.min(...pricedOptions.map((option) => option.price)) : null;
@@ -89,10 +89,10 @@ export default function WishlistPage() {
                   <div className="min-w-0 flex-1 self-stretch flex flex-col items-start justify-center">
                     <span className="font-label text-[10px] max-md:text-[9px] font-semibold uppercase tracking-wide text-secondary">Combo Collection</span>
                     <Link href={href} className="mt-0.5 max-w-full">
-                      <h2 className="font-headline text-base max-md:text-sm font-semibold leading-tight text-primary line-clamp-1">{combo.name}</h2>
+                      <h2 className="wishlist-mobile-title font-headline text-base max-md:text-sm font-semibold leading-tight text-primary line-clamp-1">{combo.name}</h2>
                     </Link>
-                    <p className="mt-1 text-xs max-md:text-[11px] leading-snug text-on-surface-variant line-clamp-2">{combo.tagline}</p>
-                    <p className="mt-1.5 font-title text-sm max-md:text-xs font-semibold text-primary tabular-nums">
+                    <p className="wishlist-mobile-description mt-1 text-xs max-md:text-[11px] leading-snug text-on-surface-variant line-clamp-2">{combo.tagline}</p>
+                    <p className="wishlist-mobile-price mt-1.5 font-title text-sm max-md:text-xs font-semibold text-primary tabular-nums">
                       {lowestPrice === null ? "Price on Request" : `From ${formatINR(lowestPrice)}`}
                     </p>
                     <button
@@ -132,10 +132,10 @@ export default function WishlistPage() {
                 <div className="min-w-0 flex-1 self-stretch flex flex-col items-start justify-center">
                   {product.category && <span className="font-label text-[10px] max-md:text-[9px] font-semibold uppercase tracking-wide text-secondary">{product.category}</span>}
                   <Link href={`/products/${product.id}`} className="mt-0.5 max-w-full">
-                    <h2 className="font-headline text-base max-md:text-sm font-semibold leading-tight text-primary line-clamp-1">{product.name}</h2>
+                    <h2 className="wishlist-mobile-title font-headline text-base max-md:text-sm font-semibold leading-tight text-primary line-clamp-1">{product.name}</h2>
                   </Link>
-                  <p className="mt-1 text-xs max-md:text-[11px] leading-snug text-on-surface-variant line-clamp-2">{product.description}</p>
-                  <p className="mt-1.5 font-title text-sm max-md:text-xs font-semibold text-primary tabular-nums">{formatINR(product.price)}</p>
+                  <p className="wishlist-mobile-description mt-1 text-xs max-md:text-[11px] leading-snug text-on-surface-variant line-clamp-2">{product.description}</p>
+                  <p className="wishlist-mobile-price mt-1.5 font-title text-sm max-md:text-xs font-semibold text-primary tabular-nums">{formatINR(product.price)}</p>
                   <button
                     type="button"
                     onClick={(event) => {
