@@ -274,6 +274,16 @@ body:not(:has(.admin-shell)) p {
 /* Wishlist mobile typography: override storefront-wide !important heading/paragraph rules.
    Scoped to the mobile wishlist cards only; desktop and other customer pages are untouched. */
 @media (max-width: 767px) {
+  body:not(:has(.admin-shell)) .wishlist-mobile-page-title {
+    font-size: 24px !important;
+    line-height: 1.2 !important;
+  }
+
+  body:not(:has(.admin-shell)) .wishlist-mobile-items .wishlist-mobile-category {
+    font-size: 9px !important;
+    line-height: 1.2 !important;
+  }
+
   body:not(:has(.admin-shell)) .wishlist-mobile-items .wishlist-mobile-title {
     font-size: 14px !important;
     line-height: 1.2 !important;
