@@ -262,9 +262,10 @@ body:not(:has(.admin-shell)) p {
 }
 
 
-/* Company highlights: override the global storefront h2 sizing on mobile only. */
+/* Company highlights: higher-specificity override for the global storefront h2 rule.
+   Keep this limited to the three highlights labels on mobile screens. */
 @media (max-width: 767px) {
-  .company-achievements-label {
+  body:not(:has(.admin-shell)) h2.company-achievements-label {
     font-size: 18px !important;
     line-height: 1.15 !important;
   }
