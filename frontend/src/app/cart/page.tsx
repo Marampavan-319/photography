@@ -117,7 +117,7 @@ export default function ShoppingCartPage() {
                   </Link>
 
                   <div className="flex-1 min-w-0 w-full">
-                    <span className="inline-block px-2.5 py-0.5 max-md:px-2 rounded-full bg-primary-container text-on-primary-container font-label text-xs max-md:text-[10px] font-semibold mb-1.5">
+                    <span className="cart-mobile-category inline-block px-2.5 py-0.5 max-md:px-2 rounded-full bg-primary-container text-on-primary-container font-label text-xs max-md:text-[9px] font-semibold mb-1.5">
                       {item.category}
                     </span>
                     <Link
@@ -136,7 +136,7 @@ export default function ShoppingCartPage() {
                       {item.meta}
                     </p>
                     {item.priceNote && (
-                      <p className="text-[11px] max-md:text-[10px] font-medium text-secondary mt-0.5">
+                      <p className="cart-mobile-price-note text-[11px] max-md:text-[10px] font-medium text-secondary mt-0.5">
                         {item.priceNote}
                       </p>
                     )}
