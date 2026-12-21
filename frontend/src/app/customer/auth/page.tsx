@@ -31,8 +31,8 @@ export default function CustomerAuthPage() {
 
   const [authView, setAuthView] = useState<AuthView>("login");
 
-  const [loginEmail, setLoginEmail] = useState("");
-  const [loginPass, setLoginPass] = useState("");
+  const [loginEmail, setLoginEmail] = useState("customer@mindful.test");
+  const [loginPass, setLoginPass] = useState("Mindful@123");
   const [loginError, setLoginError] = useState("");
   const [isSubmittingLogin, setIsSubmittingLogin] = useState(false);
 
