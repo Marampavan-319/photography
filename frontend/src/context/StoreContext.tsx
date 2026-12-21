@@ -27,8 +27,8 @@ import {
   comboOptionStockKey,
   productVariantStockKey,
   recordPortalActivity,
+  removeDemoAccountsFromStorage,
 } from "@/lib/portal-data";
-import { seedDemoDataset } from "@/lib/demo-seed";
 import { DEMO_CUSTOMER_ACCOUNTS } from "@/data/demo-accounts";
 import { authenticateAmbassador } from "@/lib/ambassador-demo";
 import {
@@ -79,15 +79,7 @@ const STORAGE_KEYS = {
   TICKETS: "mp_support_tickets_v1",
 } as const;
 
-const DEMO_CUSTOMER_PROFILES: CustomerProfile[] = DEMO_CUSTOMER_ACCOUNTS.map((account) => ({
-  id: account.id,
-  name: account.name,
-  email: account.email,
-  phone: account.phone,
-  city: account.city,
-  status: account.status,
-  registeredAt: account.registeredAt,
-}));
+const DEMO_CUSTOMER_PROFILES: CustomerProfile[] = [];
 
 const EMPTY_CUSTOMER_PROFILE: CustomerProfile = {
   id: "guest",
@@ -366,7 +358,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [accountEmail, setAccountEmail] = useState<string | null>(null);
   const [profile, setProfile] = useState<CustomerProfile>(EMPTY_CUSTOMER_PROFILE);
-  const [customers, setCustomers] = useState<CustomerProfile[]>(DEMO_CUSTOMER_PROFILES);
+  const [customers, setCustomers] = useState<CustomerProfile[]>([]);
   const [isAmbassadorLoggedIn, setIsAmbassadorLoggedIn] = useState(false);
   const [ambassadorProfile, setAmbassadorProfile] = useState<AmbassadorProfile>(
     DEFAULT_AMBASSADOR_PROFILE
@@ -395,9 +387,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       normalizedEmail
         ? readLS<CustomerProfile>(
             accountStorageKey(STORAGE_KEYS.PROFILE, normalizedEmail),
-            normalizedEmail === DEMO_CUSTOMER_PROFILE.email.toLowerCase()
-              ? DEMO_CUSTOMER_PROFILE
-              : createProfileForEmail(normalizedEmail)
+            createProfileForEmail(normalizedEmail)
           )
         : EMPTY_CUSTOMER_PROFILE
     );
@@ -418,7 +408,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const id = window.setTimeout(() => {
-      seedDemoDataset();
+      removeDemoAccountsFromStorage();
       const referralFromUrl = new URLSearchParams(window.location.search).get("ref");
       if (referralFromUrl) window.localStorage.setItem("mp_pending_referral_v1", referralFromUrl.trim());
       const savedEmail = readLS<string | null>(STORAGE_KEYS.SESSION, null);
@@ -433,10 +423,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       const storedDirectory = readLS<CustomerProfile[]>(
         STORAGE_KEYS.CUSTOMERS,
-        DEMO_CUSTOMER_PROFILES
+        []
       );
       const perAccountProfiles = listManufacturerCustomers();
-      const mergedCustomers = [...DEMO_CUSTOMER_PROFILES, ...storedDirectory.filter((customer) => !DEMO_CUSTOMER_PROFILES.some((seeded) => seeded.email.toLowerCase() === customer.email.toLowerCase()))];
+      const mergedCustomers = storedDirectory.filter((customer) => !customer.email.toLowerCase().endsWith("@mindful.demo"));
       perAccountProfiles.forEach((p) => {
         const idx = mergedCustomers.findIndex(
           (existing) => existing.email.toLowerCase() === p.email.toLowerCase()
@@ -702,39 +692,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const loginDemo = useCallback(() => {
-    const email = DEMO_CUSTOMER_ACCOUNTS[0].email.toLowerCase();
-    const existingDemo = customers.find(
-      (c) => c.email.toLowerCase() === email
-    );
-    if (existingDemo && existingDemo.status === "Inactive") {
-      showToast(
-        "Demo customer account was deactivated by Manufacturer Team. Reactivate in Customer Management or sign in with another account.",
-        "error"
-      );
-      return;
-    }
-
-    setAccountEmail(email);
-    setIsLoggedIn(true);
-    writeLS(STORAGE_KEYS.SESSION, email);
-    loadCustomerData(email);
-    const demoProfile = readLS<CustomerProfile>(
-      accountStorageKey(STORAGE_KEYS.PROFILE, email),
-      existingDemo ?? DEMO_CUSTOMER_PROFILES[0]
-    );
-    const resolvedDemo: CustomerProfile = {
-      ...demoProfile,
-      status: existingDemo?.status ?? demoProfile.status ?? "Active",
-      registeredAt:
-        demoProfile.registeredAt ??
-        existingDemo?.registeredAt ??
-        DEMO_CUSTOMER_PROFILES[0].registeredAt,
-    };
-    writeLS(accountStorageKey(STORAGE_KEYS.PROFILE, email), resolvedDemo);
-    setProfile(resolvedDemo);
-    upsertCustomerRecord(resolvedDemo);
-    showToast(`Signed in as ${resolvedDemo.name} (Demo Customer)`);
-  }, [customers, loadCustomerData, showToast, upsertCustomerRecord]);
+    showToast("Demo customer sign-in has been removed. Register through the website to create an account.", "info");
+  }, [showToast]);
 
   const registerCustomer = useCallback(
     (data: { name: string; email: string; phone: string; password: string; referralCode?: string }) => {
@@ -870,7 +829,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return {
           ok: false,
           error:
-            "No approved Ambassador account found for this email. Apply via Apply Ambassador or use Demo Ambassador Login.",
+            "No approved Ambassador account found for this email. Apply through the Ambassador application form.",
         };
       }
 
@@ -897,23 +856,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const loginAmbassadorDemo = useCallback(() => {
-    const existingDemo = ambassadors.find(
-      (a) => a.email.toLowerCase() === DEFAULT_AMBASSADOR_PROFILE.email
-    );
-    if (existingDemo && existingDemo.status === "Inactive") {
-      showToast(
-        "Demo Ambassador account is currently Inactive. Reactivate in Manufacturer Ambassador Management.",
-        "error"
-      );
-      return;
-    }
-    const resolved = existingDemo ?? DEFAULT_AMBASSADOR_PROFILE;
-    setIsAmbassadorLoggedIn(true);
-    writeLS(STORAGE_KEYS.AMB_SESSION, true);
-    setAmbassadorProfile(resolved);
-    writeLS(STORAGE_KEYS.AMB_PROFILE, resolved);
-    showToast(`Signed in as ${resolved.name} (Ambassador)`);
-  }, [ambassadors, showToast]);
+    showToast("Demo Ambassador sign-in has been removed. Apply and wait for approval to sign in.", "info");
+  }, [showToast]);
 
   const logoutAmbassador = useCallback(() => {
     setIsAmbassadorLoggedIn(false);
@@ -943,50 +887,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const loginManufacturer = useCallback(
-    async (
-      email: string,
-      password: string
-    ): Promise<{ ok: boolean; error?: string }> => {
-      const normalized = email.trim().toLowerCase();
-      if (normalized !== DEFAULT_MFG_STUDIO_EMAIL) {
-        return {
-          ok: false,
-          error: `Unrecognized studio account. Sign in with ${DEFAULT_MFG_STUDIO_EMAIL}.`,
-        };
-      }
-      if (!password.trim()) {
-        return {
-          ok: false,
-          error: "Enter your Manufacturer Team password.",
-        };
-      }
-      const hashed = await hashManufacturerSecret(normalized, password);
-      if (!hashed.ok) {
-        return { ok: false, error: hashed.error };
-      }
-      const storedDigest = readLS<string>(
-        STORAGE_KEYS.MFG_AUTH_DIGEST,
-        DEFAULT_MFG_AUTH_DIGEST
-      );
-      if (hashed.digest !== storedDigest) {
-        return {
-          ok: false,
-          error: "Invalid studio password. Use Demo Sign In if you need demo access.",
-        };
-      }
-      setIsManufacturerLoggedIn(true);
-      writeLS(STORAGE_KEYS.MFG_SESSION, true);
-      showToast("Authorized as Manufacturer Team.");
-      return { ok: true };
-    },
-    [showToast]
+    async (_email: string, _password: string): Promise<{ ok: boolean; error?: string }> => ({
+      ok: false,
+      error: "Manufacturer authentication must be configured with real account credentials.",
+    }),
+    []
   );
 
-  const loginManufacturerDemo = useCallback(() => {
-    setIsManufacturerLoggedIn(true);
-    writeLS(STORAGE_KEYS.MFG_SESSION, true);
-    showToast("Signed in as Manufacturer Team (Bengaluru Lab).");
-  }, [showToast]);
 
   const logoutManufacturer = useCallback(() => {
     setIsManufacturerLoggedIn(false);
