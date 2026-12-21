@@ -95,46 +95,55 @@ export function AmbassadorShell({
   return (
     <div className="admin-shell min-h-screen bg-[#FFFFFF] text-[#111827]">
       <header className="fixed left-0 right-0 top-0 z-30 flex h-16 items-center justify-between border-b border-[#E5E7EB] bg-[#FFFFFF] px-4 text-[#111827] sm:px-5 md:left-[256px] md:px-8">
-        <div className="flex w-full items-center justify-between gap-4">
-          <div>
-            <p className="text-sm font-semibold text-[#111827]">
+        <div className="flex w-full min-w-0 items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(true)}
+              aria-expanded={mobileNavOpen}
+              aria-controls="ambassador-main-menu"
+              aria-label="Open main menu"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#E5E7EB] bg-[#FFFFFF] text-[#111827] shadow-sm md:hidden"
+            >
+              <Menu className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <p className="max-w-[112px] shrink-0 text-xs font-semibold leading-tight text-[#111827] sm:max-w-[132px] sm:text-sm">
               Mindful Photography
             </p>
-            <p className="text-xs text-[#6B7280]">
-              Ambassador Workspace{session.college ? ` · ${session.college}` : ""}
-            </p>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              if (onProfileClick) onProfileClick();
-              else router.push("/ambassador/dashboard?section=profile");
-            }}
-            aria-label="Open my profile"
-            className="flex shrink-0 items-center gap-2 rounded-full border border-[#E5E7EB] bg-[#FFFFFF] px-3 py-2 text-sm font-semibold text-[#111827] transition-colors hover:bg-[#F8F9FA] sm:px-4 cursor-pointer"
-          >
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#FFF4F0] text-[#FF5C35]">
-              <UserRound className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <span className="max-w-[120px] truncate sm:max-w-none">
-              {session.name}
-            </span>
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => handleNavClick("notifications")}
+              aria-label="Open notifications"
+              className="relative flex h-10 w-10 items-center justify-center rounded-full border border-[#E5E7EB] bg-[#FFFFFF] text-[#6B7280] transition-colors hover:bg-[#F8F9FA]"
+            >
+              <Bell className="h-4 w-4" aria-hidden="true" />
+              {computedUnread > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#FF5C35] px-1 text-[9px] font-bold text-white">
+                  {computedUnread > 9 ? "9+" : computedUnread}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (onProfileClick) onProfileClick();
+                else router.push("/ambassador/dashboard?section=profile");
+              }}
+              aria-label="Open my profile"
+              className="flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-full border border-[#E5E7EB] bg-[#FFFFFF] p-0 text-sm font-semibold text-[#111827] transition-colors hover:bg-[#F8F9FA] cursor-pointer lg:h-auto lg:w-auto lg:justify-start lg:px-4 lg:py-2"
+            >
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#FFF4F0] text-[#FF5C35]">
+                <UserRound className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <span className="hidden max-w-[120px] truncate lg:inline lg:max-w-none">
+                {session.name}
+              </span>
+            </button>
+          </div>
         </div>
       </header>
-
-      <div className="fixed left-4 top-20 z-20 md:hidden">
-        <button
-          type="button"
-          onClick={() => setMobileNavOpen(true)}
-          aria-expanded={mobileNavOpen}
-          aria-controls="ambassador-main-menu"
-          className="inline-flex items-center gap-2 rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] px-3 py-2 text-sm font-semibold text-[#111827] shadow-sm"
-        >
-          <Menu className="h-5 w-5" aria-hidden="true" />
-          Open Main Menu
-        </button>
-      </div>
 
       {mobileNavOpen && (
         <button

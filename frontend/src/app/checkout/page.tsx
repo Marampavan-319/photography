@@ -841,7 +841,7 @@ function CheckoutInner() {
         </div>
 
         {/* Persistent Bag Summary (Right Column, not a navigation sidebar) */}
-        <aside className="lg:col-span-4 bg-surface-container-lowest rounded-xl border border-outline-variant p-6 shadow-sm sticky top-24">
+        <aside className={`lg:col-span-4 bg-surface-container-lowest rounded-xl border border-outline-variant p-6 shadow-sm sticky top-24 ${step === 1 ? "block" : "max-[767px]:hidden"}`}>
           <h2 className="font-headline text-2xl font-semibold text-primary pb-3 border-b border-outline-variant">
             Bag Summary
           </h2>

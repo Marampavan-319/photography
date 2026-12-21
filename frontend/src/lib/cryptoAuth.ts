@@ -1,13 +1,9 @@
 "use client";
 
-export const DEFAULT_MFG_STUDIO_EMAIL = "studio@mindfulphoto.in";
+export const DEFAULT_MFG_STUDIO_EMAIL = "";
 
-/**
- * Precomputed SHA-256 digest of the default Manufacturer demo passphrase
- * under the studio salt so no plain-text password needs to be persisted.
- */
-export const DEFAULT_MFG_AUTH_DIGEST =
-  "594f211d975e76ecbb9793b7026f3c5201a2f6a3d15d4231b73993af6cedd6b8";
+/** No default Manufacturer password digest is configured. */
+export const DEFAULT_MFG_AUTH_DIGEST = "";
 
 export async function hashManufacturerSecret(
   email: string,

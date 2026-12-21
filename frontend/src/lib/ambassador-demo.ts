@@ -1,4 +1,3 @@
-import { DEMO_AMBASSADOR_ACCOUNTS } from "@/data/demo-accounts";
 import {
   listManufacturerCustomers,
   listManufacturerOrders,
@@ -13,6 +12,7 @@ export type AmbassadorAccount = {
   id: string;
   name: string;
   email: string;
+  username?: string;
   password: string;
   referralCode: string;
   college?: string;
@@ -66,17 +66,18 @@ export type AmbassadorWorkspace = {
 };
 
 export const AMBASSADOR_SESSION_KEY = "mp_ambassador_session_v1";
-export const AMBASSADOR_ACCOUNTS: AmbassadorAccount[] = DEMO_AMBASSADOR_ACCOUNTS;
+export const AMBASSADOR_ACCOUNTS: AmbassadorAccount[] = [];
 
 export function getAmbassadorAccounts(): AmbassadorAccount[] {
   const approved = typeof window === "undefined" ? [] : readApprovedAmbassadors();
-  const merged = [...AMBASSADOR_ACCOUNTS];
+  const merged: AmbassadorAccount[] = [];
   approved.filter((account) => account.active !== false).forEach((account) => {
     if (!merged.some((item) => item.id === account.id || item.email.toLowerCase() === account.email.toLowerCase())) {
       merged.push({
         id: account.id,
         name: account.name,
         email: account.email,
+        username: account.username || account.email.split("@")[0],
         password: account.password,
         referralCode: account.referralCode,
         college: account.college,
@@ -90,7 +91,10 @@ export function getAmbassadorAccounts(): AmbassadorAccount[] {
 export function authenticateAmbassador(email: string, password: string): AmbassadorAccount | null {
   const normalizedEmail = email.trim().toLowerCase();
   return getAmbassadorAccounts().find(
-    (account) => account.email.toLowerCase() === normalizedEmail && account.password === password
+    (account) =>
+      (account.email.toLowerCase() === normalizedEmail ||
+        (account.username || account.email.split("@")[0]).toLowerCase() === normalizedEmail) &&
+      account.password === password
   ) ?? null;
 }
 
