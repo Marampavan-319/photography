@@ -1107,7 +1107,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
                   {appSummary.status === "Pending" && (
                     <span className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-amber-50 border border-amber-200 text-amber-900 font-label text-xs font-semibold">
                       <Clock className="w-4 h-4" aria-hidden="true" />
-                      <span>Awaiting Manufacturer Team verification — Ambassador Portal access unlocks upon approval.</span>
+                      <span>Awaiting Admin approval — Ambassador Portal access unlocks upon approval.</span>
                     </span>
                   )}
                 </div>
