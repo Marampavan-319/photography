@@ -93,6 +93,20 @@ const HARDCODED_CUSTOMER_ACCOUNT = {
   } satisfies CustomerProfile,
 };
 
+const HARDCODED_AMBASSADOR_ACCOUNT = {
+  id: "AMB-HARDCODED-TEST-001",
+  name: "Mindful Test Ambassador",
+  email: "ambassador.test@mindful.test",
+  password: "Ambassador@123",
+  phone: "+91 98765 43210",
+  college: "Christ University, Bengaluru",
+  pincode: "560029",
+  referralCode: "MP-TEST25",
+  approvedAt: "2026-12-21T00:00:00.000Z",
+  applicationId: "HARDCODED-TEST-ACCOUNT",
+  active: true,
+};
+
 function normalizeReferralCode(input: string): string {
   const value = input.trim();
   if (!value) return "";
@@ -408,7 +422,49 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const id = window.setTimeout(() => {
       removeDemoAccountsFromStorage();
 
-      // Seed one built-in prototype account, then retain accounts created through the portal.
+      // Seed one approved test Ambassador into this browser's localStorage.
+      // The same approved-account record is used by Ambassador login and Admin views.
+      const approvedAmbassadors = readApprovedAmbassadors().filter(
+        (account) =>
+          account.id !== HARDCODED_AMBASSADOR_ACCOUNT.id &&
+          account.email.toLowerCase() !== HARDCODED_AMBASSADOR_ACCOUNT.email
+      );
+      window.localStorage.setItem(
+        APPROVED_AMBASSADORS_KEY,
+        JSON.stringify([HARDCODED_AMBASSADOR_ACCOUNT, ...approvedAmbassadors])
+      );
+
+      const ambassadorProfiles = readLS<Array<Record<string, unknown>>>(
+        STORAGE_KEYS.AMBASSADORS,
+        []
+      ).filter(
+        (profile) =>
+          profile.id !== HARDCODED_AMBASSADOR_ACCOUNT.id &&
+          String(profile.email || "").toLowerCase() !== HARDCODED_AMBASSADOR_ACCOUNT.email
+      );
+      writeLS(STORAGE_KEYS.AMBASSADORS, [
+        {
+          id: HARDCODED_AMBASSADOR_ACCOUNT.id,
+          name: HARDCODED_AMBASSADOR_ACCOUNT.name,
+          email: HARDCODED_AMBASSADOR_ACCOUNT.email,
+          phone: HARDCODED_AMBASSADOR_ACCOUNT.phone,
+          city: "Bengaluru, Karnataka",
+          college: HARDCODED_AMBASSADOR_ACCOUNT.college,
+          pincode: HARDCODED_AMBASSADOR_ACCOUNT.pincode,
+          social: "@mindfultestambassador",
+          bio: "Hardcoded local testing account for the Ambassador portal.",
+          referralCode: HARDCODED_AMBASSADOR_ACCOUNT.referralCode,
+          tier: "2% commission",
+          status: "Active",
+          registeredAt: "21 Dec 2026",
+          referredCustomersCount: 0,
+          referredOrdersCount: 0,
+          totalCommissionEarned: 0,
+        },
+        ...ambassadorProfiles,
+      ]);
+
+      // Seed one built-in prototype customer account, then retain accounts created through the portal.
       let savedCredentials: Record<string, { password: string; profile: CustomerProfile }> = {};
       try {
         savedCredentials = JSON.parse(
