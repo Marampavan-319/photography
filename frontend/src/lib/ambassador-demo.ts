@@ -89,7 +89,10 @@ export function getAmbassadorAccounts(): AmbassadorAccount[] {
 export function authenticateAmbassador(email: string, password: string): AmbassadorAccount | null {
   const normalizedEmail = email.trim().toLowerCase();
   return getAmbassadorAccounts().find(
-    (account) => account.email.toLowerCase() === normalizedEmail && account.password === password
+    (account) =>
+      (account.email.toLowerCase() === normalizedEmail ||
+        (account.username || account.email.split("@")[0]).toLowerCase() === normalizedEmail) &&
+      account.password === password
   ) ?? null;
 }
 
