@@ -10,8 +10,8 @@ import {
 
 export default function ManufacturerAuthPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [email, setEmail] = useState("manufacturer.test@mindful.test");
+  const [password, setPassword] = useState("Manufacturer@123");
   const [notice, setNotice] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
