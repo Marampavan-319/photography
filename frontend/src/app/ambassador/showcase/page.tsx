@@ -412,16 +412,33 @@ export default function AmbassadorShowcasePage() {
                           href={`/ambassador/showcase/${product.id}?size=${encodeURIComponent(
                             activeSize
                           )}`}
-                          className="inline-flex items-center gap-1.5 rounded-full bg-[#FF5C35] px-2.5 py-1.5 text-[10px] sm:text-xs font-semibold text-white hover:bg-[#e84e29]"
+                          className="hidden lg:inline-flex items-center gap-1.5 rounded-full bg-[#FF5C35] px-2.5 py-1.5 text-[10px] sm:text-xs font-semibold text-white hover:bg-[#e84e29]"
                         >
                           <span>View Details</span>
                           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                         </Link>
+                        <button
+                          type="button"
+                          onClick={() => void handleShare(product.name, `/products/${product.id}`)}
+                          className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E5E7EB] bg-white text-[#111827] transition-colors hover:bg-[#FFF4F0] hover:border-[#FF5C35] lg:hidden"
+                          aria-label="Share Product"
+                        >
+                          <Share2 className="h-4 w-4" aria-hidden="true" />
+                        </button>
                       </div>
+                      <Link
+                        href={`/ambassador/showcase/${product.id}?size=${encodeURIComponent(
+                          activeSize
+                        )}`}
+                        className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#FF5C35] px-3 py-2 text-xs font-semibold text-white hover:bg-[#e84e29] lg:hidden"
+                      >
+                        <span>View Details</span>
+                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Link>
                       <button
                         type="button"
                         onClick={() => void handleShare(product.name, `/products/${product.id}`)}
-                        className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold text-[#111827] transition-colors hover:bg-[#FFF4F0] hover:border-[#FF5C35]"
+                        className="mt-3 hidden w-full items-center justify-center gap-2 rounded-full border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold text-[#111827] transition-colors hover:bg-[#FFF4F0] hover:border-[#FF5C35] lg:inline-flex"
                         aria-label={`Share ${product.name} using your referral link`}
                       >
                         <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
