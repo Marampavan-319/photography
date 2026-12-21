@@ -28,7 +28,6 @@ import {
   recordPortalActivity,
   removeDemoAccountsFromStorage,
 } from "@/lib/portal-data";
-import { DEMO_CUSTOMER_ACCOUNTS } from "@/data/demo-accounts";
 import { authenticateAmbassador } from "@/lib/ambassador-demo";
 import {
   comboRequirementUsesDriveLink,
@@ -72,8 +71,6 @@ const STORAGE_KEYS = {
   REVIEWS: "mp_reviews_v1",
   TICKETS: "mp_support_tickets_v1",
 } as const;
-
-const DEMO_CUSTOMER_PROFILES: CustomerProfile[] = [];
 
 const EMPTY_CUSTOMER_PROFILE: CustomerProfile = {
   id: "guest",
@@ -624,65 +621,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const login = useCallback(
-    (email: string, password: string) => {
-      const trimmedEmail = email.trim().toLowerCase();
-      if (!trimmedEmail || !trimmedEmail.includes("@")) {
-        return { ok: false, error: "Please enter a valid email address." };
-      }
-      const demoAccount = DEMO_CUSTOMER_ACCOUNTS.find(
-        (account) => account.email.toLowerCase() === trimmedEmail
-      );
-      if (!demoAccount || demoAccount.password !== password) {
-        return { ok: false, error: "Invalid email address or password." };
-      }
-
-      const existingDir = customers.find(
-        (c) => c.email.toLowerCase() === trimmedEmail
-      );
-      if (existingDir && existingDir.status === "Inactive") {
-        return {
-          ok: false,
-          error:
-            "This customer account is currently inactive. Please contact Bengaluru Studio Support.",
-        };
-      }
-
-      setAccountEmail(trimmedEmail);
-      setIsLoggedIn(true);
-      writeLS(STORAGE_KEYS.SESSION, trimmedEmail);
-      loadCustomerData(trimmedEmail);
-
-      const fallbackProfile =
-        existingDir ??
-        DEMO_CUSTOMER_PROFILES.find((customer) => customer.email.toLowerCase() === trimmedEmail) ??
-        createProfileForEmail(trimmedEmail);
-
-      const accountProfile = readLS<CustomerProfile>(
-        accountStorageKey(STORAGE_KEYS.PROFILE, trimmedEmail),
-        fallbackProfile
-      );
-      const resolvedProfile: CustomerProfile = {
-        ...accountProfile,
-        status: existingDir?.status ?? accountProfile.status ?? "Active",
-        registeredAt:
-          accountProfile.registeredAt ??
-          existingDir?.registeredAt ??
-          new Date().toLocaleDateString("en-GB", {
-            day: "2-digit",
-            month: "short",
-            year: "numeric",
-          }),
-      };
-      writeLS(
-        accountStorageKey(STORAGE_KEYS.PROFILE, trimmedEmail),
-        resolvedProfile
-      );
-      setProfile(resolvedProfile);
-      upsertCustomerRecord(resolvedProfile);
-      showToast(`Welcome back, ${resolvedProfile.name}!`);
-      return { ok: true };
-    },
-    [customers, loadCustomerData, showToast, upsertCustomerRecord]
+    (_email: string, _password: string) => ({
+      ok: false,
+      error: "Customer password sign-in is unavailable until secure account authentication is connected.",
+    }),
+    []
   );
 
   const loginDemo = useCallback(() => {
