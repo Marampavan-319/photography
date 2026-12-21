@@ -12,7 +12,7 @@ import {
 } from "@/components/admin/AmbassadorApprovalModals";
 import {
   Search, Filter, Eye, X, UserPlus, UserRound,
-  ShoppingBag, Users, Store, History, ChevronDown, MoreHorizontal
+  ShoppingBag, Users, Store, History, ChevronDown, MoreHorizontal, MoreVertical
 } from "lucide-react";
 import { formatINR } from "@/data/catalogue";
 import {
@@ -370,7 +370,7 @@ function AdminModuleContent({ module }: { module: AdminContentModuleKey }) {
         <button type="button" aria-label={"More actions for Ambassador record " + row.id} aria-expanded={openAmbassadorMenuId===row.id}
           onClick={()=>setOpenAmbassadorMenuId(current=>current===row.id?null:row.id)}
           className="grid h-9 w-9 place-items-center rounded-lg border border-[#E5E7EB] bg-white text-[#111827] hover:bg-[#F8F9FA]">
-          <MoreHorizontal size={18}/>
+          <MoreVertical size={18}/>
         </button>
         {openAmbassadorMenuId===row.id && <div className="absolute right-0 z-40 mt-2 w-60 rounded-xl border border-[#E5E7EB] bg-white p-1.5 shadow-xl">
           <button type="button" onClick={()=>{setOpenAmbassadorMenuId(null);router.push("/admin/dashboard/ambassadors/"+row.id+"?record="+encodeURIComponent(JSON.stringify(row)));}} className="block w-full rounded-lg px-3 py-2.5 text-left text-xs font-medium text-[#111827] hover:bg-[#FFF4F0]">View profile</button>
