@@ -7,8 +7,8 @@ import { AMBASSADOR_SESSION_KEY, authenticateAmbassador, createAmbassadorSession
 
 export default function AmbassadorAuthPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [email, setEmail] = useState("ambassador.test@mindful.test");
+  const [password, setPassword] = useState("Ambassador@123");
   const [notice, setNotice] = useState("");
   const [showForgot, setShowForgot] = useState(false);
 
