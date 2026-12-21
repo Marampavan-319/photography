@@ -422,6 +422,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         profile: HARDCODED_CUSTOMER_ACCOUNT.profile,
       };
       window.localStorage.setItem("mp_customer_credentials_v1", JSON.stringify(savedCredentials));
+      writeLS(
+        accountStorageKey(STORAGE_KEYS.PROFILE, HARDCODED_CUSTOMER_ACCOUNT.email),
+        HARDCODED_CUSTOMER_ACCOUNT.profile
+      );
+      writeLS(
+        accountStorageKey(STORAGE_KEYS.ORDERS, HARDCODED_CUSTOMER_ACCOUNT.email),
+        []
+      );
 
       const referralFromUrl = new URLSearchParams(window.location.search).get("ref");
       if (referralFromUrl) window.localStorage.setItem("mp_pending_referral_v1", referralFromUrl.trim());
