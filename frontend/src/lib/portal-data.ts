@@ -208,9 +208,17 @@ function isDemoAccount(value: { id?: unknown; email?: unknown }): boolean {
 /** Remove legacy demo-only records from this browser, preserving website-created accounts. */
 export function removeDemoAccountsFromStorage(): void {
   if (typeof window === "undefined") return;
+  // One-time migration: remove every Manufacturer account that existed before this cleanup.
+  // Accounts created afterwards through the Admin workflow are preserved.
+  const manufacturerCleanupKey = "mp_manufacturer_accounts_cleanup_v1";
+  if (window.localStorage.getItem(manufacturerCleanupKey) !== "done") {
+    window.localStorage.removeItem(MANUFACTURER_ACCOUNTS_KEY);
+    window.localStorage.removeItem(MANUFACTURER_SESSION_KEY);
+    window.localStorage.setItem(manufacturerCleanupKey, "done");
+  }
   const arrayKeys = [
     "mp_customers_v1", "mp_ambassadors_v1", APPROVED_AMBASSADORS_KEY,
-    MANUFACTURER_ACCOUNTS_KEY, AMBASSADOR_APPLICATIONS_KEY,
+    AMBASSADOR_APPLICATIONS_KEY,
   ];
   arrayKeys.forEach((key) => {
     const current = parseArray<Record<string, unknown>>(window.localStorage.getItem(key));
