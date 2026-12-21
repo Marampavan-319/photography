@@ -59,29 +59,6 @@ function isDemoRecord(record: { id?: unknown; email?: unknown }): boolean {
   return email.endsWith("@mindful.demo") || /^(CUST|AMB|MFG|ADMIN|APP)-DEMO-/.test(id);
 }
 
-function isDemoRecord(value: unknown): boolean {
-  if (!value || typeof value !== "object") {
-    const text = String(value ?? "").trim().toLowerCase();
-    return text.endsWith("@mindful.demo") || /^(cust|amb|mfg|admin|app|pay|order)-demo-/.test(text);
-  }
-
-  const record = value as Record<string, unknown>;
-  const identityFields = [
-    record.id,
-    record.email,
-    record.customerEmail,
-    record.ambassadorId,
-    record.referralCode,
-    record.orderNumber,
-    record.recordId,
-  ];
-
-  return identityFields.some((field) => {
-    const text = String(field ?? "").trim().toLowerCase();
-    return text.endsWith("@mindful.demo") || /^(cust|amb|mfg|admin|app|pay|order)-demo-/.test(text);
-  });
-}
-
 function formatINR(value: number): string {
   return value.toLocaleString("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
 }
