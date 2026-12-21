@@ -79,6 +79,20 @@ const EMPTY_CUSTOMER_PROFILE: CustomerProfile = {
   registeredAt: "",
 };
 
+const HARDCODED_CUSTOMER_ACCOUNT = {
+  email: "customer@mindful.test",
+  password: "Mindful@123",
+  profile: {
+    id: "cust-hardcoded-demo-001",
+    name: "Mindful Demo Customer",
+    email: "customer@mindful.test",
+    phone: "+91 90000 00000",
+    city: "Chennai, Tamil Nadu",
+    status: "Active" as const,
+    registeredAt: "21 Dec 2026",
+  } satisfies CustomerProfile,
+};
+
 function normalizeReferralCode(input: string): string {
   const value = input.trim();
   if (!value) return "";
@@ -393,6 +407,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const id = window.setTimeout(() => {
       removeDemoAccountsFromStorage();
+
+      // Seed one built-in prototype account, then retain accounts created through the portal.
+      let savedCredentials: Record<string, { password: string; profile: CustomerProfile }> = {};
+      try {
+        savedCredentials = JSON.parse(
+          window.localStorage.getItem("mp_customer_credentials_v1") || "{}"
+        ) as Record<string, { password: string; profile: CustomerProfile }>;
+      } catch {
+        savedCredentials = {};
+      }
+      savedCredentials[HARDCODED_CUSTOMER_ACCOUNT.email] = {
+        password: HARDCODED_CUSTOMER_ACCOUNT.password,
+        profile: HARDCODED_CUSTOMER_ACCOUNT.profile,
+      };
+      window.localStorage.setItem("mp_customer_credentials_v1", JSON.stringify(savedCredentials));
+
       const referralFromUrl = new URLSearchParams(window.location.search).get("ref");
       if (referralFromUrl) window.localStorage.setItem("mp_pending_referral_v1", referralFromUrl.trim());
       const savedEmail = readLS<string | null>(STORAGE_KEYS.SESSION, null);
@@ -411,6 +441,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       );
       const perAccountProfiles = listManufacturerCustomers();
       const mergedCustomers = storedDirectory.filter((customer) => !customer.email.toLowerCase().endsWith("@mindful.demo"));
+      const seededCustomer = HARDCODED_CUSTOMER_ACCOUNT.profile;
+      if (!mergedCustomers.some((customer) => customer.email.toLowerCase() === seededCustomer.email)) {
+        mergedCustomers.push(seededCustomer);
+      }
       perAccountProfiles.forEach((p) => {
         const idx = mergedCustomers.findIndex(
           (existing) => existing.email.toLowerCase() === p.email.toLowerCase()
