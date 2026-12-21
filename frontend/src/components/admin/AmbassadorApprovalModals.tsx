@@ -45,14 +45,15 @@ function createSuggestedUsername(email: string) {
     .replace(/[^a-z0-9._-]/g, "")
     .replace(/^[^a-z]+/, "user")
     .slice(0, 16) || "ambassador";
+  const normalizedBase = base.length >= 4 ? base : `${base}user`.slice(0, 16);
   const accounts = readApprovedAmbassadors();
   const used = (candidate: string) => accounts.some((account) =>
     (account.username || account.email.split("@")[0]).toLowerCase() === candidate.toLowerCase()
   );
-  if (!used(base) && /^[a-z][a-z0-9._-]{3,19}$/.test(base)) return base;
+  if (!used(normalizedBase) && /^[a-z][a-z0-9._-]{3,19}$/.test(normalizedBase)) return normalizedBase;
   let suffix = 1;
-  while (used(`${base.slice(0, 16)}${suffix}`)) suffix += 1;
-  return `${base.slice(0, 16)}${suffix}`;
+  while (used(`${normalizedBase.slice(0, 16)}${suffix}`)) suffix += 1;
+  return `${normalizedBase.slice(0, 16)}${suffix}`;
 }
 
 function generateStrongPassword() {
@@ -111,6 +112,7 @@ export function CreateAmbassadorAccountModal({
     }
     const accounts = readApprovedAmbassadors();
     const usernameTaken = accounts.some((account) =>
+      account.email.toLowerCase() !== application.email.toLowerCase() &&
       (account.username || account.email.split("@")[0]).toLowerCase() === cleanUsername.toLowerCase()
     );
     if (usernameTaken) {
