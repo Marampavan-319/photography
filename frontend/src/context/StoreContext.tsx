@@ -19,6 +19,7 @@ import {
   isProductPaused,
   listManufacturerCustomers,
   readApprovedAmbassadors,
+  readManufacturerAccounts,
   readProductStock,
   comboOptionStockKey,
   productVariantStockKey,
@@ -385,6 +386,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     CustomerNotification[]
   >([]);
   const [isManufacturerLoggedIn, setIsManufacturerLoggedIn] = useState(false);
+  const [manufacturerEmail, setManufacturerEmail] = useState("");
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [addresses, setAddresses] = useState<SavedAddress[]>([]);
@@ -578,7 +580,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setCustomerNotifications(
         readLS<CustomerNotification[]>(STORAGE_KEYS.NOTIFICATIONS, [])
       );
-      setIsManufacturerLoggedIn(readLS<boolean>(STORAGE_KEYS.MFG_SESSION, false));
+      const manufacturerSession = readLS<{ email?: string } | boolean>(STORAGE_KEYS.MFG_SESSION, false);
+      setIsManufacturerLoggedIn(Boolean(manufacturerSession));
+      setManufacturerEmail(typeof manufacturerSession === "object" && manufacturerSession?.email ? manufacturerSession.email : "");
       setReviews(readLS<ProductReview[]>(STORAGE_KEYS.REVIEWS, []));
       setHydrated(true);
     }, 0);
@@ -948,34 +952,43 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const loginManufacturer = useCallback(
-    async (_email: string, _password: string): Promise<{ ok: boolean; error?: string }> => ({
-      ok: false,
-      error: "Manufacturer authentication must be configured with real account credentials.",
-    }),
-    []
+    async (email: string, password: string): Promise<{ ok: boolean; error?: string }> => {
+      const normalizedEmail = email.trim().toLowerCase();
+      const account = readManufacturerAccounts().find((item) => item.email.trim().toLowerCase() === normalizedEmail);
+      if (!account || account.password !== password) return { ok: false, error: "Invalid manufacturer email or password." };
+      if (!account.active) return { ok: false, error: "This manufacturer account is inactive. Contact the administrator." };
+      setIsManufacturerLoggedIn(true);
+      setManufacturerEmail(account.email);
+      writeLS(STORAGE_KEYS.MFG_SESSION, { email: account.email, authenticatedAt: new Date().toISOString() });
+      showToast("Welcome to the Manufacturer Portal.", "success");
+      return { ok: true };
+    },
+    [showToast]
   );
 
-
   const loginManufacturerDemo = useCallback(() => {
-    showToast("Demo Manufacturer sign-in has been removed.", "info");
+    showToast("Use the seeded Manufacturer test account credentials to sign in.", "info");
   }, [showToast]);
 
   const logoutManufacturer = useCallback(() => {
     setIsManufacturerLoggedIn(false);
+    setManufacturerEmail("");
     writeLS(STORAGE_KEYS.MFG_SESSION, false);
     showToast("Signed out of Manufacturer Team.", "info");
   }, [showToast]);
 
   const resetManufacturerPassword = useCallback(
-    async (_params: {
-      currentPassword: string;
-      newPassword: string;
-      confirmPassword: string;
-    }): Promise<{ ok: boolean; error?: string; message?: string }> => ({
-      ok: false,
-      error: "Manufacturer password management is unavailable until real account authentication is configured.",
-    }),
-    []
+    async (params: { currentPassword: string; newPassword: string; confirmPassword: string }): Promise<{ ok: boolean; error?: string; message?: string }> => {
+      if (params.newPassword.length < 10 || /\\s/.test(params.newPassword) || !/[A-Z]/.test(params.newPassword) || !/[a-z]/.test(params.newPassword) || !/\\d/.test(params.newPassword) || !/[^A-Za-z0-9]/.test(params.newPassword)) return { ok: false, error: "Password must be at least 10 characters and include uppercase, lowercase, number and symbol, with no spaces." };
+      if (params.newPassword !== params.confirmPassword) return { ok: false, error: "New password and confirmation do not match." };
+      const accounts = readManufacturerAccounts();
+      const index = accounts.findIndex((item) => item.email.toLowerCase() === manufacturerEmail.toLowerCase());
+      if (index < 0 || accounts[index].password !== params.currentPassword) return { ok: false, error: "Current password is incorrect." };
+      const updated = accounts.map((item, i) => i === index ? { ...item, password: params.newPassword } : item);
+      window.localStorage.setItem("mp_manufacturer_accounts_v1", JSON.stringify(updated));
+      return { ok: true, message: "Password updated successfully." };
+    },
+    [manufacturerEmail]
   );
 
   const toggleCustomerStatus = useCallback(
@@ -2025,7 +2038,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         ambassadorApplications,
         customerNotifications,
         isManufacturerLoggedIn,
-        manufacturerEmail: "",
+        manufacturerEmail,
         wishlistIds,
         cart,
         addresses,
