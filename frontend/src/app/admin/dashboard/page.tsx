@@ -53,6 +53,12 @@ const modules = [
   { title: "Manufacturers", description: "Review manufacturer account and production management availability.", href: "/admin/dashboard/manufacturers", icon: Store },
 ];
 
+function isDemoRecord(record: { id?: unknown; email?: unknown }): boolean {
+  const id = String(record.id || "").toUpperCase();
+  const email = String(record.email || "").trim().toLowerCase();
+  return email.endsWith("@mindful.demo") || /^(CUST|AMB|MFG|ADMIN|APP)-DEMO-/.test(id);
+}
+
 function formatINR(value: number): string {
   return value.toLocaleString("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
 }
@@ -85,14 +91,19 @@ export default function AdminDashboardPage() {
   const [snapshot, setSnapshot] = useState<DashboardSnapshot>(emptySnapshot);
 
   const refresh = useCallback(() => {
-    const customers = listManufacturerCustomers();
-    const orders = listManufacturerOrders();
+    // Exclude legacy demo identities before calculating any dependent totals.
+    const customers = listManufacturerCustomers().filter(customer => !isDemoRecord(customer));
+    const orders = listManufacturerOrders().filter(order => !isDemoRecord({ id: order.id, email: order.customerEmail }));
     const ambassadors = readApprovedAmbassadors();
+    const ambassadorIds = new Set(ambassadors.map(account => account.id));
     const applications = readApplications();
-    const payouts = listAmbassadorPayouts();
+    // Ignore orphaned/demo payout rows that are not tied to a current approved Ambassador.
+    const payouts = listAmbassadorPayouts().filter(item => ambassadorIds.has(item.ambassadorId));
     const stock = readProductStock();
     const movements = listStockMovements();
-    const activity = listPortalActivity().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const activity = listPortalActivity()
+      .filter(item => !isDemoRecord({ id: item.recordId }) && !item.details.toLowerCase().includes("@mindful.demo"))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
     setSnapshot({
       customers: customers.length,
