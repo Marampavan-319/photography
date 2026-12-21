@@ -96,30 +96,34 @@ export function AmbassadorShell({
     <div className="admin-shell min-h-screen bg-[#FFFFFF] text-[#111827]">
       <header className="fixed left-0 right-0 top-0 z-30 flex h-16 items-center justify-between border-b border-[#E5E7EB] bg-[#FFFFFF] px-4 text-[#111827] sm:px-5 md:left-[256px] md:px-8">
         <div className="flex w-full min-w-0 items-center justify-between gap-3">
-          <p className="max-w-[112px] shrink-0 text-xs font-semibold leading-tight text-[#111827] sm:max-w-[132px] sm:text-sm">
-            Mindful Photography
-          </p>
-          <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={() => router.push("/ambassador/dashboard?section=notifications")}
-              aria-label="Open notifications"
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E5E7EB] bg-[#FFFFFF] text-[#6B7280] transition-colors hover:bg-[#F8F9FA]"
-            >
-              <Bell className="h-4 w-4" aria-hidden="true" />
-              {computedUnread > 0 && (
-                <span className="sr-only">{computedUnread} unread notifications</span>
-              )}
-            </button>
+          <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
               aria-expanded={mobileNavOpen}
               aria-controls="ambassador-main-menu"
               aria-label="Open main menu"
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E5E7EB] bg-[#FFFFFF] text-[#111827] shadow-sm md:hidden"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#E5E7EB] bg-[#FFFFFF] text-[#111827] shadow-sm md:hidden"
             >
               <Menu className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <p className="max-w-[112px] shrink-0 text-xs font-semibold leading-tight text-[#111827] sm:max-w-[132px] sm:text-sm">
+              Mindful Photography
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => handleNavClick("notifications")}
+              aria-label="Open notifications"
+              className="relative flex h-10 w-10 items-center justify-center rounded-full border border-[#E5E7EB] bg-[#FFFFFF] text-[#6B7280] transition-colors hover:bg-[#F8F9FA]"
+            >
+              <Bell className="h-4 w-4" aria-hidden="true" />
+              {computedUnread > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#FF5C35] px-1 text-[9px] font-bold text-white">
+                  {computedUnread > 9 ? "9+" : computedUnread}
+                </span>
+              )}
             </button>
             <button
               type="button"
