@@ -311,6 +311,42 @@ export function readApprovedAmbassadors(): ApprovedAmbassador[] {
     .filter((account) => !isDemoAccount(account));
 }
 
+export function updateAmbassadorPassword(
+  ambassadorId: string,
+  password: string
+): { ok: boolean; error?: string } {
+  if (typeof window === "undefined") return { ok: false, error: "Browser storage is unavailable." };
+  if (
+    password.length < 10 ||
+    /\\s/.test(password) ||
+    !/[A-Z]/.test(password) ||
+    !/[a-z]/.test(password) ||
+    !/\\d/.test(password) ||
+    !/[^A-Za-z0-9]/.test(password)
+  ) {
+    return { ok: false, error: "Password must be at least 10 characters and include uppercase, lowercase, a number and a symbol, with no spaces." };
+  }
+  const accounts = readApprovedAmbassadors();
+  const target = accounts.find((account) => account.id === ambassadorId);
+  if (!target) return { ok: false, error: "Ambassador account not found." };
+  window.localStorage.setItem(
+    APPROVED_AMBASSADORS_KEY,
+    JSON.stringify(accounts.map((account) =>
+      account.id === ambassadorId ? { ...account, password } : account
+    ))
+  );
+  recordPortalActivity({
+    actor: "Admin",
+    portal: "Admin",
+    action: "Ambassador credentials reset",
+    recordId: ambassadorId,
+    details: `Credentials reset for ${target.name}. Password value was not included in the activity record.`,
+  });
+  window.dispatchEvent(new Event("mp-portal-data-updated"));
+  return { ok: true };
+}
+
+
 export function createAdminAmbassadorAccount(input: { name: string; email: string; phone?: string; college?: string; password: string }): { ok: boolean; error?: string; account?: ApprovedAmbassador } {
   if (typeof window === "undefined") return { ok: false, error: "Ambassador accounts are unavailable." };
   const name = input.name.trim();
