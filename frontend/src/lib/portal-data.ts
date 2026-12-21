@@ -318,10 +318,10 @@ export function updateAmbassadorPassword(
   if (typeof window === "undefined") return { ok: false, error: "Browser storage is unavailable." };
   if (
     password.length < 10 ||
-    /\\s/.test(password) ||
+    /\s/.test(password) ||
     !/[A-Z]/.test(password) ||
     !/[a-z]/.test(password) ||
-    !/\\d/.test(password) ||
+    !/\d/.test(password) ||
     !/[^A-Za-z0-9]/.test(password)
   ) {
     return { ok: false, error: "Password must be at least 10 characters and include uppercase, lowercase, a number and a symbol, with no spaces." };
