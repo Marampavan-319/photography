@@ -221,7 +221,7 @@ function isDemoAccount(value: { id?: unknown; email?: unknown }): boolean {
 export function removeDemoAccountsFromStorage(): void {
   if (typeof window === "undefined") return;
 
-  const resetKey = "mp_empty_launch_reset_v1";
+  const resetKey = "mp_empty_launch_reset_v2";
   if (window.localStorage.getItem(resetKey) === "done") return;
 
   const exactKeys = [
