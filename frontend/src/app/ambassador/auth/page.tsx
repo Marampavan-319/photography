@@ -20,7 +20,7 @@ export default function AmbassadorAuthPage() {
     // Credentials are checked against approved Ambassador records.
     const account = authenticateAmbassador(email, password);
     if (!account) {
-      setNotice("Invalid email address or password.");
+      setNotice("Invalid username, email address or password.");
       return;
     }
 
@@ -51,7 +51,7 @@ export default function AmbassadorAuthPage() {
               Ambassador Sign In
             </h2>
             <p className="text-sm text-[#6B7280] mt-1">
-              Sign in to access your approved Ambassador workspace.
+              Sign in with your registered email address or assigned username.
             </p>
           </div>
 
@@ -69,15 +69,15 @@ export default function AmbassadorAuthPage() {
 
               <label className="flex flex-col gap-1.5">
                 <span className="font-sans text-xs font-semibold text-[#111827]">
-                  Email Address
+                  Email Address or Username
                 </span>
                 <input
-                  type="email"
+                  type="text"
                   required
                   autoComplete="username"
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
-                  placeholder="you@example.com"
+                  placeholder="you@example.com or username"
                   className="rounded-md border border-[#E5E7EB] bg-[#F8F9FA] px-3.5 py-3 text-sm text-[#111827] focus:border-[#FF5C35] focus:outline-none focus:ring-1 focus:ring-[#FF5C35]"
                 />
               </label>
