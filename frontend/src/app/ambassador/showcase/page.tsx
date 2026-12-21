@@ -309,7 +309,7 @@ export default function AmbassadorShowcasePage() {
               </span>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
+            <div className="flex gap-3 overflow-x-auto overflow-y-hidden snap-x snap-mandatory overscroll-x-contain pb-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:grid lg:grid-cols-2 xl:grid-cols-4 lg:gap-4 lg:overflow-x-visible lg:overflow-y-visible lg:overscroll-x-auto lg:snap-none lg:pb-0">
               {products.map((product) => {
                 const variantStockKeys = productVariantStockKeys(product.id, product.optionGroups);
                 const hasAvailableVariant = variantStockKeys.some((key) =>
@@ -337,7 +337,7 @@ export default function AmbassadorShowcasePage() {
                 return (
                   <article
                     key={product.id}
-                    className="flex h-full flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white transition-colors hover:border-[#FF5C35]/50"
+                    className="flex min-w-0 h-full flex-[0_0_82%] snap-start flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white transition-colors hover:border-[#FF5C35]/50 sm:flex-[0_0_48%] md:flex-[0_0_40%] lg:flex-none lg:snap-none"
                   >
                     <Link
                       href={`/ambassador/showcase/${product.id}?size=${encodeURIComponent(
@@ -370,7 +370,7 @@ export default function AmbassadorShowcasePage() {
                       >
                         {activeSizeOption?.variantName || product.name}
                       </Link>
-                      <p className="mt-1 text-xs sm:text-sm leading-relaxed text-[#6B7280]">
+                      <p className="mt-1 hidden text-xs leading-relaxed text-[#6B7280] lg:block">
                         {activeSizeOption?.description || product.description}
                       </p>
 
@@ -453,7 +453,7 @@ export default function AmbassadorShowcasePage() {
               </span>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
+            <div className="flex gap-3 overflow-x-auto overflow-y-hidden snap-x snap-mandatory overscroll-x-contain pb-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:grid lg:grid-cols-2 xl:grid-cols-4 lg:gap-4 lg:overflow-x-visible lg:overflow-y-visible lg:overscroll-x-auto lg:snap-none lg:pb-0">
               {combos.map((combo) => {
                 const comboOptionStatuses = combo.options.map((option) => {
                   const stockKey = comboOptionStockKey(combo.slug, option.id);
@@ -474,7 +474,7 @@ export default function AmbassadorShowcasePage() {
                 return (
                   <article
                     key={combo.slug}
-                    className="flex h-full flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white transition-colors hover:border-[#FF5C35]/50"
+                    className="flex min-w-0 h-full flex-[0_0_82%] snap-start flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white transition-colors hover:border-[#FF5C35]/50 sm:flex-[0_0_48%] md:flex-[0_0_40%] lg:flex-none lg:snap-none"
                   >
                     <Link
                       href={`/ambassador/showcase/combos/${combo.slug}`}
