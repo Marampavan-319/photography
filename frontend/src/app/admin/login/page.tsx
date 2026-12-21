@@ -16,8 +16,8 @@ async function sha256(value: string): Promise<string> {
 
 export default function AdminLoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [email, setEmail] = useState("admin@test.com");
+  const [password, setPassword] = useState("Test@123");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
