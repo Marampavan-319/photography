@@ -236,7 +236,7 @@ export function removeDemoAccountsFromStorage(): void {
   });
   for (let index = window.localStorage.length - 1; index >= 0; index -= 1) {
     const key = window.localStorage.key(index);
-    if (key && key.toLowerCase().includes("mindful.demo")) window.localStorage.removeItem(key);
+    if (key && (key.toLowerCase().includes("mindful.demo") || key.toUpperCase().includes("AMB-DEMO-") || key.toUpperCase().includes("MFG-DEMO-") || key.toUpperCase().includes("CUST-DEMO-"))) window.localStorage.removeItem(key);
   }
   try { window.sessionStorage.removeItem("mindful_admin_authenticated"); } catch { /* storage may be blocked */ }
 }
