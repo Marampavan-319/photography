@@ -114,34 +114,15 @@ export type ManufacturerAccount = {
   createdAt: string;
 };
 
-/**
- * Demo seed accounts live in source code. Browser storage is only an override
- * layer for accounts created or activated/deactivated from the Admin UI.
- * This keeps the demo database-free while all portals use one shared reader.
- */
-export const DEMO_MANUFACTURER_ACCOUNTS: ManufacturerAccount[] = [
-  {
-    id: "MFG-DEMO",
-    name: "Mindful Photography Bindery & Print Lab",
-    email: "manufacturer@test.com",
-    phone: "",
-    password: "Test@123",
-    active: true,
-    createdAt: "2026-01-01T00:00:00.000Z",
-  },
-];
 
 export function readManufacturerAccounts(): ManufacturerAccount[] {
-  if (typeof window === "undefined") return DEMO_MANUFACTURER_ACCOUNTS;
-  const overrides = parseArray<ManufacturerAccount>(
+  if (typeof window === "undefined") return [];
+
+  return parseArray<ManufacturerAccount>(
     window.localStorage.getItem(MANUFACTURER_ACCOUNTS_KEY)
   );
-  const overrideById = new Map(overrides.map(account => [account.id, account]));
-  const seeded = DEMO_MANUFACTURER_ACCOUNTS.map(account => overrideById.get(account.id) || account);
-  const seededIds = new Set(DEMO_MANUFACTURER_ACCOUNTS.map(account => account.id));
-  const newlyCreated = overrides.filter(account => !seededIds.has(account.id));
-  return [...seeded, ...newlyCreated];
 }
+
 export function createManufacturerAccount(input: { name: string; email: string; phone?: string }): { ok: boolean; error?: string; account?: ManufacturerAccount; temporaryPassword?: string } {
   if (typeof window === "undefined") return { ok: false, error: "Manufacturer accounts are unavailable in this environment." };
   const name = String(input.name || "").trim();
@@ -292,7 +273,7 @@ export function createAdminAmbassadorAccount(input: { name: string; email: strin
   const profiles = parseArray<Record<string, unknown>>(window.localStorage.getItem("mp_ambassadors_v1"));
   window.localStorage.setItem("mp_ambassadors_v1", JSON.stringify([{
     id: account.id, name, email, phone, college, city: "", social: "", bio: "",
-    referralCode, status: "Active", tier: "2% commission", registeredAt: account.approvedAt,
+      referralCode, status: "Active", tier: "2% commission", registeredAt: account.approvedAt,
   }, ...profiles]));
   recordPortalActivity({
     actor: "Admin", portal: "Admin", action: "Ambassador account created",
@@ -409,7 +390,7 @@ export function requestAmbassadorPayout(ambassadorId: string, ambassadorName: st
   window.dispatchEvent(new Event("mp-portal-data-updated"));
   return { ok: true, payout };
 }
-export function listAmbassadorPayouts(): AmbassadorPayout[] { return readAmbassadorPayouts().sort((a,b) => b.requestedAt.localeCompare(a.requestedAt)); }
+export function listAmbassadorPayouts(): AmbassadorPayout[] { return readAmbassadorPayouts().sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)); }
 export function markAmbassadorPayoutPaid(payoutId: string, transactionReference: string, actor: "Admin" = "Admin"): { ok: boolean; error?: string } {
   if (typeof window === "undefined") return { ok: false, error: "Payout records are unavailable." };
   if (!transactionReference.trim()) return { ok: false, error: "Enter the bank or UPI transaction reference before marking paid." };
@@ -1126,22 +1107,22 @@ export function updateAmbassadorCollege(
   );
   const nextProfiles = exists
     ? profiles.map((p) =>
-        p.id === ambassadorId ||
+      p.id === ambassadorId ||
         String(p.email || "").toLowerCase() === target.email.toLowerCase()
-          ? { ...p, college: cleanCollege }
-          : p
-      )
+        ? { ...p, college: cleanCollege }
+        : p
+    )
     : [
-        {
-          id: target.id,
-          name: target.name,
-          email: target.email,
-          college: cleanCollege,
-          referralCode: target.referralCode,
-          status: target.active === false ? "Inactive" : "Active",
-        },
-        ...profiles,
-      ];
+      {
+        id: target.id,
+        name: target.name,
+        email: target.email,
+        college: cleanCollege,
+        referralCode: target.referralCode,
+        status: target.active === false ? "Inactive" : "Active",
+      },
+      ...profiles,
+    ];
   window.localStorage.setItem("mp_ambassadors_v1", JSON.stringify(nextProfiles));
 
   recordPortalActivity({
@@ -1289,12 +1270,10 @@ export function publishAdminPost(input: {
 
   const summaryMessage =
     postType === "gallery"
-      ? `${newPost.title} for ${college} · ${newPost.images.length} photo${
-          newPost.images.length === 1 ? "" : "s"
-        } shared.${cleanCaption ? ` ${cleanCaption}` : ""}`
-      : `${newPost.title} for ${college}: ${cleanCaption.slice(0, 140)}${
-          cleanCaption.length > 140 ? "..." : ""
-        }`;
+      ? `${newPost.title} for ${college} · ${newPost.images.length} photo${newPost.images.length === 1 ? "" : "s"
+      } shared.${cleanCaption ? ` ${cleanCaption}` : ""}`
+      : `${newPost.title} for ${college}: ${cleanCaption.slice(0, 140)}${cleanCaption.length > 140 ? "..." : ""
+      }`;
 
   const createdNotifications: CollegePostNotification[] = [];
   selectedRecipients.forEach((amb) => {
@@ -1326,9 +1305,8 @@ export function publishAdminPost(input: {
     portal: "Admin",
     action: `${postType === "gallery" ? "Gallery" : "Text"} post published`,
     recordId: newPost.id,
-    details: `Published ${postType} post "${newPost.title}"${
-      postType === "gallery" ? ` (${newPost.images.length} image(s))` : ""
-    } to ${selectedRecipients.length} active ambassador(s) at ${college}.`,
+    details: `Published ${postType} post "${newPost.title}"${postType === "gallery" ? ` (${newPost.images.length} image(s))` : ""
+      } to ${selectedRecipients.length} active ambassador(s) at ${college}.`,
   });
 
   window.dispatchEvent(new Event("mp-portal-data-updated"));
