@@ -120,6 +120,58 @@ export function readManufacturerAccounts(): ManufacturerAccount[] {
     .filter((account) => !isDemoAccount(account));
 }
 
+export function createManufacturerAccount(input: { name: string; email: string; phone?: string }): { ok: boolean; error?: string; account?: ManufacturerAccount; temporaryPassword?: string } {
+  if (typeof window === "undefined") return { ok: false, error: "Manufacturer accounts are unavailable in this environment." };
+  const name = String(input.name || "").trim();
+  const email = String(input.email || "").trim().toLowerCase();
+  const phone = String(input.phone || "").trim();
+  if (name.length < 2) return { ok: false, error: "Enter a manufacturer name with at least two characters." };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: "Enter a valid work email address." };
+  if (phone && phone.replace(/\D/g, "").length < 7) return { ok: false, error: "Enter a valid phone number." };
+  let accounts: ManufacturerAccount[];
+  try {
+    accounts = readManufacturerAccounts();
+    if (accounts.some(item => item.email.trim().toLowerCase() === email)) return { ok: false, error: "A manufacturer account already exists for this email." };
+    const temporaryPassword = "MF-" + Math.random().toString(36).slice(2, 10).toUpperCase() + "-2026";
+    const account: ManufacturerAccount = {
+      id: "MFG-" + Date.now().toString(36).toUpperCase() + "-" + Math.random().toString(36).slice(2, 5).toUpperCase(),
+      name, email, phone, password: temporaryPassword, active: true,
+      createdAt: new Date().toISOString(),
+    };
+    window.localStorage.setItem(MANUFACTURER_ACCOUNTS_KEY, JSON.stringify([...accounts, account]));
+    recordPortalActivity({ actor: "Admin", portal: "Admin", action: "Manufacturer account created", recordId: account.id, details: name + " added as an active manufacturer." });
+    window.dispatchEvent(new Event("mp-portal-data-updated"));
+    return { ok: true, account, temporaryPassword };
+  } catch {
+    return { ok: false, error: "The account could not be saved in this browser. Check browser storage permissions and try again." };
+  }
+}
+export function setManufacturerAccountStatus(manufacturerId: string, active: boolean): { ok: boolean; error?: string } {
+  if (typeof window === "undefined") return { ok: false, error: "Manufacturer accounts are unavailable." };
+  const accounts = readManufacturerAccounts();
+  if (!accounts.some(item => item.id === manufacturerId)) return { ok: false, error: "Manufacturer account not found." };
+  window.localStorage.setItem(MANUFACTURER_ACCOUNTS_KEY, JSON.stringify(accounts.map(item => item.id === manufacturerId ? { ...item, active } : item)));
+  try {
+    const session = JSON.parse(window.localStorage.getItem(MANUFACTURER_SESSION_KEY) || "null") as { manufacturerId?: string } | null;
+    if (!active && session?.manufacturerId === manufacturerId) window.localStorage.removeItem(MANUFACTURER_SESSION_KEY);
+  } catch { /* malformed session will be rejected by the portal guard */ }
+  recordPortalActivity({ actor: "Admin", portal: "Admin", action: active ? "Manufacturer reactivated" : "Manufacturer deactivated", recordId: manufacturerId, details: "Manufacturer portal access " + (active ? "restored" : "disabled") + ". Operational and audit records retained." });
+  window.dispatchEvent(new Event("mp-portal-data-updated"));
+  return { ok: true };
+}
+export function verifyManufacturerAccount(email: string, password: string): ManufacturerAccount | null {
+  const normalized = email.trim().toLowerCase();
+  return readManufacturerAccounts().find(item => item.email.toLowerCase() === normalized && item.password === password && item.active) || null;
+}
+export function getManufacturerSession(): ManufacturerAccount | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const session = JSON.parse(window.localStorage.getItem(MANUFACTURER_SESSION_KEY) || "null") as { manufacturerId?: string } | null;
+    if (!session?.manufacturerId) return null;
+    return readManufacturerAccounts().find(item => item.id === session.manufacturerId && item.active) || null;
+  } catch { return null; }
+}
+
 export type ManufacturerCustomer = CustomerProfile & {
   orderCount: number;
   totalSpend: number;
