@@ -111,12 +111,12 @@ export function AmbassadorShell({
               else router.push("/ambassador/dashboard?section=profile");
             }}
             aria-label="Open my profile"
-            className="flex shrink-0 items-center gap-2 rounded-full border border-[#E5E7EB] bg-[#FFFFFF] px-3 py-2 text-sm font-semibold text-[#111827] transition-colors hover:bg-[#F8F9FA] sm:px-4 cursor-pointer"
+            className="flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-full border border-[#E5E7EB] bg-[#FFFFFF] p-0 text-sm font-semibold text-[#111827] transition-colors hover:bg-[#F8F9FA] cursor-pointer lg:h-auto lg:w-auto lg:justify-start lg:px-4 lg:py-2"
           >
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#FFF4F0] text-[#FF5C35]">
               <UserRound className="h-4 w-4" aria-hidden="true" />
             </span>
-            <span className="max-w-[120px] truncate sm:max-w-none">
+            <span className="hidden max-w-[120px] truncate lg:inline lg:max-w-none">
               {session.name}
             </span>
           </button>
