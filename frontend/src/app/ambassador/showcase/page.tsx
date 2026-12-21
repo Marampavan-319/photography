@@ -504,8 +504,8 @@ export default function AmbassadorShowcasePage() {
                       />
                     </Link>
 
-                    <div className="flex flex-1 flex-col p-5">
-                      <span className="self-start rounded-full bg-[#EEF2FF] px-3 py-1 text-xs font-semibold text-[#4F46E5]">
+                    <div className="flex flex-1 flex-col p-3 sm:p-3.5 lg:p-5">
+                      <span className="hidden self-start rounded-full bg-[#EEF2FF] px-3 py-1 text-xs font-semibold text-[#4F46E5] lg:inline-flex">
                         Combo Collection · {combo.options.length} Option
                         {combo.options.length > 1 ? "s" : ""}
                       </span>
@@ -516,7 +516,7 @@ export default function AmbassadorShowcasePage() {
                       >
                         {combo.name}
                       </Link>
-                      <p className="mt-1.5 text-sm leading-relaxed text-[#6B7280]">
+                      <p className="mt-1.5 hidden text-sm leading-relaxed text-[#6B7280] lg:block">
                         {combo.tagline}
                       </p>
 
@@ -560,16 +560,31 @@ export default function AmbassadorShowcasePage() {
                         </span>
                         <Link
                           href={`/ambassador/showcase/combos/${combo.slug}`}
-                          className="inline-flex items-center gap-1.5 rounded-full bg-[#FF5C35] px-4 py-2 text-xs font-semibold text-white hover:bg-[#e84e29]"
+                          className="hidden items-center gap-1.5 rounded-full bg-[#FF5C35] px-4 py-2 text-xs font-semibold text-white hover:bg-[#e84e29] lg:inline-flex"
                         >
                           <span>View Combo Details</span>
                           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                         </Link>
+                        <button
+                          type="button"
+                          onClick={() => void handleShare(combo.name, `/combos/${combo.slug}`)}
+                          className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E5E7EB] bg-white text-[#111827] transition-colors hover:bg-[#FFF4F0] hover:border-[#FF5C35] lg:hidden"
+                          aria-label="Share Combo"
+                        >
+                          <Share2 className="h-4 w-4" aria-hidden="true" />
+                        </button>
                       </div>
+                      <Link
+                        href={`/ambassador/showcase/combos/${combo.slug}`}
+                        className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#FF5C35] px-3 py-2 text-xs font-semibold text-white hover:bg-[#e84e29] lg:hidden"
+                      >
+                        <span>View Combo Details</span>
+                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Link>
                       <button
                         type="button"
                         onClick={() => void handleShare(combo.name, `/combos/${combo.slug}`)}
-                        className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold text-[#111827] transition-colors hover:bg-[#FFF4F0] hover:border-[#FF5C35]"
+                        className="mt-3 hidden w-full items-center justify-center gap-2 rounded-full border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold text-[#111827] transition-colors hover:bg-[#FFF4F0] hover:border-[#FF5C35] lg:inline-flex"
                         aria-label={`Share ${combo.name} using your referral link`}
                       >
                         <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
