@@ -242,14 +242,16 @@ export function removeDemoAccountsFromStorage(): void {
     "mp_addresses_v1",
     "mp_pending_referral_v1",
     "mp_admin_activity_v1",
+    "mp_ambassador_post_notifications_v1",
   ];
 
   exactKeys.forEach((key) => window.localStorage.removeItem(key));
 
   const accountScopedPrefixes = [
-    CUSTOMER_PROFILE_PREFIX,
-    CUSTOMER_ORDERS_PREFIX,
-    CUSTOMER_SUPPORT_PREFIX,
+    "mp_customer_profile_v1",
+    "mp_orders_v1",
+    "mp_support_tickets_v1",
+    "mp_ambassador_workspace_v1:",
   ];
   for (let index = window.localStorage.length - 1; index >= 0; index -= 1) {
     const key = window.localStorage.key(index);
