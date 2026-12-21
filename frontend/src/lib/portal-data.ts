@@ -221,11 +221,12 @@ function isDemoAccount(value: { id?: unknown; email?: unknown }): boolean {
 export function removeDemoAccountsFromStorage(): void {
   if (typeof window === "undefined") return;
 
-  const resetKey = "mp_empty_launch_reset_v2";
+  const resetKey = "mp_empty_launch_reset_v3";
   if (window.localStorage.getItem(resetKey) === "done") return;
 
   const exactKeys = [
     "mp_customers_v1",
+    "mp_customer_credentials_v1",
     "mp_customer_session_v2",
     "mp_customer_notifications_v1",
     "mp_ambassadors_v1",
