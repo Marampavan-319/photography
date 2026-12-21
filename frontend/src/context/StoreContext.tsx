@@ -8,6 +8,7 @@ import React, {
   useState,
 } from "react";
 import {
+  DEFAULT_AMBASSADOR_PROFILE,
   ORDER_STAGES,
   getProductById,
   resolveProductPrice,
