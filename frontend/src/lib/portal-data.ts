@@ -1,7 +1,6 @@
 import type { CustomerOrder, CustomerProfile, SupportTicket } from "@/types/store";
 import { CATEGORIES, PRODUCTS } from "@/data/catalogue";
 import { COMBO_COLLECTIONS } from "@/data/combos";
-import { DEMO_AMBASSADOR_ACCOUNTS, DEMO_MANUFACTURER_ACCOUNTS as HARDCODED_MANUFACTURER_ACCOUNTS } from "@/data/demo-accounts";
 
 export const AMBASSADOR_APPLICATIONS_KEY = "mp_ambassador_applications_v1";
 export const APPROVED_AMBASSADORS_KEY = "mp_approved_ambassadors_v1";
@@ -115,74 +114,10 @@ export type ManufacturerAccount = {
   createdAt: string;
 };
 
-/**
- * Demo seed accounts live in source code. Browser storage is only an override
- * layer for accounts created or activated/deactivated from the Admin UI.
- * This keeps the demo database-free while all portals use one shared reader.
- */
-export const DEMO_MANUFACTURER_ACCOUNTS: ManufacturerAccount[] = HARDCODED_MANUFACTURER_ACCOUNTS;
-
 export function readManufacturerAccounts(): ManufacturerAccount[] {
-  if (typeof window === "undefined") return DEMO_MANUFACTURER_ACCOUNTS;
-  const overrides = parseArray<ManufacturerAccount>(
-    window.localStorage.getItem(MANUFACTURER_ACCOUNTS_KEY)
-  );
-  const overrideById = new Map(overrides.map(account => [account.id, account]));
-  const seeded = DEMO_MANUFACTURER_ACCOUNTS.map(account => overrideById.get(account.id) || account);
-  const seededIds = new Set(DEMO_MANUFACTURER_ACCOUNTS.map(account => account.id));
-  const newlyCreated = overrides.filter(account => !seededIds.has(account.id));
-  return [...seeded, ...newlyCreated];
-}
-export function createManufacturerAccount(input: { name: string; email: string; phone?: string }): { ok: boolean; error?: string; account?: ManufacturerAccount; temporaryPassword?: string } {
-  if (typeof window === "undefined") return { ok: false, error: "Manufacturer accounts are unavailable in this environment." };
-  const name = String(input.name || "").trim();
-  const email = String(input.email || "").trim().toLowerCase();
-  const phone = String(input.phone || "").trim();
-  if (name.length < 2) return { ok: false, error: "Enter a manufacturer name with at least two characters." };
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: "Enter a valid work email address." };
-  if (phone && phone.replace(/\D/g, "").length < 7) return { ok: false, error: "Enter a valid phone number." };
-  let accounts: ManufacturerAccount[];
-  try {
-    accounts = readManufacturerAccounts();
-    if (accounts.some(item => item.email.trim().toLowerCase() === email)) return { ok: false, error: "A manufacturer account already exists for this email." };
-    const temporaryPassword = "MF-" + Math.random().toString(36).slice(2, 10).toUpperCase() + "-2026";
-    const account: ManufacturerAccount = {
-      id: "MFG-" + Date.now().toString(36).toUpperCase() + "-" + Math.random().toString(36).slice(2, 5).toUpperCase(),
-      name, email, phone, password: temporaryPassword, active: true,
-      createdAt: new Date().toISOString(),
-    };
-    window.localStorage.setItem(MANUFACTURER_ACCOUNTS_KEY, JSON.stringify([...accounts, account]));
-    recordPortalActivity({ actor: "Admin", portal: "Admin", action: "Manufacturer account created", recordId: account.id, details: name + " added as an active manufacturer." });
-    window.dispatchEvent(new Event("mp-portal-data-updated"));
-    return { ok: true, account, temporaryPassword };
-  } catch {
-    return { ok: false, error: "The account could not be saved in this browser. Check browser storage permissions and try again." };
-  }
-}
-export function setManufacturerAccountStatus(manufacturerId: string, active: boolean): { ok: boolean; error?: string } {
-  if (typeof window === "undefined") return { ok: false, error: "Manufacturer accounts are unavailable." };
-  const accounts = readManufacturerAccounts();
-  if (!accounts.some(item => item.id === manufacturerId)) return { ok: false, error: "Manufacturer account not found." };
-  window.localStorage.setItem(MANUFACTURER_ACCOUNTS_KEY, JSON.stringify(accounts.map(item => item.id === manufacturerId ? { ...item, active } : item)));
-  try {
-    const session = JSON.parse(window.localStorage.getItem(MANUFACTURER_SESSION_KEY) || "null") as { manufacturerId?: string } | null;
-    if (!active && session?.manufacturerId === manufacturerId) window.localStorage.removeItem(MANUFACTURER_SESSION_KEY);
-  } catch { /* malformed session will be rejected by the portal guard */ }
-  recordPortalActivity({ actor: "Admin", portal: "Admin", action: active ? "Manufacturer reactivated" : "Manufacturer deactivated", recordId: manufacturerId, details: "Manufacturer portal access " + (active ? "restored" : "disabled") + ". Operational and audit records retained." });
-  window.dispatchEvent(new Event("mp-portal-data-updated"));
-  return { ok: true };
-}
-export function verifyManufacturerAccount(email: string, password: string): ManufacturerAccount | null {
-  const normalized = email.trim().toLowerCase();
-  return readManufacturerAccounts().find(item => item.email.toLowerCase() === normalized && item.password === password && item.active) || null;
-}
-export function getManufacturerSession(): ManufacturerAccount | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const session = JSON.parse(window.localStorage.getItem(MANUFACTURER_SESSION_KEY) || "null") as { manufacturerId?: string } | null;
-    if (!session?.manufacturerId) return null;
-    return readManufacturerAccounts().find(item => item.id === session.manufacturerId && item.active) || null;
-  } catch { return null; }
+  if (typeof window === "undefined") return [];
+  return parseArray<ManufacturerAccount>(window.localStorage.getItem(MANUFACTURER_ACCOUNTS_KEY))
+    .filter((account) => !isDemoAccount(account));
 }
 
 export type ManufacturerCustomer = CustomerProfile & {
@@ -212,45 +147,58 @@ function parseArray<T>(raw: string | null): T[] {
   }
 }
 
-const DEFAULT_MOCK_APPLICATIONS: SharedAmbassadorApplication[] = [
-  {
-    id: "APP-DEMO-101",
-    name: "Kavya Menon",
-    email: "kavya.menon@mindful.demo",
-    phone: "+91 98765 44101",
-    college: "Christ University, Bengaluru",
-    pincode: "560029",
-    isCustomCollege: false,
-    social: "@kavyamenon.lens",
-    about: "Campus photography club lead interested in promoting heirloom albums and framed keepsakes during college events.",
-    submittedAt: "2026-12-16T09:30:00.000Z",
-    status: "Pending",
-  },
-  {
-    id: "APP-DEMO-102",
-    name: "Arjun Verma",
-    email: "arjun.verma@mindful.demo",
-    phone: "+91 98765 44102",
-    college: "PES University, Bengaluru",
-    pincode: "560085",
-    isCustomCollege: false,
-    social: "@arjunv.frames",
-    about: "Final year media student organizing cultural fest photo walks and graduation memory books.",
-    submittedAt: "2026-12-17T11:15:00.000Z",
-    status: "Pending",
-  },
-];
+function isDemoAccount(value: { id?: unknown; email?: unknown }): boolean {
+  const id = String(value.id || "").toUpperCase();
+  const email = String(value.email || "").trim().toLowerCase();
+  return email.endsWith("@mindful.demo") || /^(CUST|AMB|MFG|ADMIN|APP)-DEMO-/.test(id);
+}
+
+/** Remove legacy demo-only records from this browser, preserving website-created accounts. */
+export function removeDemoAccountsFromStorage(): void {
+  if (typeof window === "undefined") return;
+  const arrayKeys = [
+    "mp_customers_v1", "mp_ambassadors_v1", APPROVED_AMBASSADORS_KEY,
+    MANUFACTURER_ACCOUNTS_KEY, AMBASSADOR_APPLICATIONS_KEY,
+  ];
+  arrayKeys.forEach((key) => {
+    const current = parseArray<Record<string, unknown>>(window.localStorage.getItem(key));
+    const filtered = current.filter((item) => !isDemoAccount(item));
+    if (filtered.length !== current.length) window.localStorage.setItem(key, JSON.stringify(filtered));
+  });
+  const sessionKeys = [
+    "mp_customer_session_v2", "mp_ambassador_session_v1",
+    "mp_manufacturer_session_v1", "mp_ambassador_profile_v1",
+  ];
+  sessionKeys.forEach((key) => {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return;
+    try {
+      const value = JSON.parse(raw) as Record<string, unknown> | string;
+      if ((typeof value === "string" && value.toLowerCase().endsWith("@mindful.demo")) ||
+          (typeof value === "object" && value !== null && isDemoAccount(value))) {
+        window.localStorage.removeItem(key);
+      }
+    } catch {
+      if (raw.toLowerCase().endsWith("@mindful.demo")) window.localStorage.removeItem(key);
+    }
+  });
+  for (let index = window.localStorage.length - 1; index >= 0; index -= 1) {
+    const key = window.localStorage.key(index);
+    if (key && key.toLowerCase().includes("mindful.demo")) window.localStorage.removeItem(key);
+  }
+  try { window.sessionStorage.removeItem("mindful_admin_authenticated"); } catch { /* storage may be blocked */ }
+}
+
 
 export function readApplications(): SharedAmbassadorApplication[] {
   if (typeof window === "undefined") return [];
   const rawStorage = window.localStorage.getItem(AMBASSADOR_APPLICATIONS_KEY);
   if (rawStorage === null) {
-    window.localStorage.setItem(AMBASSADOR_APPLICATIONS_KEY, JSON.stringify(DEFAULT_MOCK_APPLICATIONS));
-    return DEFAULT_MOCK_APPLICATIONS;
+    return [];
   }
   return parseArray<Record<string, unknown>>(
     rawStorage
-  ).map((raw, index) => {
+  ).filter((raw) => !isDemoAccount(raw)).map((raw, index) => {
     const status = raw.status === "Approved" || raw.status === "Rejected" ? raw.status : "Pending";
     return {
       id: typeof raw.id === "string" ? raw.id : `application-${index}`,
@@ -278,26 +226,9 @@ export function writeApplications(applications: SharedAmbassadorApplication[]): 
 }
 
 export function readApprovedAmbassadors(): ApprovedAmbassador[] {
-  const seeded: ApprovedAmbassador[] = DEMO_AMBASSADOR_ACCOUNTS.map((account) => ({
-    id: account.id,
-    name: account.name,
-    email: account.email,
-    password: account.password,
-    referralCode: account.referralCode,
-    college: account.college,
-    pincode: account.pincode,
-    approvedAt: "2026-12-01T00:00:00.000Z",
-    applicationId: "DEMO-SEED",
-    active: true,
-  }));
-  if (typeof window === "undefined") return seeded;
-  const overrides = parseArray<ApprovedAmbassador>(
-    window.localStorage.getItem(APPROVED_AMBASSADORS_KEY)
-  );
-  const overrideById = new Map(overrides.map((account) => [account.id, account]));
-  const mergedSeeded = seeded.map((account) => overrideById.get(account.id) || account);
-  const seededIds = new Set(seeded.map((account) => account.id));
-  return [...mergedSeeded, ...overrides.filter((account) => !seededIds.has(account.id))];
+  if (typeof window === "undefined") return [];
+  return parseArray<ApprovedAmbassador>(window.localStorage.getItem(APPROVED_AMBASSADORS_KEY))
+    .filter((account) => !isDemoAccount(account));
 }
 
 export function createAdminAmbassadorAccount(input: { name: string; email: string; phone?: string; college?: string }): { ok: boolean; error?: string; account?: ApprovedAmbassador; temporaryPassword?: string } {
