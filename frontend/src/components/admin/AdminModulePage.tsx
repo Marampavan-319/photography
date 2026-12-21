@@ -312,6 +312,7 @@ function AdminModuleContent({ module }: { module: AdminContentModuleKey }) {
   useEffect(() => {
     const handleOutsideClick = (event: PointerEvent) => {
       if (!(event.target as HTMLElement | null)?.closest("[data-order-action-menu]")) setOpenOrderMenuId(null);
+      if (!(event.target as HTMLElement | null)?.closest("[data-ambassador-action-menu]")) setOpenAmbassadorMenuId(null);
     };
     const handleEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setOpenOrderMenuId(null); };
     document.addEventListener("pointerdown", handleOutsideClick);
