@@ -212,10 +212,44 @@ function parseArray<T>(raw: string | null): T[] {
   }
 }
 
+const DEFAULT_MOCK_APPLICATIONS: SharedAmbassadorApplication[] = [
+  {
+    id: "APP-DEMO-101",
+    name: "Kavya Menon",
+    email: "kavya.menon@mindful.demo",
+    phone: "+91 98765 44101",
+    college: "Christ University, Bengaluru",
+    pincode: "560029",
+    isCustomCollege: false,
+    social: "@kavyamenon.lens",
+    about: "Campus photography club lead interested in promoting heirloom albums and framed keepsakes during college events.",
+    submittedAt: "2026-12-16T09:30:00.000Z",
+    status: "Pending",
+  },
+  {
+    id: "APP-DEMO-102",
+    name: "Arjun Verma",
+    email: "arjun.verma@mindful.demo",
+    phone: "+91 98765 44102",
+    college: "PES University, Bengaluru",
+    pincode: "560085",
+    isCustomCollege: false,
+    social: "@arjunv.frames",
+    about: "Final year media student organizing cultural fest photo walks and graduation memory books.",
+    submittedAt: "2026-12-17T11:15:00.000Z",
+    status: "Pending",
+  },
+];
+
 export function readApplications(): SharedAmbassadorApplication[] {
   if (typeof window === "undefined") return [];
+  const rawStorage = window.localStorage.getItem(AMBASSADOR_APPLICATIONS_KEY);
+  if (rawStorage === null) {
+    window.localStorage.setItem(AMBASSADOR_APPLICATIONS_KEY, JSON.stringify(DEFAULT_MOCK_APPLICATIONS));
+    return DEFAULT_MOCK_APPLICATIONS;
+  }
   return parseArray<Record<string, unknown>>(
-    window.localStorage.getItem(AMBASSADOR_APPLICATIONS_KEY)
+    rawStorage
   ).map((raw, index) => {
     const status = raw.status === "Approved" || raw.status === "Rejected" ? raw.status : "Pending";
     return {
@@ -537,21 +571,34 @@ export function revertManufacturerOrder(order: ManufacturerOrder, reason?: strin
   return result.order ?? null;
 }
 
-export function approveAmbassadorApplication(applicationId: string, actor = "Admin"): {
+export function approveAmbassadorApplication(
+  applicationId: string,
+  actor = "Admin",
+  options?: { name?: string; email?: string; password?: string }
+): {
   application: SharedAmbassadorApplication | null;
   account: ApprovedAmbassador | null;
+  error?: string;
 } {
   const applications = readApplications();
   const target = applications.find((item) => item.id === applicationId);
-  if (!target || target.status !== "Pending") return { application: null, account: null };
+  if (!target || target.status !== "Pending") {
+    return { application: null, account: null, error: "This application is no longer pending." };
+  }
+
+  const finalName = options?.name?.trim() || target.name;
+  const finalEmail = (options?.email?.trim() || target.email).toLowerCase();
+  const chosenPassword = options?.password?.trim();
 
   const existingAccounts = readApprovedAmbassadors();
   const existing = existingAccounts.find(
-    (item) => item.email.toLowerCase() === target.email.toLowerCase()
+    (item) => item.email.toLowerCase() === finalEmail
   );
   if (existing) {
     const reactivated: ApprovedAmbassador = {
       ...existing,
+      name: finalName,
+      password: chosenPassword || existing.password,
       active: true,
       college: target.college?.trim() || existing.college || undefined,
       pincode: existing.pincode || target.pincode?.trim() || undefined,
@@ -560,13 +607,21 @@ export function approveAmbassadorApplication(applicationId: string, actor = "Adm
       APPROVED_AMBASSADORS_KEY,
       JSON.stringify(existingAccounts.map((item) => item.id === existing.id ? reactivated : item))
     );
-    const approved = { ...target, status: "Approved" as const, ambassadorAccountId: existing.id, referralCode: existing.referralCode };
+    const approved = {
+      ...target,
+      name: finalName,
+      email: finalEmail,
+      status: "Approved" as const,
+      ambassadorAccountId: existing.id,
+      referralCode: existing.referralCode,
+      reviewedAt: new Date().toISOString(),
+    };
     writeApplications(applications.map((item) => item.id === applicationId ? approved : item));
     const notificationKey = "mp_customer_notifications_v1";
     const notifications = parseArray<Record<string, unknown>>(window.localStorage.getItem(notificationKey));
     window.localStorage.setItem(notificationKey, JSON.stringify([{
       id: `notif-${Date.now()}`,
-      recipientEmail: target.email.toLowerCase(),
+      recipientEmail: finalEmail,
       title: "Ambassador Application Approved",
       message: `Your application was approved. Your referral code is ${existing.referralCode}.`,
       type: "approved",
@@ -578,24 +633,30 @@ export function approveAmbassadorApplication(applicationId: string, actor = "Adm
       portal: actor === "Admin" ? "Admin" : "Manufacturer",
       action: "Ambassador application approved",
       recordId: applicationId,
-      details: `${target.name} approved; existing referral identity ${existing.referralCode} reactivated.`,
+      details: `${finalName} approved; referral identity ${existing.referralCode} activated.`,
     });
     window.dispatchEvent(new Event("mp-portal-data-updated"));
     return { application: approved, account: reactivated };
   }
 
+  let referralCode = "";
+  do {
+    referralCode = `MP-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+  } while (existingAccounts.some((item) => item.referralCode === referralCode));
   const suffix = Math.random().toString(36).slice(2, 7).toUpperCase();
   const id = `AMB-${Date.now().toString().slice(-6)}`;
+  const password = chosenPassword || `MP-${suffix}-2026`;
   const account: ApprovedAmbassador = {
     id,
-    name: target.name,
-    email: target.email.trim().toLowerCase(),
-    password: `MP-${suffix}-2026`,
-    referralCode: `MP-${suffix}`,
+    name: finalName,
+    email: finalEmail,
+    password,
+    referralCode,
     college: target.college?.trim() || undefined,
     pincode: target.pincode?.trim() || undefined,
     approvedAt: new Date().toISOString(),
     applicationId,
+    active: true,
   };
   window.localStorage.setItem(
     APPROVED_AMBASSADORS_KEY,
@@ -603,18 +664,21 @@ export function approveAmbassadorApplication(applicationId: string, actor = "Adm
   );
   const approved = {
     ...target,
+    name: finalName,
+    email: finalEmail,
     status: "Approved" as const,
     ambassadorAccountId: account.id,
     referralCode: account.referralCode,
     temporaryPassword: account.password,
+    reviewedAt: new Date().toISOString(),
   };
   writeApplications(applications.map((item) => item.id === applicationId ? approved : item));
 
   const profiles = parseArray<Record<string, unknown>>(window.localStorage.getItem("mp_ambassadors_v1"));
-  const existingProfile = profiles.find((profile) => String(profile.email || "").toLowerCase() === target.email.toLowerCase());
+  const existingProfile = profiles.find((profile) => String(profile.email || "").toLowerCase() === finalEmail);
   const profile = {
     id: account.id,
-    name: target.name,
+    name: finalName,
     email: account.email,
     phone: target.phone,
     college: target.college?.trim() || "",
@@ -623,7 +687,7 @@ export function approveAmbassadorApplication(applicationId: string, actor = "Adm
     social: target.social,
     bio: target.about,
     referralCode: account.referralCode,
-    tier: "Pending commission configuration",
+    tier: "2% commission",
     status: "Active",
     registeredAt: new Date().toISOString(),
     referredCustomersCount: 0,
@@ -639,7 +703,7 @@ export function approveAmbassadorApplication(applicationId: string, actor = "Adm
   const notifications = parseArray<Record<string, unknown>>(window.localStorage.getItem(notificationKey));
   window.localStorage.setItem(notificationKey, JSON.stringify([{
     id: `notif-${Date.now()}`,
-    recipientEmail: target.email.toLowerCase(),
+    recipientEmail: finalEmail,
     title: "Ambassador Application Approved",
     message: `Your application was approved. Your referral code is ${account.referralCode}.`,
     type: "approved",
@@ -648,11 +712,11 @@ export function approveAmbassadorApplication(applicationId: string, actor = "Adm
   }, ...notifications]));
 
   recordPortalActivity({
-    actor: "Manufacturer",
-    portal: "Manufacturer",
+    actor,
+    portal: actor === "Admin" ? "Admin" : "Manufacturer",
     action: "Ambassador application approved",
     recordId: applicationId,
-    details: `${target.name} approved and referral identity ${account.referralCode} assigned.`,
+    details: `${finalName} approved and Ambassador account ${account.id} (${account.referralCode}) created.`,
   });
   window.dispatchEvent(new Event("mp-portal-data-updated"));
   return { application: approved, account };
