@@ -33,6 +33,7 @@ import {
   setAmbassadorAccountStatus,
   setCustomerAccountStatus,
   updateManufacturerOrderStage,
+  updateAmbassadorPassword,
   type AdminPost,
 } from "@/lib/portal-data";
 
@@ -129,6 +130,7 @@ function AdminModuleContent({ module }: { module: AdminContentModuleKey }) {
   const [newManufacturer,setNewManufacturer] = useState({ name: "", email: "", phone: "" });
   const [manufacturerCredentials,setManufacturerCredentials] = useState<{ name: string; email: string; password: string } | null>(null);
   const [openOrderMenuId,setOpenOrderMenuId] = useState<string|null>(null);
+  const [openAmbassadorMenuId,setOpenAmbassadorMenuId] = useState<string|null>(null);
 
   function refreshRecords() {
     const allOrders = listManufacturerOrders();
@@ -329,7 +331,9 @@ function AdminModuleContent({ module }: { module: AdminContentModuleKey }) {
   }),[rows,query,filter,module]);
   const columns = module === "orders"
     ? ["productName", "orderNumber", "customer", "customerId", "payment", "status"]
-    : module === "customers"
+    : module === "ambassadors"
+      ? ["id", "username", "email", "college", "pincode", "status"]
+      : module === "customers"
       ? ["id", "name", "email", "phone", "orders", "spent", "status"]
       : module === "manufacturers"
         ? ["id", "name", "email", "phone", "joined", "activeOrders", "completed", "status"]
