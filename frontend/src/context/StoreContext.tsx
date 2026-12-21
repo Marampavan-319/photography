@@ -8,10 +8,6 @@ import React, {
   useState,
 } from "react";
 import {
-  DEFAULT_AMBASSADORS,
-  DEFAULT_AMBASSADOR_APPLICATIONS,
-  DEFAULT_AMBASSADOR_PROFILE,
-  DEFAULT_REVIEWS,
   ORDER_STAGES,
   getProductById,
   resolveProductPrice,
@@ -354,12 +350,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [ambassadorProfile, setAmbassadorProfile] = useState<AmbassadorProfile>(
     DEFAULT_AMBASSADOR_PROFILE
   );
-  const [ambassadors, setAmbassadors] = useState<AmbassadorProfile[]>(
-    DEFAULT_AMBASSADORS
-  );
-  const [ambassadorApplications, setAmbassadorApplications] = useState<
-    AmbassadorApplication[]
-  >(DEFAULT_AMBASSADOR_APPLICATIONS);
+  const [ambassadors, setAmbassadors] = useState<AmbassadorProfile[]>([]);
+  const [ambassadorApplications, setAmbassadorApplications] = useState<AmbassadorApplication[]>([]);
   const [customerNotifications, setCustomerNotifications] = useState<
     CustomerNotification[]
   >([]);
@@ -368,7 +360,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [addresses, setAddresses] = useState<SavedAddress[]>([]);
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
-  const [reviews, setReviews] = useState<ProductReview[]>(DEFAULT_REVIEWS);
+  const [reviews, setReviews] = useState<ProductReview[]>([]);
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [toast, setToast] = useState<ToastState | null>(null);
 
