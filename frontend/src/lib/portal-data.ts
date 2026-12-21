@@ -310,29 +310,31 @@ export function readApprovedAmbassadors(): ApprovedAmbassador[] {
     .filter((account) => !isDemoAccount(account));
 }
 
-export function createAdminAmbassadorAccount(input: { name: string; email: string; phone?: string; college?: string }): { ok: boolean; error?: string; account?: ApprovedAmbassador; temporaryPassword?: string } {
+export function createAdminAmbassadorAccount(input: { name: string; email: string; phone?: string; college?: string; password: string }): { ok: boolean; error?: string; account?: ApprovedAmbassador } {
   if (typeof window === "undefined") return { ok: false, error: "Ambassador accounts are unavailable." };
   const name = input.name.trim();
   const email = input.email.trim().toLowerCase();
   const phone = (input.phone || "").trim();
   const college = (input.college || "").trim();
+  const password = input.password;
   if (name.length < 2) return { ok: false, error: "Enter a name with at least two characters." };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: "Enter a valid email address." };
   if (phone && phone.length < 7) return { ok: false, error: "Enter a valid phone number." };
+  if (password.length < 10 || /\s/.test(password) || !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/\d/.test(password) || !/[^A-Za-z0-9]/.test(password)) {
+    return { ok: false, error: "Password must be at least 10 characters and include uppercase, lowercase, a number and a symbol, with no spaces." };
+  }
   const accounts = readApprovedAmbassadors();
   if (accounts.some(item => item.email.trim().toLowerCase() === email)) return { ok: false, error: "An Ambassador account already exists for this email." };
   const applications = readApplications();
-  if (applications.some(item => item.email === email && item.status === "Pending")) return { ok: false, error: "This email has a pending Ambassador application. Review that application instead." };
+  if (applications.some(item => item.email.trim().toLowerCase() === email && item.status === "Pending")) return { ok: false, error: "This email has a pending Ambassador application. Review that application instead." };
   let referralCode = "";
   do { referralCode = "MP-" + Math.random().toString(36).slice(2, 7).toUpperCase(); }
   while (accounts.some(item => item.referralCode === referralCode));
-  const suffix = Math.random().toString(36).slice(2, 8).toUpperCase();
-  const temporaryPassword = "MP-" + suffix + "-2026";
   const account: ApprovedAmbassador = {
     id: "AMB-" + Date.now().toString().slice(-6),
     name,
     email,
-    password: temporaryPassword,
+    password,
     referralCode,
     college: college || undefined,
     approvedAt: new Date().toISOString(),
@@ -350,7 +352,7 @@ export function createAdminAmbassadorAccount(input: { name: string; email: strin
     recordId: account.id, details: name + (college ? " (" + college + ")" : "") + " added with referral code " + referralCode + ".",
   });
   window.dispatchEvent(new Event("mp-portal-data-updated"));
-  return { ok: true, account, temporaryPassword };
+  return { ok: true, account };
 }
 
 export function listManufacturerCustomers(): ManufacturerCustomer[] {
