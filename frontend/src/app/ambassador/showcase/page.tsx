@@ -374,7 +374,7 @@ export default function AmbassadorShowcasePage() {
                         {activeSizeOption?.description || product.description}
                       </p>
 
-                      <div className="mt-4">
+                      <div className="mt-4 hidden lg:block">
                         <span className="block font-label text-[11px] font-semibold uppercase tracking-wider text-[#6B7280] mb-1.5">
                           {product.dimensionsLabel}
                         </span>
@@ -503,7 +503,7 @@ export default function AmbassadorShowcasePage() {
                         {combo.tagline}
                       </p>
 
-                      <div className="mt-3 flex flex-wrap gap-1.5">
+                      <div className="mt-3 hidden flex-wrap gap-1.5 lg:flex">
                         {comboOptionStatuses.map(({ option, paused, configured, quantity }) => {
                           const statusLabel = paused
                             ? "Paused"
