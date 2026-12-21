@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
-  AlertCircle, CheckCircle2, Eye, EyeOff, Loader2, Lock, Mail,
-  RefreshCw, Send, ShieldCheck, UserCheck, X, XCircle, ArrowRight,
+  AlertCircle, CheckCircle2, Eye, EyeOff, Loader2, Mail,
+  RefreshCw, ShieldCheck, UserCheck, X, XCircle, ArrowRight,
 } from "lucide-react";
 import {
   approveAmbassadorApplication,
