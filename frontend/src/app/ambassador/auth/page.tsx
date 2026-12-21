@@ -1,24 +1,17 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { KeyRound, ShieldCheck } from "lucide-react";
-import { AMBASSADOR_ACCOUNTS, AMBASSADOR_SESSION_KEY, authenticateAmbassador, createAmbassadorSession, getAmbassadorAccounts } from "@/lib/ambassador-demo";
+import { AMBASSADOR_SESSION_KEY, authenticateAmbassador, createAmbassadorSession } from "@/lib/ambassador-demo";
 
 export default function AmbassadorAuthPage() {
   const router = useRouter();
-  const [accounts, setAccounts] = useState(AMBASSADOR_ACCOUNTS);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [notice, setNotice] = useState("");
   const [showForgot, setShowForgot] = useState(false);
 
-  useEffect(() => {
-    const id = window.setTimeout(() => {
-      setAccounts(getAmbassadorAccounts());
-    }, 0);
-    return () => window.clearTimeout(id);
-  }, []);
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -123,28 +116,7 @@ export default function AmbassadorAuthPage() {
                 Sign In
               </button>
             </form>
-            <div className="rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[#6B7280]">Development demo accounts</p>
-              <p className="mt-1 text-xs text-[#6B7280]">Only approved Ambassador accounts can sign in.</p>
-              <div className="mt-3 grid gap-2 sm:grid-cols-3">
-                {accounts.map((account) => (
-                  <button
-                    key={account.id}
-                    type="button"
-                    onClick={() => {
-                      setEmail(account.email);
-                      setPassword(account.password);
-                      setNotice("");
-                    }}
-                    className="rounded-lg border border-[#E5E7EB] bg-white px-3 py-3 text-left transition-colors hover:border-[#FF5C35] hover:bg-[#FFF4F0]"
-                  >
-                    <span className="block text-xs font-semibold text-[#111827]">{account.id}</span>
-                    <span className="mt-1 block text-xs text-[#6B7280]">{account.name}</span>
-                    <span className="mt-1 block break-all text-[11px] text-[#6B7280]">{account.email}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
+
             </>
           ) : (
             <div className="flex flex-col gap-4 bg-[#F8F9FA] p-4 rounded-xl border border-[#E5E7EB]">
