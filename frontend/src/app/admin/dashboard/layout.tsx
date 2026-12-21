@@ -33,7 +33,7 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
   const [adminName, setAdminName] = useState("Admin");
 
   useEffect(() => {
-    if (sessionStorage.getItem(ADMIN_SESSION_KEY) !== "admin@mindful.demo") {
+    if (sessionStorage.getItem(ADMIN_SESSION_KEY) !== "admin@test.com") {
       router.replace("/admin/login");
       return;
     }
