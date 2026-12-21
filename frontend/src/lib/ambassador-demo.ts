@@ -12,6 +12,7 @@ export type AmbassadorAccount = {
   id: string;
   name: string;
   email: string;
+  username?: string;
   password: string;
   referralCode: string;
   college?: string;
@@ -76,6 +77,7 @@ export function getAmbassadorAccounts(): AmbassadorAccount[] {
         id: account.id,
         name: account.name,
         email: account.email,
+        username: account.username || account.email.split("@")[0],
         password: account.password,
         referralCode: account.referralCode,
         college: account.college,
