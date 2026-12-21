@@ -47,6 +47,7 @@ export type ApprovedAmbassador = {
   id: string;
   name: string;
   email: string;
+  username?: string;
   password: string;
   referralCode: string;
   college?: string;
@@ -586,7 +587,7 @@ export function revertManufacturerOrder(order: ManufacturerOrder, reason?: strin
 export function approveAmbassadorApplication(
   applicationId: string,
   actor = "Admin",
-  options?: { name?: string; email?: string; password?: string }
+  options?: { name?: string; email?: string; username?: string; password?: string; referralCode?: string }
 ): {
   application: SharedAmbassadorApplication | null;
   account: ApprovedAmbassador | null;
@@ -601,8 +602,22 @@ export function approveAmbassadorApplication(
   const finalName = options?.name?.trim() || target.name;
   const finalEmail = (options?.email?.trim() || target.email).toLowerCase();
   const chosenPassword = options?.password?.trim();
+  const chosenUsername = options?.username?.trim();
+  const chosenReferralCode = options?.referralCode?.trim().toUpperCase();
 
   const existingAccounts = readApprovedAmbassadors();
+  if (chosenUsername && existingAccounts.some((item) =>
+    (item.username || item.email.split("@")[0]).toLowerCase() === chosenUsername.toLowerCase() &&
+    item.email.toLowerCase() !== finalEmail
+  )) {
+    return { application: null, account: null, error: "That username is already assigned to another Ambassador." };
+  }
+  if (chosenReferralCode && existingAccounts.some((item) =>
+    item.referralCode.trim().toUpperCase() === chosenReferralCode &&
+    item.email.toLowerCase() !== finalEmail
+  )) {
+    return { application: null, account: null, error: "That referral code is already assigned. Generate another code." };
+  }
   const existing = existingAccounts.find(
     (item) => item.email.toLowerCase() === finalEmail
   );
@@ -610,7 +625,9 @@ export function approveAmbassadorApplication(
     const reactivated: ApprovedAmbassador = {
       ...existing,
       name: finalName,
+      username: chosenUsername || existing.username || existing.email.split("@")[0],
       password: chosenPassword || existing.password,
+      referralCode: chosenReferralCode || existing.referralCode,
       active: true,
       college: target.college?.trim() || existing.college || undefined,
       pincode: existing.pincode || target.pincode?.trim() || undefined,
@@ -625,7 +642,7 @@ export function approveAmbassadorApplication(
       email: finalEmail,
       status: "Approved" as const,
       ambassadorAccountId: existing.id,
-      referralCode: existing.referralCode,
+      referralCode: reactivated.referralCode,
       reviewedAt: new Date().toISOString(),
     };
     writeApplications(applications.map((item) => item.id === applicationId ? approved : item));
@@ -635,7 +652,7 @@ export function approveAmbassadorApplication(
       id: `notif-${Date.now()}`,
       recipientEmail: finalEmail,
       title: "Ambassador Application Approved",
-      message: `Your application was approved. Your referral code is ${existing.referralCode}.`,
+      message: `Your application was approved. Your referral code is ${reactivated.referralCode}.`,
       type: "approved",
       createdAt: new Date().toISOString(),
       read: false,
@@ -645,16 +662,18 @@ export function approveAmbassadorApplication(
       portal: actor === "Admin" ? "Admin" : "Manufacturer",
       action: "Ambassador application approved",
       recordId: applicationId,
-      details: `${finalName} approved; referral identity ${existing.referralCode} activated.`,
+      details: `${finalName} approved; referral identity ${reactivated.referralCode} activated.`,
     });
     window.dispatchEvent(new Event("mp-portal-data-updated"));
     return { application: approved, account: reactivated };
   }
 
-  let referralCode = "";
-  do {
-    referralCode = `MP-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
-  } while (existingAccounts.some((item) => item.referralCode === referralCode));
+  let referralCode = chosenReferralCode || "";
+  if (!referralCode) {
+    do {
+      referralCode = `MP-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    } while (existingAccounts.some((item) => item.referralCode.trim().toUpperCase() === referralCode));
+  }
   const suffix = Math.random().toString(36).slice(2, 7).toUpperCase();
   const id = `AMB-${Date.now().toString().slice(-6)}`;
   const password = chosenPassword || `MP-${suffix}-2026`;
@@ -662,6 +681,7 @@ export function approveAmbassadorApplication(
     id,
     name: finalName,
     email: finalEmail,
+    username: chosenUsername || finalEmail.split("@")[0],
     password,
     referralCode,
     college: target.college?.trim() || undefined,
