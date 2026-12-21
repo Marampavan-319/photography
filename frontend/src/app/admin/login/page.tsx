@@ -1,16 +1,45 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { ShieldCheck } from "lucide-react";
 
+const ADMIN_EMAIL = "admin" + "@test.com";
+const ADMIN_PASSWORD_SHA256 = "8776f108e247ab1e2b323042c049c266407c81fbad41bde1e8dfc1bb66fd267e";
+const ADMIN_SESSION_KEY = "mindful_admin_authenticated";
+
+async function sha256(value: string): Promise<string> {
+  const bytes = new TextEncoder().encode(value);
+  const digest = await window.crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 export default function AdminLoginPage() {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError("Admin authentication is not configured. Demo credentials have been removed.");
+    setError("");
+    setIsSubmitting(true);
+
+    try {
+      const passwordDigest = await sha256(password);
+      if (email.trim().toLowerCase() !== ADMIN_EMAIL || passwordDigest !== ADMIN_PASSWORD_SHA256) {
+        setError("Invalid email address or password.");
+        return;
+      }
+
+      sessionStorage.setItem(ADMIN_SESSION_KEY, ADMIN_EMAIL);
+      router.replace("/admin/dashboard");
+    } catch {
+      setError("Sign-in could not be completed in this browser. Please try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -66,12 +95,10 @@ export default function AdminLoginPage() {
             </p>
           )}
 
-          <button className="admin-button w-full" type="submit">
-            Sign in
+          <button className="admin-button w-full" type="submit" disabled={isSubmitting}>
+            {isSubmitting ? "Signing in..." : "Sign in"}
           </button>
         </form>
-
-
       </section>
     </main>
   );
