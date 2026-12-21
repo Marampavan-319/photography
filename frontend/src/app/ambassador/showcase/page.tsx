@@ -309,7 +309,7 @@ export default function AmbassadorShowcasePage() {
               </span>
             </div>
 
-            <div className="flex gap-3 overflow-x-auto overflow-y-hidden snap-x snap-mandatory overscroll-x-contain pb-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:grid lg:grid-cols-2 xl:grid-cols-4 lg:gap-4 lg:overflow-x-visible lg:overflow-y-visible lg:overscroll-x-auto lg:snap-none lg:pb-0">
+            <div className="flex items-stretch gap-3 overflow-x-auto overflow-y-hidden snap-x snap-mandatory overscroll-x-contain pb-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:grid lg:grid-cols-2 xl:grid-cols-4 lg:gap-4 lg:overflow-x-visible lg:overflow-y-visible lg:overscroll-x-auto lg:snap-none lg:pb-0">
               {products.map((product) => {
                 const variantStockKeys = productVariantStockKeys(product.id, product.optionGroups);
                 const hasAvailableVariant = variantStockKeys.some((key) =>
@@ -337,7 +337,7 @@ export default function AmbassadorShowcasePage() {
                 return (
                   <article
                     key={product.id}
-                    className="flex min-w-0 h-full flex-[0_0_calc(50%_-_6px)] snap-start flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white transition-colors hover:border-[#FF5C35]/50 lg:flex-none lg:snap-none"
+                    className="flex h-[340px] sm:h-[360px] lg:h-full min-w-0 flex-[0_0_calc(50%_-_6px)] snap-start flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white transition-colors hover:border-[#FF5C35]/50 lg:flex-none lg:snap-none"
                   >
                     <Link
                       href={`/ambassador/showcase/${product.id}?size=${encodeURIComponent(
@@ -366,7 +366,7 @@ export default function AmbassadorShowcasePage() {
                         href={`/ambassador/showcase/${product.id}?size=${encodeURIComponent(
                           activeSize
                         )}`}
-                        className="mt-2 font-sans text-sm sm:text-base xl:text-lg font-semibold text-[#111827] hover:text-[#FF5C35]"
+                        className="mt-2 line-clamp-2 min-h-10 font-sans text-sm sm:text-base xl:text-lg font-semibold text-[#111827] hover:text-[#FF5C35]"
                       >
                         {activeSizeOption?.variantName || product.name}
                       </Link>
@@ -404,7 +404,7 @@ export default function AmbassadorShowcasePage() {
                         </div>
                       </div>
 
-                      <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#E5E7EB] pt-4">
+                      <div className="mt-auto flex items-center justify-between gap-2 border-t border-[#E5E7EB] pt-3 sm:pt-4">
                         <span className="font-sans text-xl font-semibold text-[#111827] tabular-nums">
                           {priceInfo.display}
                         </span>
