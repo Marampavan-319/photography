@@ -8,11 +8,7 @@ import React, {
   useState,
 } from "react";
 import {
-  DEFAULT_AMBASSADORS,
-  DEFAULT_AMBASSADOR_APPLICATIONS,
   DEFAULT_AMBASSADOR_PROFILE,
-  DEFAULT_REVIEWS,
-  DEMO_CUSTOMER_PROFILE,
   ORDER_STAGES,
   getProductById,
   resolveProductPrice,
@@ -23,13 +19,13 @@ import {
   isProductPaused,
   listManufacturerCustomers,
   readApprovedAmbassadors,
+  readManufacturerAccounts,
   readProductStock,
   comboOptionStockKey,
   productVariantStockKey,
   recordPortalActivity,
+  removeDemoAccountsFromStorage,
 } from "@/lib/portal-data";
-import { seedDemoDataset } from "@/lib/demo-seed";
-import { DEMO_CUSTOMER_ACCOUNTS } from "@/data/demo-accounts";
 import { authenticateAmbassador } from "@/lib/ambassador-demo";
 import {
   comboRequirementUsesDriveLink,
@@ -54,11 +50,6 @@ import type {
   UploadedCustomerPhoto,
   UploadedPhotoGroup,
 } from "@/types/store";
-import {
-  DEFAULT_MFG_AUTH_DIGEST,
-  DEFAULT_MFG_STUDIO_EMAIL,
-  hashManufacturerSecret,
-} from "@/lib/cryptoAuth";
 
 const STORAGE_KEYS = {
   SESSION: "mp_customer_session_v2",
@@ -79,16 +70,6 @@ const STORAGE_KEYS = {
   TICKETS: "mp_support_tickets_v1",
 } as const;
 
-const DEMO_CUSTOMER_PROFILES: CustomerProfile[] = DEMO_CUSTOMER_ACCOUNTS.map((account) => ({
-  id: account.id,
-  name: account.name,
-  email: account.email,
-  phone: account.phone,
-  city: account.city,
-  status: account.status,
-  registeredAt: account.registeredAt,
-}));
-
 const EMPTY_CUSTOMER_PROFILE: CustomerProfile = {
   id: "guest",
   name: "",
@@ -97,6 +78,34 @@ const EMPTY_CUSTOMER_PROFILE: CustomerProfile = {
   city: "",
   status: "Active",
   registeredAt: "",
+};
+
+const HARDCODED_CUSTOMER_ACCOUNT = {
+  email: "customer@mindful.test",
+  password: "Mindful@123",
+  profile: {
+    id: "cust-hardcoded-demo-001",
+    name: "Mindful Demo Customer",
+    email: "customer@mindful.test",
+    phone: "+91 90000 00000",
+    city: "Chennai, Tamil Nadu",
+    status: "Active" as const,
+    registeredAt: "21 Dec 2026",
+  } satisfies CustomerProfile,
+};
+
+const HARDCODED_AMBASSADOR_ACCOUNT = {
+  id: "AMB-HARDCODED-TEST-001",
+  name: "Mindful Test Ambassador",
+  email: "ambassador.test@mindful.test",
+  password: "Ambassador@123",
+  phone: "+91 98765 43210",
+  college: "Christ University, Bengaluru",
+  pincode: "560029",
+  referralCode: "MP-TEST25",
+  approvedAt: "2026-12-21T00:00:00.000Z",
+  applicationId: "HARDCODED-TEST-ACCOUNT",
+  active: true,
 };
 
 function normalizeReferralCode(input: string): string {
@@ -366,26 +375,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [accountEmail, setAccountEmail] = useState<string | null>(null);
   const [profile, setProfile] = useState<CustomerProfile>(EMPTY_CUSTOMER_PROFILE);
-  const [customers, setCustomers] = useState<CustomerProfile[]>(DEMO_CUSTOMER_PROFILES);
+  const [customers, setCustomers] = useState<CustomerProfile[]>([]);
   const [isAmbassadorLoggedIn, setIsAmbassadorLoggedIn] = useState(false);
   const [ambassadorProfile, setAmbassadorProfile] = useState<AmbassadorProfile>(
     DEFAULT_AMBASSADOR_PROFILE
   );
-  const [ambassadors, setAmbassadors] = useState<AmbassadorProfile[]>(
-    DEFAULT_AMBASSADORS
-  );
-  const [ambassadorApplications, setAmbassadorApplications] = useState<
-    AmbassadorApplication[]
-  >(DEFAULT_AMBASSADOR_APPLICATIONS);
+  const [ambassadors, setAmbassadors] = useState<AmbassadorProfile[]>([]);
+  const [ambassadorApplications, setAmbassadorApplications] = useState<AmbassadorApplication[]>([]);
   const [customerNotifications, setCustomerNotifications] = useState<
     CustomerNotification[]
   >([]);
   const [isManufacturerLoggedIn, setIsManufacturerLoggedIn] = useState(false);
+  const [manufacturerEmail, setManufacturerEmail] = useState("");
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [addresses, setAddresses] = useState<SavedAddress[]>([]);
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
-  const [reviews, setReviews] = useState<ProductReview[]>(DEFAULT_REVIEWS);
+  const [reviews, setReviews] = useState<ProductReview[]>([]);
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [toast, setToast] = useState<ToastState | null>(null);
 
@@ -395,9 +401,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       normalizedEmail
         ? readLS<CustomerProfile>(
             accountStorageKey(STORAGE_KEYS.PROFILE, normalizedEmail),
-            normalizedEmail === DEMO_CUSTOMER_PROFILE.email.toLowerCase()
-              ? DEMO_CUSTOMER_PROFILE
-              : createProfileForEmail(normalizedEmail)
+            createProfileForEmail(normalizedEmail)
           )
         : EMPTY_CUSTOMER_PROFILE
     );
@@ -418,7 +422,73 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const id = window.setTimeout(() => {
-      seedDemoDataset();
+      removeDemoAccountsFromStorage();
+
+      // Seed one approved test Ambassador into this browser's localStorage.
+      // The same approved-account record is used by Ambassador login and Admin views.
+      const approvedAmbassadors = readApprovedAmbassadors().filter(
+        (account) =>
+          account.id !== HARDCODED_AMBASSADOR_ACCOUNT.id &&
+          account.email.toLowerCase() !== HARDCODED_AMBASSADOR_ACCOUNT.email
+      );
+      window.localStorage.setItem(
+        APPROVED_AMBASSADORS_KEY,
+        JSON.stringify([HARDCODED_AMBASSADOR_ACCOUNT, ...approvedAmbassadors])
+      );
+
+      const ambassadorProfiles = readLS<Array<Record<string, unknown>>>(
+        STORAGE_KEYS.AMBASSADORS,
+        []
+      ).filter(
+        (profile) =>
+          profile.id !== HARDCODED_AMBASSADOR_ACCOUNT.id &&
+          String(profile.email || "").toLowerCase() !== HARDCODED_AMBASSADOR_ACCOUNT.email
+      );
+      writeLS(STORAGE_KEYS.AMBASSADORS, [
+        {
+          id: HARDCODED_AMBASSADOR_ACCOUNT.id,
+          name: HARDCODED_AMBASSADOR_ACCOUNT.name,
+          email: HARDCODED_AMBASSADOR_ACCOUNT.email,
+          phone: HARDCODED_AMBASSADOR_ACCOUNT.phone,
+          city: "Bengaluru, Karnataka",
+          college: HARDCODED_AMBASSADOR_ACCOUNT.college,
+          pincode: HARDCODED_AMBASSADOR_ACCOUNT.pincode,
+          social: "@mindfultestambassador",
+          bio: "Hardcoded local testing account for the Ambassador portal.",
+          referralCode: HARDCODED_AMBASSADOR_ACCOUNT.referralCode,
+          tier: "2% commission",
+          status: "Active",
+          registeredAt: "21 Dec 2026",
+          referredCustomersCount: 0,
+          referredOrdersCount: 0,
+          totalCommissionEarned: 0,
+        },
+        ...ambassadorProfiles,
+      ]);
+
+      // Seed one built-in prototype customer account, then retain accounts created through the portal.
+      let savedCredentials: Record<string, { password: string; profile: CustomerProfile }> = {};
+      try {
+        savedCredentials = JSON.parse(
+          window.localStorage.getItem("mp_customer_credentials_v1") || "{}"
+        ) as Record<string, { password: string; profile: CustomerProfile }>;
+      } catch {
+        savedCredentials = {};
+      }
+      savedCredentials[HARDCODED_CUSTOMER_ACCOUNT.email] = {
+        password: HARDCODED_CUSTOMER_ACCOUNT.password,
+        profile: HARDCODED_CUSTOMER_ACCOUNT.profile,
+      };
+      window.localStorage.setItem("mp_customer_credentials_v1", JSON.stringify(savedCredentials));
+      writeLS(
+        accountStorageKey(STORAGE_KEYS.PROFILE, HARDCODED_CUSTOMER_ACCOUNT.email),
+        HARDCODED_CUSTOMER_ACCOUNT.profile
+      );
+      writeLS(
+        accountStorageKey(STORAGE_KEYS.ORDERS, HARDCODED_CUSTOMER_ACCOUNT.email),
+        []
+      );
+
       const referralFromUrl = new URLSearchParams(window.location.search).get("ref");
       if (referralFromUrl) window.localStorage.setItem("mp_pending_referral_v1", referralFromUrl.trim());
       const savedEmail = readLS<string | null>(STORAGE_KEYS.SESSION, null);
@@ -433,10 +503,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       const storedDirectory = readLS<CustomerProfile[]>(
         STORAGE_KEYS.CUSTOMERS,
-        DEMO_CUSTOMER_PROFILES
+        []
       );
       const perAccountProfiles = listManufacturerCustomers();
-      const mergedCustomers = [...DEMO_CUSTOMER_PROFILES, ...storedDirectory.filter((customer) => !DEMO_CUSTOMER_PROFILES.some((seeded) => seeded.email.toLowerCase() === customer.email.toLowerCase()))];
+      const mergedCustomers = storedDirectory.filter((customer) => !customer.email.toLowerCase().endsWith("@mindful.demo"));
+      const seededCustomer = HARDCODED_CUSTOMER_ACCOUNT.profile;
+      if (!mergedCustomers.some((customer) => customer.email.toLowerCase() === seededCustomer.email)) {
+        mergedCustomers.push(seededCustomer);
+      }
       perAccountProfiles.forEach((p) => {
         const idx = mergedCustomers.findIndex(
           (existing) => existing.email.toLowerCase() === p.email.toLowerCase()
@@ -465,7 +539,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       const storedAmbassadors = readLS<AmbassadorProfile[]>(
         STORAGE_KEYS.AMBASSADORS,
-        DEFAULT_AMBASSADORS
+        []
       );
       const approvedFromPortalData = readApprovedAmbassadors();
       const mergedAmbassadors = [...storedAmbassadors];
@@ -496,18 +570,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       const rawApps = readLS<unknown[]>(
         STORAGE_KEYS.AMB_APPLICATIONS,
-        DEFAULT_AMBASSADOR_APPLICATIONS
+        []
       );
       setAmbassadorApplications(
         Array.isArray(rawApps)
           ? rawApps.map(normalizeApplicationRecord)
-          : DEFAULT_AMBASSADOR_APPLICATIONS
+          : []
       );
       setCustomerNotifications(
         readLS<CustomerNotification[]>(STORAGE_KEYS.NOTIFICATIONS, [])
       );
-      setIsManufacturerLoggedIn(readLS<boolean>(STORAGE_KEYS.MFG_SESSION, false));
-      setReviews(readLS<ProductReview[]>(STORAGE_KEYS.REVIEWS, DEFAULT_REVIEWS));
+      const manufacturerSession = readLS<{ email?: string } | boolean>(STORAGE_KEYS.MFG_SESSION, false);
+      setIsManufacturerLoggedIn(Boolean(manufacturerSession));
+      setManufacturerEmail(typeof manufacturerSession === "object" && manufacturerSession?.email ? manufacturerSession.email : "");
+      setReviews(readLS<ProductReview[]>(STORAGE_KEYS.REVIEWS, []));
       setHydrated(true);
     }, 0);
     return () => window.clearTimeout(id);
@@ -547,7 +623,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setTickets(
         readLS<SupportTicket[]>(accountStorageKey(STORAGE_KEYS.TICKETS, accountEmail), [])
       );
-      setReviews(readLS<ProductReview[]>(STORAGE_KEYS.REVIEWS, DEFAULT_REVIEWS));
+      setReviews(readLS<ProductReview[]>(STORAGE_KEYS.REVIEWS, []));
     };
     window.addEventListener("mp-portal-data-updated", refreshCustomerData);
     window.addEventListener("storage", refreshCustomerData);
@@ -561,10 +637,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const refreshSharedAccounts = () => {
       const rawApps = readLS<unknown[]>(
         STORAGE_KEYS.AMB_APPLICATIONS,
-        DEFAULT_AMBASSADOR_APPLICATIONS
+        []
       );
       setAmbassadorApplications(
-        Array.isArray(rawApps) ? rawApps.map(normalizeApplicationRecord) : DEFAULT_AMBASSADOR_APPLICATIONS
+        Array.isArray(rawApps) ? rawApps.map(normalizeApplicationRecord) : []
       );
       setCustomerNotifications(
         readLS<CustomerNotification[]>(STORAGE_KEYS.NOTIFICATIONS, [])
@@ -572,7 +648,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       const stored = readLS<AmbassadorProfile[]>(
         STORAGE_KEYS.AMBASSADORS,
-        DEFAULT_AMBASSADORS
+        []
       );
       const merged = [...stored];
       readApprovedAmbassadors().forEach((account) => {
@@ -640,101 +716,38 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const login = useCallback(
-    (email: string, password: string) => {
-      const trimmedEmail = email.trim().toLowerCase();
-      if (!trimmedEmail || !trimmedEmail.includes("@")) {
-        return { ok: false, error: "Please enter a valid email address." };
+    (emailInput: string, password: string) => {
+      const email = emailInput.trim().toLowerCase();
+      if (!email || !email.includes("@") || !password) {
+        return { ok: false, error: "Enter your registered email and password." };
       }
-      const demoAccount = DEMO_CUSTOMER_ACCOUNTS.find(
-        (account) => account.email.toLowerCase() === trimmedEmail
-      );
-      if (!demoAccount || demoAccount.password !== password) {
-        return { ok: false, error: "Invalid email address or password." };
+      try {
+        const saved = JSON.parse(window.localStorage.getItem("mp_customer_credentials_v1") || "{}") as Record<string, { password: string; profile: CustomerProfile }>;
+        const account = saved[email];
+        if (!account || account.password !== password) {
+          return { ok: false, error: "The email or password is incorrect. Please try again." };
+        }
+        if (account.profile.status === "Inactive") {
+          return { ok: false, error: "This customer account is inactive. Please contact support." };
+        }
+        setAccountEmail(email);
+        setIsLoggedIn(true);
+        writeLS(STORAGE_KEYS.SESSION, email);
+        loadCustomerData(email);
+        setProfile(account.profile);
+        upsertCustomerRecord(account.profile);
+        showToast("Welcome back, " + account.profile.name + ".");
+        return { ok: true };
+      } catch {
+        return { ok: false, error: "Unable to read this browser's saved account. Please try again." };
       }
-
-      const existingDir = customers.find(
-        (c) => c.email.toLowerCase() === trimmedEmail
-      );
-      if (existingDir && existingDir.status === "Inactive") {
-        return {
-          ok: false,
-          error:
-            "This customer account is currently inactive. Please contact Bengaluru Studio Support.",
-        };
-      }
-
-      setAccountEmail(trimmedEmail);
-      setIsLoggedIn(true);
-      writeLS(STORAGE_KEYS.SESSION, trimmedEmail);
-      loadCustomerData(trimmedEmail);
-
-      const fallbackProfile =
-        existingDir ??
-        DEMO_CUSTOMER_PROFILES.find((customer) => customer.email.toLowerCase() === trimmedEmail) ??
-        createProfileForEmail(trimmedEmail);
-
-      const accountProfile = readLS<CustomerProfile>(
-        accountStorageKey(STORAGE_KEYS.PROFILE, trimmedEmail),
-        fallbackProfile
-      );
-      const resolvedProfile: CustomerProfile = {
-        ...accountProfile,
-        status: existingDir?.status ?? accountProfile.status ?? "Active",
-        registeredAt:
-          accountProfile.registeredAt ??
-          existingDir?.registeredAt ??
-          new Date().toLocaleDateString("en-GB", {
-            day: "2-digit",
-            month: "short",
-            year: "numeric",
-          }),
-      };
-      writeLS(
-        accountStorageKey(STORAGE_KEYS.PROFILE, trimmedEmail),
-        resolvedProfile
-      );
-      setProfile(resolvedProfile);
-      upsertCustomerRecord(resolvedProfile);
-      showToast(`Welcome back, ${resolvedProfile.name}!`);
-      return { ok: true };
     },
-    [customers, loadCustomerData, showToast, upsertCustomerRecord]
+    [loadCustomerData, showToast, upsertCustomerRecord]
   );
 
   const loginDemo = useCallback(() => {
-    const email = DEMO_CUSTOMER_ACCOUNTS[0].email.toLowerCase();
-    const existingDemo = customers.find(
-      (c) => c.email.toLowerCase() === email
-    );
-    if (existingDemo && existingDemo.status === "Inactive") {
-      showToast(
-        "Demo customer account was deactivated by Manufacturer Team. Reactivate in Customer Management or sign in with another account.",
-        "error"
-      );
-      return;
-    }
-
-    setAccountEmail(email);
-    setIsLoggedIn(true);
-    writeLS(STORAGE_KEYS.SESSION, email);
-    loadCustomerData(email);
-    const demoProfile = readLS<CustomerProfile>(
-      accountStorageKey(STORAGE_KEYS.PROFILE, email),
-      existingDemo ?? DEMO_CUSTOMER_PROFILES[0]
-    );
-    const resolvedDemo: CustomerProfile = {
-      ...demoProfile,
-      status: existingDemo?.status ?? demoProfile.status ?? "Active",
-      registeredAt:
-        demoProfile.registeredAt ??
-        existingDemo?.registeredAt ??
-        DEMO_CUSTOMER_PROFILES[0].registeredAt,
-    };
-    writeLS(accountStorageKey(STORAGE_KEYS.PROFILE, email), resolvedDemo);
-    setProfile(resolvedDemo);
-    upsertCustomerRecord(resolvedDemo);
-    showToast(`Signed in as ${resolvedDemo.name} (Demo Customer)`);
-  }, [customers, loadCustomerData, showToast, upsertCustomerRecord]);
+    showToast("Demo customer sign-in has been removed. Register through the website to create an account.", "info");
+  }, [showToast]);
 
   const registerCustomer = useCallback(
     (data: { name: string; email: string; phone: string; password: string; referralCode?: string }) => {
@@ -755,6 +768,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           ok: false,
           error: "Password must be at least 6 characters.",
         };
+      }
+      let savedCredentials: Record<string, { password: string; profile: CustomerProfile }> = {};
+      try {
+        savedCredentials = JSON.parse(window.localStorage.getItem("mp_customer_credentials_v1") || "{}");
+      } catch {
+        return { ok: false, error: "Saved customer accounts could not be read. Please clear invalid browser data and try again." };
+      }
+      if (savedCredentials[email]) {
+        return { ok: false, error: "An account with this email already exists. Please sign in instead." };
       }
 
       const today = new Date().toLocaleDateString("en-GB", {
@@ -792,6 +814,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setIsLoggedIn(true);
       writeLS(STORAGE_KEYS.SESSION, email);
       writeLS(accountStorageKey(STORAGE_KEYS.PROFILE, email), nextProfile);
+      savedCredentials[email] = { password: data.password, profile: nextProfile };
+      window.localStorage.setItem("mp_customer_credentials_v1", JSON.stringify(savedCredentials));
       loadCustomerData(email);
       setProfile(nextProfile);
       upsertCustomerRecord(nextProfile);
@@ -870,7 +894,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return {
           ok: false,
           error:
-            "No approved Ambassador account found for this email. Apply via Apply Ambassador or use Demo Ambassador Login.",
+            "No approved Ambassador account found for this email. Apply through the Ambassador application form.",
         };
       }
 
@@ -897,23 +921,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const loginAmbassadorDemo = useCallback(() => {
-    const existingDemo = ambassadors.find(
-      (a) => a.email.toLowerCase() === DEFAULT_AMBASSADOR_PROFILE.email
-    );
-    if (existingDemo && existingDemo.status === "Inactive") {
-      showToast(
-        "Demo Ambassador account is currently Inactive. Reactivate in Manufacturer Ambassador Management.",
-        "error"
-      );
-      return;
-    }
-    const resolved = existingDemo ?? DEFAULT_AMBASSADOR_PROFILE;
-    setIsAmbassadorLoggedIn(true);
-    writeLS(STORAGE_KEYS.AMB_SESSION, true);
-    setAmbassadorProfile(resolved);
-    writeLS(STORAGE_KEYS.AMB_PROFILE, resolved);
-    showToast(`Signed in as ${resolved.name} (Ambassador)`);
-  }, [ambassadors, showToast]);
+    showToast("Demo Ambassador sign-in has been removed. Apply and wait for approval to sign in.", "info");
+  }, [showToast]);
 
   const logoutAmbassador = useCallback(() => {
     setIsAmbassadorLoggedIn(false);
@@ -943,131 +952,43 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const loginManufacturer = useCallback(
-    async (
-      email: string,
-      password: string
-    ): Promise<{ ok: boolean; error?: string }> => {
-      const normalized = email.trim().toLowerCase();
-      if (normalized !== DEFAULT_MFG_STUDIO_EMAIL) {
-        return {
-          ok: false,
-          error: `Unrecognized studio account. Sign in with ${DEFAULT_MFG_STUDIO_EMAIL}.`,
-        };
-      }
-      if (!password.trim()) {
-        return {
-          ok: false,
-          error: "Enter your Manufacturer Team password.",
-        };
-      }
-      const hashed = await hashManufacturerSecret(normalized, password);
-      if (!hashed.ok) {
-        return { ok: false, error: hashed.error };
-      }
-      const storedDigest = readLS<string>(
-        STORAGE_KEYS.MFG_AUTH_DIGEST,
-        DEFAULT_MFG_AUTH_DIGEST
-      );
-      if (hashed.digest !== storedDigest) {
-        return {
-          ok: false,
-          error: "Invalid studio password. Use Demo Sign In if you need demo access.",
-        };
-      }
+    async (email: string, password: string): Promise<{ ok: boolean; error?: string }> => {
+      const normalizedEmail = email.trim().toLowerCase();
+      const account = readManufacturerAccounts().find((item) => item.email.trim().toLowerCase() === normalizedEmail);
+      if (!account || account.password !== password) return { ok: false, error: "Invalid manufacturer email or password." };
+      if (!account.active) return { ok: false, error: "This manufacturer account is inactive. Contact the administrator." };
       setIsManufacturerLoggedIn(true);
-      writeLS(STORAGE_KEYS.MFG_SESSION, true);
-      showToast("Authorized as Manufacturer Team.");
+      setManufacturerEmail(account.email);
+      writeLS(STORAGE_KEYS.MFG_SESSION, { email: account.email, authenticatedAt: new Date().toISOString() });
+      showToast("Welcome to the Manufacturer Portal.", "success");
       return { ok: true };
     },
     [showToast]
   );
 
   const loginManufacturerDemo = useCallback(() => {
-    setIsManufacturerLoggedIn(true);
-    writeLS(STORAGE_KEYS.MFG_SESSION, true);
-    showToast("Signed in as Manufacturer Team (Bengaluru Lab).");
+    showToast("Use the seeded Manufacturer test account credentials to sign in.", "info");
   }, [showToast]);
 
   const logoutManufacturer = useCallback(() => {
     setIsManufacturerLoggedIn(false);
+    setManufacturerEmail("");
     writeLS(STORAGE_KEYS.MFG_SESSION, false);
     showToast("Signed out of Manufacturer Team.", "info");
   }, [showToast]);
 
   const resetManufacturerPassword = useCallback(
-    async (params: {
-      currentPassword: string;
-      newPassword: string;
-      confirmPassword: string;
-    }): Promise<{ ok: boolean; error?: string; message?: string }> => {
-      if (!isManufacturerLoggedIn) {
-        return {
-          ok: false,
-          error:
-            "Manufacturer Team authorization is required before updating account security settings.",
-        };
-      }
-      if (!params.currentPassword.trim()) {
-        return { ok: false, error: "Current Password is required." };
-      }
-      if (!params.newPassword.trim()) {
-        return { ok: false, error: "New Password cannot be empty." };
-      }
-      if (params.newPassword.length < 8) {
-        return {
-          ok: false,
-          error: "New Password must be at least 8 characters long.",
-        };
-      }
-      if (!params.confirmPassword.trim()) {
-        return { ok: false, error: "Please confirm your New Password." };
-      }
-      if (params.newPassword !== params.confirmPassword) {
-        return {
-          ok: false,
-          error: "New Password and Confirm New Password do not match.",
-        };
-      }
-      if (params.newPassword === params.currentPassword) {
-        return {
-          ok: false,
-          error: "New Password must be different from your Current Password.",
-        };
-      }
-
-      const currHash = await hashManufacturerSecret(
-        DEFAULT_MFG_STUDIO_EMAIL,
-        params.currentPassword
-      );
-      if (!currHash.ok) {
-        return { ok: false, error: currHash.error };
-      }
-      const storedDigest = readLS<string>(
-        STORAGE_KEYS.MFG_AUTH_DIGEST,
-        DEFAULT_MFG_AUTH_DIGEST
-      );
-      if (currHash.digest !== storedDigest) {
-        return {
-          ok: false,
-          error: "Current Password is incorrect.",
-        };
-      }
-
-      const nextHash = await hashManufacturerSecret(
-        DEFAULT_MFG_STUDIO_EMAIL,
-        params.newPassword
-      );
-      if (!nextHash.ok) {
-        return { ok: false, error: nextHash.error };
-      }
-
-      writeLS(STORAGE_KEYS.MFG_AUTH_DIGEST, nextHash.digest);
-      const msg =
-        "Manufacturer password digest updated locally via Web Crypto SHA-256 (no plain-text password stored). Demo note: Without a backend authentication server, this update applies only to this browser session's LocalStorage verification.";
-      showToast("Manufacturer demo password digest updated.");
-      return { ok: true, message: msg };
+    async (params: { currentPassword: string; newPassword: string; confirmPassword: string }): Promise<{ ok: boolean; error?: string; message?: string }> => {
+      if (params.newPassword.length < 10 || /\\s/.test(params.newPassword) || !/[A-Z]/.test(params.newPassword) || !/[a-z]/.test(params.newPassword) || !/\\d/.test(params.newPassword) || !/[^A-Za-z0-9]/.test(params.newPassword)) return { ok: false, error: "Password must be at least 10 characters and include uppercase, lowercase, number and symbol, with no spaces." };
+      if (params.newPassword !== params.confirmPassword) return { ok: false, error: "New password and confirmation do not match." };
+      const accounts = readManufacturerAccounts();
+      const index = accounts.findIndex((item) => item.email.toLowerCase() === manufacturerEmail.toLowerCase());
+      if (index < 0 || accounts[index].password !== params.currentPassword) return { ok: false, error: "Current password is incorrect." };
+      const updated = accounts.map((item, i) => i === index ? { ...item, password: params.newPassword } : item);
+      window.localStorage.setItem("mp_manufacturer_accounts_v1", JSON.stringify(updated));
+      return { ok: true, message: "Password updated successfully." };
     },
-    [isManufacturerLoggedIn, showToast]
+    [manufacturerEmail]
   );
 
   const toggleCustomerStatus = useCallback(
@@ -2117,7 +2038,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         ambassadorApplications,
         customerNotifications,
         isManufacturerLoggedIn,
-        manufacturerEmail: DEFAULT_MFG_STUDIO_EMAIL,
+        manufacturerEmail,
         wishlistIds,
         cart,
         addresses,

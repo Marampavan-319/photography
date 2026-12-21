@@ -13,7 +13,6 @@ import {
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { DEMO_CUSTOMER_ACCOUNTS } from "@/data/demo-accounts";
 
 type AuthView = "login" | "register";
 
@@ -30,10 +29,10 @@ export default function CustomerAuthPage() {
     showToast,
   } = useStore();
 
-  const authView: AuthView = "login";
+  const [authView, setAuthView] = useState<AuthView>("login");
 
-  const [loginEmail, setLoginEmail] = useState("");
-  const [loginPass, setLoginPass] = useState("");
+  const [loginEmail, setLoginEmail] = useState("customer@mindful.test");
+  const [loginPass, setLoginPass] = useState("Mindful@123");
   const [loginError, setLoginError] = useState("");
   const [isSubmittingLogin, setIsSubmittingLogin] = useState(false);
 
@@ -78,7 +77,7 @@ export default function CustomerAuthPage() {
       return;
     }
     setForgotSent(true);
-    showToast("Password recovery will be available after account services are connected.", "info");
+    showToast("Password recovery is not available in this frontend-only prototype.", "info");
   }
 
   function handleRegister(e: React.FormEvent) {
@@ -238,26 +237,7 @@ export default function CustomerAuthPage() {
                 </button>
 
               </form>
-              <div className="rounded-xl border border-outline-variant bg-surface-container-low p-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Predefined demo accounts</p>
-                <div className="mt-3 grid gap-2">
-                  {DEMO_CUSTOMER_ACCOUNTS.map((account) => (
-                    <button
-                      key={account.id}
-                      type="button"
-                      onClick={() => {
-                        setLoginEmail(account.email);
-                        setLoginPass(account.password);
-                        setLoginError("");
-                      }}
-                      className="rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-left hover:border-primary"
-                    >
-                      <span className="block text-xs font-semibold text-primary">{account.name}</span>
-                      <span className="mt-1 block text-xs text-on-surface-variant">{account.email}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
+
               </>
             ) : (
               <form onSubmit={handleForgotSubmit} className="flex flex-col gap-4 bg-primary-container/35 p-4 rounded-xl border border-outline-variant">
@@ -304,8 +284,19 @@ export default function CustomerAuthPage() {
               </form>
             )}
 
-            <p className="text-center text-xs text-on-surface-variant pt-1">
-              This demo uses predefined customer accounts. Select an account above to sign in.
+            <p className="text-center text-sm text-on-surface-variant pt-1">
+              New to Mindful Photography?{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthView("register");
+                  setLoginError("");
+                  setShowForgot(false);
+                }}
+                className="font-semibold text-secondary hover:text-primary underline underline-offset-2 cursor-pointer"
+              >
+                Create an Account
+              </button>
             </p>
           </div>
         ) : (
@@ -362,7 +353,7 @@ export default function CustomerAuthPage() {
             </form>
             <p className="text-center text-sm text-on-surface-variant pt-1">
               Already have an account?{" "}
-              <button type="button" onClick={() => switchAuthView("login")} className="font-semibold text-secondary hover:text-primary underline underline-offset-2 cursor-pointer">
+              <button type="button" onClick={() => setAuthView("login")} className="font-semibold text-secondary hover:text-primary underline underline-offset-2 cursor-pointer">
                 Sign in
               </button>
             </p>
@@ -371,7 +362,7 @@ export default function CustomerAuthPage() {
 
         <div className="mt-6 pt-4 border-t border-outline-variant flex items-center justify-center gap-2 text-xs text-on-surface-variant">
           <ShieldCheck className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-          <span>Frontend-only account flow. Secure authentication and shared data persistence will be connected by the backend.</span>
+          <span>Prototype authentication: one built-in account plus accounts saved in this browser.</span>
         </div>
       </section>
     </main>

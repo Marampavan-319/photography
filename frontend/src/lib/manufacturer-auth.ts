@@ -1,10 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 
-// DEMO ONLY: replace this with real account storage and secret management before production.
-const DEMO_EMAIL = "manufacturer@test.com";
-const DEMO_PASSWORD = "Test@123";
-const DEMO_SESSION_SECRET = "mindful-photography-manufacturer-demo-session-secret";
+const SESSION_SECRET = process.env.MANUFACTURER_SESSION_SECRET || "";
 const COOKIE_NAME = "mp_manufacturer_session";
 const SESSION_DURATION_SECONDS = 60 * 60 * 8;
 
@@ -14,16 +11,15 @@ function safeEqual(left: string, right: string) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-export function verifyManufacturerCredentials(email: string, password: string) {
-  return (
-    safeEqual(email.trim().toLowerCase(), DEMO_EMAIL) &&
-    safeEqual(password, DEMO_PASSWORD)
-  );
+export function verifyManufacturerCredentials(_email: string, _password: string) {
+  // Hardcoded demo credentials are no longer accepted.
+  return false;
 }
 
 function signSession(expiry: number) {
   const payload = String(expiry);
-  const signature = createHmac("sha256", DEMO_SESSION_SECRET).update(payload).digest("base64url");
+  if (!SESSION_SECRET) throw new Error("MANUFACTURER_SESSION_SECRET is not configured.");
+  const signature = createHmac("sha256", SESSION_SECRET).update(payload).digest("base64url");
   return `${payload}.${signature}`;
 }
 
@@ -32,7 +28,8 @@ function isValidSession(token: string | undefined) {
   const [payload, signature] = token.split(".");
   if (!payload || !signature || !/^\d+$/.test(payload)) return false;
 
-  const expectedSignature = createHmac("sha256", DEMO_SESSION_SECRET).update(payload).digest("base64url");
+  if (!SESSION_SECRET) return false;
+  const expectedSignature = createHmac("sha256", SESSION_SECRET).update(payload).digest("base64url");
   if (!safeEqual(signature, expectedSignature)) return false;
 
   const expiry = Number(payload);
