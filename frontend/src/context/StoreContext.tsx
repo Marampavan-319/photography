@@ -12,7 +12,6 @@ import {
   DEFAULT_AMBASSADOR_APPLICATIONS,
   DEFAULT_AMBASSADOR_PROFILE,
   DEFAULT_REVIEWS,
-  DEMO_CUSTOMER_PROFILE,
   ORDER_STAGES,
   getProductById,
   resolveProductPrice,
@@ -54,11 +53,6 @@ import type {
   UploadedCustomerPhoto,
   UploadedPhotoGroup,
 } from "@/types/store";
-import {
-  DEFAULT_MFG_AUTH_DIGEST,
-  DEFAULT_MFG_STUDIO_EMAIL,
-  hashManufacturerSecret,
-} from "@/lib/cryptoAuth";
 
 const STORAGE_KEYS = {
   SESSION: "mp_customer_session_v2",
@@ -895,6 +889,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
 
+  const loginManufacturerDemo = useCallback(() => {
+    showToast("Demo Manufacturer sign-in has been removed.", "info");
+  }, [showToast]);
+
   const logoutManufacturer = useCallback(() => {
     setIsManufacturerLoggedIn(false);
     writeLS(STORAGE_KEYS.MFG_SESSION, false);
@@ -902,79 +900,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [showToast]);
 
   const resetManufacturerPassword = useCallback(
-    async (params: {
+    async (_params: {
       currentPassword: string;
       newPassword: string;
       confirmPassword: string;
-    }): Promise<{ ok: boolean; error?: string; message?: string }> => {
-      if (!isManufacturerLoggedIn) {
-        return {
-          ok: false,
-          error:
-            "Manufacturer Team authorization is required before updating account security settings.",
-        };
-      }
-      if (!params.currentPassword.trim()) {
-        return { ok: false, error: "Current Password is required." };
-      }
-      if (!params.newPassword.trim()) {
-        return { ok: false, error: "New Password cannot be empty." };
-      }
-      if (params.newPassword.length < 8) {
-        return {
-          ok: false,
-          error: "New Password must be at least 8 characters long.",
-        };
-      }
-      if (!params.confirmPassword.trim()) {
-        return { ok: false, error: "Please confirm your New Password." };
-      }
-      if (params.newPassword !== params.confirmPassword) {
-        return {
-          ok: false,
-          error: "New Password and Confirm New Password do not match.",
-        };
-      }
-      if (params.newPassword === params.currentPassword) {
-        return {
-          ok: false,
-          error: "New Password must be different from your Current Password.",
-        };
-      }
-
-      const currHash = await hashManufacturerSecret(
-        DEFAULT_MFG_STUDIO_EMAIL,
-        params.currentPassword
-      );
-      if (!currHash.ok) {
-        return { ok: false, error: currHash.error };
-      }
-      const storedDigest = readLS<string>(
-        STORAGE_KEYS.MFG_AUTH_DIGEST,
-        DEFAULT_MFG_AUTH_DIGEST
-      );
-      if (currHash.digest !== storedDigest) {
-        return {
-          ok: false,
-          error: "Current Password is incorrect.",
-        };
-      }
-
-      const nextHash = await hashManufacturerSecret(
-        DEFAULT_MFG_STUDIO_EMAIL,
-        params.newPassword
-      );
-      if (!nextHash.ok) {
-        return { ok: false, error: nextHash.error };
-      }
-
-      writeLS(STORAGE_KEYS.MFG_AUTH_DIGEST, nextHash.digest);
-      const msg =
-        "Manufacturer password digest updated locally via Web Crypto SHA-256 (no plain-text password stored). Demo note: Without a backend authentication server, this update applies only to this browser session's LocalStorage verification.";
-      showToast("Manufacturer demo password digest updated.");
-      return { ok: true, message: msg };
-    },
-    [isManufacturerLoggedIn, showToast]
+    }): Promise<{ ok: boolean; error?: string; message?: string }> => ({
+      ok: false,
+      error: "Manufacturer password management is unavailable until real account authentication is configured.",
+    }),
+    []
   );
 
   const toggleCustomerStatus = useCallback(
@@ -2024,7 +1958,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         ambassadorApplications,
         customerNotifications,
         isManufacturerLoggedIn,
-        manufacturerEmail: DEFAULT_MFG_STUDIO_EMAIL,
+        manufacturerEmail: "",
         wishlistIds,
         cart,
         addresses,
