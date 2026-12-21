@@ -116,6 +116,12 @@ export type ManufacturerAccount = {
 
 export function readManufacturerAccounts(): ManufacturerAccount[] {
   if (typeof window === "undefined") return [];
+  const cleanupKey = "mp_manufacturer_accounts_cleanup_v1";
+  if (window.localStorage.getItem(cleanupKey) !== "done") {
+    window.localStorage.removeItem(MANUFACTURER_ACCOUNTS_KEY);
+    window.localStorage.removeItem(MANUFACTURER_SESSION_KEY);
+    window.localStorage.setItem(cleanupKey, "done");
+  }
   return parseArray<ManufacturerAccount>(window.localStorage.getItem(MANUFACTURER_ACCOUNTS_KEY))
     .filter((account) => !isDemoAccount(account));
 }
