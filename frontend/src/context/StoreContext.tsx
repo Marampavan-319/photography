@@ -614,11 +614,33 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const login = useCallback(
-    (_email: string, _password: string) => ({
-      ok: false,
-      error: "Customer password sign-in is unavailable until secure account authentication is connected.",
-    }),
-    []
+    (emailInput: string, password: string) => {
+      const email = emailInput.trim().toLowerCase();
+      if (!email || !email.includes("@") || !password) {
+        return { ok: false, error: "Enter your registered email and password." };
+      }
+      try {
+        const saved = JSON.parse(window.localStorage.getItem("mp_customer_credentials_v1") || "{}") as Record<string, { password: string; profile: CustomerProfile }>;
+        const account = saved[email];
+        if (!account || account.password !== password) {
+          return { ok: false, error: "The email or password is incorrect. Please try again." };
+        }
+        if (account.profile.status === "Inactive") {
+          return { ok: false, error: "This customer account is inactive. Please contact support." };
+        }
+        setAccountEmail(email);
+        setIsLoggedIn(true);
+        writeLS(STORAGE_KEYS.SESSION, email);
+        loadCustomerData(email);
+        setProfile(account.profile);
+        upsertCustomerRecord(account.profile);
+        showToast("Welcome back, " + account.profile.name + ".");
+        return { ok: true };
+      } catch {
+        return { ok: false, error: "Unable to read this browser's saved account. Please try again." };
+      }
+    },
+    [loadCustomerData, showToast, upsertCustomerRecord]
   );
 
   const loginDemo = useCallback(() => {
@@ -644,6 +666,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           ok: false,
           error: "Password must be at least 6 characters.",
         };
+      }
+      let savedCredentials: Record<string, { password: string; profile: CustomerProfile }> = {};
+      try {
+        savedCredentials = JSON.parse(window.localStorage.getItem("mp_customer_credentials_v1") || "{}");
+      } catch {
+        return { ok: false, error: "Saved customer accounts could not be read. Please clear invalid browser data and try again." };
+      }
+      if (savedCredentials[email]) {
+        return { ok: false, error: "An account with this email already exists. Please sign in instead." };
       }
 
       const today = new Date().toLocaleDateString("en-GB", {
@@ -681,6 +712,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setIsLoggedIn(true);
       writeLS(STORAGE_KEYS.SESSION, email);
       writeLS(accountStorageKey(STORAGE_KEYS.PROFILE, email), nextProfile);
+      savedCredentials[email] = { password: data.password, profile: nextProfile };
+      window.localStorage.setItem("mp_customer_credentials_v1", JSON.stringify(savedCredentials));
       loadCustomerData(email);
       setProfile(nextProfile);
       upsertCustomerRecord(nextProfile);
