@@ -212,48 +212,58 @@ function isDemoAccount(value: { id?: unknown; email?: unknown }): boolean {
 }
 
 /** Remove legacy demo-only records from this browser, preserving website-created accounts. */
+/**
+ * One-time clean-launch reset for the current browser.
+ * The project is being prepared as an empty site: keep the Admin session and
+ * catalogue/inventory configuration, but clear customer, Ambassador, order,
+ * payment/payout, cart, review and related activity records.
+ */
 export function removeDemoAccountsFromStorage(): void {
   if (typeof window === "undefined") return;
-  // One-time migration: remove every Manufacturer account that existed before this cleanup.
-  // Accounts created afterwards through the Admin workflow are preserved.
-  const manufacturerCleanupKey = "mp_manufacturer_accounts_cleanup_v1";
-  if (window.localStorage.getItem(manufacturerCleanupKey) !== "done") {
-    window.localStorage.removeItem(MANUFACTURER_ACCOUNTS_KEY);
-    window.localStorage.removeItem(MANUFACTURER_SESSION_KEY);
-    window.localStorage.setItem(manufacturerCleanupKey, "done");
-  }
-  const arrayKeys = [
-    "mp_customers_v1", "mp_ambassadors_v1", APPROVED_AMBASSADORS_KEY,
+
+  const resetKey = "mp_empty_launch_reset_v1";
+  if (window.localStorage.getItem(resetKey) === "done") return;
+
+  const exactKeys = [
+    "mp_customers_v1",
+    "mp_customer_session_v2",
+    "mp_customer_notifications_v1",
+    "mp_ambassadors_v1",
+    APPROVED_AMBASSADORS_KEY,
     AMBASSADOR_APPLICATIONS_KEY,
+    "mp_ambassador_session_v1",
+    "mp_ambassador_profile_v1",
+    "mp_ambassador_payouts_v1",
+    "mp_orders_v1",
+    "mp_reviews_v1",
+    "mp_support_tickets_v1",
+    "mp_wishlist_v1",
+    "mp_cart_v1",
+    "mp_addresses_v1",
+    "mp_pending_referral_v1",
+    "mp_admin_activity_v1",
   ];
-  arrayKeys.forEach((key) => {
-    const current = parseArray<Record<string, unknown>>(window.localStorage.getItem(key));
-    const filtered = current.filter((item) => !isDemoAccount(item));
-    if (filtered.length !== current.length) window.localStorage.setItem(key, JSON.stringify(filtered));
-  });
-  const sessionKeys = [
-    "mp_customer_session_v2", "mp_ambassador_session_v1",
-    "mp_manufacturer_session_v1", "mp_ambassador_profile_v1",
+
+  exactKeys.forEach((key) => window.localStorage.removeItem(key));
+
+  const accountScopedPrefixes = [
+    CUSTOMER_PROFILE_PREFIX,
+    CUSTOMER_ORDERS_PREFIX,
+    CUSTOMER_SUPPORT_PREFIX,
   ];
-  sessionKeys.forEach((key) => {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return;
-    try {
-      const value = JSON.parse(raw) as Record<string, unknown> | string;
-      if ((typeof value === "string" && value.toLowerCase().endsWith("@mindful.demo")) ||
-          (typeof value === "object" && value !== null && isDemoAccount(value))) {
-        window.localStorage.removeItem(key);
-      }
-    } catch {
-      if (raw.toLowerCase().endsWith("@mindful.demo")) window.localStorage.removeItem(key);
-    }
-  });
   for (let index = window.localStorage.length - 1; index >= 0; index -= 1) {
     const key = window.localStorage.key(index);
-    if (key && (key.toLowerCase().includes("mindful.demo") || key.toUpperCase().includes("AMB-DEMO-") || key.toUpperCase().includes("MFG-DEMO-") || key.toUpperCase().includes("CUST-DEMO-"))) window.localStorage.removeItem(key);
+    if (key && accountScopedPrefixes.some((prefix) => key.startsWith(prefix))) {
+      window.localStorage.removeItem(key);
+    }
   }
-  try { window.sessionStorage.removeItem("mindful_admin_authenticated"); } catch { /* storage may be blocked */ }
+
+  // Preserve the Admin login, catalogue, products, collections, stock settings,
+  // manufacturer configuration and all unrelated application preferences.
+  window.localStorage.setItem(resetKey, "done");
+  window.dispatchEvent(new Event("mp-portal-data-updated"));
 }
+
 
 
 export function readApplications(): SharedAmbassadorApplication[] {
