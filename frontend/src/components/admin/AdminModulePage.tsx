@@ -196,6 +196,7 @@ function AdminModuleContent({ module }: { module: AdminContentModuleKey }) {
         id: account.id,
         name: account.name,
         email: account.email,
+        username: account.username || account.email.split("@")[0],
         phone: String(profile?.phone || ""),
         college: collegeName,
         collegeType: collegeName === "Not assigned" ? "Not assigned" : isDefaultCollege ? "Existing college" : "New college",
@@ -215,6 +216,7 @@ function AdminModuleContent({ module }: { module: AdminContentModuleKey }) {
           id: application.id,
           name: application.name,
           email: application.email,
+          username: "—",
           phone: application.phone,
           college: collegeName,
           collegeType: collegeName === "Not assigned" ? "Not assigned" : application.isCustomCollege || !isExisting ? "New college" : "Existing college",
@@ -357,7 +359,7 @@ function AdminModuleContent({ module }: { module: AdminContentModuleKey }) {
       refreshRecords();
     }}/>;
     if(module==="ambassadors") {
-      if(row.recordType==="application" && row.status==="Pending application") return <div className="flex gap-1.5"><button type="button" onClick={()=>setAcceptModalApp({id:row.id,name:row.name,email:row.email,college:row.college,pincode:row.pincode})} className="rounded-lg bg-[#FF5C35] px-2.5 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#E04A26] cursor-pointer">Accept</button><button type="button" onClick={()=>setRejectModalApp({id:row.id,name:row.name,email:row.email,college:row.college,pincode:row.pincode})} className="rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] px-2.5 py-1.5 text-xs font-medium text-[#111827] hover:bg-[#F8F9FA] cursor-pointer">Reject</button></div>;
+      if(row.recordType==="application" && row.status==="Pending application") return <div className="flex gap-1.5"><button type="button" onClick={()=>setAcceptModalApp({id:row.id,name:row.name,email:row.email,phone:row.phone,college:row.college,pincode:row.pincode})} className="rounded-lg bg-[#FF5C35] px-2.5 py-1.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#E04A26] cursor-pointer">Accept</button><button type="button" onClick={()=>setRejectModalApp({id:row.id,name:row.name,email:row.email,college:row.college,pincode:row.pincode})} className="rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] px-2.5 py-1.5 text-xs font-medium text-[#111827] hover:bg-[#F8F9FA] cursor-pointer">Reject</button></div>;
       if(row.recordType==="account") return <button onClick={()=>updateStatus(row,row.status==="Active"?"Inactive":"Active")} className="rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] px-2.5 py-1.5 text-xs text-[#111827] hover:bg-[#F8F9FA]">{row.status==="Active"?"Remove access":"Restore access"}</button>;
       return null;
     }
