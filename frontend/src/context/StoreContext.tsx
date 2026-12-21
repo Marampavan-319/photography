@@ -438,7 +438,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       const storedAmbassadors = readLS<AmbassadorProfile[]>(
         STORAGE_KEYS.AMBASSADORS,
-        DEFAULT_AMBASSADORS
+        []
       );
       const approvedFromPortalData = readApprovedAmbassadors();
       const mergedAmbassadors = [...storedAmbassadors];
@@ -469,18 +469,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       const rawApps = readLS<unknown[]>(
         STORAGE_KEYS.AMB_APPLICATIONS,
-        DEFAULT_AMBASSADOR_APPLICATIONS
+        []
       );
       setAmbassadorApplications(
         Array.isArray(rawApps)
           ? rawApps.map(normalizeApplicationRecord)
-          : DEFAULT_AMBASSADOR_APPLICATIONS
+          : []
       );
       setCustomerNotifications(
         readLS<CustomerNotification[]>(STORAGE_KEYS.NOTIFICATIONS, [])
       );
       setIsManufacturerLoggedIn(readLS<boolean>(STORAGE_KEYS.MFG_SESSION, false));
-      setReviews(readLS<ProductReview[]>(STORAGE_KEYS.REVIEWS, DEFAULT_REVIEWS));
+      setReviews(readLS<ProductReview[]>(STORAGE_KEYS.REVIEWS, []));
       setHydrated(true);
     }, 0);
     return () => window.clearTimeout(id);
@@ -520,7 +520,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setTickets(
         readLS<SupportTicket[]>(accountStorageKey(STORAGE_KEYS.TICKETS, accountEmail), [])
       );
-      setReviews(readLS<ProductReview[]>(STORAGE_KEYS.REVIEWS, DEFAULT_REVIEWS));
+      setReviews(readLS<ProductReview[]>(STORAGE_KEYS.REVIEWS, []));
     };
     window.addEventListener("mp-portal-data-updated", refreshCustomerData);
     window.addEventListener("storage", refreshCustomerData);
@@ -534,10 +534,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const refreshSharedAccounts = () => {
       const rawApps = readLS<unknown[]>(
         STORAGE_KEYS.AMB_APPLICATIONS,
-        DEFAULT_AMBASSADOR_APPLICATIONS
+        []
       );
       setAmbassadorApplications(
-        Array.isArray(rawApps) ? rawApps.map(normalizeApplicationRecord) : DEFAULT_AMBASSADOR_APPLICATIONS
+        Array.isArray(rawApps) ? rawApps.map(normalizeApplicationRecord) : []
       );
       setCustomerNotifications(
         readLS<CustomerNotification[]>(STORAGE_KEYS.NOTIFICATIONS, [])
@@ -545,7 +545,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       const stored = readLS<AmbassadorProfile[]>(
         STORAGE_KEYS.AMBASSADORS,
-        DEFAULT_AMBASSADORS
+        []
       );
       const merged = [...stored];
       readApprovedAmbassadors().forEach((account) => {
