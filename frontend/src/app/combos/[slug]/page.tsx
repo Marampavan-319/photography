@@ -52,6 +52,18 @@ export default function ComboDetailPage() {
   const [isProductDetailsOpen, setIsProductDetailsOpen] = useState(false);
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
   const [isOrderFlowOpen, setIsOrderFlowOpen] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(false);
+
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 1024px)");
+    const sync = () => {
+      setIsDesktop(media.matches);
+      if (media.matches) setIsOrderFlowOpen(false);
+    };
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
   const touchStartX = useRef<number | null>(null);
 
   useEffect(() => {
@@ -130,7 +142,7 @@ export default function ComboDetailPage() {
   }, [isImageViewerOpen]);
 
   useEffect(() => {
-    if (!isOrderFlowOpen) return;
+    if (!isOrderFlowOpen || isDesktop) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -141,7 +153,8 @@ export default function ComboDetailPage() {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isOrderFlowOpen]);
+  }, [isOrderFlowOpen, isDesktop]);
+
 
   if (!combo || !selectedOption) {
     return (
@@ -536,7 +549,7 @@ export default function ComboDetailPage() {
               </div>
 
               {!isOrderFlowOpen && !selectedOption.priceOnRequest && (
-                <div className="mt-5 w-full max-w-[560px]">
+                <div className="mt-5 w-full max-w-[560px] lg:hidden">
                   <button type="button" onClick={() => setIsOrderFlowOpen(true)} className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-primary px-6 py-3.5 font-label text-sm font-semibold text-on-primary shadow-sm transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
                     <ShoppingBag className="h-4 w-4" aria-hidden="true" />
                     Continue to Order
@@ -544,7 +557,7 @@ export default function ComboDetailPage() {
                 </div>
               )}
               {!isOrderFlowOpen && selectedOption.priceOnRequest && (
-                <div className="mt-5 w-full max-w-[560px]">
+                <div className="mt-5 w-full max-w-[560px] lg:hidden">
                   <Link href="/support" className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-secondary px-6 py-3.5 font-label text-sm font-semibold text-on-secondary shadow-sm hover:opacity-95">
                     <PhoneCall className="h-4 w-4" aria-hidden="true" />
                     Contact Studio for Price
@@ -610,19 +623,19 @@ export default function ComboDetailPage() {
               )}
             </div>
 
-          {/* Combo photo submission opens in a product-style modal. */}
-          {isOrderFlowOpen && (
+          {/* One shared order form: modal below lg, always visible beside the gallery at lg+. */}
+          {(isDesktop || isOrderFlowOpen) && (
             <div
-              className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4"
-              onClick={() => setIsOrderFlowOpen(false)}
+              className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4 lg:static lg:z-auto lg:col-span-5 lg:block lg:min-w-0 lg:bg-transparent lg:p-0"
+              onClick={() => { if (!isDesktop) setIsOrderFlowOpen(false); }}
               role="presentation"
             >
             <div
-              role="dialog"
-              aria-modal="true"
+              role={isDesktop ? "region" : "dialog"}
+              aria-modal={isDesktop ? undefined : true}
               aria-labelledby="combo-upload-title"
               onClick={(event) => event.stopPropagation()}
-              className="relative w-full max-w-2xl max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-2xl sm:rounded-2xl border border-outline-variant bg-surface-container-lowest p-4 sm:p-6 md:p-8 shadow-2xl"
+              className="relative w-full max-w-2xl max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-2xl sm:rounded-2xl border border-outline-variant bg-surface-container-lowest p-4 sm:p-6 md:p-8 shadow-2xl lg:max-w-none lg:max-h-none lg:overflow-visible lg:overscroll-auto lg:rounded-2xl lg:p-6 lg:shadow-sm lg:scroll-mt-44"
             >
               <div className="mb-4 flex items-start justify-between gap-3 border-b border-outline-variant pb-4">
                 <div>
@@ -633,7 +646,7 @@ export default function ComboDetailPage() {
                   type="button"
                   onClick={() => setIsOrderFlowOpen(false)}
                   aria-label="Close photo upload"
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-outline-variant text-primary transition hover:bg-primary-container"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-outline-variant text-primary transition hover:bg-primary-container lg:hidden"
                 >
                   <X className="h-5 w-5" aria-hidden="true" />
                 </button>
@@ -759,7 +772,7 @@ export default function ComboDetailPage() {
                   <span>Contact Studio for Price</span>
                 </Link>
               ) : (
-                <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 lg:flex-col lg:items-stretch">
                   <div className="inline-flex items-center justify-between rounded-full border border-outline-variant bg-surface px-2 py-1 self-start">
                     <button
                       type="button"
