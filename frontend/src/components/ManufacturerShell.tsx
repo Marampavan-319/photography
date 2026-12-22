@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { MANUFACTURER_SESSION_KEY } from "@/lib/portal-data";
+import { backendSignOut } from "@/lib/backend-v2";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -173,7 +173,7 @@ export function ManufacturerShell({
             type="button"
             onClick={() => {
               setMobileOpen(false);
-              window.localStorage.removeItem(MANUFACTURER_SESSION_KEY);
+              void backendSignOut();
               window.dispatchEvent(new Event("mp-portal-data-updated"));
               window.location.replace("/manufacturer/login");
             }}

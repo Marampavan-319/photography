@@ -140,7 +140,7 @@ export default function ManufacturerOrderDetailPage() {
   const isAtFinalStage =
     order.stageIndex >= MANUFACTURER_ORDER_STAGES.length - 1 || order.status === "Delivered";
 
-  function handleStageStep(direction: "advance" | "revert") {
+  async function handleStageStep(direction: "advance" | "revert") {
     if (!order) return;
     const currentIndex = MANUFACTURER_ORDER_STAGES.indexOf(order.status);
     const targetIndex = currentIndex + (direction === "advance" ? 1 : -1);
@@ -154,7 +154,7 @@ export default function ManufacturerOrderDetailPage() {
       setStatusNote("A reason is required. The order stage was not changed.");
       return;
     }
-    const result = updateManufacturerOrderStage(order.id, targetStage, reason?.trim(), "Manufacturer");
+    const result = await updateManufacturerOrderStage(order.id, targetStage, reason?.trim(), "Manufacturer");
     if (!result.ok) {
       setStatusNote(result.error || "Order stage could not be updated.");
       return;
