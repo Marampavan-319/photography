@@ -333,6 +333,11 @@ body:not(:has(.admin-shell)) p {
 
 /* Desktop-only customer home trust strip: compact natural height, no clipping. */
 @media (min-width: 1024px) {
+  /* Set the visible bordered card height, not just surrounding whitespace.
+     A minimum lets longer descriptions wrap without clipping. */
+  section[aria-label="Company highlights"] > div > div.grid {
+    min-height: 128px !important;
+  }
   section[aria-label="Company highlights"] {
     padding-block: 11px;
   }
