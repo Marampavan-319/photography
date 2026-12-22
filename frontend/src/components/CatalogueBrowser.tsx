@@ -163,7 +163,7 @@ export function CatalogueBrowser({
             {catalogueCards.map(({ product, option, title }) => (
               <div
                 key={`${product.id}-${option.label}`}
-                className="min-w-0 flex-[0_0_calc((100%-0.75rem)/2)] sm:flex-[0_0_calc((100%-1.5rem)/3)] lg:flex-[0_0_calc((100%-3.75rem)/6)] snap-start"
+                className="min-w-0 flex-[0_0_calc((100%-0.75rem)/2)] sm:flex-[0_0_calc((100%-1.5rem)/3)] lg:flex-[0_0_calc((100%-2.25rem)/4)] snap-start"
               >
                 <ProductCard
                   product={product}
