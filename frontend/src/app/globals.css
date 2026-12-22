@@ -330,3 +330,61 @@ body:not(:has(.admin-shell)) p {
     line-height: 1.2 !important;
   }
 }
+
+/* Desktop-only customer home trust strip: compact natural height, no clipping. */
+@media (min-width: 1024px) {
+  section[aria-label="Company highlights"] {
+    padding-block: 6px;
+  }
+  section[aria-label="Company highlights"] article {
+    padding-block: 6px;
+    gap: 3px;
+  }
+  section[aria-label="Company highlights"] article > div:first-child {
+    min-height: 24px;
+  }
+  section[aria-label="Company highlights"] article > div:first-child > span {
+    font-size: 22px;
+    line-height: 1;
+  }
+  section[aria-label="Company highlights"] article > div:first-child > span:has(svg) {
+    width: 24px;
+    height: 24px;
+  }
+  section[aria-label="Company highlights"] article > div:first-child svg {
+    width: 14px;
+    height: 14px;
+  }
+  section[aria-label="Company highlights"] article > div:last-child {
+    padding-top: 4px;
+  }
+  body:not(:has(.admin-shell)) section[aria-label="Company highlights"] h2.company-achievements-label {
+    font-size: 18px !important;
+    line-height: 1.2;
+  }
+  body:not(:has(.admin-shell)) section[aria-label="Company highlights"] article p {
+    margin-top: 2px;
+    font-size: 13px !important;
+    line-height: 1.3;
+  }
+}
+@media (min-width: 1280px) {
+  section[aria-label="Company highlights"],
+  section[aria-label="Company highlights"] article {
+    padding-block: 8px;
+  }
+  section[aria-label="Company highlights"] article > div:first-child {
+    min-height: 28px;
+  }
+  section[aria-label="Company highlights"] article > div:first-child > span {
+    font-size: 26px;
+  }
+  section[aria-label="Company highlights"] article > div:first-child > span:has(svg) {
+    width: 28px;
+    height: 28px;
+  }
+  section[aria-label="Company highlights"] article > div:first-child svg {
+    width: 16px;
+    height: 16px;
+  }
+}
