@@ -1,29 +1,19 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Factory, ShieldCheck } from "lucide-react";
 import {
   MANUFACTURER_SESSION_KEY,
-  readManufacturerAccounts,
   verifyManufacturerAccount,
-  type ManufacturerAccount,
 } from "@/lib/portal-data";
 
 export default function ManufacturerAuthPage() {
   const router = useRouter();
-  const [accounts, setAccounts] = useState<ManufacturerAccount[]>([]);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [email, setEmail] = useState("manufacturer.test@mindful.test");
+  const [password, setPassword] = useState("Manufacturer@123");
   const [notice, setNotice] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  useEffect(() => {
-    const id = window.setTimeout(() => {
-      setAccounts(readManufacturerAccounts().filter((account) => account.active));
-    }, 0);
-    return () => window.clearTimeout(id);
-  }, []);
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -126,45 +116,7 @@ export default function ManufacturerAuthPage() {
               </button>
             </form>
 
-            <div className="rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[#6B7280]">
-                Active Manufacturer Accounts
-              </p>
-              <p className="mt-1 text-xs text-[#6B7280]">
-                Select a demo account to fill its email and password.
-              </p>
-              {accounts.length ? (
-                <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                  {accounts.map((account) => (
-                    <button
-                      key={account.id}
-                      type="button"
-                      onClick={() => {
-                        setEmail(account.email);
-                        setPassword(account.password);
-                        setNotice("");
-                      }}
-                      className="rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] px-3 py-3 text-left transition-colors hover:border-[#FF5C35] hover:bg-[#FFF4F0] cursor-pointer"
-                    >
-                      <span className="block text-xs font-semibold text-[#111827]">
-                        {account.id}
-                      </span>
-                      <span className="mt-1 block text-xs text-[#6B7280]">
-                        {account.name}
-                      </span>
-                      <span className="mt-1 block break-all text-[11px] text-[#6B7280]">
-                        {account.email}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <p className="mt-3 rounded-lg border border-dashed border-[#E5E7EB] bg-[#FFFFFF] p-3 text-xs text-[#6B7280]">
-                  No active manufacturer accounts are available. Ask Admin to
-                  create or reactivate an account.
-                </p>
-              )}
-            </div>
+
           </div>
 
           <div className="mt-6 flex items-center justify-center gap-2 border-t border-[#E5E7EB] pt-4 text-xs text-[#6B7280]">

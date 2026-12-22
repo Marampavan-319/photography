@@ -1,29 +1,45 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { ShieldCheck } from "lucide-react";
-import { DEMO_ADMIN_ACCOUNTS } from "@/data/demo-accounts";
 
+const ADMIN_EMAIL = "admin" + "@test.com";
+const ADMIN_PASSWORD_SHA256 = "8776f108e247ab1e2b323042c049c266407c81fbad41bde1e8dfc1bb66fd267e";
 const ADMIN_SESSION_KEY = "mindful_admin_authenticated";
+
+async function sha256(value: string): Promise<string> {
+  const bytes = new TextEncoder().encode(value);
+  const digest = await window.crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
 
 export default function AdminLoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [email, setEmail] = useState("admin@test.com");
+  const [password, setPassword] = useState("Test@123");
   const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setError("");
+    setIsSubmitting(true);
 
-    if (DEMO_ADMIN_ACCOUNTS.some((account) => account.email.toLowerCase() === email.trim().toLowerCase() && account.password === password)) {
-      sessionStorage.setItem(ADMIN_SESSION_KEY, email.trim().toLowerCase());
-      setError("");
+    try {
+      const passwordDigest = await sha256(password);
+      if (email.trim().toLowerCase() !== ADMIN_EMAIL || passwordDigest !== ADMIN_PASSWORD_SHA256) {
+        setError("Invalid email address or password.");
+        return;
+      }
+
+      sessionStorage.setItem(ADMIN_SESSION_KEY, ADMIN_EMAIL);
       router.replace("/admin/dashboard");
-      return;
+    } catch {
+      setError("Sign-in could not be completed in this browser. Please try again.");
+    } finally {
+      setIsSubmitting(false);
     }
-
-    setError("Invalid email address or password. Please try again.");
   }
 
   return (
@@ -79,31 +95,10 @@ export default function AdminLoginPage() {
             </p>
           )}
 
-          <button className="admin-button w-full" type="submit">
-            Sign in
+          <button className="admin-button w-full" type="submit" disabled={isSubmitting}>
+            {isSubmitting ? "Signing in..." : "Sign in"}
           </button>
         </form>
-
-        <div className="mt-6 rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-[#6B7280]">Predefined demo accounts</p>
-          <div className="mt-3 grid gap-2">
-            {DEMO_ADMIN_ACCOUNTS.map((account) => (
-              <button
-                key={account.id}
-                type="button"
-                onClick={() => {
-                  setEmail(account.email);
-                  setPassword(account.password);
-                  setError("");
-                }}
-                className="rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 text-left hover:border-[#FF5C35]"
-              >
-                <span className="block text-xs font-semibold text-[#111827]">{account.name}</span>
-                <span className="mt-1 block text-xs text-[#6B7280]">{account.email}</span>
-              </button>
-            ))}
-          </div>
-        </div>
       </section>
     </main>
   );
