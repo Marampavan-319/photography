@@ -334,10 +334,10 @@ body:not(:has(.admin-shell)) p {
 /* Desktop-only customer home trust strip: compact natural height, no clipping. */
 @media (min-width: 1024px) {
   section[aria-label="Company highlights"] {
-    padding-block: 6px;
+    padding-block: 11px;
   }
   section[aria-label="Company highlights"] article {
-    padding-block: 6px;
+    padding-block: 11px;
     gap: 3px;
   }
   section[aria-label="Company highlights"] article > div:first-child {
@@ -371,7 +371,7 @@ body:not(:has(.admin-shell)) p {
 @media (min-width: 1280px) {
   section[aria-label="Company highlights"],
   section[aria-label="Company highlights"] article {
-    padding-block: 8px;
+    padding-block: 14px;
   }
   section[aria-label="Company highlights"] article > div:first-child {
     min-height: 28px;
