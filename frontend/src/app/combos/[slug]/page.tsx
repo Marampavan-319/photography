@@ -53,11 +53,13 @@ export default function ComboDetailPage() {
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
   const [isOrderFlowOpen, setIsOrderFlowOpen] = useState(false);
   const [isDesktop, setIsDesktop] = useState(false);
-  const orderPanelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const media = window.matchMedia("(min-width: 1024px)");
-    const sync = () => setIsDesktop(media.matches);
+    const sync = () => {
+      setIsDesktop(media.matches);
+      if (media.matches) setIsOrderFlowOpen(false);
+    };
     sync();
     media.addEventListener("change", sync);
     return () => media.removeEventListener("change", sync);
@@ -140,24 +142,19 @@ export default function ComboDetailPage() {
   }, [isImageViewerOpen]);
 
   useEffect(() => {
-    if (!isOrderFlowOpen) return;
+    if (!isOrderFlowOpen || isDesktop) return;
     const previousOverflow = document.body.style.overflow;
-    if (!isDesktop) document.body.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setIsOrderFlowOpen(false);
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => {
-      if (!isDesktop) document.body.style.overflow = previousOverflow;
+      document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, [isOrderFlowOpen, isDesktop]);
 
-  useEffect(() => {
-    if (!isOrderFlowOpen || !isDesktop) return;
-    orderPanelRef.current?.scrollIntoView({ block: "start", behavior: "instant" });
-    orderPanelRef.current?.focus({ preventScroll: true });
-  }, [isOrderFlowOpen, isDesktop]);
 
   if (!combo || !selectedOption) {
     return (
@@ -552,7 +549,7 @@ export default function ComboDetailPage() {
               </div>
 
               {!isOrderFlowOpen && !selectedOption.priceOnRequest && (
-                <div className="mt-5 w-full max-w-[560px]">
+                <div className="mt-5 w-full max-w-[560px] lg:hidden">
                   <button type="button" onClick={() => setIsOrderFlowOpen(true)} className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-primary px-6 py-3.5 font-label text-sm font-semibold text-on-primary shadow-sm transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
                     <ShoppingBag className="h-4 w-4" aria-hidden="true" />
                     Continue to Order
@@ -560,7 +557,7 @@ export default function ComboDetailPage() {
                 </div>
               )}
               {!isOrderFlowOpen && selectedOption.priceOnRequest && (
-                <div className="mt-5 w-full max-w-[560px]">
+                <div className="mt-5 w-full max-w-[560px] lg:hidden">
                   <Link href="/support" className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-secondary px-6 py-3.5 font-label text-sm font-semibold text-on-secondary shadow-sm hover:opacity-95">
                     <PhoneCall className="h-4 w-4" aria-hidden="true" />
                     Contact Studio for Price
@@ -626,16 +623,14 @@ export default function ComboDetailPage() {
               )}
             </div>
 
-          {/* One shared order form: modal below lg, inline beside the gallery at lg+. */}
-          {isOrderFlowOpen && (
+          {/* One shared order form: modal below lg, always visible beside the gallery at lg+. */}
+          {(isDesktop || isOrderFlowOpen) && (
             <div
               className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4 lg:static lg:z-auto lg:col-span-5 lg:block lg:min-w-0 lg:bg-transparent lg:p-0"
               onClick={() => { if (!isDesktop) setIsOrderFlowOpen(false); }}
               role="presentation"
             >
             <div
-              ref={orderPanelRef}
-              tabIndex={-1}
               role={isDesktop ? "region" : "dialog"}
               aria-modal={isDesktop ? undefined : true}
               aria-labelledby="combo-upload-title"
@@ -651,7 +646,7 @@ export default function ComboDetailPage() {
                   type="button"
                   onClick={() => setIsOrderFlowOpen(false)}
                   aria-label="Close photo upload"
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-outline-variant text-primary transition hover:bg-primary-container"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-outline-variant text-primary transition hover:bg-primary-container lg:hidden"
                 >
                   <X className="h-5 w-5" aria-hidden="true" />
                 </button>
