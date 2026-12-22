@@ -1,9 +1,12 @@
 # Mindful Photography — Consolidated Project README
 
-**Project:** Mindful Photography  
-**Application:** Photography-focused commerce platform  
-**Portals:** Customer, Ambassador, Manufacturer  
-**Separate Admin Portal:** None  
+> **December 22 backend update:** The current Next.js UI is now connected to Supabase for catalogue variants, shared customer/admin/manufacturer orders, role-based authentication, stock, cart, support and private order photos. See [BACKEND_REVIEW.md](BACKEND_REVIEW.md) for setup, tests and remaining production limitations. The historical requirements below are retained for context.
+
+
+**Project:** Mindful Photography
+**Application:** Photography-focused commerce platform
+**Portals:** Customer, Ambassador, Manufacturer
+**Separate Admin Portal:** None
 **Technology decisions:** Not finalized
 
 This is the single consolidated Markdown reference for the project. It brings together the repository overview, portal requirements and workflows, architecture, backend domain boundaries, testing guidance, frontend setup, implementation status, security rules, and the original detailed requirements. The source documents are preserved in the appendices below so that no original requirements or instructions are lost.
@@ -211,10 +214,10 @@ The following is the full original detailed functional overview, including its p
 
 ## Three-Portal Application Overview
 
-**Project:** MindFul Photography  
-**Application structure:** Customer Portal, Ambassador Portal, Manufacturer Portal  
-**Document purpose:** Product overview, portal functions, access rules, workflows and portal interconnections  
-**Status:** Functional overview for review  
+**Project:** MindFul Photography
+**Application structure:** Customer Portal, Ambassador Portal, Manufacturer Portal
+**Document purpose:** Product overview, portal functions, access rules, workflows and portal interconnections
+**Status:** Functional overview for review
 **Technology decisions:** Not finalized
 
 ---

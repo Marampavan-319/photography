@@ -26,11 +26,11 @@ export function ManufacturerSupportTickets() {
     };
   }, []);
 
-  function update(
+  async function update(
     ticket: ManufacturerSupportTicket,
     status: ManufacturerSupportTicket["status"]
   ) {
-    const result = updateManufacturerSupportTicket(ticket.id, status);
+    const result = await updateManufacturerSupportTicket(ticket.id, status);
     setNotice(
       result.ok
         ? `${ticket.id} marked ${status}.`

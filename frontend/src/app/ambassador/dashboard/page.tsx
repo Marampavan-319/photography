@@ -1,5 +1,6 @@
 "use client";
 
+import { restoreBackend } from "@/lib/backend-v2";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -66,7 +67,8 @@ export default function AmbassadorDashboardPage() {
   const [commissionNotice, setCommissionNotice] = useState("");
 
   useEffect(() => {
-    const id = window.setTimeout(() => {
+    const id = window.setTimeout(async () => {
+      await restoreBackend().catch(()=>null);
       const parsed = getAmbassadorSession();
       if (!parsed) {
         window.localStorage.removeItem(AMBASSADOR_SESSION_KEY);

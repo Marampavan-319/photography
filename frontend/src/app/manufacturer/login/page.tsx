@@ -3,38 +3,21 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Factory, ShieldCheck } from "lucide-react";
-import {
-  MANUFACTURER_SESSION_KEY,
-  verifyManufacturerAccount,
-} from "@/lib/portal-data";
+import { backendSignIn } from "@/lib/backend-v2";
 
 export default function ManufacturerAuthPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("manufacturer.test@mindful.test");
-  const [password, setPassword] = useState("Manufacturer@123");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [notice, setNotice] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setNotice("");
     setIsSubmitting(true);
     try {
-      const account = verifyManufacturerAccount(email, password);
-      if (!account) {
-        setNotice(
-          "Invalid email address or password, or this manufacturer account is inactive."
-        );
-        return;
-      }
-      window.localStorage.setItem(
-        MANUFACTURER_SESSION_KEY,
-        JSON.stringify({
-          manufacturerId: account.id,
-          signedInAt: new Date().toISOString(),
-        })
-      );
-      window.dispatchEvent(new Event("mp-portal-data-updated"));
+      await backendSignIn(email,password,"manufacturer");
       router.replace("/manufacturer/dashboard");
       router.refresh();
     } catch {

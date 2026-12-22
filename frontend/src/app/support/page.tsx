@@ -93,7 +93,7 @@ export default function ReviewsAndSupportPage() {
     setRevSubmitted(true);
   }
 
-  function handleSupportSubmit(e: React.FormEvent) {
+  async function handleSupportSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSupError("");
     setSupTicketId(null);
@@ -115,7 +115,7 @@ export default function ReviewsAndSupportPage() {
       return;
     }
 
-    const ticket = addSupportTicket({
+    try { const ticket = await addSupportTicket({
       name: supName,
       email: supEmail,
       subject: supSubject,
@@ -125,7 +125,7 @@ export default function ReviewsAndSupportPage() {
     setSupTicketId(ticket.id);
     setSupSubject("");
     setSupOrderId("");
-    setSupMsg("");
+    setSupMsg(""); } catch(e){setSupError((e as Error).message);}
   }
 
   return (
