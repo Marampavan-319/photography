@@ -4,7 +4,7 @@ import { restoreBackend } from "@/lib/backend-v2";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AMBASSADOR_SESSION_KEY, getAmbassadorSession, getAmbassadorWorkspace, markAmbassadorNotificationRead, updateAmbassadorAccountProfile } from "@/lib/ambassador-demo";
+import { getAmbassadorSession, getAmbassadorWorkspace, markAmbassadorNotificationRead, updateAmbassadorAccountProfile } from "@/lib/ambassador-demo";
 import type { AmbassadorSession, AmbassadorWorkspace } from "@/lib/ambassador-demo";
 import { getAmbassadorCommissionSummary, requestAmbassadorPayout, type AmbassadorCommissionSummary } from "@/lib/portal-data";
 import { AmbassadorShell } from "@/components/AmbassadorShell";
@@ -71,7 +71,6 @@ export default function AmbassadorDashboardPage() {
       await restoreBackend().catch(()=>null);
       const parsed = getAmbassadorSession();
       if (!parsed) {
-        window.localStorage.removeItem(AMBASSADOR_SESSION_KEY);
         router.replace("/ambassador/auth");
         return;
       }
@@ -108,7 +107,6 @@ export default function AmbassadorDashboardPage() {
     const refreshWorkspace = () => {
       const currentSession = getAmbassadorSession();
       if (!currentSession) {
-        window.localStorage.removeItem(AMBASSADOR_SESSION_KEY);
         setSession(null);
         router.replace("/ambassador/auth");
         return;

@@ -13,7 +13,6 @@ export type AmbassadorAccount = {
   name: string;
   email: string;
   username?: string;
-  password: string;
   referralCode: string;
   college?: string;
   pincode?: string;
@@ -65,11 +64,8 @@ export type AmbassadorWorkspace = {
   notifications: AmbassadorNotification[];
 };
 
-export const AMBASSADOR_SESSION_KEY = "mp_ambassador_session_v1";
-export const AMBASSADOR_ACCOUNTS: AmbassadorAccount[] = [];
 
-export function getAmbassadorAccounts():AmbassadorAccount[]{const p=backendProfile();return p&&currentBackendRole()==="ambassador"?[{id:p.id,name:p.name,email:p.email,password:"",referralCode:backendAmbassadorCode(),college:backendAmbassadorExtras().college,pincode:backendAmbassadorExtras().pincode}]:[];}
-export function authenticateAmbassador(_email:string,_password:string):AmbassadorAccount|null{return null;}
+export function getAmbassadorAccounts():AmbassadorAccount[]{const p=backendProfile();return p&&currentBackendRole()==="ambassador"?[{id:p.id,name:p.name,email:p.email,referralCode:backendAmbassadorCode(),college:backendAmbassadorExtras().college,pincode:backendAmbassadorExtras().pincode}]:[];}
 export function createAmbassadorSession(account: AmbassadorAccount): AmbassadorSession {
   return {
     ambassadorId: account.id,

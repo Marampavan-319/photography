@@ -7,7 +7,6 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Boxes, CheckCircle2, ClipboardList, CreditCard, History, LayoutDashboard, LogOut, Menu, Package, Plus, Store, UserRound, UserRoundCog, Users, X } from "lucide-react";
 import { AdminPostComposerModal } from "@/components/admin/AdminPostComposerModal";
 
-const ADMIN_SESSION_KEY = "mindful_admin_authenticated";
 
 const navigation = [
   { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard, exact: true },

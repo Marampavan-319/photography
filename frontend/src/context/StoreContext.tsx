@@ -32,15 +32,11 @@ import {
 
 import {
 
-  APPROVED_AMBASSADORS_KEY,
-
   adjustProductStock,
 
   isProductPaused,
 
   listManufacturerCustomers,
-
-  readApprovedAmbassadors,
 
   readProductStock,
 
@@ -50,7 +46,7 @@ import {
 
   recordPortalActivity,
 
-  removeDemoAccountsFromStorage,
+  cleanupLegacyAuthenticationStorage,
 
 } from "@/lib/portal-data";
 
@@ -104,23 +100,11 @@ import type {
 
 const STORAGE_KEYS = {
 
-  SESSION: "mp_customer_session_v2",
-
   PROFILE: "mp_customer_profile_v1",
-
-  CUSTOMERS: "mp_customers_v1",
-
-  AMB_SESSION: "mp_ambassador_session_v1",
-
-  AMB_PROFILE: "mp_ambassador_profile_v1",
-
-  AMBASSADORS: "mp_ambassadors_v1",
 
   AMB_APPLICATIONS: "mp_ambassador_applications_v1",
 
   NOTIFICATIONS: "mp_customer_notifications_v1",
-
-  MFG_SESSION: "mp_manufacturer_session_v1",
 
   MFG_AUTH_DIGEST: "mp_manufacturer_auth_digest_v1",
 
@@ -394,8 +378,6 @@ interface StoreContextValue {
 
   login: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
 
-  loginDemo: () => void;
-
   registerCustomer: (data: {
 
     name: string;
@@ -422,8 +404,6 @@ interface StoreContextValue {
 
   ) => Promise<{ ok: boolean; error?: string }>;
 
-  loginAmbassadorDemo: () => void;
-
   logoutAmbassador: () => void;
 
   updateAmbassadorProfile: (updated: Partial<AmbassadorProfile>) => Promise<{ok:boolean;error?:string}>;
@@ -435,8 +415,6 @@ interface StoreContextValue {
     password: string
 
   ) => Promise<{ ok: boolean; error?: string }>;
-
-  loginManufacturerDemo: () => void;
 
   logoutManufacturer: () => void;
 
@@ -778,7 +756,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     const id = window.setTimeout(() => {
 
-      removeDemoAccountsFromStorage();
+      cleanupLegacyAuthenticationStorage();
 
 
 
@@ -800,7 +778,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       setAmbassadorProfile(
 
-        readLS<AmbassadorProfile>(STORAGE_KEYS.AMB_PROFILE, DEFAULT_AMBASSADOR_PROFILE)
+        DEFAULT_AMBASSADOR_PROFILE
 
       );
 
@@ -966,8 +944,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   },[loadCustomerData]);
 
-  const loginDemo=useCallback(()=>showToast("Sign in with your registered account.","info"),[showToast]);
-
   const registerCustomer=useCallback(async(data:{name:string;email:string;phone:string;password:string;referralCode?:string})=>{
 
     try { if(data.referralCode) return {ok:false,error:"Referral registration is not enabled in the staged backend."}; const p=await backendRegister(data.email,data.password,data.name,data.phone); setAccountEmail(p.email); loadCustomerData(p.email);setProfile(p);setOrders(backendOrders());setIsLoggedIn(true);return {ok:true};}
@@ -999,19 +975,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   },[]);
 
-  const loginAmbassadorDemo = useCallback(() => {
 
-    showToast("Demo Ambassador sign-in has been removed. Apply and wait for approval to sign in.", "info");
-
-  }, [showToast]);
 
 
 
   const logoutAmbassador = useCallback(() => {
 
     setIsAmbassadorLoggedIn(false);void backendSignOut();
-
-    window.localStorage.removeItem(STORAGE_KEYS.AMB_SESSION);
 
     showToast("Signed out of Ambassador Portal.", "info");
 
@@ -1038,9 +1008,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     } catch (error) { return { ok: false, error: (error as Error).message }; }
   }, []);
 
-  const loginManufacturerDemo = useCallback(() => {
-    showToast("Sign in with your registered manufacturer account.", "info");
-  }, [showToast]);
+
 
   const logoutManufacturer = useCallback(() => {
     void backendSignOut();
@@ -2312,8 +2280,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
         login,
 
-        loginDemo,
-
         registerCustomer,
 
         logout,
@@ -2322,15 +2288,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
         loginAmbassador,
 
-        loginAmbassadorDemo,
-
         logoutAmbassador,
 
         updateAmbassadorProfile,
 
         loginManufacturer,
-
-        loginManufacturerDemo,
 
         logoutManufacturer,
 

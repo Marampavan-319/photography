@@ -15,7 +15,7 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import { AMBASSADOR_SESSION_KEY, type AmbassadorSession } from "@/lib/ambassador-demo";
+import { type AmbassadorSession } from "@/lib/ambassador-demo";
 import { listPostNotificationsForAmbassador } from "@/lib/portal-data";
 
 type NavId =
@@ -72,7 +72,7 @@ export function AmbassadorShell({
         ).length;
 
   function handleLogout() {
-    window.localStorage.removeItem(AMBASSADOR_SESSION_KEY);void backendSignOut();
+    void backendSignOut();
     router.replace("/ambassador/auth");
   }
 

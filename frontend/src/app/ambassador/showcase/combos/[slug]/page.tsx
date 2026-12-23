@@ -15,7 +15,6 @@ import {
 import { formatINR } from "@/data/catalogue";
 import { getComboBySlug } from "@/data/combos";
 import {
-  AMBASSADOR_SESSION_KEY,
   type AmbassadorSession,
   getAmbassadorSession,
 } from "@/lib/ambassador-demo";
@@ -49,7 +48,6 @@ export default function AmbassadorShowcaseComboPage() {
       await restoreBackend().catch(()=>null);
       const currentSession = getAmbassadorSession();
       if (!currentSession) {
-        window.localStorage.removeItem(AMBASSADOR_SESSION_KEY);
         router.replace("/ambassador/auth");
         return;
       }

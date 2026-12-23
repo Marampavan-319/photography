@@ -7,7 +7,6 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, CheckCircle2 } from "lucide-react";
 import { getProductById, resolveProductPrice } from "@/data/catalogue";
 import {
-  AMBASSADOR_SESSION_KEY,
   type AmbassadorSession,
   getAmbassadorSession,
 } from "@/lib/ambassador-demo";
@@ -98,7 +97,6 @@ function AmbassadorShowcaseProductInner() {
       await restoreBackend().catch(()=>null);
       const currentSession = getAmbassadorSession();
       if (!currentSession) {
-        window.localStorage.removeItem(AMBASSADOR_SESSION_KEY);
         router.replace("/ambassador/auth");
         return;
       }

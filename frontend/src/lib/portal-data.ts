@@ -10,7 +10,6 @@ import { COMBO_COLLECTIONS } from "@/data/combos";
 
 export const AMBASSADOR_APPLICATIONS_KEY = "mp_ambassador_applications_v1";
 
-export const APPROVED_AMBASSADORS_KEY = "mp_approved_ambassadors_v1";
 
 export const PAUSED_PRODUCTS_KEY = "mp_paused_products_v1";
 
@@ -212,7 +211,6 @@ export type CollegePostNotification = {
 
 export const MANUFACTURER_ACCOUNTS_KEY = "mp_manufacturer_accounts_v1";
 
-export const MANUFACTURER_SESSION_KEY = "mp_manufacturer_session_v1";
 
 export type ManufacturerAccount = {
 
@@ -243,7 +241,6 @@ export async function createManufacturerAccount(input:{name:string;email:string;
 }
 
 export async function setManufacturerAccountStatus(manufacturerId:string,active:boolean):Promise<{ok:boolean;error?:string}>{try{await backendSetManufacturerActive(manufacturerId,active);return {ok:true}}catch(e){return {ok:false,error:(e as Error).message}}}
-export function verifyManufacturerAccount(_email:string,_password:string):ManufacturerAccount|null{return null}
 
 export function getManufacturerSession():ManufacturerAccount|null{ const p=backendProfile();return currentBackendRole()==="manufacturer"&&p?{id:p.id,name:p.name,email:p.email,phone:p.phone,password:"",active:true,createdAt:p.registeredAt||""}:null }
 
@@ -315,21 +312,8 @@ function isDemoAccount(value: { id?: unknown; email?: unknown }): boolean {
 
 
 
-/** Remove legacy demo-only records from this browser, preserving website-created accounts. */
-
-/**
-
- * One-time clean-launch reset for the current browser.
-
- * The project is being prepared as an empty site: keep the Admin session and
-
- * catalogue/inventory configuration, but clear customer, Ambassador, order,
-
- * payment/payout, cart, review and related activity records.
-
- */
-
-export function removeDemoAccountsFromStorage(): void {
+/** Remove retired browser credential/session keys, never the Supabase session. */
+export function cleanupLegacyAuthenticationStorage(): void {
   if (typeof window === "undefined") return;
   // Remove obsolete account/credential stores only; never touch the real backend session,
   // carts, orders, photos, application submissions, or other customer data.

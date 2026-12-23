@@ -13,7 +13,6 @@ import {
 } from "@/data/catalogue";
 import { COMBO_COLLECTIONS } from "@/data/combos";
 import {
-  AMBASSADOR_SESSION_KEY,
   type AmbassadorSession,
   getAmbassadorSession,
 } from "@/lib/ambassador-demo";
@@ -68,7 +67,6 @@ export default function AmbassadorShowcasePage() {
       await restoreBackend().catch(()=>null);
       const currentSession = getAmbassadorSession();
       if (!currentSession) {
-        window.localStorage.removeItem(AMBASSADOR_SESSION_KEY);
         router.replace("/ambassador/auth");
         return;
       }
