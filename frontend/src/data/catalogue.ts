@@ -1,3 +1,4 @@
+import { catalogueAsset } from "@/lib/catalogue-image-src";
 import type {
   AmbassadorApplication,
   AmbassadorProfile,
@@ -19,32 +20,32 @@ export const CATEGORIES: {
   {
     name: "Albums",
     subtitle: "A4, A3 & Signature albums",
-    img: "/images/catalogue/album_premium.jpg",
+    img: catalogueAsset("album_premium", "category:albums"),
   },
   {
     name: "Frames",
     subtitle: "12 × 8 & 12 × 18 frames",
-    img: "/images/catalogue/frame_12x8.jpg",
+    img: catalogueAsset("frame_12x8", "category:frames"),
   },
   {
     name: "Calendars",
     subtitle: "3-Page & 6-Page wall calendars",
-    img: "/images/catalogue/calendar_3p.jpg",
+    img: catalogueAsset("calendar_3p", "category:calendars"),
   },
   {
     name: "Polaroids",
     subtitle: "10 Photos Package",
-    img: "/images/catalogue/polaroid_10.jpg",
+    img: catalogueAsset("polaroid_10", "category:polaroids"),
   },
   {
     name: "Mini Albums",
     subtitle: "Family Mini & Family Memories",
-    img: "/images/catalogue/family_mini_budget.jpg",
+    img: catalogueAsset("family_mini_budget", "category:mini-albums"),
   },
   {
     name: "Journal Books",
     subtitle: "Normal & Max Journey Books",
-    img: "/images/catalogue/journey_book_normal.jpg",
+    img: catalogueAsset("journey_book_normal", "category:journal-books"),
   },
 ];
 
@@ -55,12 +56,12 @@ export const PRODUCTS: Product[] = [
     name: "Studio Photo Album",
     category: "Albums",
     price: 2199,
-    img: "/images/catalogue/album_premium.jpg",
+    img: catalogueAsset("album_premium", "mp-albums-01"),
     gallery: [
-      "/images/catalogue/album_premium.jpg",
-      "/images/catalogue/album_signature.jpg",
-      "/images/catalogue/album_hardcover.jpg",
-      "/images/catalogue/addon_suitcase_album.jpg",
+      catalogueAsset("album_premium", "mp-albums-01"),
+      catalogueAsset("album_signature", "mp-albums-01"),
+      catalogueAsset("album_hardcover", "mp-albums-01"),
+      catalogueAsset("addon_suitcase_album", "mp-albums-01"),
     ],
     description:
       "Turn Your Favourite Moments Into Timeless Memories. Available in A4, A3 Premium, and Signature (Hardcover) formats across 80, 100, 150, and 200 Photos.",
@@ -80,19 +81,19 @@ export const PRODUCTS: Product[] = [
       {
         label: "A3",
         variantName: "Studio Photo Album — A3 Premium",
-        img: "/images/catalogue/album_premium.jpg",
+        img: catalogueAsset("album_premium", "mp-albums-01", "A3"),
         price: 2799,
       },
       {
         label: "A4",
         variantName: "Studio Photo Album — A4",
-        img: "/images/catalogue/album_hardcover.jpg",
+        img: catalogueAsset("album_hardcover", "mp-albums-01", "A4"),
         price: 2199,
       },
       {
         label: "Signature",
         variantName: "Studio Photo Album — Signature",
-        img: "/images/catalogue/album_signature.jpg",
+        img: catalogueAsset("album_signature", "mp-albums-01", "Signature"),
         price: 3299,
       },
     ],
@@ -135,10 +136,10 @@ export const PRODUCTS: Product[] = [
     name: "Studio Photo Frame",
     category: "Frames",
     price: 399,
-    img: "/images/catalogue/frame_12x8.jpg",
+    img: catalogueAsset("frame_12x8", "mp-frames-01"),
     gallery: [
-      "/images/catalogue/frame_12x8.jpg",
-      "/images/catalogue/frame_12x18.jpg",
+      catalogueAsset("frame_12x8", "mp-frames-01"),
+      catalogueAsset("frame_12x18", "mp-frames-01"),
     ],
     description:
       "Your Beautiful Memories Deserve a Special Place. Ready-to-hang wall photo frame available in 12 × 8 Frame and 12 × 18 Frame sizes.",
@@ -169,10 +170,10 @@ export const PRODUCTS: Product[] = [
     name: "Wall Calendar",
     category: "Calendars",
     price: 349,
-    img: "/images/catalogue/calendar_3p.jpg",
+    img: catalogueAsset("calendar_3p", "mp-calendars-01"),
     gallery: [
-      "/images/catalogue/calendar_3p.jpg",
-      "/images/catalogue/calendar_6p.jpg",
+      catalogueAsset("calendar_3p", "mp-calendars-01"),
+      catalogueAsset("calendar_6p", "mp-calendars-01"),
     ],
     description:
       "Your Beautiful Memories Deserve a Special Place. Wall Calendar available in 3-Page Wall Calendar and 6-Page Wall Calendar formats.",
@@ -203,8 +204,8 @@ export const PRODUCTS: Product[] = [
     name: "Polaroid Photos",
     category: "Polaroids",
     price: 99,
-    img: "/images/catalogue/polaroid_10.jpg",
-    gallery: ["/images/catalogue/polaroid_10.jpg"],
+    img: catalogueAsset("polaroid_10", "mp-polaroids-01"),
+    gallery: [catalogueAsset("polaroid_10", "mp-polaroids-01")],
     description:
       "10 Polaroid Photos printed with classic crisp white borders.",
     includedItems: [
@@ -229,8 +230,8 @@ export const PRODUCTS: Product[] = [
     name: "Family Mini – Budget Combo",
     category: "Mini Albums",
     price: 749,
-    img: "/images/catalogue/family_mini_budget.jpg",
-    gallery: ["/images/catalogue/family_mini_budget.jpg"],
+    img: catalogueAsset("family_mini_budget", "mp-mini-01"),
+    gallery: [catalogueAsset("family_mini_budget", "mp-mini-01")],
     description: "Every Family Has a Story Worth Keeping Forever.",
     includedItems: [
       "1 × 12×8 Framed Family Portrait",
@@ -246,7 +247,7 @@ export const PRODUCTS: Product[] = [
       {
         label: "Budget Combo",
         variantName: "Family Mini – Budget Combo",
-        img: "/images/catalogue/family_mini_budget.jpg",
+        img: catalogueAsset("family_mini_budget", "mp-mini-01", "Budget Combo"),
         price: 749,
         description: "Every Family Has a Story Worth Keeping Forever.",
         specs: [
@@ -269,8 +270,8 @@ export const PRODUCTS: Product[] = [
     name: "Family Memories – Premium Combo",
     category: "Mini Albums",
     price: 3599,
-    img: "/images/catalogue/family_memories_mini_premium.jpg",
-    gallery: ["/images/catalogue/family_memories_mini_premium.jpg"],
+    img: catalogueAsset("family_memories_mini_premium", "mp-mini-02"),
+    gallery: [catalogueAsset("family_memories_mini_premium", "mp-mini-02")],
     description: "Every Family Has a Story Worth Keeping Forever.",
     includedItems: [
       "1 (One) 12×18 Framed Family Portrait",
@@ -287,7 +288,7 @@ export const PRODUCTS: Product[] = [
       {
         label: "Premium Combo",
         variantName: "Family Memories – Premium Combo",
-        img: "/images/catalogue/family_memories_mini_premium.jpg",
+        img: catalogueAsset("family_memories_mini_premium", "mp-mini-02", "Premium Combo"),
         price: 3599,
         description: "Every Family Has a Story Worth Keeping Forever.",
         specs: [
@@ -311,10 +312,10 @@ export const PRODUCTS: Product[] = [
     name: "Journey Book",
     category: "Journal Books",
     price: 799,
-    img: "/images/catalogue/journey_book_normal.jpg",
+    img: catalogueAsset("journey_book_normal", "mp-journal-01"),
     gallery: [
-      "/images/catalogue/journey_book_normal.jpg",
-      "/images/catalogue/journey_book_max.jpg",
+      catalogueAsset("journey_book_normal", "mp-journal-01"),
+      catalogueAsset("journey_book_max", "mp-journal-01"),
     ],
     description:
       "Our Most Loved New Arrival! Your Memories. Your Journey. Your Story – Beautifully Preserved.",
@@ -331,7 +332,7 @@ export const PRODUCTS: Product[] = [
       {
         label: "Normal",
         variantName: "Normal Journey Book",
-        img: "/images/catalogue/journey_book_normal.jpg",
+        img: catalogueAsset("journey_book_normal", "mp-journal-01", "Normal"),
         price: 799,
         description:
           "Your Memories. Your Journey. Your Story – Beautifully Preserved.",
@@ -345,7 +346,7 @@ export const PRODUCTS: Product[] = [
       {
         label: "Max",
         variantName: "Max Journey Book",
-        img: "/images/catalogue/journey_book_max.jpg",
+        img: catalogueAsset("journey_book_max", "mp-journal-01", "Max"),
         price: 999,
         description:
           "Your Memories. Your Journey. Your Story – Beautifully Preserved.",
