@@ -6,6 +6,21 @@ type Session = { access_token:string; refresh_token:string; expires_at?:number; 
 const key="mp_backend_session_v2";
 let cache: (CustomerOrder & {customerEmail:string;customerName:string;customerPhone:string})[]=[];
 let profile:CustomerProfile|null=null;
+let avatarPath:string|null=null;
+export function backendAvatarPath(){return avatarPath;}
+async function avatarURL(path:string, owner:string):Promise<string>{
+ if(!path.startsWith(owner+"/"))throw Error("Invalid avatar path.");
+ const data=await request("/storage/v1/object/sign/profile-avatars/"+path,{method:"POST",body:JSON.stringify({expiresIn:3600})},(await session()).access_token);
+ return env().url+"/storage/v1"+data.signedURL;
+}
+export async function refreshBackendAvatar():Promise<string>{
+ const owner=profile?.id,path=avatarPath;
+ if(!owner||!path)return "";
+ const url=await avatarURL(path,owner);
+ if(profile?.id!==owner||avatarPath!==path||read()?.user.id!==owner)return "";
+ profile={...profile,avatarUrl:url};return url;
+}
+
 let staffCache: {id:string;name:string;email:string;phone:string;password:string;active:boolean;createdAt:string}[]=[];
 export function backendManufacturers(){return staffCache;}
 export async function refreshBackendManufacturers(){if(role!=="admin")return;const s=await session();const r=await fetch("/api/admin/manufacturers",{headers:{Authorization:"Bearer "+s.access_token},cache:"no-store"});if(r.ok){const data=await r.json();staffCache=data.accounts;notify();}}
@@ -24,10 +39,10 @@ export function backendProfile(){return profile;}
 export function backendOrders(){return cache;}
 function notify(){window.dispatchEvent(new Event("mp-portal-data-updated"));}
 export async function refreshBackendOrders(){const rows=await db("photo_v2_orders?select=*&order=created_at.desc");const owner=(await session()).user.id;const next=await Promise.all(rows.map(async(r:any)=>({id:r.id,orderNumber:"MP-"+r.id.slice(0,8).toUpperCase(),customerId:r.customer_id,customerName:r.customer_name,customerEmail:r.customer_email,customerPhone:r.customer_phone,date:new Date(r.created_at).toLocaleDateString("en-GB"),status:ORDER_STAGES[r.stage],stageIndex:r.stage,stageHistory:r.stage_history,items:await Promise.all(r.items.map(async(item:any)=>({...item,uploadedPhotos:item.photos?.length?[{groupId:"stored",groupLabel:"Order photos",requiredCount:item.photos.length,photos:await Promise.all(item.photos.map(async(path:string)=>({dataUrl:await photoURL(path).catch(()=>""),fileName:path.split("/").pop()||"photo",fileSize:0,mimeType:"image/jpeg"})))}]:[]}))),subtotal:r.subtotal,gst:r.gst,total:r.subtotal+r.gst,paymentMethod:"Demo (no payment collected)",paymentStatus:r.payment_status,deliveryAddress:r.delivery_address,deliveryNotes:r.delivery_notes,estimatedDispatch:"4-5 business days"})));if(read()?.user.id===owner){cache=next;notify();}return cache;}
-export async function restoreBackend():Promise<Role|null>{if(!read())return null;const s=await session();await request("/auth/v1/user",{},s.access_token);const staff=await db("photo_v2_staff?select=role,active&user_id=eq."+s.user.id);if(staff.length&&!staff[0].active)throw Error("Staff account disabled.");role=staff[0]?.role||"customer";ambassadorRef="";if(!staff.length){const amb=await db("photo_ambassadors?select=referral_code,active&user_id=eq."+s.user.id);if(amb[0]?.active){role="ambassador";ambassadorRef=amb[0].referral_code;}}const rows=await db("photo_profiles?select=*&id=eq."+s.user.id);const p=rows[0];if(!p?.active)throw Error("Account disabled.");profile={id:p.id,email:p.email,name:p.name,phone:p.phone,city:p.city,status:"Active",registeredAt:p.created_at};await refreshBackendOrders();await refreshBackendInventory();await refreshBackendTickets();if(role==="admin")await refreshBackendManufacturers();return role;}
+export async function restoreBackend():Promise<Role|null>{if(!read())return null;const s=await session();await request("/auth/v1/user",{},s.access_token);const staff=await db("photo_v2_staff?select=role,active&user_id=eq."+s.user.id);if(staff.length&&!staff[0].active)throw Error("Staff account disabled.");role=staff[0]?.role||"customer";ambassadorRef="";if(!staff.length){const amb=await db("photo_ambassadors?select=referral_code,active&user_id=eq."+s.user.id);if(amb[0]?.active){role="ambassador";ambassadorRef=amb[0].referral_code;}}const rows=await db("photo_profiles?select=*&id=eq."+s.user.id);const p=rows[0];if(!p?.active)throw Error("Account disabled.");avatarPath=p.avatar_path||null;profile={id:p.id,email:p.email,name:p.name,phone:p.phone,city:p.city,status:"Active",registeredAt:p.created_at};await refreshBackendAvatar().catch(()=> "");await refreshBackendOrders();await refreshBackendInventory();await refreshBackendTickets();if(role==="admin")await refreshBackendManufacturers();return role;}
 export async function backendSignIn(email:string,password:string,expected:Role){await backendSignOut(false);const s=await request("/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify({email,password})});save(s);try{if(await restoreBackend()!==expected)throw Error("This account does not have "+expected+" access.");return profile!;}catch(e){await backendSignOut(false);throw e;}}
 export async function backendRegister(email:string,password:string,name:string,phone:string){const s=await request("/auth/v1/signup",{method:"POST",body:JSON.stringify({email,password,data:{name,phone}})});if(!s.access_token)throw Error("Check your email to verify registration before signing in.");save(s);if(await restoreBackend()!=="customer")throw Error("Customer account required.");return profile!;}
-export async function backendSignOut(remote=true){const s=read();if(remote&&s){try{await request("/auth/v1/logout",{method:"POST"},s.access_token)}catch{}}localStorage.removeItem(key);cache=[];staffCache=[];movements=[];supportCache=[];cartPhotoPaths.clear();signed.clear();profile=null;role=null;ambassadorRef="";notify();}
+export async function backendSignOut(remote=true){const s=read();if(remote&&s){try{await request("/auth/v1/logout",{method:"POST"},s.access_token)}catch{}}localStorage.removeItem(key);cache=[];staffCache=[];movements=[];supportCache=[];cartPhotoPaths.clear();signed.clear();profile=null;avatarPath=null;role=null;ambassadorRef="";notify();}
 export type CheckoutLine={sku:string;qty:number;photos:string[];googleDriveLink?:string;monogram?:string};
 export async function uploadBackendPhoto(dataUrl:string){const s=await session();const blob=await (await fetch(dataUrl)).blob();if(!["image/jpeg","image/png","image/webp"].includes(blob.type)||blob.size>5242880)throw Error("Photo must be JPEG, PNG or WebP under 5 MB.");const path=s.user.id+"/"+crypto.randomUUID();const {url,token}=env();const r=await fetch(url+"/storage/v1/object/photo-order-images/"+path,{method:"POST",headers:{apikey:token,Authorization:"Bearer "+s.access_token,"Content-Type":blob.type},body:blob});if(!r.ok)throw Error("Photo upload failed.");return path;}
 export async function backendCheckout(requestId:string,p:{customerName:string;customerPhone:string;deliveryAddress:string;deliveryNotes?:string},lines:CheckoutLine[]){const id=await db("rpc/photo_checkout_v2",{method:"POST",body:JSON.stringify({p_request:requestId,p_name:p.customerName,p_phone:p.customerPhone,p_address:p.deliveryAddress,p_notes:p.deliveryNotes||"",p_lines:lines})});const all=await refreshBackendOrders();const order=all.find(o=>o.id===id);if(!order)throw Error("Order saved; refresh to see your order.");return order;}
@@ -66,5 +81,32 @@ export async function backendUpdateProfile(input: Partial<Pick<CustomerProfile,"
  const rows=await db("photo_profiles?id=eq."+s.user.id+"&select=id,email,name,phone,city,active,created_at",{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify(changes)});
  if(!Array.isArray(rows)||rows.length!==1||rows[0].id!==s.user.id||!rows[0].active)throw Error("Profile update was not authorized.");
  if(read()?.user.id!==s.user.id)throw Error("Session changed while saving.");
- const p=rows[0];profile={id:p.id,email:p.email,name:p.name,phone:p.phone||"",city:p.city||"",status:"Active",registeredAt:p.created_at};notify();return profile;
+ const p=rows[0];profile={id:p.id,email:p.email,name:p.name,phone:p.phone||"",city:p.city||"",status:"Active",registeredAt:p.created_at,avatarUrl:profile?.avatarUrl};notify();return profile;
+}
+
+// Upload a new immutable object, then save its reference. Keep the old image until the reference succeeds.
+export async function backendSaveAvatar(photo: string|null):Promise<string>{
+ const s=await session(),owner=s.user.id;
+ if(!role||profile?.id!==owner)throw Error("Sign in before changing your picture.");
+ const oldPath=avatarPath;
+ let nextPath:string|null=null, nextURL="";
+ if(photo){
+  const blob=await (await fetch(photo)).blob();
+  if(!["image/jpeg","image/png","image/webp"].includes(blob.type)||!blob.size||blob.size>5242880)throw Error("Choose JPEG, PNG or WebP up to 5 MB.");
+  nextPath=owner+"/"+crypto.randomUUID();
+  const {url,token}=env();
+  const response=await fetch(url+"/storage/v1/object/profile-avatars/"+nextPath,{method:"POST",headers:{apikey:token,Authorization:"Bearer "+s.access_token,"Content-Type":blob.type},body:blob});
+  if(!response.ok)throw Error("Profile picture upload failed.");
+ }
+ // Use the original authenticated token throughout the mutation, never another account's session.
+ async function remove(path:string){await request("/storage/v1/object/profile-avatars",{method:"DELETE",body:JSON.stringify({prefixes:[path]})},s.access_token);}
+ try{
+  if(read()?.user.id!==owner)throw Error("Session changed.");
+  if(nextPath)nextURL=await avatarURL(nextPath,owner);
+  const rows=await request("/rest/v1/photo_profiles?id=eq."+owner+"&select=id,avatar_path",{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({avatar_path:nextPath})},s.access_token);
+  if(!Array.isArray(rows)||rows.length!==1||rows[0].id!==owner||rows[0].avatar_path!==nextPath)throw Error("Profile picture update was not authorized.");
+ }catch(error){if(nextPath)await remove(nextPath).catch(()=>{});throw error;}
+ if(oldPath&&oldPath!==nextPath&&oldPath.startsWith(owner+"/"))await remove(oldPath).catch(()=>{});
+ if(read()?.user.id!==owner||profile?.id!==owner)throw Error("Session changed.");
+ avatarPath=nextPath;profile={...profile,avatarUrl:nextURL||undefined};notify();return nextURL;
 }

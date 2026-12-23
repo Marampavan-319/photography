@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
-import { backendProfile, backendUpdateProfile } from "@/lib/backend-v2";
+import { backendProfile, backendUpdateProfile, backendSaveAvatar, refreshBackendAvatar } from "@/lib/backend-v2";
 import { ImagePlus, KeyRound, Pencil, Save, UserRound, X } from "lucide-react";
 
 type Profile = { name: string; email: string; phone: string; address: string; photo: string };
@@ -14,6 +14,7 @@ export default function AdminProfilePage() {
   const [isEditing, setIsEditing] = useState(false);
   const [isResettingPassword, setIsResettingPassword] = useState(false);
   const [message, setMessage] = useState("");
+  const [saving, setSaving] = useState(false);
   const [passwordMessage, setPasswordMessage] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -23,7 +24,7 @@ export default function AdminProfilePage() {
     try {
       const authenticated = backendProfile();
       const saved = localStorage.getItem(STORAGE_KEY);
-      const value = { ...EMPTY_PROFILE, ...(saved ? JSON.parse(saved) : {}), name: authenticated?.name || EMPTY_PROFILE.name, email: authenticated?.email || "", phone: authenticated?.phone || "" };
+      const value = { ...EMPTY_PROFILE, address: saved ? JSON.parse(saved).address || "" : "", photo: authenticated?.avatarUrl || "", name: authenticated?.name || EMPTY_PROFILE.name, email: authenticated?.email || "", phone: authenticated?.phone || "" };
       setProfile(value);
       setDraft(value);
     } catch {
@@ -31,6 +32,13 @@ export default function AdminProfilePage() {
       setDraft(EMPTY_PROFILE);
     }
   }, []);
+
+  useEffect(() => {
+    if(isEditing)return;
+    const refresh=()=>{void refreshBackendAvatar().then(photo=>setProfile(current=>({...current,photo}))).catch(()=>{});};
+    const timer=window.setInterval(refresh,45*60*1000);
+    return ()=>window.clearInterval(timer);
+  },[isEditing]);
 
   function startEditing() {
     setDraft(profile);
@@ -48,8 +56,8 @@ export default function AdminProfilePage() {
   function handlePhotoChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setMessage("Please choose an image file.");
+    if (!["image/jpeg","image/png","image/webp"].includes(file.type)) {
+      setMessage("Please choose a JPEG, PNG or WebP image.");
       event.target.value = "";
       return;
     }
@@ -71,19 +79,22 @@ export default function AdminProfilePage() {
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if(saving)return;
+    setSaving(true);
     const value = { ...draft, name: draft.name.trim(), email: draft.email.trim() };
     try {
       if(value.email.toLowerCase()!==backendProfile()?.email.toLowerCase()) throw Error("Email changes require verified authentication.");
       const saved = await backendUpdateProfile({name:value.name,phone:value.phone});
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({address:value.address,photo:value.photo}));
-      const next = {...value,name:saved.name,email:saved.email,phone:saved.phone};
+      const photo=value.photo!==profile.photo ? await backendSaveAvatar(value.photo||null) : saved.avatarUrl||profile.photo;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({address:value.address}));
+      const next = {...value,photo,name:saved.name,email:saved.email,phone:saved.phone};
       setProfile(next);
       setDraft(next);
       setIsEditing(false);
-      setMessage("Account details saved. Address and picture remain browser-only.");
+      setMessage("Account details and profile picture saved. Address remains browser-only.");
     } catch (error) {
       setMessage((error as Error).message || "Could not save your profile.");
-    }
+    } finally { setSaving(false); }
   }
 
   function openPasswordReset() {
@@ -184,11 +195,11 @@ export default function AdminProfilePage() {
               <ProfilePhoto photo={draft.photo} />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold text-[#111827]">Profile picture</p>
-                <p className="mt-1 text-xs text-[#6B7280]">Choose an image from your device. JPG, PNG, or other image formats up to 5 MB.</p>
+                <p className="mt-1 text-xs text-[#6B7280]">Choose an image from your device. JPEG, PNG or WebP up to 5 MB.</p>
                 <div className="mt-3 flex flex-wrap items-center gap-3">
                   <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] px-3 py-2 text-sm font-semibold text-[#111827] hover:bg-[#FFF4F0] hover:border-[#FF5C35]">
                     <ImagePlus size={16} /> Upload picture
-                    <input className="sr-only" type="file" accept="image/*" onChange={handlePhotoChange} />
+                    <input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" disabled={saving} onChange={handlePhotoChange} />
                   </label>
                   {draft.photo && <button type="button" onClick={() => setDraft({ ...draft, photo: "" })} className="text-sm font-medium text-red-600 hover:text-red-700">Remove picture</button>}
                 </div>
@@ -202,8 +213,8 @@ export default function AdminProfilePage() {
             <label className="block text-sm font-medium text-[#111827]">Address<textarea className="admin-input mt-2 min-h-24 resize-y" value={draft.address} onChange={(e) => setDraft({ ...draft, address: e.target.value })} placeholder="Enter your address" /></label>
             {message && <p role="status" className="text-sm font-medium text-[#FF5C35]">{message}</p>}
             <div className="flex flex-wrap gap-3 pt-2">
-              <button className="admin-button inline-flex items-center gap-2" type="submit"><Save size={16} /> Save changes</button>
-              <button type="button" onClick={cancelEditing} className="inline-flex items-center gap-2 rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] px-4 py-2.5 text-sm font-semibold text-[#6B7280] hover:bg-[#F8F9FA]"><X size={16} /> Cancel</button>
+              <button className="admin-button inline-flex items-center gap-2" type="submit" disabled={saving}><Save size={16} /> {saving ? "Saving…" : "Save changes"}</button>
+              <button type="button" disabled={saving} onClick={cancelEditing} className="inline-flex items-center gap-2 rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] px-4 py-2.5 text-sm font-semibold text-[#6B7280] hover:bg-[#F8F9FA]"><X size={16} /> Cancel</button>
             </div>
           </form>
         )}
@@ -244,7 +255,7 @@ export default function AdminProfilePage() {
         </div>
       )}
 
-      <p className="mt-5 text-xs leading-5 text-[#6B7280]">Name and phone are stored in Supabase. Address and picture remain browser-only until their database fields are available. Password updates require secure server-side authentication; no password is stored in browser storage.</p>
+      <p className="mt-5 text-xs leading-5 text-[#6B7280]">Name, phone and profile picture are stored securely in Supabase. Address remains browser-only. Password updates require secure server-side authentication; no password is stored in browser storage.</p>
     </div>
   );
 }

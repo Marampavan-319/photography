@@ -1,6 +1,6 @@
 "use client";
 
-import { restoreBackend, backendSignOut } from "@/lib/backend-v2";
+import { restoreBackend, backendSignOut, backendProfile, refreshBackendAvatar } from "@/lib/backend-v2";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -8,7 +8,6 @@ import { Boxes, CheckCircle2, ClipboardList, CreditCard, History, LayoutDashboar
 import { AdminPostComposerModal } from "@/components/admin/AdminPostComposerModal";
 
 const ADMIN_SESSION_KEY = "mindful_admin_authenticated";
-const ADMIN_PROFILE_KEY = "mindful_admin_profile";
 
 const navigation = [
   { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard, exact: true },
@@ -38,18 +37,12 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
   }, [router]);
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(ADMIN_PROFILE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        setProfilePhoto(parsed.photo || "");
-        setAdminName(parsed.name || "Admin");
-      }
-    } catch {
-      setProfilePhoto("");
-      setAdminName("Admin");
-    }
-  }, [pathname]);
+    const sync=()=>{const p=backendProfile();setAdminName(p?.name||"Admin");setProfilePhoto(p?.avatarUrl||"");};
+    sync();
+    window.addEventListener("mp-portal-data-updated",sync);
+    const timer=window.setInterval(()=>{void refreshBackendAvatar().then(sync).catch(()=>{});},45*60*1000);
+    return ()=>{window.removeEventListener("mp-portal-data-updated",sync);window.clearInterval(timer);};
+  }, [pathname,isAuthenticated]);
 
   useEffect(() => {
     setIsSidebarOpen(false);
