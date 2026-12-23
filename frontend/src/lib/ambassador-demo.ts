@@ -12,6 +12,7 @@ export type AmbassadorAccount = {
   id: string;
   name: string;
   email: string;
+  username?: string;
   password: string;
   referralCode: string;
   college?: string;
@@ -69,13 +70,14 @@ export const AMBASSADOR_ACCOUNTS: AmbassadorAccount[] = [];
 
 export function getAmbassadorAccounts(): AmbassadorAccount[] {
   const approved = typeof window === "undefined" ? [] : readApprovedAmbassadors();
-  const merged = [...AMBASSADOR_ACCOUNTS];
+  const merged: AmbassadorAccount[] = [];
   approved.filter((account) => account.active !== false).forEach((account) => {
     if (!merged.some((item) => item.id === account.id || item.email.toLowerCase() === account.email.toLowerCase())) {
       merged.push({
         id: account.id,
         name: account.name,
         email: account.email,
+        username: account.username || account.email.split("@")[0],
         password: account.password,
         referralCode: account.referralCode,
         college: account.college,
@@ -89,7 +91,10 @@ export function getAmbassadorAccounts(): AmbassadorAccount[] {
 export function authenticateAmbassador(email: string, password: string): AmbassadorAccount | null {
   const normalizedEmail = email.trim().toLowerCase();
   return getAmbassadorAccounts().find(
-    (account) => account.email.toLowerCase() === normalizedEmail && account.password === password
+    (account) =>
+      (account.email.toLowerCase() === normalizedEmail ||
+        (account.username || account.email.split("@")[0]).toLowerCase() === normalizedEmail) &&
+      account.password === password
   ) ?? null;
 }
 
@@ -110,6 +115,13 @@ export function getAmbassadorSession(): AmbassadorSession | null {
 
   try {
     const session = JSON.parse(raw) as AmbassadorSession;
+    const rawAuth = window.localStorage.getItem("mp_ambassador_auth_v1");
+    if (rawAuth) {
+      const auth = JSON.parse(rawAuth) as { accessToken?: string; userId?: string };
+      if (auth?.accessToken && auth.userId === session.ambassadorId) {
+        return session;
+      }
+    }
     const account = getAmbassadorAccounts().find(
       (item) => item.id === session.ambassadorId && item.email.toLowerCase() === session.email.toLowerCase()
     );
@@ -178,8 +190,20 @@ export function updateAmbassadorAccountProfile(
   return { ok: true };
 }
 
-export function getAmbassadorWorkspace(ambassadorId: string): AmbassadorWorkspace {
-  const account = getAmbassadorAccounts().find((item) => item.id === ambassadorId);
+export function getAmbassadorWorkspace(
+  ambassadorId: string,
+  fallbackSession?: AmbassadorSession
+): AmbassadorWorkspace {
+  const foundAccount = getAmbassadorAccounts().find((item) => item.id === ambassadorId);
+  const account = foundAccount ?? (fallbackSession
+    ? {
+        id: fallbackSession.ambassadorId,
+        name: fallbackSession.name,
+        email: fallbackSession.email,
+        referralCode: fallbackSession.referralCode,
+        college: fallbackSession.college,
+      }
+    : null);
   if (!account) throw new Error("Unknown Ambassador account");
 
   const key = `mp_ambassador_workspace_v1:${ambassadorId}`;

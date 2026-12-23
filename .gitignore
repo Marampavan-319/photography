@@ -14,7 +14,13 @@
 # Environment files and secrets
 .env
 .env.*
+**/.env.test
 !.env.example
+!.env.test.example
+
+# Playwright artifacts
+**/playwright-report/
+**/test-results/
 
 # Logs
 npm-debug.log*

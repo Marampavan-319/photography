@@ -1,5 +1,5 @@
 import { apiClient, ApiClientError } from "@/lib/apiClient";
-import type { AccountStatus, CustomerProfile } from "@/types/store";
+import type { AccountStatus, CustomerProfile, SavedAddress } from "@/types/store";
 
 export type ServerCustomerProfileRecord = Record<string, unknown>;
 
@@ -76,7 +76,12 @@ export function mapServerCustomerProfile(
   const phone =
     pickString(serverRecord, ["phone", "phone_number", "mobile"]) ??
     fallback.phone;
-  const city = pickString(serverRecord, ["city"]) ?? fallback.city;
+  const city =
+    typeof serverRecord.city === "string"
+      ? serverRecord.city.trim()
+      : serverRecord.city === null
+        ? ""
+        : fallback.city;
   const avatarUrl =
     pickString(serverRecord, ["avatar_url", "avatarUrl"]) ?? fallback.avatarUrl;
   const referredBy =
@@ -134,4 +139,119 @@ export function formatProfileLoadError(err: unknown): string {
     }
   }
   return "Unable to load profile details from the server. Showing locally saved details.";
+}
+
+const PHONE_PATTERN = /^[+\d\s().-]+$/;
+
+export function validateCustomerProfilePatch(input: {
+  name?: string;
+  phone?: string;
+  city?: string;
+}): { ok: true; payload: { name?: string; phone?: string; city?: string } } | { ok: false; error: string } {
+  const payload: { name?: string; phone?: string; city?: string } = {};
+
+  if (input.name !== undefined) {
+    const trimmed = input.name.trim();
+    if (trimmed.length < 2 || trimmed.length > 150) {
+      return {
+        ok: false,
+        error: "Full name must be between 2 and 150 characters.",
+      };
+    }
+    payload.name = trimmed;
+  }
+
+  if (input.phone !== undefined) {
+    const trimmed = input.phone.trim();
+    if (trimmed.length > 0) {
+      if (trimmed.length < 7 || trimmed.length > 35 || !PHONE_PATTERN.test(trimmed)) {
+        return {
+          ok: false,
+          error: "Phone number must be 7–35 characters and contain only digits, spaces, +, -, (, ), or .",
+        };
+      }
+      payload.phone = trimmed;
+    }
+  }
+
+  if (input.city !== undefined) {
+    const trimmed = input.city.trim();
+    if (trimmed.length > 100) {
+      return {
+        ok: false,
+        error: "City must not exceed 100 characters.",
+      };
+    }
+    payload.city = trimmed;
+  }
+
+  if (
+    payload.name === undefined &&
+    payload.phone === undefined &&
+    payload.city === undefined
+  ) {
+    return {
+      ok: false,
+      error: "At least one of name, phone, or city must be provided.",
+    };
+  }
+
+  return { ok: true, payload };
+}
+
+export async function updateCustomerProfileOnApi(input: {
+  name?: string;
+  phone?: string;
+  city?: string;
+}): Promise<ServerCustomerProfileRecord> {
+  const validation = validateCustomerProfilePatch(input);
+  if (!validation.ok) {
+    throw new ApiClientError({
+      message: validation.error,
+      status: 422,
+      code: "VALIDATION_ERROR",
+    });
+  }
+  const result = await apiClient.patch<CustomerProfileApiResponse>(
+    "/customers/me",
+    validation.payload
+  );
+  if (!result || !result.profile || typeof result.profile !== "object") {
+    throw new ApiClientError({
+      message: "Customer profile update response was malformed",
+      status: 503,
+      code: "INVALID_RESPONSE",
+    });
+  }
+  return result.profile;
+}
+
+export interface CustomerStateApiResponse {
+  addresses: SavedAddress[];
+  wishlist: string[];
+  updatedAt?: string;
+}
+
+export async function fetchCustomerStateFromApi(): Promise<CustomerStateApiResponse> {
+  const result = await apiClient.get<CustomerStateApiResponse>("/customers/me/state");
+  return {
+    addresses: Array.isArray(result?.addresses) ? result.addresses : [],
+    wishlist: Array.isArray(result?.wishlist) ? result.wishlist : [],
+    ...(typeof result?.updatedAt === "string" ? { updatedAt: result.updatedAt } : {}),
+  };
+}
+
+export async function saveCustomerStateToApi(input: {
+  addresses?: SavedAddress[];
+  wishlist?: string[];
+}): Promise<CustomerStateApiResponse> {
+  const result = await apiClient.put<CustomerStateApiResponse>(
+    "/customers/me/state",
+    input
+  );
+  return {
+    addresses: Array.isArray(result?.addresses) ? result.addresses : [],
+    wishlist: Array.isArray(result?.wishlist) ? result.wishlist : [],
+    ...(typeof result?.updatedAt === "string" ? { updatedAt: result.updatedAt } : {}),
+  };
 }

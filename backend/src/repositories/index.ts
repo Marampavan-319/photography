@@ -91,6 +91,7 @@ export {
   type SavedCartRecord,
 } from './cart.repository';
 export {
+  executeCustomerCheckout,
   getCustomerOrderById,
   getCustomerOrderHistory,
   listCustomerOrders,

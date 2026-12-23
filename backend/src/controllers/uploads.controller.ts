@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import { HTTP_STATUS } from '../constants/http';
+import { releaseRequestFileBuffers } from '../middleware/uploadPhoto';
 import type { DeletePhotosBody, SignedUrlsBody } from '../schemas/uploads.schema';
 import {
   deleteCustomerPhotos,
@@ -19,8 +20,12 @@ export function createUploadsController(signedUrlTtlSeconds: number) {
         throw new BadRequestError('Exactly one image file must be uploaded');
       }
 
-      const result = await uploadCustomerPhoto(req.supabase, req.user.id, req.file);
-      sendSuccess(res, result, HTTP_STATUS.CREATED);
+      try {
+        const result = await uploadCustomerPhoto(req.supabase, req.user.id, req.file);
+        sendSuccess(res, result, HTTP_STATUS.CREATED);
+      } finally {
+        releaseRequestFileBuffers(req);
+      }
     },
 
     async createSignedUrls(req: Request, res: Response): Promise<void> {

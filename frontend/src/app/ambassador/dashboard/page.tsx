@@ -3,8 +3,18 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AMBASSADOR_SESSION_KEY, getAmbassadorSession, getAmbassadorWorkspace, markAmbassadorNotificationRead, updateAmbassadorAccountProfile } from "@/lib/ambassador-demo";
+import { AMBASSADOR_SESSION_KEY, getAmbassadorSession, getAmbassadorWorkspace, markAmbassadorNotificationRead } from "@/lib/ambassador-demo";
 import type { AmbassadorSession, AmbassadorWorkspace } from "@/lib/ambassador-demo";
+import {
+  clearStoredAmbassadorAuthSession,
+  fetchAmbassadorProfileFromApi,
+  fetchAmbassadorReferralsFromApi,
+  mapServerAmbassadorToUiSession,
+  readStoredAmbassadorAuthSession,
+  updateAmbassadorProfileOnApi,
+  type ServerAmbassadorReferralItem,
+} from "@/lib/ambassadorApi";
+import { ApiClientError } from "@/lib/apiClient";
 import { getAmbassadorCommissionSummary, requestAmbassadorPayout, type AmbassadorCommissionSummary } from "@/lib/portal-data";
 import { AmbassadorShell } from "@/components/AmbassadorShell";
 import {
@@ -61,21 +71,27 @@ export default function AmbassadorDashboardPage() {
   const [copyNotice, setCopyNotice] = useState("");
   const [profileDraft, setProfileDraft] = useState({ name: "", phone: "", city: "", social: "", bio: "" });
   const [profileNotice, setProfileNotice] = useState("");
+  const [profileError, setProfileError] = useState("");
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [commissionSummary, setCommissionSummary] = useState<AmbassadorCommissionSummary | null>(null);
   const [commissionNotice, setCommissionNotice] = useState("");
+  const [serverReferrals, setServerReferrals] = useState<ServerAmbassadorReferralItem[]>([]);
+  const [serverReferralTotal, setServerReferralTotal] = useState<number | null>(null);
+  const [referralsError, setReferralsError] = useState<string | null>(null);
 
   useEffect(() => {
     const id = window.setTimeout(() => {
+      const storedAuth = readStoredAmbassadorAuthSession();
       const parsed = getAmbassadorSession();
-      if (!parsed) {
-        window.localStorage.removeItem(AMBASSADOR_SESSION_KEY);
+      if (!storedAuth || !parsed) {
+        clearStoredAmbassadorAuthSession();
         router.replace("/ambassador/auth");
         return;
       }
 
       setSession(parsed);
-      const nextWorkspace = getAmbassadorWorkspace(parsed.ambassadorId);
+      const nextWorkspace = getAmbassadorWorkspace(parsed.ambassadorId, parsed);
       setWorkspace(nextWorkspace);
       setCommissionSummary(getAmbassadorCommissionSummary(parsed.ambassadorId, parsed.referralCode));
       setProfileDraft({
@@ -97,6 +113,61 @@ export default function AmbassadorDashboardPage() {
         setActiveSection(urlSection);
       }
       setReady(true);
+
+      if (readStoredAmbassadorAuthSession()) {
+        setReferralsError(null);
+        void Promise.all([
+          fetchAmbassadorProfileFromApi(),
+          fetchAmbassadorReferralsFromApi(1, 50).catch((err) => {
+            setReferralsError(
+              err instanceof Error && err.message.trim()
+                ? err.message
+                : "Unable to load referred orders from the server."
+            );
+            return null;
+          }),
+        ])
+          .then(([srvProfile, srvReferrals]) => {
+            const uiSession = mapServerAmbassadorToUiSession(srvProfile);
+            window.localStorage.setItem(AMBASSADOR_SESSION_KEY, JSON.stringify(uiSession));
+            setSession(uiSession);
+            setWorkspace((prev) => {
+              if (!prev) return prev;
+              return {
+                ...prev,
+                profile: {
+                  ...prev.profile,
+                  id: srvProfile.userId,
+                  name: srvProfile.name || uiSession.name,
+                  email: srvProfile.email,
+                  phone: srvProfile.phone,
+                  city: srvProfile.city,
+                  social: srvProfile.social || prev.profile.social,
+                  bio: srvProfile.experience || prev.profile.bio,
+                  referralCode: srvProfile.referralCode,
+                },
+              };
+            });
+            setProfileDraft((prev) => ({
+              ...prev,
+              name: srvProfile.name || uiSession.name,
+              phone: srvProfile.phone,
+              city: srvProfile.city,
+              social: srvProfile.social || prev.social,
+              bio: srvProfile.experience || prev.bio,
+            }));
+            if (srvReferrals) {
+              setServerReferrals(srvReferrals.items);
+              setServerReferralTotal(srvReferrals.total);
+            }
+          })
+          .catch((err) => {
+            if (err instanceof ApiClientError && (err.status === 401 || err.status === 403)) {
+              clearStoredAmbassadorAuthSession();
+              router.replace("/ambassador/auth");
+            }
+          });
+      }
     }, 0);
     return () => window.clearTimeout(id);
   }, [router]);
@@ -111,7 +182,7 @@ export default function AmbassadorDashboardPage() {
         router.replace("/ambassador/auth");
         return;
       }
-      const nextWorkspace = getAmbassadorWorkspace(currentSession.ambassadorId);
+      const nextWorkspace = getAmbassadorWorkspace(currentSession.ambassadorId, currentSession);
       setWorkspace(nextWorkspace);
       setCommissionSummary(getAmbassadorCommissionSummary(currentSession.ambassadorId, currentSession.referralCode));
       setProfileDraft({
@@ -135,26 +206,53 @@ export default function AmbassadorDashboardPage() {
     setWorkspace(markAmbassadorNotificationRead(session.ambassadorId, notificationId));
   }
 
-  function handleSaveProfile() {
-    if (!session) return;
-    const result = updateAmbassadorAccountProfile(session.ambassadorId, profileDraft);
-    if (!result.ok) {
-      setProfileNotice(result.error || "Profile could not be updated.");
-      return;
+  async function handleSaveProfile() {
+    if (!session || isSavingProfile) return;
+    setProfileError("");
+    setProfileNotice("");
+    if (readStoredAmbassadorAuthSession()) {
+      setIsSavingProfile(true);
+      try {
+        const updated = await updateAmbassadorProfileOnApi({
+          name: profileDraft.name.trim(),
+          phone: profileDraft.phone.trim(),
+          city: profileDraft.city.trim(),
+        });
+        const uiSession = mapServerAmbassadorToUiSession(updated);
+        window.localStorage.setItem(AMBASSADOR_SESSION_KEY, JSON.stringify(uiSession));
+        setSession(uiSession);
+        setWorkspace((prev) =>
+          prev
+            ? {
+                ...prev,
+                profile: {
+                  ...prev.profile,
+                  name: updated.name || uiSession.name,
+                  phone: updated.phone,
+                  city: updated.city,
+                },
+              }
+            : prev
+        );
+        setProfileNotice("Profile details updated successfully.");
+        setIsProfileModalOpen(false);
+        return;
+      } catch (err) {
+        if (err instanceof ApiClientError && (err.status === 401 || err.status === 403)) {
+          clearStoredAmbassadorAuthSession();
+          router.replace("/ambassador/auth");
+          return;
+        }
+        setProfileError(
+          err instanceof Error ? err.message : "Profile could not be updated."
+        );
+        return;
+      } finally {
+        setIsSavingProfile(false);
+      }
     }
-    const updatedSession = getAmbassadorSession();
-    if (updatedSession) setSession(updatedSession);
-    const nextWorkspace = getAmbassadorWorkspace(session.ambassadorId);
-    setWorkspace(nextWorkspace);
-    setProfileDraft({
-      name: nextWorkspace.profile.name,
-      phone: nextWorkspace.profile.phone,
-      city: nextWorkspace.profile.city,
-      social: nextWorkspace.profile.social,
-      bio: nextWorkspace.profile.bio,
-    });
-    setProfileNotice("Profile details updated successfully.");
-    setIsProfileModalOpen(false);
+    clearStoredAmbassadorAuthSession();
+    router.replace("/ambassador/auth");
   }
 
   async function copyReferralLink() {
@@ -204,17 +302,17 @@ export default function AmbassadorDashboardPage() {
     );
   }
 
-  const activeLabel = (
-    {
-      dashboard: "Dashboard",
-      profile: "My Profile",
-      customers: "Customer Details",
-      orders: "Customer Orders",
-      commissions: "Commission & Payments",
-      notifications: "Notifications",
-      showcase: "Our Product",
-    } satisfies Record<Section, string>
-  )[activeSection];
+  const activeLabel = activeSection === "profile"
+    ? "My Profile"
+    : ({
+        dashboard: "Dashboard",
+        profile: "My Profile",
+        customers: "Customer Details",
+        orders: "Customer Orders",
+        commissions: "Commission & Payments",
+        notifications: "Notifications",
+        showcase: "Our Product",
+      } satisfies Record<Section, string>)[activeSection];
 
   return (
     <AmbassadorShell
@@ -237,7 +335,7 @@ export default function AmbassadorDashboardPage() {
               <section className="grid w-full min-w-0 grid-cols-1 gap-3 min-[480px]:grid-cols-2 sm:gap-4 2xl:grid-cols-4" aria-label="Ambassador overview">
                 {[
                   { label: "Referred Customers", value: String(workspace?.customers.length ?? 0), note: "Only your referred customers", icon: Users, accent: "bg-[#EEF2FF] text-[#4F46E5]" },
-                  { label: "Customer Orders", value: String(workspace?.orders.length ?? 0), note: "Only your attributed orders", icon: ClipboardList, accent: "bg-[#FDF2F8] text-[#DB2777]" },
+                  { label: "Customer Orders", value: String(serverReferralTotal ?? workspace?.orders.length ?? 0), note: "Only your attributed orders", icon: ClipboardList, accent: "bg-[#FDF2F8] text-[#DB2777]" },
                   { label: "Pending Commission", value: (commissionSummary?.pendingCommission ?? 0).toLocaleString("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }), note: "2% on referred orders awaiting delivery or payment confirmation", icon: CircleDollarSign, accent: "bg-[#FFF4F0] text-[#FF5C35]" },
                   { label: "Paid Commission", value: (commissionSummary?.paidCommission ?? 0).toLocaleString("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }), note: "Payouts marked paid by Admin", icon: Wallet, accent: "bg-[#E6F7EE] text-[#1E9E63]" },
                 ].map((metric) => {
@@ -331,8 +429,30 @@ export default function AmbassadorDashboardPage() {
                 <h2 className="font-sans text-xl font-semibold text-[#111827]">Referred Customer Orders</h2>
                 <p className="mt-1 text-sm text-[#6B7280]">Order progress for purchases attributed to {session.referralCode}.</p>
               </div>
-              {(workspace?.orders.length ?? 0) === 0 ? (
+              {referralsError ? (
+                <div role="alert" className="rounded-lg border border-[#FF5C35]/30 bg-[#FFF4F0] p-4 text-sm font-semibold text-[#FF5C35]">
+                  {referralsError}
+                </div>
+              ) : (workspace?.orders.length ?? 0) === 0 && serverReferrals.length === 0 ? (
                 <EmptyState icon={ClipboardList} title="No customer orders yet" description="Orders placed by customers who registered through your referral link will appear here." />
+              ) : serverReferrals.length > 0 && (workspace?.orders.length ?? 0) === 0 ? (
+                <div className="flex flex-col gap-3">
+                  {serverReferrals.map((ref) => (
+                    <article key={ref.orderId} className="rounded-lg border border-[#E5E7EB] bg-[#F8F9FA] p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <p className="font-mono text-xs text-[#6B7280]">Order ID: {ref.orderId}</p>
+                          <p className="mt-1 text-xs text-[#6B7280]">
+                            Attributed at {new Date(ref.createdAt).toLocaleString("en-IN")}
+                          </p>
+                        </div>
+                        <span className="rounded-full bg-[#FFF4F0] px-3 py-1 text-xs font-semibold text-[#FF5C35]">
+                          Attributed
+                        </span>
+                      </div>
+                    </article>
+                  ))}
+                </div>
               ) : (
                 <div className="flex flex-col gap-3">
                   {workspace?.orders.map((order) => (
@@ -409,6 +529,7 @@ export default function AmbassadorDashboardPage() {
                   type="button"
                   onClick={() => {
                     setProfileNotice("");
+                    setProfileError("");
                     setProfileDraft({
                       name: workspace?.profile.name ?? "",
                       phone: workspace?.profile.phone ?? "",
@@ -492,12 +613,18 @@ export default function AmbassadorDashboardPage() {
                       </label>
                     </div>
 
+                    {profileError && (
+                      <p role="alert" className="mt-4 rounded-lg border border-[#FF5C35]/30 bg-[#FFF4F0] p-3 text-sm font-semibold text-[#FF5C35]">
+                        {profileError}
+                      </p>
+                    )}
+
                     <div className="mt-6 flex flex-col-reverse justify-end gap-3 sm:flex-row">
                       <button type="button" onClick={() => setIsProfileModalOpen(false)} className="rounded-full border border-[#E5E7EB] bg-white px-5 py-3 text-sm font-semibold text-[#111827] hover:bg-[#F8F9FA]">
                         Cancel
                       </button>
-                      <button type="button" onClick={handleSaveProfile} className="rounded-full bg-[#FF5C35] px-5 py-3 text-sm font-semibold text-white hover:bg-[#e84e29]">
-                        Save Changes
+                      <button type="button" disabled={isSavingProfile} onClick={handleSaveProfile} className="rounded-full bg-[#FF5C35] px-5 py-3 text-sm font-semibold text-white hover:bg-[#e84e29] disabled:opacity-60">
+                        {isSavingProfile ? "Saving..." : "Save Changes"}
                       </button>
                     </div>
                   </section>

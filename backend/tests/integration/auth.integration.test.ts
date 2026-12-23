@@ -1014,5 +1014,50 @@ describe('Phase 1 Authentication API (/api/v1/auth)', () => {
         expect(header).not.toContain('user-c');
       }
     });
+
+    it('isolates POST /api/v1/auth/logout from general API rate limits', async () => {
+      const config = parseEnv({
+        NODE_ENV: 'test',
+        CORS_ORIGINS: 'http://localhost:3000',
+        SUPABASE_URL: 'https://example-project.supabase.co',
+        SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_logout_rate_key',
+        RATE_LIMIT_MAX_REQUESTS: '2',
+        AUTH_RATE_LIMIT_MAX_REQUESTS: '5',
+        LOG_LEVEL: 'silent',
+      });
+
+      const user = createFakeUser({ email: 'logout.ratelimit@example.com' });
+      const supabaseClient = {
+        auth: {
+          getUser: vi.fn().mockResolvedValue({ data: { user }, error: null }),
+        },
+        from: vi.fn().mockReturnValue({
+          select: vi.fn().mockReturnThis(),
+          eq: vi.fn().mockReturnThis(),
+          order: vi.fn().mockReturnThis(),
+          range: vi.fn().mockResolvedValue({ data: [], error: null, count: 0 }),
+          limit: vi.fn().mockResolvedValue({ data: [], error: null }),
+        }),
+      } as unknown as SupabaseClient;
+
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(new Response(null, { status: 204 })),
+      );
+
+      const app = createApp({ config, supabaseClient });
+
+      // Exhaust the general API limiter
+      expect((await request(app).get('/api/v1/catalogue')).status).toBe(200);
+      expect((await request(app).get('/api/v1/catalogue')).status).toBe(200);
+      expect((await request(app).get('/api/v1/catalogue')).status).toBe(429);
+
+      // Logout still succeeds because it uses the dedicated auth limiter, not rateLimiters.api
+      const logoutRes = await request(app)
+        .post('/api/v1/auth/logout')
+        .set('Authorization', 'Bearer valid.jwt.token');
+      expect(logoutRes.status).toBe(200);
+      expect(logoutRes.body.data).toEqual({ loggedOut: true });
+    });
   });
 });

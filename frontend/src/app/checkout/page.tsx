@@ -28,6 +28,7 @@ export default function CheckoutPage() {
 function CheckoutInner() {
   const {
     hydrated,
+    isLoggedIn,
     profile,
     cart,
     cartCount,
@@ -37,6 +38,7 @@ function CheckoutInner() {
     addresses,
     addAddress,
     placeOrder,
+    getServerProductAvailability,
   } = useStore();
 
   const [step, setStep] = useState<StepNum>(1);
@@ -128,11 +130,29 @@ function CheckoutInner() {
     setStep(3);
   }
 
-  function handleConfirmOrder() {
+  async function handleConfirmOrder() {
     setStepError("");
+    if (!isLoggedIn) {
+      setStepError("Please sign in to complete your order.");
+      return;
+    }
+    for (const item of cart) {
+      const avail = getServerProductAvailability(item.productId);
+      if (avail.loading) {
+        setStepError("Checking live server inventory. Please wait a moment and try again.");
+        return;
+      }
+      if (!avail.available || avail.stock < item.qty) {
+        setStepError(
+          avail.unavailableReason ||
+            `${item.name} has insufficient live inventory (${avail.stock} available).`
+        );
+        return;
+      }
+    }
     setIsPlacing(true);
-    window.setTimeout(() => {
-      const order = placeOrder({
+    try {
+      const order = await placeOrder({
         customerName: chkName,
         customerEmail: chkEmail,
         customerPhone: chkPhone,
@@ -140,14 +160,15 @@ function CheckoutInner() {
         deliveryNotes,
         paymentMethod: payMethod,
       });
-      setIsPlacing(false);
       if (!order) {
-        setStepError("Stock changed while you were checking out. Please review your cart and try again.");
+        setStepError("Unable to complete checkout. Please review your cart and try again.");
         return;
       }
       setConfirmedOrder(order);
       setStep(5);
-    }, 500);
+    } finally {
+      setIsPlacing(false);
+    }
   }
 
   if (hydrated && cart.length === 0 && !confirmedOrder) {
@@ -841,7 +862,7 @@ function CheckoutInner() {
         </div>
 
         {/* Persistent Bag Summary (Right Column, not a navigation sidebar) */}
-        <aside className="lg:col-span-4 bg-surface-container-lowest rounded-xl border border-outline-variant p-6 shadow-sm sticky top-24">
+        <aside className={`lg:col-span-4 bg-surface-container-lowest rounded-xl border border-outline-variant p-6 shadow-sm sticky top-24 ${step === 1 ? "block" : "max-[767px]:hidden"}`}>
           <h2 className="font-headline text-2xl font-semibold text-primary pb-3 border-b border-outline-variant">
             Bag Summary
           </h2>

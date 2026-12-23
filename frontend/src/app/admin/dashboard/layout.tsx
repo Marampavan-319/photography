@@ -2,69 +2,12 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Boxes, CheckCircle2, ClipboardList, CreditCard, History, LayoutDashboard, LogOut, Menu, Package, Plus, Store, UserRound, UserRoundCog, Users, X } from "lucide-react";
 import { AdminPostComposerModal } from "@/components/admin/AdminPostComposerModal";
 
 const ADMIN_SESSION_KEY = "mindful_admin_authenticated";
 const ADMIN_PROFILE_KEY = "mindful_admin_profile";
-const ADMIN_AUTH_EVENT = "mp-admin-auth-updated";
-
-function subscribeAdminAuth(listener: () => void) {
-  window.addEventListener("storage", listener);
-  window.addEventListener(ADMIN_AUTH_EVENT, listener);
-  return () => {
-    window.removeEventListener("storage", listener);
-    window.removeEventListener(ADMIN_AUTH_EVENT, listener);
-  };
-}
-
-function getAdminAuthSnapshot(): boolean {
-  try {
-    return sessionStorage.getItem(ADMIN_SESSION_KEY) === "true";
-  } catch {
-    return false;
-  }
-}
-
-function getAdminAuthServerSnapshot(): boolean {
-  return false;
-}
-
-function subscribeAdminProfile(listener: () => void) {
-  window.addEventListener("storage", listener);
-  window.addEventListener("mp-portal-data-updated", listener);
-  return () => {
-    window.removeEventListener("storage", listener);
-    window.removeEventListener("mp-portal-data-updated", listener);
-  };
-}
-
-function getAdminProfilePhotoSnapshot(): string {
-  try {
-    const saved = localStorage.getItem(ADMIN_PROFILE_KEY);
-    return saved ? String(JSON.parse(saved).photo || "") : "";
-  } catch {
-    return "";
-  }
-}
-
-function getAdminProfilePhotoServerSnapshot(): string {
-  return "";
-}
-
-function getAdminProfileNameSnapshot(): string {
-  try {
-    const saved = localStorage.getItem(ADMIN_PROFILE_KEY);
-    return saved ? String(JSON.parse(saved).name || "Admin") : "Admin";
-  } catch {
-    return "Admin";
-  }
-}
-
-function getAdminProfileNameServerSnapshot(): string {
-  return "Admin";
-}
 
 const navigation = [
   { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard, exact: true },
@@ -81,42 +24,44 @@ const navigation = [
 export default function AdminDashboardLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const isAuthenticated = useSyncExternalStore(
-    subscribeAdminAuth,
-    getAdminAuthSnapshot,
-    getAdminAuthServerSnapshot,
-  );
-  const profilePhoto = useSyncExternalStore(
-    subscribeAdminProfile,
-    getAdminProfilePhotoSnapshot,
-    getAdminProfilePhotoServerSnapshot,
-  );
-  const adminName = useSyncExternalStore(
-    subscribeAdminProfile,
-    getAdminProfileNameSnapshot,
-    getAdminProfileNameServerSnapshot,
-  );
-  const [prevPathname, setPrevPathname] = useState(pathname);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isPostModalOpen, setIsPostModalOpen] = useState(false);
   const [postBanner, setPostBanner] = useState("");
-
-  if (prevPathname !== pathname) {
-    setPrevPathname(pathname);
-    setIsSidebarOpen(false);
-    setIsProfileOpen(false);
-  }
+  const [profilePhoto, setProfilePhoto] = useState("");
+  const [adminName, setAdminName] = useState("Admin");
 
   useEffect(() => {
-    if (sessionStorage.getItem(ADMIN_SESSION_KEY) !== "true") {
+    if (sessionStorage.getItem(ADMIN_SESSION_KEY) !== "admin@test.com") {
       router.replace("/admin/login");
+      return;
     }
+    setIsAuthenticated(true);
   }, [router]);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(ADMIN_PROFILE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        setProfilePhoto(parsed.photo || "");
+        setAdminName(parsed.name || "Admin");
+      }
+    } catch {
+      setProfilePhoto("");
+      setAdminName("Admin");
+    }
+  }, [pathname]);
+
+  useEffect(() => {
+    setIsSidebarOpen(false);
+    setIsProfileOpen(false);
+  }, [pathname]);
 
   function handleLogout() {
     sessionStorage.removeItem(ADMIN_SESSION_KEY);
-    window.dispatchEvent(new Event(ADMIN_AUTH_EVENT));
+    setIsAuthenticated(false);
     setIsSidebarOpen(false);
     setIsProfileOpen(false);
     router.replace("/admin/login");

@@ -51,10 +51,10 @@ export interface Product {
 
 export interface UploadedCustomerPhoto {
   dataUrl: string;
+  storagePath?: string;
   fileName: string;
   fileSize: number;
   mimeType: string;
-  storagePath?: string;
 }
 
 export interface UploadedPhotoGroup {
@@ -125,6 +125,7 @@ export interface CartItem {
   monogram?: string;
   uploadedPhoto?: UploadedCustomerPhoto;
   uploadedPhotos?: UploadedPhotoGroup[];
+  photoPath?: string;
   googleDriveLink?: string;
   isCombo?: boolean;
   comboSlug?: string;
@@ -239,6 +240,7 @@ export interface OrderItemSummary {
   comboOptionId?: string;
   uploadedPhoto?: UploadedCustomerPhoto;
   uploadedPhotos?: UploadedPhotoGroup[];
+  photoPath?: string;
   googleDriveLink?: string;
   priceNote?: string;
 }

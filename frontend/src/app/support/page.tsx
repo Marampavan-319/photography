@@ -50,6 +50,8 @@ export default function ReviewsAndSupportPage() {
   const [revAuthor, setRevAuthor] = useState<string>("");
   const [revRating, setRevRating] = useState<number>(5);
   const [revText, setRevText] = useState<string>("");
+  const [revError, setRevError] = useState("");
+  const [revSubmitting, setRevSubmitting] = useState(false);
   const [revSubmitted, setRevSubmitted] = useState(false);
 
   // Support form state
@@ -59,6 +61,7 @@ export default function ReviewsAndSupportPage() {
   const [supOrderId, setSupOrderId] = useState("");
   const [supMsg, setSupMsg] = useState("");
   const [supError, setSupError] = useState("");
+  const [supSubmitting, setSupSubmitting] = useState(false);
   const [supTicketId, setSupTicketId] = useState<string | null>(null);
 
   // FAQ accordion state
@@ -76,25 +79,42 @@ export default function ReviewsAndSupportPage() {
         ).toFixed(1)
       : "5.0";
 
-  function handleReviewSubmit(e: React.FormEvent) {
+  async function handleReviewSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!revText.trim()) return;
+    if (revSubmitting) return;
+    setRevError("");
+    setRevSubmitted(false);
+    const trimmed = revText.trim();
+    if (trimmed.length < 3 || trimmed.length > 2000) {
+      setRevError("Review comment must be between 3 and 2000 characters.");
+      return;
+    }
     const prod = PRODUCTS.find((p) => p.id === revProdId) ?? PRODUCTS[0];
-    addReview({
-      productId: prod.id,
-      productName: prod.name,
-      author: revAuthor.trim() || profile.name,
-      city: profile.city.split(",")[0] || "Bengaluru",
-      rating: revRating,
-      comment: revText.trim(),
-    });
-    setRevText("");
-    setRevAuthor("");
-    setRevSubmitted(true);
+    setRevSubmitting(true);
+    try {
+      const res = await addReview({
+        productId: prod.id,
+        productName: prod.name,
+        author: revAuthor.trim() || profile.name,
+        city: profile.city.split(",")[0] || "Bengaluru",
+        rating: revRating,
+        comment: trimmed,
+      });
+      if (!res.ok) {
+        setRevError(res.error || "Unable to submit your review.");
+        return;
+      }
+      setRevText("");
+      setRevAuthor("");
+      setRevSubmitted(true);
+    } finally {
+      setRevSubmitting(false);
+    }
   }
 
-  function handleSupportSubmit(e: React.FormEvent) {
+  async function handleSupportSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (supSubmitting) return;
     setSupError("");
     setSupTicketId(null);
 
@@ -106,26 +126,37 @@ export default function ReviewsAndSupportPage() {
       setSupError("Please enter a valid email address.");
       return;
     }
-    if (supSubject.trim().length < 3) {
-      setSupError("Please enter a subject for your inquiry.");
+    const trimmedSubject = supSubject.trim();
+    if (trimmedSubject.length < 2 || trimmedSubject.length > 150) {
+      setSupError("Subject must be between 2 and 150 characters.");
       return;
     }
-    if (supMsg.trim().length < 8) {
-      setSupError("Please describe how our studio can assist you.");
+    const trimmedMsg = supMsg.trim();
+    if (trimmedMsg.length < 5 || trimmedMsg.length > 3000) {
+      setSupError("Message must be between 5 and 3000 characters.");
       return;
     }
 
-    const ticket = addSupportTicket({
-      name: supName,
-      email: supEmail,
-      subject: supSubject,
-      orderId: supOrderId,
-      message: supMsg,
-    });
-    setSupTicketId(ticket.id);
-    setSupSubject("");
-    setSupOrderId("");
-    setSupMsg("");
+    setSupSubmitting(true);
+    try {
+      const res = await addSupportTicket({
+        name: supName,
+        email: supEmail,
+        subject: trimmedSubject,
+        orderId: supOrderId,
+        message: trimmedMsg,
+      });
+      if (!res.ok || !res.ticket) {
+        setSupError(res.error || "Unable to submit your support request.");
+        return;
+      }
+      setSupTicketId(res.ticket.id);
+      setSupSubject("");
+      setSupOrderId("");
+      setSupMsg("");
+    } finally {
+      setSupSubmitting(false);
+    }
   }
 
   return (
@@ -305,15 +336,25 @@ export default function ReviewsAndSupportPage() {
 
               <button
                 type="submit"
-                className="mt-1 px-6 py-3 rounded-full bg-primary text-on-primary font-label text-sm font-semibold hover:bg-secondary cursor-pointer"
+                disabled={revSubmitting}
+                className="mt-1 px-6 py-3 rounded-full bg-primary text-on-primary font-label text-sm font-semibold hover:bg-secondary cursor-pointer disabled:opacity-60"
               >
-                Submit Review
+                {revSubmitting ? "Submitting..." : "Submit Review"}
               </button>
+
+              {revError && (
+                <div
+                  role="alert"
+                  className="p-3 rounded-lg bg-error-container text-on-error-container text-xs font-semibold"
+                >
+                  {revError}
+                </div>
+              )}
 
               {revSubmitted && (
                 <p className="inline-flex items-center gap-1.5 font-label text-xs font-semibold text-primary">
                   <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                  <span>Thank you! Your review is now live above.</span>
+                  <span>Thank you! Your review has been submitted for verification.</span>
                 </p>
               )}
             </form>
@@ -464,10 +505,11 @@ export default function ReviewsAndSupportPage() {
             <div className="flex items-center gap-4">
               <button
                 type="submit"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold hover:opacity-95 cursor-pointer"
+                disabled={supSubmitting}
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold hover:opacity-95 cursor-pointer disabled:opacity-60"
               >
                 <Send className="w-4 h-4" aria-hidden="true" />
-                <span>Submit Support Request</span>
+                <span>{supSubmitting ? "Submitting..." : "Submit Support Request"}</span>
               </button>
             </div>
 

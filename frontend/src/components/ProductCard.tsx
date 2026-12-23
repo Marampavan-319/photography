@@ -1,13 +1,12 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { Heart, ShoppingBag } from "lucide-react";
 import type { Product } from "@/types/store";
 import { resolveProductPrice } from "@/data/catalogue";
 import { useStore } from "@/context/StoreContext";
 import { PhotoUploadOrderModal } from "@/components/PhotoUploadOrderModal";
-import { readProductStock, productVariantStockKeys } from "@/lib/portal-data";
 
 interface ProductCardProps {
   product: Product;
@@ -23,27 +22,10 @@ export function ProductCard({
   showQuickAdd = true,
 }: ProductCardProps) {
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
-  const [outOfStock, setOutOfStock] = useState(false);
-  const { toggleWishlist, isWishlisted, hydrated } = useStore();
+  const { toggleWishlist, isWishlisted, hydrated, getServerProductAvailability } = useStore();
   const saved = hydrated ? isWishlisted(product.id) : false;
-
-  useEffect(() => {
-    const refreshStock = () => {
-      const stock = readProductStock();
-      setOutOfStock(
-        !productVariantStockKeys(product.id, product.optionGroups).some(
-          (key) => (stock[key] ?? 0) > 0
-        )
-      );
-    };
-    refreshStock();
-    window.addEventListener("mp-portal-data-updated", refreshStock);
-    window.addEventListener("storage", refreshStock);
-    return () => {
-      window.removeEventListener("mp-portal-data-updated", refreshStock);
-      window.removeEventListener("storage", refreshStock);
-    };
-  }, [product.id, product.optionGroups]);
+  const serverAvailability = getServerProductAvailability(product.id);
+  const outOfStock = !serverAvailability.loading && !serverAvailability.available;
 
   const activeSizeLabel = initialSize ?? product.sizeOptions[0]?.label ?? "";
   const activeSizeOption = product.sizeOptions.find(

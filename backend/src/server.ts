@@ -96,6 +96,12 @@ export function formatStartupBanner(
   ].join('\n');
 }
 
+export function configureHttpServerTimeouts(server: Server): void {
+  server.requestTimeout = 30_000;
+  server.headersTimeout = 15_000;
+  server.keepAliveTimeout = 62_000;
+}
+
 export function bootstrap(customConfig?: EnvConfig): Server {
   const config = customConfig ?? getEnv();
   const logger = createLogger(config);
@@ -117,6 +123,7 @@ export function bootstrap(customConfig?: EnvConfig): Server {
       process.stdout.write(`${formatStartupBanner(config)}\n`);
     }
   });
+  configureHttpServerTimeouts(server);
 
   const shutdown = createGracefulShutdownHandler({
     server,

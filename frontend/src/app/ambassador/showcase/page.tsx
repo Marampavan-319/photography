@@ -16,11 +16,13 @@ import {
   type AmbassadorSession,
   getAmbassadorSession,
 } from "@/lib/ambassador-demo";
-import { comboOptionStockKey, PAUSED_PRODUCTS_KEY, readProductStock, productVariantStockKeys } from "@/lib/portal-data";
+import { comboOptionStockKey, PAUSED_PRODUCTS_KEY, readProductStock } from "@/lib/portal-data";
 import { AmbassadorShell } from "@/components/AmbassadorShell";
+import { useStore } from "@/context/StoreContext";
 
 export default function AmbassadorShowcasePage() {
   const router = useRouter();
+  const { getServerProductAvailability } = useStore();
   const [session, setSession] = useState<AmbassadorSession | null>(null);
   const [ready, setReady] = useState(false);
   const [category, setCategory] = useState("All");
@@ -110,12 +112,8 @@ export default function AmbassadorShowcasePage() {
     if (category === "Combos") return [];
     const term = query.trim().toLowerCase();
     const filtered = PRODUCTS.filter((product) => {
-      if (pausedProductIds.includes(product.id)) return false;
-      const variantKeys = productVariantStockKeys(product.id, product.optionGroups);
-      const hasVisibleVariant = variantKeys.some((key) =>
-        !pausedProductIds.includes(key) &&
-        (!Object.prototype.hasOwnProperty.call(productStock, key) || productStock[key] > 0)
-      );
+      const serverAvail = getServerProductAvailability(product.id);
+      const hasVisibleVariant = !serverAvail.loading && serverAvail.available;
       return hasVisibleVariant &&
         (category === "All" || product.category === category) &&
         (!term ||
@@ -131,7 +129,7 @@ export default function AmbassadorShowcasePage() {
       return [...filtered].sort((a, b) => b.price - a.price);
     }
     return filtered;
-  }, [category, query, sortBy, pausedProductIds, productStock]);
+  }, [category, query, sortBy, getServerProductAvailability]);
 
   const combos = useMemo(() => {
     if (category !== "All" && category !== "Combos") return [];
@@ -309,21 +307,15 @@ export default function AmbassadorShowcasePage() {
               </span>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
+            <div className="flex items-stretch gap-3 overflow-x-auto overflow-y-hidden snap-x snap-mandatory overscroll-x-contain pb-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:grid lg:grid-cols-2 xl:grid-cols-4 lg:gap-4 lg:overflow-x-visible lg:overflow-y-visible lg:overscroll-x-auto lg:snap-none lg:pb-0">
               {products.map((product) => {
-                const variantStockKeys = productVariantStockKeys(product.id, product.optionGroups);
-                const hasAvailableVariant = variantStockKeys.some((key) =>
-                  !pausedProductIds.includes(key) && (productStock[key] ?? 0) > 0
-                );
-                const hasUnconfiguredVariant = variantStockKeys.some((key) =>
-                  !pausedProductIds.includes(key) && !Object.prototype.hasOwnProperty.call(productStock, key)
-                );
-                const productStockLabel = pausedProductIds.includes(product.id)
-                  ? "Paused"
-                  : hasAvailableVariant
-                    ? "In Stock"
-                    : hasUnconfiguredVariant
-                      ? "Stock not configured"
+                const serverAvail = getServerProductAvailability(product.id);
+                const productStockLabel = serverAvail.loading
+                  ? "Checking..."
+                  : serverAvail.paused
+                    ? "Paused"
+                    : serverAvail.available
+                      ? "In Stock"
                       : "Out of stock";
                 const activeSize =
                   selectedSizes[product.id] ||
@@ -337,7 +329,7 @@ export default function AmbassadorShowcasePage() {
                 return (
                   <article
                     key={product.id}
-                    className="flex h-full flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white transition-colors hover:border-[#FF5C35]/50"
+                    className="flex h-[340px] sm:h-[360px] lg:h-full min-w-0 flex-[0_0_calc(50%_-_6px)] snap-start flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white transition-colors hover:border-[#FF5C35]/50 lg:flex-none lg:snap-none"
                   >
                     <Link
                       href={`/ambassador/showcase/${product.id}?size=${encodeURIComponent(
@@ -357,7 +349,7 @@ export default function AmbassadorShowcasePage() {
                         <span className="rounded-full bg-[#FDF2F8] px-3 py-1 text-xs font-semibold text-[#DB2777]">
                           {product.category}
                         </span>
-                        <span className={`text-xs font-semibold ${hasAvailableVariant ? "text-[#1E9E63]" : "text-[#6B7280]"}`}>
+                        <span className={`text-xs font-semibold ${serverAvail.available ? "text-[#1E9E63]" : "text-[#6B7280]"}`}>
                           {productStockLabel}
                         </span>
                       </div>
@@ -366,15 +358,15 @@ export default function AmbassadorShowcasePage() {
                         href={`/ambassador/showcase/${product.id}?size=${encodeURIComponent(
                           activeSize
                         )}`}
-                        className="mt-2 font-sans text-sm sm:text-base xl:text-lg font-semibold text-[#111827] hover:text-[#FF5C35]"
+                        className="mt-2 line-clamp-2 min-h-10 font-sans text-sm sm:text-base xl:text-lg font-semibold text-[#111827] hover:text-[#FF5C35]"
                       >
                         {activeSizeOption?.variantName || product.name}
                       </Link>
-                      <p className="mt-1 text-xs sm:text-sm leading-relaxed text-[#6B7280]">
+                      <p className="mt-1 hidden text-xs leading-relaxed text-[#6B7280] lg:block">
                         {activeSizeOption?.description || product.description}
                       </p>
 
-                      <div className="mt-4">
+                      <div className="mt-4 hidden lg:block">
                         <span className="block font-label text-[11px] font-semibold uppercase tracking-wider text-[#6B7280] mb-1.5">
                           {product.dimensionsLabel}
                         </span>
@@ -404,7 +396,7 @@ export default function AmbassadorShowcasePage() {
                         </div>
                       </div>
 
-                      <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#E5E7EB] pt-4">
+                      <div className="mt-auto flex items-center justify-between gap-2 border-t border-[#E5E7EB] pt-3 sm:pt-4">
                         <span className="font-sans text-xl font-semibold text-[#111827] tabular-nums">
                           {priceInfo.display}
                         </span>
@@ -412,16 +404,33 @@ export default function AmbassadorShowcasePage() {
                           href={`/ambassador/showcase/${product.id}?size=${encodeURIComponent(
                             activeSize
                           )}`}
-                          className="inline-flex items-center gap-1.5 rounded-full bg-[#FF5C35] px-2.5 py-1.5 text-[10px] sm:text-xs font-semibold text-white hover:bg-[#e84e29]"
+                          className="hidden lg:inline-flex items-center gap-1.5 rounded-full bg-[#FF5C35] px-2.5 py-1.5 text-[10px] sm:text-xs font-semibold text-white hover:bg-[#e84e29]"
                         >
                           <span>View Details</span>
                           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                         </Link>
+                        <button
+                          type="button"
+                          onClick={() => void handleShare(product.name, `/products/${product.id}`)}
+                          className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E5E7EB] bg-white text-[#111827] transition-colors hover:bg-[#FFF4F0] hover:border-[#FF5C35] lg:hidden"
+                          aria-label="Share Product"
+                        >
+                          <Share2 className="h-4 w-4" aria-hidden="true" />
+                        </button>
                       </div>
+                      <Link
+                        href={`/ambassador/showcase/${product.id}?size=${encodeURIComponent(
+                          activeSize
+                        )}`}
+                        className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#FF5C35] px-3 py-2 text-xs font-semibold text-white hover:bg-[#e84e29] lg:hidden"
+                      >
+                        <span>View Details</span>
+                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Link>
                       <button
                         type="button"
                         onClick={() => void handleShare(product.name, `/products/${product.id}`)}
-                        className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold text-[#111827] transition-colors hover:bg-[#FFF4F0] hover:border-[#FF5C35]"
+                        className="mt-3 hidden w-full items-center justify-center gap-2 rounded-full border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold text-[#111827] transition-colors hover:bg-[#FFF4F0] hover:border-[#FF5C35] lg:inline-flex"
                         aria-label={`Share ${product.name} using your referral link`}
                       >
                         <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -453,7 +462,7 @@ export default function AmbassadorShowcasePage() {
               </span>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-2 xl:grid-cols-4 gap-3 md:gap-4">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-2 xl:grid-cols-4 lg:gap-4">
               {combos.map((combo) => {
                 const comboOptionStatuses = combo.options.map((option) => {
                   const stockKey = comboOptionStockKey(combo.slug, option.id);
@@ -474,7 +483,7 @@ export default function AmbassadorShowcasePage() {
                 return (
                   <article
                     key={combo.slug}
-                    className="flex h-full flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white transition-colors hover:border-[#FF5C35]/50"
+                    className="flex min-w-0 h-full flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white transition-colors hover:border-[#FF5C35]/50"
                   >
                     <Link
                       href={`/ambassador/showcase/combos/${combo.slug}`}
@@ -487,8 +496,8 @@ export default function AmbassadorShowcasePage() {
                       />
                     </Link>
 
-                    <div className="flex flex-1 flex-col p-5">
-                      <span className="self-start rounded-full bg-[#EEF2FF] px-3 py-1 text-xs font-semibold text-[#4F46E5]">
+                    <div className="flex flex-1 flex-col p-3 sm:p-3.5 lg:p-5">
+                      <span className="hidden self-start rounded-full bg-[#EEF2FF] px-3 py-1 text-xs font-semibold text-[#4F46E5] lg:inline-flex">
                         Combo Collection · {combo.options.length} Option
                         {combo.options.length > 1 ? "s" : ""}
                       </span>
@@ -499,11 +508,11 @@ export default function AmbassadorShowcasePage() {
                       >
                         {combo.name}
                       </Link>
-                      <p className="mt-1.5 text-sm leading-relaxed text-[#6B7280]">
+                      <p className="mt-1.5 hidden text-sm leading-relaxed text-[#6B7280] lg:block">
                         {combo.tagline}
                       </p>
 
-                      <div className="mt-3 flex flex-wrap gap-1.5">
+                      <div className="mt-3 hidden flex-wrap gap-1.5 lg:flex">
                         {comboOptionStatuses.map(({ option, paused, configured, quantity }) => {
                           const statusLabel = paused
                             ? "Paused"
@@ -543,16 +552,31 @@ export default function AmbassadorShowcasePage() {
                         </span>
                         <Link
                           href={`/ambassador/showcase/combos/${combo.slug}`}
-                          className="inline-flex items-center gap-1.5 rounded-full bg-[#FF5C35] px-4 py-2 text-xs font-semibold text-white hover:bg-[#e84e29]"
+                          className="hidden items-center gap-1.5 rounded-full bg-[#FF5C35] px-4 py-2 text-xs font-semibold text-white hover:bg-[#e84e29] lg:inline-flex"
                         >
                           <span>View Combo Details</span>
                           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                         </Link>
+                        <button
+                          type="button"
+                          onClick={() => void handleShare(combo.name, `/combos/${combo.slug}`)}
+                          className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E5E7EB] bg-white text-[#111827] transition-colors hover:bg-[#FFF4F0] hover:border-[#FF5C35] lg:hidden"
+                          aria-label="Share Combo"
+                        >
+                          <Share2 className="h-4 w-4" aria-hidden="true" />
+                        </button>
                       </div>
+                      <Link
+                        href={`/ambassador/showcase/combos/${combo.slug}`}
+                        className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#FF5C35] px-3 py-2 text-xs font-semibold text-white hover:bg-[#e84e29] lg:hidden"
+                      >
+                        <span>View Combo Details</span>
+                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Link>
                       <button
                         type="button"
                         onClick={() => void handleShare(combo.name, `/combos/${combo.slug}`)}
-                        className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold text-[#111827] transition-colors hover:bg-[#FFF4F0] hover:border-[#FF5C35]"
+                        className="mt-3 hidden w-full items-center justify-center gap-2 rounded-full border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold text-[#111827] transition-colors hover:bg-[#FFF4F0] hover:border-[#FF5C35] lg:inline-flex"
                         aria-label={`Share ${combo.name} using your referral link`}
                       >
                         <Share2 className="h-3.5 w-3.5" aria-hidden="true" />

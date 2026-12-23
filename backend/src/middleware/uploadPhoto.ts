@@ -41,6 +41,21 @@ const multipartUpload = multer({
 }).any();
 
 /**
+ * Releases buffered multipart file bytes so large uploads become eligible for GC
+ * immediately after request processing finishes.
+ */
+export function releaseRequestFileBuffers(req: Request): void {
+  if (req.file) {
+    req.file.buffer = Buffer.alloc(0);
+  }
+  if (Array.isArray(req.files)) {
+    for (const f of req.files) {
+      f.buffer = Buffer.alloc(0);
+    }
+  }
+}
+
+/**
  * Route-scoped multipart/form-data middleware accepting exactly one image file
  * in memory (max 5 MB) without altering the global JSON body limit.
  */
@@ -102,6 +117,12 @@ export function uploadSinglePhotoMiddleware(
     }
 
     req.file = uploadedFile;
+    res.once('finish', () => releaseRequestFileBuffers(req));
+    res.once('close', () => {
+      if (res.writableEnded) {
+        releaseRequestFileBuffers(req);
+      }
+    });
     next();
   });
 }

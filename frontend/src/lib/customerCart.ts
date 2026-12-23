@@ -6,12 +6,13 @@ import type {
   UploadedPhotoGroup,
 } from "@/types/store";
 
-export const MAX_SERVER_CART_ITEMS = 50;
+export const MAX_SERVER_CART_ITEMS = 20;
 export const MAX_SERVER_TOTAL_CART_QUANTITY = 200;
 export const MAX_SERVER_ITEM_QUANTITY = 100;
 export const MAX_SERVER_CART_PAYLOAD_BYTES = 64 * 1024;
 export const MAX_SERVER_PHOTO_DATA_URL_LENGTH = 32_768;
 export const MAX_SERVER_PHOTO_GROUP_COUNT = 50;
+export const MAX_SERVER_PHOTO_GROUP_REQUIRED_COUNT = 100;
 export const MAX_SERVER_PHOTO_GROUPS_PER_ITEM = 20;
 
 export interface ServerUploadedPhotoMeta {
@@ -28,6 +29,8 @@ export interface ServerUploadedPhotoGroup {
   requiredCount: number;
   minRequiredCount?: number;
   photos: ServerUploadedPhotoMeta[];
+  submissionType?: "upload" | "drive";
+  googleDriveLink?: string;
 }
 
 export interface ServerCartItemInput {
@@ -43,6 +46,7 @@ export interface ServerCartItemInput {
   monogram?: string;
   uploadedPhoto?: ServerUploadedPhotoMeta;
   uploadedPhotos?: ServerUploadedPhotoGroup[];
+  googleDriveLink?: string;
   isCombo?: boolean;
   comboSlug?: string;
   comboOptionId?: string;
@@ -192,14 +196,14 @@ export function serializeCartItemsForServer(
       const serializedGroups: ServerUploadedPhotoGroup[] = [];
       for (const grp of item.uploadedPhotos) {
         if (
-          grp.requiredCount > MAX_SERVER_PHOTO_GROUP_COUNT ||
+          grp.requiredCount > MAX_SERVER_PHOTO_GROUP_REQUIRED_COUNT ||
           grp.photos.length > MAX_SERVER_PHOTO_GROUP_COUNT ||
           (grp.minRequiredCount !== undefined &&
-            grp.minRequiredCount > MAX_SERVER_PHOTO_GROUP_COUNT)
+            grp.minRequiredCount > MAX_SERVER_PHOTO_GROUP_REQUIRED_COUNT)
         ) {
           return {
             ok: false,
-            error: `Combo photo group "${grp.groupLabel}" exceeds the current backend cart schema limit of ${MAX_SERVER_PHOTO_GROUP_COUNT} photos and cannot sync to your account.`,
+            error: `Combo photo group "${grp.groupLabel}" exceeds the current backend cart schema limit and cannot sync to your account.`,
           };
         }
 
@@ -221,9 +225,19 @@ export function serializeCartItemsForServer(
         if (grp.minRequiredCount !== undefined) {
           outGrp.minRequiredCount = Math.max(1, grp.minRequiredCount);
         }
+        if (grp.submissionType === "upload" || grp.submissionType === "drive") {
+          outGrp.submissionType = grp.submissionType;
+        }
+        if (grp.googleDriveLink && grp.googleDriveLink.trim().length > 0) {
+          outGrp.googleDriveLink = grp.googleDriveLink.trim().slice(0, 2000);
+        }
         serializedGroups.push(outGrp);
       }
       outItem.uploadedPhotos = serializedGroups;
+    }
+
+    if (item.googleDriveLink && item.googleDriveLink.trim().length > 0) {
+      outItem.googleDriveLink = item.googleDriveLink.trim().slice(0, 2000);
     }
 
     if (item.isCombo !== undefined) {
@@ -313,6 +327,13 @@ function normalizePhotoGroups(raw: unknown): UploadedPhotoGroup[] | undefined {
         ? { minRequiredCount: candidate.minRequiredCount }
         : {}),
       photos,
+      ...(candidate.submissionType === "upload" ||
+      candidate.submissionType === "drive"
+        ? { submissionType: candidate.submissionType }
+        : {}),
+      ...(typeof candidate.googleDriveLink === "string"
+        ? { googleDriveLink: candidate.googleDriveLink }
+        : {}),
     });
   }
   return groups;
@@ -380,6 +401,9 @@ export function normalizeServerCartItems(rawItems: unknown): CartItem[] {
       ...(typeof candidate.monogram === "string" ? { monogram: candidate.monogram } : {}),
       ...(uploadedPhoto ? { uploadedPhoto } : {}),
       ...(uploadedPhotos ? { uploadedPhotos } : {}),
+      ...(typeof candidate.googleDriveLink === "string"
+        ? { googleDriveLink: candidate.googleDriveLink }
+        : {}),
       ...(typeof candidate.isCombo === "boolean" ? { isCombo: candidate.isCombo } : {}),
       ...(typeof candidate.comboSlug === "string" ? { comboSlug: candidate.comboSlug } : {}),
       ...(typeof candidate.comboOptionId === "string"

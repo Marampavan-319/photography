@@ -579,4 +579,116 @@ describe('Customer Orders Read APIs (/api/v1/orders)', () => {
     expect(inactiveStaffRes.status).toBe(403);
     expect(inactiveStaffRes.body.error.code).toBe('ACCOUNT_INACTIVE');
   });
+
+  it('POST /api/v1/orders/checkout enforces validation, ownership, and returns 201 on valid checkout', async () => {
+    const config = createConfiguredEnv();
+    const user = createFakeUser();
+    const getUser = vi.fn().mockResolvedValue({ data: { user }, error: null });
+
+    const rpc = vi.fn().mockResolvedValue({ data: ORDER_ID, error: null });
+    const maybeSingle = vi.fn().mockResolvedValue({
+      data: {
+        id: ORDER_ID,
+        customer_id: user.id,
+        request_id: '33333333-3333-4333-8333-333333333333',
+        created_at: '2026-12-22T09:00:00.000Z',
+        customer_name: 'Asha Menon',
+        customer_email: 'asha@example.com',
+        customer_phone: '+91 98450 11111',
+        delivery_address: '12 MG Road, Bengaluru',
+        delivery_notes: '',
+        stage: 0,
+        subtotal: 1499,
+        gst: 180,
+        payment_method: 'Demo (no payment collected)',
+      },
+      error: null,
+    });
+    const itemsOrder = vi.fn().mockResolvedValue({
+      data: [
+        {
+          id: '44444444-4444-4444-8444-444444444444',
+          order_id: ORDER_ID,
+          product_id: 'mp-pf-01',
+          snapshot: { name: 'Heritage Brass Frame' },
+          qty: 1,
+          price: 1499,
+          options: { Size: '8x10' },
+          photo_path: `${user.id}/photo-1.jpg`,
+        },
+      ],
+      error: null,
+    });
+
+    requestScopedClientRef.current = {
+      rpc,
+      from: withCustomerAccessTables(user.id, (table: string) => {
+        if (table === 'photo_orders') {
+          return {
+            select: vi.fn().mockReturnValue({
+              eq: vi.fn().mockReturnValue({
+                eq: vi.fn().mockReturnValue({ maybeSingle }),
+              }),
+            }),
+          };
+        }
+        if (table === 'photo_order_items') {
+          return {
+            select: vi.fn().mockReturnValue({
+              eq: vi.fn().mockReturnValue({ order: itemsOrder }),
+            }),
+          };
+        }
+        throw new Error(`Unexpected table: ${table}`);
+      }),
+    } as unknown as SupabaseClient;
+
+    const app = createApp({
+      config,
+      supabaseClient: { auth: { getUser } } as unknown as SupabaseClient,
+    });
+
+    // Tampered price field rejected by .strict() -> 422
+    const tamperedRes = await request(app)
+      .post('/api/v1/orders/checkout')
+      .set('Authorization', 'Bearer verified.customer.jwt')
+      .send({
+        requestId: '33333333-3333-4333-8333-333333333333',
+        customerName: 'Asha Menon',
+        customerPhone: '+91 98450 11111',
+        deliveryAddress: '12 MG Road, Bengaluru',
+        subtotal: 1,
+        items: [
+          {
+            productId: 'mp-pf-01',
+            qty: 1,
+            photoPath: `${user.id}/photo-1.jpg`,
+            options: {},
+          },
+        ],
+      });
+    expect(tamperedRes.status).toBe(422);
+
+    // Valid checkout -> 201 Created
+    const validRes = await request(app)
+      .post('/api/v1/orders/checkout')
+      .set('Authorization', 'Bearer verified.customer.jwt')
+      .send({
+        requestId: '33333333-3333-4333-8333-333333333333',
+        customerName: 'Asha Menon',
+        customerPhone: '+91 98450 11111',
+        deliveryAddress: '12 MG Road, Bengaluru',
+        items: [
+          {
+            productId: 'mp-pf-01',
+            qty: 1,
+            photoPath: `${user.id}/photo-1.jpg`,
+            options: { Size: '8x10' },
+          },
+        ],
+      });
+    expect(validRes.status).toBe(201);
+    expect(validRes.body.data.order.id).toBe(ORDER_ID);
+    expect(validRes.body.data.order.total).toBe(1679);
+  });
 });

@@ -1,17 +1,12 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
-import { ArrowRight, Award, BookOpen, Frame } from "lucide-react";
-import { CompanyAchievementsSection } from "@/components/CompanyAchievementsSection";
+import { ArrowRight } from "lucide-react";
 import { IndividualProductsSection } from "@/components/IndividualProductsSection";
 import { ComboCollectionSection } from "@/components/ComboCollectionSection";
-import { useStore } from "@/context/StoreContext";
+import { CompanyAchievementsSection } from "@/components/CompanyAchievementsSection";
 
 export default function StorefrontHomePage() {
-  const { hydrated, isLoggedIn } = useStore();
-  const showPreLoginSections = !(hydrated && isLoggedIn);
-
   return (
     <main className="flex-1">
       {/* 1. Header & Hero Section */}
@@ -44,27 +39,27 @@ export default function StorefrontHomePage() {
 
         <div className="relative z-10 max-w-7xl mx-auto px-4 md:px-8 py-10 lg:py-14 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
           <div className="lg:col-span-5 flex flex-col gap-6">
-            <h1 className="font-headline text-4xl md:text-5xl font-semibold text-on-primary leading-tight tracking-tight text-balance">
-              Every picture has a story. Let&apos;s make it last forever
+            <h1 className="max-w-[15ch] font-headline text-3xl sm:text-4xl md:text-[2.65rem] font-semibold text-on-primary leading-[1.12] tracking-tight text-balance">
+              Every picture has a story . Lets make it last forever.
             </h1>
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex w-full flex-row flex-nowrap items-center gap-3">
               <a
                 href="#individual-products"
-                className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold shadow-md hover:opacity-95 transition-opacity"
+                className="inline-flex min-w-0 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-gold-shimmer px-2 py-3.5 text-[13px] font-label font-semibold text-on-tertiary shadow-md transition-opacity hover:opacity-95 sm:gap-2 sm:px-5 sm:text-sm"
               >
-                <span>Individual Products</span>
+                <span className="whitespace-nowrap">Individual Products</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </a>
               <a
                 href="#combo-collection"
-                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-secondary text-on-secondary border border-tertiary font-label text-sm font-semibold hover:opacity-95 transition-opacity"
+                className="inline-flex min-w-0 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full border border-tertiary bg-secondary px-2 py-3.5 text-[13px] font-label font-semibold text-on-secondary transition-opacity hover:opacity-95 sm:gap-2 sm:px-5 sm:text-sm"
               >
-                <span>Combo Collection</span>
+                <span className="whitespace-nowrap">Combo Collection</span>
               </a>
             </div>
           </div>
 
-          <div className="lg:col-span-7">
+          <div className="hidden sm:block lg:col-span-7">
             <div className="rounded-2xl overflow-hidden border-4 border-tertiary border-gold-frame shadow-xl bg-primary">
               <img
                 src="/images/portal_customer.jpg"
@@ -76,121 +71,15 @@ export default function StorefrontHomePage() {
         </div>
       </section>
 
-      {/* 2. Individual Products (6 Catalogue Categories) */}
-      <IndividualProductsSection />
-
-      {/* 3. Combo Collection (All Catalogue Combos, No Prices on Home Page) */}
-      <ComboCollectionSection />
-
-      {/* 4. Company Achievements */}
+      {/* 2. Compact Company Highlights */}
       <CompanyAchievementsSection />
 
-      {showPreLoginSections && (
-        <>
-          {/* Brand Introduction Strip */}
-          <section className="bg-surface border-b border-outline-variant py-10">
-            <div className="max-w-7xl mx-auto px-4 md:px-8 grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-5 flex items-start gap-4 shadow-sm">
-                <span className="w-10 h-10 rounded-full bg-primary-container text-primary inline-flex items-center justify-center shrink-0">
-                  <BookOpen className="w-5 h-5" aria-hidden="true" />
-                </span>
-                <div>
-                  <h2 className="font-headline text-lg font-semibold text-primary">
-                    Hand-Bound Mulberry Silk &amp; Linen
-                  </h2>
-                  <p className="text-sm text-on-surface-variant mt-1">
-                    Seamless 180-degree layflat spreads crafted with acid-free
-                    archival core sheets.
-                  </p>
-                </div>
-              </div>
+      {/* 3. Individual Products (6 Catalogue Categories) */}
+      <IndividualProductsSection />
 
-              <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-5 flex items-start gap-4 shadow-sm">
-                <span className="w-10 h-10 rounded-full bg-primary-container text-primary inline-flex items-center justify-center shrink-0">
-                  <Frame className="w-5 h-5" aria-hidden="true" />
-                </span>
-                <div>
-                  <h2 className="font-headline text-lg font-semibold text-primary">
-                    Solid Walnut &amp; Brushed Brass
-                  </h2>
-                  <p className="text-sm text-on-surface-variant mt-1">
-                    Hand-finished Indian walnut joinery paired with anti-glare
-                    museum glass.
-                  </p>
-                </div>
-              </div>
+      {/* 4. Combo Collection (All Catalogue Combos, No Prices on Home Page) */}
+      <ComboCollectionSection />
 
-              <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-5 flex items-start gap-4 shadow-sm">
-                <span className="w-10 h-10 rounded-full bg-primary-container text-primary inline-flex items-center justify-center shrink-0">
-                  <Award className="w-5 h-5" aria-hidden="true" />
-                </span>
-                <div>
-                  <h2 className="font-headline text-lg font-semibold text-primary">
-                    3-Point Studio Quality Check
-                  </h2>
-                  <p className="text-sm text-on-surface-variant mt-1">
-                    Every print and keepsake is inspected in Bengaluru before
-                    insured dispatch.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* Customer Testimonials */}
-          <section className="bg-surface border-b border-outline-variant py-12">
-            <div className="max-w-7xl mx-auto px-4 md:px-8">
-              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-6">
-                <div>
-                  <h2 className="font-headline text-3xl md:text-4xl font-semibold text-secondary">
-                    Customer Testimonials
-                  </h2>
-                  <p className="text-sm md:text-base text-on-surface-variant mt-1">
-                    Reflections from couples and families across India.
-                  </p>
-                </div>
-                <Link
-                  href="/support#reviews"
-                  className="font-label text-sm font-semibold text-primary hover:text-secondary underline"
-                >
-                  Read &amp; Submit Reviews →
-                </Link>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <blockquote className="bg-surface-container-lowest rounded-xl border border-outline-variant p-6 flex flex-col justify-between gap-4 shadow-sm">
-                  <p className="text-sm md:text-base text-on-surface leading-relaxed">
-                    “Our wedding album arrived wrapped in linen with the most
-                    delicate gold embossing. Every page feels like a gallery piece.”
-                  </p>
-                  <footer className="font-label text-xs font-semibold text-primary">
-                    Meera &amp; Karthik Nair · Bengaluru
-                  </footer>
-                </blockquote>
-                <blockquote className="bg-surface-container-lowest rounded-xl border border-outline-variant p-6 flex flex-col justify-between gap-4 shadow-sm">
-                  <p className="text-sm md:text-base text-on-surface leading-relaxed">
-                    “Being able to track my layflat photo album from quality
-                    inspection right through to dispatch gave me complete peace of
-                    mind.”
-                  </p>
-                  <footer className="font-label text-xs font-semibold text-primary">
-                    Rohan Deshmukh · Pune
-                  </footer>
-                </blockquote>
-                <blockquote className="bg-surface-container-lowest rounded-xl border border-outline-variant p-6 flex flex-col justify-between gap-4 shadow-sm">
-                  <p className="text-sm md:text-base text-on-surface leading-relaxed">
-                    “The walnut frames and cotton matte prints transformed our
-                    living room wall. The warmth and color accuracy are unmatched.”
-                  </p>
-                  <footer className="font-label text-xs font-semibold text-primary">
-                    Priya Kulkarni · Mumbai
-                  </footer>
-                </blockquote>
-              </div>
-            </div>
-          </section>
-        </>
-      )}
     </main>
   );
 }

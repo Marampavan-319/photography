@@ -51,7 +51,7 @@ export function createAuthRouter({
   router.get('/me', rateLimiters.api, authenticate, asyncHandler(controller.me));
   router.post(
     '/logout',
-    rateLimiters.api,
+    rateLimiters.auth,
     authenticate,
     validateRequest({ body: logoutBodySchema }),
     asyncHandler(controller.logout),

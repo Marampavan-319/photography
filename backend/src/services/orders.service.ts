@@ -1,17 +1,30 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
+  executeCustomerCheckout,
   getCustomerOrderById,
   getCustomerOrderHistory,
   listCustomerOrders,
   type PaginatedResult,
 } from '../repositories';
-import type { OrdersQuery } from '../schemas/orders.schema';
+import type { CheckoutOrderBody, OrdersQuery } from '../schemas/orders.schema';
 import type {
   OrderDetail,
   OrderHistoryResult,
   OrderSummary,
 } from '../types/orders';
 import { NotFoundError } from '../utils/AppError';
+
+/**
+ * Places an idempotent customer order through the database `photo_checkout` RPC.
+ */
+export async function placeCustomerOrder(
+  client: SupabaseClient,
+  userId: string,
+  input: CheckoutOrderBody,
+): Promise<{ order: OrderDetail }> {
+  const order = await executeCustomerCheckout(client, userId, input);
+  return { order };
+}
 
 /**
  * Lists orders belonging to the authenticated customer with pagination and newest-first ordering.

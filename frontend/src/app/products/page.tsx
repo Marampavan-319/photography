@@ -11,34 +11,8 @@ import { CatalogueBrowser } from "@/components/CatalogueBrowser";
 function ProductsContent() {
   const searchParams = useSearchParams();
   const requestedCategory = searchParams.get("category") || "";
+  const requestedQuery = (searchParams.get("q") || "").trim();
   const selectedCategory = CATEGORIES.find((category) => category.name === requestedCategory)?.name || "";
-  const searchQuery = (searchParams.get("q") || "").trim();
-  const hasFilter = Boolean(selectedCategory || searchQuery);
-
-  const headerTitle = selectedCategory
-    ? searchQuery
-      ? `${selectedCategory} — "${searchQuery}"`
-      : selectedCategory
-    : searchQuery
-    ? `Search Results for "${searchQuery}"`
-    : "Photography Collections & Combos";
-
-  const headerSubtitle = selectedCategory
-    ? searchQuery
-      ? `Browse available products in the ${selectedCategory} category matching "${searchQuery}".`
-      : `Browse available products in the ${selectedCategory} category.`
-    : searchQuery
-    ? `Explore available photography keepsakes matching "${searchQuery}".`
-    : "Explore our photography categories and curated combo packages.";
-
-  const browserTitle = selectedCategory
-    ? `${selectedCategory} Products`
-    : "Matching Studio Keepsakes";
-  const browserSubtitle = selectedCategory
-    ? searchQuery
-      ? `Explore ${selectedCategory.toLowerCase()} products matching "${searchQuery}".`
-      : `Explore all available ${selectedCategory.toLowerCase()} products and their options.`
-    : `Explore all available studio keepsakes matching "${searchQuery}".`;
 
   return (
     <main className="flex-1 bg-surface">
@@ -48,15 +22,21 @@ function ProductsContent() {
             Mindful Photography Studio Collection
           </p>
           <h1 className="font-headline text-3xl md:text-4xl font-semibold text-on-primary mt-1">
-            {headerTitle}
+            {requestedQuery
+              ? `Search results for “${requestedQuery}”`
+              : selectedCategory || "Photography Collections & Combos"}
           </h1>
           <p className="text-sm md:text-base text-on-primary/85 mt-2 max-w-2xl">
-            {headerSubtitle}
+            {requestedQuery
+              ? "Browse products matching your search."
+              : selectedCategory
+              ? `Browse available products in the ${selectedCategory} category.`
+              : "Explore our photography categories and curated combo packages."}
           </p>
         </div>
       </section>
 
-      {hasFilter ? (
+      {selectedCategory || requestedQuery ? (
         <>
           <div className="max-w-7xl mx-auto px-4 md:px-8 pt-8">
             <Link href="/products" className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline">
@@ -65,9 +45,9 @@ function ProductsContent() {
           </div>
           <CatalogueBrowser
             initialCategory={selectedCategory || "All"}
-            initialQuery={searchQuery}
-            title={browserTitle}
-            subtitle={browserSubtitle}
+            initialQuery={requestedQuery}
+            title={requestedQuery ? `Search results for “${requestedQuery}”` : `${selectedCategory} Products`}
+            subtitle={requestedQuery ? "Matching available products from the studio catalogue." : `Explore all available ${selectedCategory.toLowerCase()} products and their options.`}
           />
         </>
       ) : (

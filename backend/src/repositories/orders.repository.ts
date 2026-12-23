@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { OrdersQuery } from '../schemas/orders.schema';
+import type { CheckoutOrderBody, OrdersQuery } from '../schemas/orders.schema';
 import type {
   OrderDetail,
   OrderHistoryEntry,
@@ -7,8 +7,17 @@ import type {
   OrderItemSummary,
   OrderSummary,
 } from '../types/orders';
-import { mapRawOrderStageLabel, type OrderStageMode } from '../utils/rowNormalization';
-import { ServiceUnavailableError } from '../utils/AppError';
+import {
+  asNullableString,
+  mapRawOrderStageLabel,
+  type OrderStageMode,
+} from '../utils/rowNormalization';
+import {
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  ServiceUnavailableError,
+} from '../utils/AppError';
 import { mapSupabaseDatabaseError } from '../utils/supabaseError';
 import type { PaginatedResult } from './index';
 
@@ -25,7 +34,7 @@ const CUSTOMER_ORDER_STAGE_MODE: OrderStageMode = '0-7';
 type RawRow = Record<string, unknown>;
 
 function asStringOrNull(value: unknown): string | null {
-  return typeof value === 'string' && value.trim().length > 0 ? value : null;
+  return asNullableString(value);
 }
 
 function mapOrderStage(value: unknown): string | null {
@@ -313,6 +322,76 @@ export async function getCustomerOrderHistory(
       mapOrderHistory(row, orderId),
     );
     return sortChronologically(mapped);
+  } catch (err) {
+    rethrowSafeDatabaseError(err);
+  }
+}
+
+function mapCheckoutRpcError(error: { code?: string; message?: string }) {
+  const msg = (error.message ?? '').toLowerCase();
+
+  if (msg.includes('sign in with an active account')) {
+    return new ForbiddenError('Your account is inactive or unauthorized for checkout');
+  }
+  if (msg.includes('insufficient stock')) {
+    return new ConflictError('One of your items has insufficient stock');
+  }
+  if (msg.includes('invalid quantity, photo, or options')) {
+    return new BadRequestError('Invalid item quantity, uploaded photo path, or options');
+  }
+  if (msg.includes('check your checkout details')) {
+    return new BadRequestError('Invalid checkout customer or delivery details');
+  }
+  return mapSupabaseDatabaseError(error);
+}
+
+/**
+ * Executes the PostgreSQL `public.photo_checkout` RPC (`checkout` or `checkout_referred`)
+ * under the authenticated customer's RLS client. All prices, GST, and referral attribution
+ * are computed server-side inside PostgreSQL.
+ */
+export async function executeCustomerCheckout(
+  client: SupabaseClient,
+  customerId: string,
+  input: CheckoutOrderBody,
+): Promise<OrderDetail> {
+  for (const item of input.items) {
+    if (!item.photoPath.startsWith(`${customerId}/`)) {
+      throw new ForbiddenError('Checkout photo paths must belong to your account');
+    }
+  }
+
+  try {
+    const payload = {
+      p_request: input.requestId,
+      p_name: input.customerName,
+      p_phone: input.customerPhone,
+      p_address: input.deliveryAddress,
+      p_notes: input.deliveryNotes,
+      p_items: input.items.map((item) => ({
+        product_id: item.productId,
+        qty: item.qty,
+        photo_path: item.photoPath,
+        options: item.options,
+      })),
+      ...(input.referralCode ? { p_ref: input.referralCode } : {}),
+    };
+
+    const { data, error } = await client.rpc('photo_checkout', payload);
+    if (error) {
+      throw mapCheckoutRpcError(error);
+    }
+
+    if (typeof data !== 'string' || data.trim().length === 0) {
+      throw new ServiceUnavailableError('Checkout did not return a valid order identifier');
+    }
+
+    const created = await getCustomerOrderById(client, customerId, data);
+    if (!created) {
+      throw new ServiceUnavailableError('Created order could not be loaded');
+    }
+
+    return created;
   } catch (err) {
     rethrowSafeDatabaseError(err);
   }

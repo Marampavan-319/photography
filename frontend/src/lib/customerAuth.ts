@@ -178,12 +178,21 @@ export async function loginCustomerAccount(
 
 export async function registerCustomerAccount(
   email: string,
-  password: string
+  password: string,
+  metadata?: { name?: string; phone?: string }
 ): Promise<RegisterCustomerApiResult> {
+  const payload: Record<string, unknown> = { email, password };
+  if (metadata?.name && metadata.name.trim().length >= 2) {
+    payload.name = metadata.name.trim();
+  }
+  if (metadata?.phone && metadata.phone.trim().length >= 7) {
+    payload.phone = metadata.phone.trim();
+  }
+
   const envelope = await apiClient.requestEnvelope<RegisterApiResponse>(
     "POST",
     "/auth/register",
-    { email, password },
+    payload,
     { accessToken: null }
   );
 
@@ -212,5 +221,33 @@ export async function registerCustomerAccount(
     session: safeSession,
     requiresEmailConfirmation,
     message: envelope.message,
+  };
+}
+
+export async function logoutCustomerAccount(): Promise<void> {
+  try {
+    await apiClient.post("/auth/logout", {});
+  } catch {
+    // Always clear local session even if server logout fails or session already expired.
+  }
+}
+
+export async function forgotCustomerPassword(
+  email: string,
+  redirectTo?: string
+): Promise<{ message: string }> {
+  const envelope = await apiClient.requestEnvelope<{ sent?: boolean }>(
+    "POST",
+    "/auth/forgot-password",
+    {
+      email: email.trim().toLowerCase(),
+      ...(redirectTo ? { redirectTo } : {}),
+    },
+    { accessToken: null }
+  );
+  return {
+    message:
+      envelope.message ||
+      "If an account exists for that email, a password reset link has been sent.",
   };
 }

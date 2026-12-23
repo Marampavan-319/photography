@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { parseEnv } from '../../src/config/env';
 import { createLogger } from '../../src/config/logger';
 import { JobRegistry } from '../../src/jobs';
-import { createGracefulShutdownHandler } from '../../src/server';
+import { configureHttpServerTimeouts, createGracefulShutdownHandler } from '../../src/server';
 
 describe('Graceful shutdown handler', () => {
   it('stops registered background jobs, closes server, and exits cleanly', async () => {
@@ -57,5 +57,14 @@ describe('Graceful shutdown handler', () => {
     await shutdown('SIGTERM', 0);
 
     expect(exitMock).toHaveBeenCalledWith(1);
+  });
+
+  it('configures bounded HTTP server timeouts to prevent slowloris and proxy keep-alive races', () => {
+    const server = {} as Server;
+    configureHttpServerTimeouts(server);
+
+    expect(server.requestTimeout).toBe(30_000);
+    expect(server.headersTimeout).toBe(15_000);
+    expect(server.keepAliveTimeout).toBe(62_000);
   });
 });

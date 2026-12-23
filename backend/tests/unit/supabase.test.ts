@@ -31,7 +31,7 @@ describe('Supabase configuration & connectivity', () => {
       expect(createClientMock).not.toHaveBeenCalled();
     });
 
-    it('initializes a stateless server client with required auth options', () => {
+    it('initializes a stateless server client with required auth options', async () => {
       const fakeClient = { from: vi.fn() } as unknown as SupabaseClient;
       createClientMock.mockReturnValue(fakeClient);
 
@@ -54,8 +54,32 @@ describe('Supabase configuration & connectivity', () => {
             autoRefreshToken: false,
             detectSessionInUrl: false,
           },
+          global: {
+            fetch: expect.any(Function),
+          },
         },
       );
+
+      // Verify timed fetch attaches an AbortSignal and respects caller-provided AbortSignal
+      const passedOptions = createClientMock.mock.calls[0]?.[2] as {
+        global?: { fetch?: typeof fetch };
+      };
+      const fetchSpy = vi.fn().mockResolvedValue(new Response('{}', { status: 200 }));
+      vi.stubGlobal('fetch', fetchSpy);
+      await passedOptions.global!.fetch!('https://example-project.supabase.co/rest/v1/test');
+      const defaultInit = fetchSpy.mock.calls[0]?.[1] as RequestInit;
+      expect(defaultInit.signal).toBeInstanceOf(AbortSignal);
+      expect(defaultInit.signal?.aborted).toBe(false);
+
+      const callerController = new AbortController();
+      await passedOptions.global!.fetch!('https://example-project.supabase.co/rest/v1/test', {
+        signal: callerController.signal,
+      });
+      const composedInit = fetchSpy.mock.calls[1]?.[1] as RequestInit;
+      expect(composedInit.signal?.aborted).toBe(false);
+      callerController.abort();
+      expect(composedInit.signal?.aborted).toBe(true);
+      vi.unstubAllGlobals();
     });
   });
 
@@ -84,6 +108,7 @@ describe('Supabase configuration & connectivity', () => {
             detectSessionInUrl: false,
           },
           global: {
+            fetch: expect.any(Function),
             headers: {
               Authorization: 'Bearer verified.jwt.token',
             },

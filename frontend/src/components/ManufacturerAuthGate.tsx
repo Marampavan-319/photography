@@ -12,9 +12,7 @@ export function ManufacturerAuthGate({ children }: { children: React.ReactNode }
       router.replace("/manufacturer/login");
       return;
     }
-    const timer = window.setTimeout(() => {
-      setReady(true);
-    }, 0);
+    const timer = window.setTimeout(() => setReady(true), 0);
     const recheck = () => {
       if (!getManufacturerSession()) router.replace("/manufacturer/login");
     };

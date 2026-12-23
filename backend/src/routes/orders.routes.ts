@@ -5,7 +5,11 @@ import { createOrdersController } from '../controllers/orders.controller';
 import { createAuthenticateMiddleware } from '../middleware/authenticate';
 import { createRoleGuard } from '../middleware/authorize';
 import { validateRequest } from '../middleware/validate';
-import { orderParamsSchema, ordersQuerySchema } from '../schemas/orders.schema';
+import {
+  checkoutOrderBodySchema,
+  orderParamsSchema,
+  ordersQuerySchema,
+} from '../schemas/orders.schema';
 import { createAccessContextResolver } from '../services/access.service';
 import type { PortalRole } from '../types/auth';
 import { asyncHandler } from '../utils/asyncHandler';
@@ -28,6 +32,11 @@ export function createOrdersRouter({
   router.use(authenticate);
   router.use(requireRole('customer'));
 
+  router.post(
+    '/checkout',
+    validateRequest({ body: checkoutOrderBodySchema }),
+    asyncHandler(controller.checkout),
+  );
   router.get(
     '/',
     validateRequest({ query: ordersQuerySchema }),

@@ -1,8 +1,55 @@
-import React from "react";
+"use client";
+
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { CATEGORIES } from "@/data/catalogue";
 
 export function IndividualProductsSection() {
+  // The build config resolves this from the active Git/deployment branch.
+  // Only the Pavan build receives the six-column desktop layout.
+  const isPavanBranch = process.env.NEXT_PUBLIC_DEPLOYMENT_BRANCH === "pavan";
+  const carouselRef = useRef<HTMLDivElement>(null);
+  const [scrollThumb, setScrollThumb] = useState({
+    width: 100,
+    left: 0,
+    visible: false,
+  });
+
+  const updateScrollThumb = useCallback(() => {
+    const element = carouselRef.current;
+    if (!element) return;
+
+    const maxScroll = element.scrollWidth - element.clientWidth;
+    if (maxScroll <= 1) {
+      setScrollThumb({ width: 100, left: 0, visible: false });
+      return;
+    }
+
+    const width = Math.min(100, (element.clientWidth / element.scrollWidth) * 100);
+    const left = (element.scrollLeft / maxScroll) * (100 - width);
+    setScrollThumb({ width, left, visible: true });
+  }, []);
+
+  useEffect(() => {
+    const element = carouselRef.current;
+    if (!element) return;
+
+    updateScrollThumb();
+    element.addEventListener("scroll", updateScrollThumb, { passive: true });
+    const resizeObserver = new ResizeObserver(updateScrollThumb);
+    resizeObserver.observe(element);
+    // Observe cards too: their widths change at Tailwind breakpoints even when
+    // the carousel viewport itself keeps the same dimensions.
+    Array.from(element.children).forEach((child) => resizeObserver.observe(child));
+    window.addEventListener("resize", updateScrollThumb);
+
+    return () => {
+      element.removeEventListener("scroll", updateScrollThumb);
+      resizeObserver.disconnect();
+      window.removeEventListener("resize", updateScrollThumb);
+    };
+  }, [updateScrollThumb]);
+
   return (
     <section
       id="individual-products"
@@ -15,8 +62,12 @@ export function IndividualProductsSection() {
           </h2>
         </div>
 
-        {/* Single Horizontal Row Across All Viewports (Horizontally Scrollable on Narrow Screens) */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 md:gap-4">
+        <div
+          ref={carouselRef}
+          className={`flex gap-3 md:grid md:grid-cols-3 ${isPavanBranch ? "lg:grid-cols-6 lg:gap-3" : ""} md:gap-4 overflow-x-auto md:overflow-x-visible overflow-y-hidden md:overflow-y-visible pb-3 md:pb-0 snap-x snap-mandatory md:snap-none touch-pan-x md:touch-auto overscroll-x-contain md:overscroll-x-auto scroll-smooth md:scroll-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
+          aria-label="Browse product categories horizontally"
+          tabIndex={0}
+        >
           {CATEGORIES.map((cat) => {
             const href = `/products?category=${encodeURIComponent(cat.name)}`;
 
@@ -24,27 +75,53 @@ export function IndividualProductsSection() {
               <Link
                 key={cat.name}
                 href={href}
-                className="group bg-surface-container-lowest rounded-xl border border-outline-variant overflow-hidden flex flex-col shadow-sm hover:shadow-md hover:border-tertiary transition-all h-full"
+                className={`group min-w-0 flex-[0_0_calc((100%-0.75rem)/2)] md:w-auto md:flex-none snap-start md:snap-none bg-surface-container-lowest rounded-xl border border-outline-variant overflow-hidden flex flex-col shadow-sm hover:shadow-md hover:border-tertiary transition-all ${isPavanBranch ? "lg:rounded-lg" : ""}`}
               >
-                <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#FAF6EE] border-b border-outline-variant shrink-0">
+                <div className={`relative aspect-[4/3] w-full overflow-hidden bg-[#FAF6EE] border-b border-outline-variant shrink-0 ${isPavanBranch ? "lg:aspect-[5/4]" : ""}`}>
                   <img
                     src={cat.img}
                     alt={cat.name}
                     className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
                   />
                 </div>
-                <div className="p-3 flex-1 flex flex-col">
-                  <h3 className="font-headline text-sm md:text-base font-semibold text-primary group-hover:text-secondary transition-colors">
+                <div className={`p-3 md:p-4 flex-1 flex flex-col ${isPavanBranch ? "lg:p-2" : ""}`}>
+                  <h3 className={`font-headline text-sm sm:text-base md:text-lg font-semibold text-primary group-hover:text-secondary transition-colors ${isPavanBranch ? "lg:text-sm lg:leading-tight" : ""}`}>
                     {cat.name}
                   </h3>
-                  <p className="text-xs text-on-surface-variant mt-1 line-clamp-2">
+                  <p className={`text-xs sm:text-sm text-on-surface-variant mt-1 line-clamp-2 ${isPavanBranch ? "lg:text-[11px] lg:leading-snug" : ""}`}>
                     {cat.subtitle}
                   </p>
+                  <span className={`mt-3 inline-flex items-center text-xs sm:text-sm font-semibold text-secondary ${isPavanBranch ? "lg:mt-2 lg:text-[11px] lg:whitespace-nowrap" : ""}`}>
+                    Explore products <span className="ml-1" aria-hidden="true">→</span>
+                  </span>
                 </div>
               </Link>
             );
           })}
         </div>
+
+        {scrollThumb.visible && (
+          <div
+            className="relative mx-auto mt-2 h-1 w-24 sm:w-32 overflow-hidden rounded-full bg-[#E9E1D2] md:hidden"
+            role="progressbar"
+            aria-label="Product categories scroll position"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={
+              Math.round(
+                (scrollThumb.left / (100 - scrollThumb.width)) * 100
+              ) || 0
+            }
+          >
+            <div
+              className="absolute inset-y-0 left-0 rounded-full bg-[#6B234D] transition-[width,left] duration-100"
+              style={{
+                width: `${scrollThumb.width}%`,
+                left: `${scrollThumb.left}%`,
+              }}
+            />
+          </div>
+        )}
       </div>
     </section>
   );

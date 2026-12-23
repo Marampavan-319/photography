@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { forgotCustomerPassword } from "@/lib/customerAuth";
 
 type AuthView = "login" | "register";
 
@@ -48,30 +49,20 @@ export default function CustomerAuthPage() {
   const [regPass, setRegPass] = useState("");
   const [regConfirm, setRegConfirm] = useState("");
   const [regError, setRegError] = useState("");
-  const [confirmationMessage, setConfirmationMessage] = useState("");
   const [isSubmittingReg, setIsSubmittingReg] = useState(false);
 
   const [confirmLogout, setConfirmLogout] = useState(false);
 
-  function switchAuthView(view: AuthView) {
-    setAuthView(view);
-    setShowForgot(false);
-    setLoginError("");
-    setRegError("");
-    setConfirmationMessage("");
-  }
 
   async function handleSignIn(e: React.FormEvent) {
     e.preventDefault();
     setLoginError("");
-    setConfirmationMessage("");
     setIsSubmittingLogin(true);
     try {
       const res = await login(loginEmail, loginPass);
       if (!res.ok) {
         setLoginError(res.error || "Unable to sign in.");
       } else {
-        setLoginPass("");
         router.replace("/");
       }
     } finally {
@@ -79,7 +70,7 @@ export default function CustomerAuthPage() {
     }
   }
 
-  function handleForgotSubmit(e: React.FormEvent) {
+  async function handleForgotSubmit(e: React.FormEvent) {
     e.preventDefault();
     setForgotError("");
     const email = forgotEmail.trim();
@@ -87,14 +78,18 @@ export default function CustomerAuthPage() {
       setForgotError("Please enter a valid registered email address.");
       return;
     }
-    setForgotSent(true);
-    showToast("Password recovery will be available after account services are connected.", "info");
+    try {
+      const res = await forgotCustomerPassword(email);
+      setForgotSent(true);
+      showToast(res.message, "info");
+    } catch (err) {
+      setForgotError(err instanceof Error ? err.message : "Unable to send recovery email.");
+    }
   }
 
   async function handleRegister(e: React.FormEvent) {
     e.preventDefault();
     setRegError("");
-    setConfirmationMessage("");
     if (regPass !== regConfirm) {
       setRegError("Passwords do not match.");
       return;
@@ -110,18 +105,12 @@ export default function CustomerAuthPage() {
       });
       if (!res.ok) {
         setRegError(res.error || "Please review your registration details.");
-        return;
+      } else if (res.requiresEmailConfirmation) {
+        setAuthView("login");
+        setLoginEmail(regEmail.trim().toLowerCase());
+      } else {
+        router.replace("/");
       }
-      setRegPass("");
-      setRegConfirm("");
-      if (res.requiresEmailConfirmation) {
-        setConfirmationMessage(
-          res.message ||
-            "Registration successful. Please check your email to confirm your account."
-        );
-        return;
-      }
-      router.replace("/");
     } finally {
       setIsSubmittingReg(false);
     }
@@ -209,6 +198,7 @@ export default function CustomerAuthPage() {
             </div>
 
             {!showForgot ? (
+              <>
               <form onSubmit={handleSignIn} className="flex flex-col gap-4">
                 {loginError && (
                   <div role="alert" className="p-3 rounded-lg bg-error-container text-on-error-container text-xs font-semibold">
@@ -258,6 +248,8 @@ export default function CustomerAuthPage() {
                 </button>
 
               </form>
+
+              </>
             ) : (
               <form onSubmit={handleForgotSubmit} className="flex flex-col gap-4 bg-primary-container/35 p-4 rounded-xl border border-outline-variant">
                 <div className="flex items-center gap-2 text-primary">
@@ -305,8 +297,16 @@ export default function CustomerAuthPage() {
 
             <p className="text-center text-sm text-on-surface-variant pt-1">
               New to Mindful Photography?{" "}
-              <button type="button" onClick={() => switchAuthView("register")} className="font-semibold text-secondary hover:text-primary underline underline-offset-2 cursor-pointer">
-                Create an account
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthView("register");
+                  setLoginError("");
+                  setShowForgot(false);
+                }}
+                className="font-semibold text-secondary hover:text-primary underline underline-offset-2 cursor-pointer"
+              >
+                Create an Account
               </button>
             </p>
           </div>
@@ -319,12 +319,6 @@ export default function CustomerAuthPage() {
               </p>
             </div>
             <form onSubmit={handleRegister} className="flex flex-col gap-3.5">
-              {confirmationMessage && (
-                <div role="status" className="p-3 rounded-lg bg-surface-container-lowest border border-tertiary flex items-start gap-2 text-xs text-primary font-semibold">
-                  <CheckCircle2 className="w-4 h-4 text-primary shrink-0 mt-0.5" aria-hidden="true" />
-                  <span>{confirmationMessage}</span>
-                </div>
-              )}
               {regError && (
                 <div role="alert" className="p-3 rounded-lg bg-error-container text-on-error-container text-xs font-semibold">
                   {regError}
@@ -370,7 +364,7 @@ export default function CustomerAuthPage() {
             </form>
             <p className="text-center text-sm text-on-surface-variant pt-1">
               Already have an account?{" "}
-              <button type="button" onClick={() => switchAuthView("login")} className="font-semibold text-secondary hover:text-primary underline underline-offset-2 cursor-pointer">
+              <button type="button" onClick={() => setAuthView("login")} className="font-semibold text-secondary hover:text-primary underline underline-offset-2 cursor-pointer">
                 Sign in
               </button>
             </p>
@@ -379,7 +373,7 @@ export default function CustomerAuthPage() {
 
         <div className="mt-6 pt-4 border-t border-outline-variant flex items-center justify-center gap-2 text-xs text-on-surface-variant">
           <ShieldCheck className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-          <span>Frontend-only account flow. Secure authentication and shared data persistence will be connected by the backend.</span>
+          <span>Prototype authentication: one built-in account plus accounts saved in this browser.</span>
         </div>
       </section>
     </main>

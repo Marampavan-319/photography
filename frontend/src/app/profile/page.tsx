@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useEffect, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -24,6 +24,10 @@ import {
 import { ORDER_STAGES, formatINR } from "@/data/catalogue";
 import { useStore } from "@/context/StoreContext";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import {
+  fetchCustomerPhotoSignedUrls,
+  type SignedPhotoUrlEntry,
+} from "@/lib/photoUpload";
 import type { SavedAddress } from "@/types/store";
 
 type ProfileTab = "orders" | "details" | "addresses" | "ambassador";
@@ -39,11 +43,11 @@ function ProfileContent() {
   ].includes(rawTab)
     ? rawTab
     : "orders";
-  const { hydrated, profile, profileRevision } = useStore();
+  const { hydrated, profile } = useStore();
 
   return (
     <ProfileInner
-      key={`${initialTab}-${hydrated ? `${profile.id}:${profileRevision}` : "ssr"}`}
+      key={`${initialTab}-${hydrated ? profile.id : "ssr"}`}
       initialTab={initialTab}
     />
   );
@@ -56,10 +60,10 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
     hydrated,
     isLoggedIn,
     profile,
-    profileLoading,
-    profileError,
-    refreshCustomerProfile,
     orders,
+    ordersStatus,
+    ordersError,
+    refreshOrders,
     addresses,
     customerNotifications,
     updateProfile,
@@ -72,20 +76,13 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
     logout,
   } = useStore();
 
-  useEffect(() => {
-    if (!hydrated || !isLoggedIn) return;
-    const id = window.setTimeout(() => {
-      void refreshCustomerProfile();
-    }, 0);
-    return () => window.clearTimeout(id);
-  }, [hydrated, isLoggedIn, refreshCustomerProfile]);
-
   // Personal Details state
   const [profName, setProfName] = useState(profile.name);
   const [profEmail, setProfEmail] = useState(profile.email);
   const [profPhone, setProfPhone] = useState(profile.phone);
   const [profCity, setProfCity] = useState(profile.city);
   const [profSaved, setProfSaved] = useState(false);
+  const [profSaving, setProfSaving] = useState(false);
   const [profError, setProfError] = useState("");
 
   // Expanded order details
@@ -110,6 +107,39 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
     null
   );
   const [confirmLogoutOpen, setConfirmLogoutOpen] = useState(false);
+  const [signedPhotoMap, setSignedPhotoMap] = useState<
+    Record<string, SignedPhotoUrlEntry>
+  >({});
+  const [brokenSignedPaths, setBrokenSignedPaths] = useState<
+    Record<string, boolean>
+  >({});
+  const [retriedSignedPaths, setRetriedSignedPaths] = useState<
+    Record<string, boolean>
+  >({});
+
+  const orderPhotoPaths = useMemo(() => {
+    const paths = new Set<string>();
+    for (const order of orders) {
+      for (const item of order.items) {
+        const p = item.photoPath || item.uploadedPhoto?.storagePath;
+        if (p) paths.add(p);
+      }
+    }
+    return [...paths];
+  }, [orders]);
+
+  useEffect(() => {
+    if (!isLoggedIn || orderPhotoPaths.length === 0) return;
+    let cancelled = false;
+    void fetchCustomerPhotoSignedUrls(orderPhotoPaths).then((entries) => {
+      if (!cancelled) {
+        setSignedPhotoMap(entries);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isLoggedIn, orderPhotoPaths]);
 
   const appSummary = hydrated
     ? getCustomerApplicationStatus(profile.email)
@@ -121,25 +151,49 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
     : [];
   const unreadNotifications = myNotifications.filter((n) => !n.read);
 
-  function handleSaveProfile(e: React.FormEvent) {
+  async function handleSaveProfile(e: React.FormEvent) {
     e.preventDefault();
+    if (profSaving) return;
     setProfError("");
     setProfSaved(false);
-    if (profName.trim().length < 2) {
-      setProfError("Full name must be at least 2 characters.");
+    const trimmedName = profName.trim();
+    if (trimmedName.length < 2 || trimmedName.length > 150) {
+      setProfError("Full name must be between 2 and 150 characters.");
       return;
     }
-    if (!profEmail.includes("@")) {
-      setProfError("Please provide a valid email address.");
+    const trimmedPhone = profPhone.trim();
+    if (
+      trimmedPhone.length > 0 &&
+      (trimmedPhone.length < 7 ||
+        trimmedPhone.length > 35 ||
+        !/^[+\d\s().-]+$/.test(trimmedPhone))
+    ) {
+      setProfError(
+        "Phone number must be 7–35 characters and contain only digits, spaces, +, -, (, ), or ."
+      );
       return;
     }
-    updateProfile({
-      name: profName.trim(),
-      email: profEmail.trim(),
-      phone: profPhone.trim(),
-      city: profCity.trim(),
-    });
-    setProfSaved(true);
+    const trimmedCity = profCity.trim();
+    if (trimmedCity.length > 100) {
+      setProfError("City must not exceed 100 characters.");
+      return;
+    }
+
+    setProfSaving(true);
+    try {
+      const res = await updateProfile({
+        name: trimmedName,
+        phone: trimmedPhone,
+        city: trimmedCity,
+      });
+      if (!res.ok) {
+        setProfError(res.error || "Unable to save profile update.");
+        return;
+      }
+      setProfSaved(true);
+    } finally {
+      setProfSaving(false);
+    }
   }
 
   function openNewAddressForm() {
@@ -250,15 +304,6 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
       </div>
 
       {/* Unread Notification Banner */}
-      {hydrated && !isLoggedIn && profileError && (
-        <div
-          role="alert"
-          className="mb-6 p-3 rounded-lg bg-error-container text-on-error-container text-xs font-semibold"
-        >
-          {profileError}
-        </div>
-      )}
-
       {hydrated && isLoggedIn && unreadNotifications.length > 0 && (
         <div className="mb-6 rounded-2xl border border-secondary/30 bg-primary-container/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-3">
@@ -372,10 +417,45 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
       {/* Panel 1: Order History & 8-Stage Horizontal Tracking */}
       {activeTab === "orders" && (
         <section id="orders" className="flex flex-col gap-6">
-          {!hydrated ? (
+          {isLoggedIn && ordersStatus === "error" && orders.length > 0 && (
+            <div
+              role="alert"
+              className="rounded-xl border border-error/30 bg-error-container/30 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-error"
+            >
+              <span>{ordersError || "Unable to refresh your order history."}</span>
+              <button
+                type="button"
+                onClick={() => void refreshOrders()}
+                className="px-3 py-1.5 rounded-full border border-error/40 font-label font-semibold hover:bg-error hover:text-white cursor-pointer"
+              >
+                Retry
+              </button>
+            </div>
+          )}
+          {!hydrated || (isLoggedIn && ordersStatus === "loading" && orders.length === 0) ? (
             <p className="text-sm text-on-surface-variant">
               Loading your orders...
             </p>
+          ) : isLoggedIn && ordersStatus === "error" && orders.length === 0 ? (
+            <div
+              role="alert"
+              className="bg-surface-container-lowest rounded-xl border border-error/30 p-10 text-center flex flex-col items-center gap-3"
+            >
+              <XCircle className="w-10 h-10 text-error" aria-hidden="true" />
+              <h2 className="font-headline text-2xl font-semibold text-primary">
+                Unable to Load Orders
+              </h2>
+              <p className="text-sm text-on-surface-variant max-w-md">
+                {ordersError || "Unable to load your order history right now."}
+              </p>
+              <button
+                type="button"
+                onClick={() => void refreshOrders()}
+                className="mt-2 px-6 py-2.5 rounded-full bg-primary text-on-primary font-label text-sm font-semibold cursor-pointer"
+              >
+                Retry
+              </button>
+            </div>
           ) : orders.length === 0 ? (
             <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-10 text-center flex flex-col items-center gap-3">
               <Package className="w-10 h-10 text-primary" aria-hidden="true" />
@@ -558,30 +638,90 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
                                 <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
                               </a>
                             </div>
-                          ) : (
-                            item.uploadedPhoto && (
-                              <div className="mt-1.5 inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-primary-container/50 border border-outline-variant">
-                                <img
-                                  src={item.uploadedPhoto.dataUrl}
-                                  alt={`Customer photo: ${item.uploadedPhoto.fileName}`}
-                                  className="w-6 h-6 rounded object-cover border border-tertiary shrink-0"
-                                />
-                                <span className="text-[11px] font-label font-semibold text-primary">
-                                  Photo: {item.uploadedPhoto.fileName}
-                                </span>
-                              </div>
-                            )
-                          )}
+                          ) : item.uploadedPhoto?.dataUrl ? (
+                            <div className="mt-1.5 inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-primary-container/50 border border-outline-variant">
+                              <img
+                                src={item.uploadedPhoto.dataUrl}
+                                alt={`Customer photo: ${item.uploadedPhoto.fileName}`}
+                                className="w-6 h-6 rounded object-cover border border-tertiary shrink-0"
+                              />
+                              <span className="text-[11px] font-label font-semibold text-primary">
+                                Photo: {item.uploadedPhoto.fileName}
+                              </span>
+                            </div>
+                          ) : (item.photoPath || item.uploadedPhoto?.storagePath) ? (
+                            (() => {
+                              const storagePath =
+                                item.photoPath || item.uploadedPhoto?.storagePath || "";
+                              const entry = signedPhotoMap[storagePath];
+                              const isBroken = Boolean(brokenSignedPaths[storagePath]);
+                              if (!entry) {
+                                return (
+                                  <div className="mt-1.5 inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-primary-container/50 border border-outline-variant">
+                                    <span className="text-[11px] font-label text-on-surface-variant">
+                                      Loading photo...
+                                    </span>
+                                  </div>
+                                );
+                              }
+                              if (entry.signedUrl && !isBroken) {
+                                return (
+                                  <div className="mt-1.5 inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-primary-container/50 border border-outline-variant">
+                                    <img
+                                      src={entry.signedUrl}
+                                      alt={`Customer order photo for ${item.name}`}
+                                      onError={() => {
+                                        if (!retriedSignedPaths[storagePath]) {
+                                          setRetriedSignedPaths((prev) => ({
+                                            ...prev,
+                                            [storagePath]: true,
+                                          }));
+                                          void fetchCustomerPhotoSignedUrls([storagePath], {
+                                            forceRefresh: true,
+                                          }).then((refreshed) => {
+                                            const nextEntry = refreshed[storagePath];
+                                            if (nextEntry?.signedUrl) {
+                                              setSignedPhotoMap((prev) => ({
+                                                ...prev,
+                                                [storagePath]: nextEntry,
+                                              }));
+                                            } else {
+                                              setBrokenSignedPaths((prev) => ({
+                                                ...prev,
+                                                [storagePath]: true,
+                                              }));
+                                            }
+                                          });
+                                          return;
+                                        }
+                                        setBrokenSignedPaths((prev) => ({
+                                          ...prev,
+                                          [storagePath]: true,
+                                        }));
+                                      }}
+                                      className="w-6 h-6 rounded object-cover border border-tertiary shrink-0"
+                                    />
+                                    <span className="text-[11px] font-label font-semibold text-primary">
+                                      Uploaded Photo
+                                    </span>
+                                  </div>
+                                );
+                              }
+                              return (
+                                <div className="mt-1.5 inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-surface-container-low border border-outline-variant">
+                                  <span className="text-[11px] font-label text-on-surface-variant">
+                                    Photo unavailable
+                                  </span>
+                                </div>
+                              );
+                            })()
+                          ) : null}
                         </div>
                         <p className="font-title text-sm font-semibold text-primary tabular-nums">
                           {formatINR(item.price * item.qty)}
                         </p>
                         <Link
-                          href={
-                            item.isCombo && item.comboSlug
-                              ? `/combos/${item.comboSlug}`
-                              : `/products/${item.productId}`
-                          }
+                          href={`/products/${item.productId}`}
                           className="px-4 py-2 rounded-full border border-outline-variant font-label text-xs font-semibold text-primary hover:bg-primary-container"
                         >
                           View Item
@@ -648,18 +788,12 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
             Update your studio contact details saved in this browser.
           </p>
 
-          {profileLoading && (
-            <p className="text-sm text-on-surface-variant mb-4">
-              Loading customer profile details...
-            </p>
-          )}
-
-          {(profError || profileError) && (
+          {profError && (
             <div
               role="alert"
               className="mb-4 p-3 rounded-lg bg-error-container text-on-error-container text-xs font-semibold"
             >
-              {profError || profileError}
+              {profError}
             </div>
           )}
 
@@ -746,14 +880,15 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
             <div className="sm:col-span-2 flex flex-wrap items-center gap-4 pt-2">
               <button
                 type="submit"
-                className="px-6 py-2.5 rounded-full bg-primary text-on-primary font-label text-sm font-semibold hover:bg-secondary cursor-pointer"
+                disabled={profSaving}
+                className="px-6 py-2.5 rounded-full bg-primary text-on-primary font-label text-sm font-semibold hover:bg-secondary cursor-pointer disabled:opacity-60"
               >
-                Save Changes
+                {profSaving ? "Saving..." : "Save Changes"}
               </button>
               {profSaved && (
                 <span className="inline-flex items-center gap-1.5 font-label text-xs font-semibold text-primary">
                   <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                  <span>Profile updated in LocalStorage.</span>
+                  <span>Profile saved to your account.</span>
                 </span>
               )}
             </div>

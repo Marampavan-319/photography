@@ -4,8 +4,10 @@ import {
   fetchCustomerOrderDetail,
   fetchCustomerOrderHistory,
   fetchCustomerOrders,
+  placeCustomerOrder,
 } from '../../src/services/orders.service';
 import {
+  ConflictError,
   ForbiddenError,
   NotFoundError,
   ServiceUnavailableError,
@@ -344,6 +346,145 @@ describe('Orders service', () => {
       await expect(
         fetchCustomerOrderHistory(client, CUSTOMER_ID, ORDER_ID),
       ).rejects.toBeInstanceOf(ServiceUnavailableError);
+    });
+  });
+
+  describe('placeCustomerOrder', () => {
+    it('executes photo_checkout RPC with customer-owned photoPath and returns created order', async () => {
+      const rpc = vi.fn().mockResolvedValue({ data: ORDER_ID, error: null });
+      const maybeSingle = vi.fn().mockResolvedValue({
+        data: {
+          id: ORDER_ID,
+          customer_id: CUSTOMER_ID,
+          request_id: '33333333-3333-4333-8333-333333333333',
+          created_at: '2026-12-22T08:00:00.000Z',
+          customer_name: 'Asha Menon',
+          customer_email: 'asha@example.com',
+          customer_phone: '+91 98450 11111',
+          delivery_address: '12 MG Road, Bengaluru',
+          delivery_notes: '',
+          stage: 0,
+          subtotal: 1499,
+          gst: 180,
+          payment_method: 'Demo (no payment collected)',
+        },
+        error: null,
+      });
+      const itemsOrder = vi.fn().mockResolvedValue({
+        data: [
+          {
+            id: 'item-1',
+            order_id: ORDER_ID,
+            product_id: 'mp-pf-01',
+            snapshot: { name: 'Heritage Brass Frame' },
+            qty: 1,
+            price: 1499,
+            options: { Size: '8x10' },
+            photo_path: `${CUSTOMER_ID}/photo-1.jpg`,
+          },
+        ],
+        error: null,
+      });
+      const from = vi.fn((table: string) => {
+        if (table === 'photo_orders') {
+          return {
+            select: vi.fn().mockReturnValue({
+              eq: vi.fn().mockReturnValue({
+                eq: vi.fn().mockReturnValue({ maybeSingle }),
+              }),
+            }),
+          };
+        }
+        if (table === 'photo_order_items') {
+          return {
+            select: vi.fn().mockReturnValue({
+              eq: vi.fn().mockReturnValue({ order: itemsOrder }),
+            }),
+          };
+        }
+        throw new Error(`Unexpected table: ${table}`);
+      });
+
+      const client = { rpc, from } as unknown as SupabaseClient;
+      const result = await placeCustomerOrder(client, CUSTOMER_ID, {
+        requestId: '33333333-3333-4333-8333-333333333333',
+        customerName: 'Asha Menon',
+        customerPhone: '+91 98450 11111',
+        deliveryAddress: '12 MG Road, Bengaluru',
+        deliveryNotes: '',
+        referralCode: 'MP-ABC123',
+        items: [
+          {
+            productId: 'mp-pf-01',
+            qty: 1,
+            photoPath: `${CUSTOMER_ID}/photo-1.jpg`,
+            options: { Size: '8x10' },
+          },
+        ],
+      });
+
+      expect(rpc).toHaveBeenCalledWith('photo_checkout', {
+        p_request: '33333333-3333-4333-8333-333333333333',
+        p_name: 'Asha Menon',
+        p_phone: '+91 98450 11111',
+        p_address: '12 MG Road, Bengaluru',
+        p_notes: '',
+        p_items: [
+          {
+            product_id: 'mp-pf-01',
+            qty: 1,
+            photo_path: `${CUSTOMER_ID}/photo-1.jpg`,
+            options: { Size: '8x10' },
+          },
+        ],
+        p_ref: 'MP-ABC123',
+      });
+      expect(result.order.total).toBe(1679);
+      expect(result.order.stage).toBe('Order Placed');
+    });
+
+    it('rejects foreign photoPath and maps insufficient stock RPC error to ConflictError', async () => {
+      const rpc = vi.fn().mockResolvedValue({
+        data: null,
+        error: { message: 'One of your items has insufficient stock' },
+      });
+      const client = { rpc } as unknown as SupabaseClient;
+
+      await expect(
+        placeCustomerOrder(client, CUSTOMER_ID, {
+          requestId: '33333333-3333-4333-8333-333333333333',
+          customerName: 'Asha Menon',
+          customerPhone: '+91 98450 11111',
+          deliveryAddress: '12 MG Road, Bengaluru',
+          deliveryNotes: '',
+          items: [
+            {
+              productId: 'mp-pf-01',
+              qty: 1,
+              photoPath: `${OTHER_CUSTOMER_ID}/photo-1.jpg`,
+              options: {},
+            },
+          ],
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenError);
+
+      await expect(
+        placeCustomerOrder(client, CUSTOMER_ID, {
+          requestId: '33333333-3333-4333-8333-333333333333',
+          customerName: 'Asha Menon',
+          customerPhone: '+91 98450 11111',
+          deliveryAddress: '12 MG Road, Bengaluru',
+          deliveryNotes: '',
+          items: [
+            {
+              productId: 'mp-pf-01',
+              qty: 1,
+              photoPath: `${CUSTOMER_ID}/photo-1.jpg`,
+              options: {},
+            },
+          ],
+        }),
+      ).rejects.toBeInstanceOf(ConflictError);
     });
   });
 });

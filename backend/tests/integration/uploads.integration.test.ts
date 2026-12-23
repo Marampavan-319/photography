@@ -909,5 +909,65 @@ describe('Customer Photo Upload API (/api/v1/uploads)', () => {
       expect(errRes.body.error.code).toBe('SERVICE_UNAVAILABLE');
       expect(JSON.stringify(errRes.body)).not.toContain('storage.objects');
     });
+
+    it('preserves file buffer while Storage upload is running on disconnect and releases it after settlement', async () => {
+      const { EventEmitter } = await import('node:events');
+      const { createUploadsController } = await import('../../src/controllers/uploads.controller');
+      const { releaseRequestFileBuffers } = await import('../../src/middleware/uploadPhoto');
+
+      const originalBytes = Buffer.from([
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48,
+        0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00,
+        0x00, 0x90, 0x77, 0x53, 0xde,
+      ]);
+      const file = {
+        fieldname: 'file',
+        originalname: 'disconnect-test.png',
+        encoding: '7bit',
+        mimetype: 'image/png',
+        size: originalBytes.length,
+        buffer: Buffer.from(originalBytes),
+      } as Express.Multer.File;
+
+      const emitter = new EventEmitter();
+      const req = {
+        user: { id: USER_ID },
+        file,
+        files: [file],
+        supabase: {
+          storage: {
+            from: vi.fn().mockReturnValue({
+              upload: vi.fn().mockImplementation(async (_path: string, buf: Buffer) => {
+                // Simulate premature client disconnect before Storage upload finishes
+                emitter.emit('close');
+                // Buffer must still be intact while upload is in flight
+                expect(file.buffer.length).toBe(originalBytes.length);
+                expect(buf.equals(originalBytes)).toBe(true);
+                return { data: { path: _path }, error: null };
+              }),
+            }),
+          },
+        },
+      } as unknown as import('express').Request;
+
+      const res = Object.assign(emitter, {
+        writableEnded: false,
+        req: { requestId: 'req-disconnect-test' },
+        status: vi.fn().mockReturnThis(),
+        json: vi.fn().mockReturnThis(),
+      }) as unknown as import('express').Response;
+
+      res.once('close', () => {
+        if (res.writableEnded) {
+          releaseRequestFileBuffers(req);
+        }
+      });
+
+      const controller = createUploadsController(300);
+      await controller.uploadPhoto(req, res);
+
+      // After upload settles, buffer is released for GC even though finish never fired
+      expect(file.buffer.length).toBe(0);
+    });
   });
 });

@@ -14,7 +14,6 @@ import {
   XCircle,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
-import { DEMO_CUSTOMER_PROFILE } from "@/data/catalogue";
 import { UserAvatar } from "@/components/UserAvatar";
 import { processCustomerPhotoUpload } from "@/lib/photoUpload";
 import { DEFAULT_COLLEGES, listAvailableColleges } from "@/lib/portal-data";
@@ -101,9 +100,6 @@ function ApplyAmbassadorInner() {
     isLoggedIn ? profile.email : email
   );
   const currentStatus = appInfo.status;
-  const demoLoginAvailable = Boolean(
-    DEMO_CUSTOMER_PROFILE.email && DEMO_CUSTOMER_PROFILE.email.includes("@")
-  );
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -149,19 +145,14 @@ function ApplyAmbassadorInner() {
             Apply to Become an Ambassador
           </h1>
           <p className="text-sm md:text-base text-on-surface-variant mt-1">
-            Applications are reviewed directly by our Bengaluru Manufacturer
-            Team.
+            Applications are reviewed by the Admin Team.
           </p>
         </div>
         {hydrated && <StatusBadge status={currentStatus} />}
       </div>
 
       {/* Require Customer Login before applying */}
-      {!hydrated ? (
-        <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-8 shadow-sm text-center text-sm text-on-surface-variant">
-          Checking customer session...
-        </div>
-      ) : !isLoggedIn ? (
+      {hydrated && !isLoggedIn ? (
         <div className="bg-surface-container-lowest rounded-xl border-4 border-tertiary border-gold-frame p-8 shadow-sm text-center flex flex-col items-center gap-4">
           <span className="w-12 h-12 rounded-full bg-primary-container text-primary inline-flex items-center justify-center">
             <UserCheck className="w-6 h-6" aria-hidden="true" />
@@ -171,25 +162,22 @@ function ApplyAmbassadorInner() {
           </h2>
           <p className="text-sm text-on-surface-variant max-w-md">
             Please sign in with your registered Customer account so we can link
-            your Ambassador application to your profile and notify you upon
-            Manufacturer review.
+            your Ambassador application to your profile and notify you when the Admin Team reviews it.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
             <Link
-              href="/customer/auth"
+              href="/auth"
               className="px-6 py-2.5 rounded-full bg-primary text-on-primary font-label text-sm font-semibold hover:bg-secondary"
             >
               Customer Login / Register
             </Link>
-            {demoLoginAvailable && (
-              <button
-                type="button"
-                onClick={loginDemo}
-                className="px-6 py-2.5 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold hover:opacity-95 cursor-pointer"
-              >
-                Demo Customer Login
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={loginDemo}
+              className="px-6 py-2.5 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold hover:opacity-95 cursor-pointer"
+            >
+              Demo Customer Login (Meera Nair)
+            </button>
           </div>
         </div>
       ) : currentStatus === "Pending" || submittedAppId ? (
@@ -205,7 +193,7 @@ function ApplyAmbassadorInner() {
                 </h2>
                 <p className="text-xs text-on-surface-variant">
                   Submitted on {appInfo.latest?.submittedAt || "Today"} ·
-                  Routed directly to Manufacturer Team
+                  Submitted to Admin Team for review
                 </p>
               </div>
             </div>
@@ -214,7 +202,7 @@ function ApplyAmbassadorInner() {
 
           <p className="text-sm text-on-surface leading-relaxed">
             Thank you for applying to represent Mindful Photography. Duplicate
-            pending submissions are prevented while our Manufacturer Team reviews
+            pending submissions are prevented while the Admin Team reviews
             your profile and social portfolio.
           </p>
 
@@ -340,7 +328,7 @@ function ApplyAmbassadorInner() {
                 </p>
                 {appInfo.latest.reviewNotes && (
                   <p className="text-on-error-container/90 mt-1">
-                    Manufacturer note: {appInfo.latest.reviewNotes}
+                    Admin note: {appInfo.latest.reviewNotes}
                   </p>
                 )}
                 <p className="text-on-error-container/80 mt-1">
@@ -369,7 +357,7 @@ function ApplyAmbassadorInner() {
                   Applicant Profile Picture
                 </p>
                 <p className="text-xs text-on-surface-variant mt-0.5">
-                  Shown to the Manufacturer Team during application review (JPG,
+                  Shown to the Admin Team during application review (JPG,
                   PNG, WebP up to 5 MB).
                 </p>
                 <div className="flex flex-wrap items-center gap-3 mt-2.5">
@@ -577,7 +565,7 @@ function ApplyAmbassadorInner() {
                 className="inline-flex items-center gap-2 px-7 py-3 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold shadow-sm hover:opacity-95 cursor-pointer"
               >
                 <Send className="w-4 h-4" aria-hidden="true" />
-                <span>Submit Application to Manufacturer Team</span>
+                <span>Submit Application to Admin</span>
               </button>
             </div>
           </form>

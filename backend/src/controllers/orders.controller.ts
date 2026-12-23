@@ -1,16 +1,28 @@
 import type { Request, Response } from 'express';
 import { HTTP_STATUS } from '../constants/http';
-import type { OrderParams, OrdersQuery } from '../schemas/orders.schema';
+import type { CheckoutOrderBody, OrderParams, OrdersQuery } from '../schemas/orders.schema';
 import {
   fetchCustomerOrderDetail,
   fetchCustomerOrderHistory,
   fetchCustomerOrders,
+  placeCustomerOrder,
 } from '../services/orders.service';
 import { UnauthorizedError } from '../utils/AppError';
 import { sendSuccess } from '../utils/response';
 
 export function createOrdersController() {
   return {
+    async checkout(req: Request, res: Response): Promise<void> {
+      if (!req.user || !req.supabase) {
+        throw new UnauthorizedError('Authentication required');
+      }
+      const body = res.locals.validated?.body as CheckoutOrderBody;
+      const result = await placeCustomerOrder(req.supabase, req.user.id, body);
+      sendSuccess(res, result, HTTP_STATUS.CREATED, {
+        message: 'Order placed successfully',
+      });
+    },
+
     async list(req: Request, res: Response): Promise<void> {
       if (!req.user || !req.supabase) {
         throw new UnauthorizedError('Authentication required');

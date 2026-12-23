@@ -7,6 +7,21 @@ const SERVER_AUTH_OPTIONS = {
   detectSessionInUrl: false,
 } as const;
 
+const SUPABASE_FETCH_TIMEOUT_MS = 10_000;
+
+function createTimedSupabaseFetch(): typeof fetch {
+  return (input, init) => {
+    const timeoutSignal = AbortSignal.timeout(SUPABASE_FETCH_TIMEOUT_MS);
+    const signal = init?.signal
+      ? AbortSignal.any([init.signal, timeoutSignal])
+      : timeoutSignal;
+    return globalThis.fetch(input, {
+      ...init,
+      signal,
+    });
+  };
+}
+
 export type RequestScopedSupabaseClientFactory = (
   verifiedAccessToken: string,
 ) => SupabaseClient | null;
@@ -30,6 +45,9 @@ export function createSupabaseClient(config: EnvConfig): SupabaseClient | null {
   return createClient(config.supabase.url, config.supabase.publishableKey, {
     auth: {
       ...SERVER_AUTH_OPTIONS,
+    },
+    global: {
+      fetch: createTimedSupabaseFetch(),
     },
   });
 }
@@ -59,6 +77,7 @@ export function createRequestScopedSupabaseClient(
       ...SERVER_AUTH_OPTIONS,
     },
     global: {
+      fetch: createTimedSupabaseFetch(),
       headers: {
         Authorization: `Bearer ${token}`,
       },

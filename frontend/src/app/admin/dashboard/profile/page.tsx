@@ -7,23 +7,6 @@ type Profile = { name: string; email: string; phone: string; address: string; ph
 const STORAGE_KEY = "mindful_admin_profile";
 const EMPTY_PROFILE: Profile = { name: "Admin", email: "admin@test.com", phone: "", address: "", photo: "" };
 
-function Detail({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-4">
-      <p className="text-xs font-medium uppercase tracking-wide text-[#6B7280]">{label}</p>
-      <p className="mt-2 break-words text-sm font-medium text-[#111827]">{value || "Not provided"}</p>
-    </div>
-  );
-}
-
-function ProfilePhoto({ photo, size = "h-20 w-20" }: { photo: string; size?: string }) {
-  return (
-    <span className={`grid ${size} shrink-0 place-items-center overflow-hidden rounded-full border border-[#E5E7EB] bg-[#F8F9FA] text-[#6B7280]`}>
-      {photo ? <img src={photo} alt="Admin profile" className="h-full w-full object-cover" /> : <UserRound size={32} strokeWidth={1.6} />}
-    </span>
-  );
-}
-
 export default function AdminProfilePage() {
   const [profile, setProfile] = useState<Profile>(EMPTY_PROFILE);
   const [draft, setDraft] = useState<Profile>(EMPTY_PROFILE);
@@ -36,20 +19,17 @@ export default function AdminProfilePage() {
   const [confirmPassword, setConfirmPassword] = useState("");
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      try {
-        const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved) {
-          const value = { ...EMPTY_PROFILE, ...JSON.parse(saved) };
-          setProfile(value);
-          setDraft(value);
-        }
-      } catch {
-        setProfile(EMPTY_PROFILE);
-        setDraft(EMPTY_PROFILE);
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const value = { ...EMPTY_PROFILE, ...JSON.parse(saved) };
+        setProfile(value);
+        setDraft(value);
       }
-    }, 0);
-    return () => window.clearTimeout(timer);
+    } catch {
+      setProfile(EMPTY_PROFILE);
+      setDraft(EMPTY_PROFILE);
+    }
   }, []);
 
   function startEditing() {
@@ -131,6 +111,23 @@ export default function AdminProfilePage() {
       return;
     }
     setPasswordMessage("Your details are valid, but password changes are not active yet. Secure server-side authentication must be connected before a password can be updated.");
+  }
+
+  function Detail({ label, value }: { label: string; value: string }) {
+    return (
+      <div className="rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-4">
+        <p className="text-xs font-medium uppercase tracking-wide text-[#6B7280]">{label}</p>
+        <p className="mt-2 break-words text-sm font-medium text-[#111827]">{value || "Not provided"}</p>
+      </div>
+    );
+  }
+
+  function ProfilePhoto({ photo, size = "h-20 w-20" }: { photo: string; size?: string }) {
+    return (
+      <span className={`grid ${size} shrink-0 place-items-center overflow-hidden rounded-full border border-[#E5E7EB] bg-[#F8F9FA] text-[#6B7280]`}>
+        {photo ? <img src={photo} alt="Admin profile" className="h-full w-full object-cover" /> : <UserRound size={32} strokeWidth={1.6} />}
+      </span>
+    );
   }
 
   return (

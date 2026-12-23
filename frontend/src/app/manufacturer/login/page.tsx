@@ -1,9 +1,8 @@
-
 "use client";
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Factory } from "lucide-react";
+import { Factory, ShieldCheck } from "lucide-react";
 import {
   MANUFACTURER_SESSION_KEY,
   verifyManufacturerAccount,
@@ -20,17 +19,14 @@ export default function ManufacturerAuthPage() {
     event.preventDefault();
     setNotice("");
     setIsSubmitting(true);
-
     try {
       const account = verifyManufacturerAccount(email, password);
-
       if (!account) {
         setNotice(
           "Invalid email address or password, or this manufacturer account is inactive."
         );
         return;
       }
-
       window.localStorage.setItem(
         MANUFACTURER_SESSION_KEY,
         JSON.stringify({
@@ -38,7 +34,6 @@ export default function ManufacturerAuthPage() {
           signedInAt: new Date().toISOString(),
         })
       );
-
       window.dispatchEvent(new Event("mp-portal-data-updated"));
       router.replace("/manufacturer/dashboard");
       router.refresh();
@@ -56,11 +51,9 @@ export default function ManufacturerAuthPage() {
           <span className="mx-auto mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-[#18181B] text-[#FFFFFF]">
             <Factory className="h-6 w-6" aria-hidden="true" />
           </span>
-
           <h1 className="mt-1 font-sans text-3xl font-semibold text-[#111827] md:text-4xl">
             Welcome Back
           </h1>
-
           <p className="mt-2 text-sm text-[#6B7280]">
             Sign in to manage your production orders and manufacturer workspace.
           </p>
@@ -72,7 +65,6 @@ export default function ManufacturerAuthPage() {
               <h2 className="font-sans text-2xl font-semibold text-[#111827]">
                 Manufacturer Sign In
               </h2>
-
               <p className="mt-1 text-sm text-[#6B7280]">
                 Use the account credentials provided by the Administrator.
               </p>
@@ -87,12 +79,10 @@ export default function ManufacturerAuthPage() {
                   {notice}
                 </div>
               )}
-
               <label className="flex flex-col gap-1.5">
                 <span className="font-sans text-xs font-semibold text-[#111827]">
                   Email Address
                 </span>
-
                 <input
                   type="email"
                   required
@@ -103,12 +93,10 @@ export default function ManufacturerAuthPage() {
                   className="rounded-lg border border-[#E5E7EB] bg-[#F8F9FA] px-3.5 py-3 text-sm text-[#111827] placeholder:text-[#6B7280] focus:border-[#FF5C35] focus:bg-[#FFFFFF] focus:outline-none focus:ring-1 focus:ring-[#FF5C35]"
                 />
               </label>
-
               <label className="flex flex-col gap-1.5">
                 <span className="font-sans text-xs font-semibold text-[#111827]">
                   Password
                 </span>
-
                 <input
                   type="password"
                   required
@@ -119,7 +107,6 @@ export default function ManufacturerAuthPage() {
                   className="rounded-lg border border-[#E5E7EB] bg-[#F8F9FA] px-3.5 py-3 text-sm text-[#111827] placeholder:text-[#6B7280] focus:border-[#FF5C35] focus:bg-[#FFFFFF] focus:outline-none focus:ring-1 focus:ring-[#FF5C35]"
                 />
               </label>
-
               <button
                 type="submit"
                 disabled={isSubmitting}
@@ -128,6 +115,16 @@ export default function ManufacturerAuthPage() {
                 {isSubmitting ? "Signing In..." : "Sign In"}
               </button>
             </form>
+
+
+          </div>
+
+          <div className="mt-6 flex items-center justify-center gap-2 border-t border-[#E5E7EB] pt-4 text-xs text-[#6B7280]">
+            <ShieldCheck
+              className="h-4 w-4 shrink-0 text-[#1E9E63]"
+              aria-hidden="true"
+            />
+            <span>Only active accounts created by Admin can sign in.</span>
           </div>
         </section>
       </div>

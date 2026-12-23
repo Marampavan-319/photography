@@ -6,13 +6,15 @@ import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Camera,
+  Search,
   ChevronDown,
+  Grid2X2,
   Heart,
+  Home,
   LogOut,
-  Menu,
   ShoppingBag,
+  ShoppingCart,
   User,
-  X,
 } from "lucide-react";
 import { CATEGORIES, PRODUCTS } from "@/data/catalogue";
 import { useStore } from "@/context/StoreContext";
@@ -34,28 +36,40 @@ export function Navbar() {
   const [profOpen, setProfOpen] = useState(false);
   const [searchText, setSearchText] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
 
   const catRef = useRef<HTMLDivElement>(null);
   const profRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLFormElement>(null);
+  const searchToggleRef = useRef<HTMLButtonElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchPanelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     function handleOutside(e: PointerEvent) {
       const target = e.target as Node;
-      if (catRef.current && !catRef.current.contains(target)) {
+      const clickedCategory = catRef.current?.contains(target) ?? false;
+      if (!clickedCategory) {
         setCatOpen(false);
       }
       if (profRef.current && !profRef.current.contains(target)) {
         setProfOpen(false);
       }
-      if (searchRef.current && !searchRef.current.contains(target)) {
+      const clickedSearchToggle = searchToggleRef.current?.contains(target);
+      const clickedSearchPanel = searchPanelRef.current?.contains(target) ?? false;
+      if (!clickedSearchToggle && !clickedSearchPanel) {
         setSearchOpen(false);
+        setCatOpen(false);
       }
     }
     document.addEventListener("pointerdown", handleOutside);
     return () => document.removeEventListener("pointerdown", handleOutside);
   }, []);
+
+  useEffect(() => {
+    if (searchOpen && window.matchMedia("(max-width: 639px)").matches) {
+      searchInputRef.current?.focus();
+    }
+  }, [searchOpen]);
 
   // Manufacturer and the remaining Ambassador portal pages use their own portal headers.
   if (pathname.startsWith("/manufacturer") || pathname.startsWith("/ambassador")) {
@@ -88,15 +102,13 @@ export function Navbar() {
     <header className="sticky top-0 z-40 w-full min-w-0 bg-surface-container-lowest border-b-4 border-tertiary border-gold-frame">
       {/* Row 1: Mobile menu at left, logo, and compact account avatar */}
       <div className="w-full max-w-7xl mx-auto px-3 sm:px-4 md:px-8 py-3 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-4 min-w-0">
-        <button type="button" onClick={() => setMobileOpen((v) => !v)} aria-label={mobileOpen ? "Close menu" : "Open menu"} aria-expanded={mobileOpen} className="lg:hidden w-10 h-10 shrink-0 rounded-md border border-tertiary text-primary inline-flex items-center justify-center hover:bg-primary-container cursor-pointer">
-          {mobileOpen ? <X className="w-5 h-5" aria-hidden="true" /> : <Menu className="w-5 h-5" aria-hidden="true" />}
-        </button>
         <Link href="/" className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink">
           <span className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-md bg-gradient-to-br from-primary to-secondary text-on-primary inline-flex items-center justify-center shadow-sm">
             <Camera className="w-5 h-5" aria-hidden="true" />
           </span>
-          <span className="font-headline text-[15px] min-[390px]:text-base sm:text-xl font-semibold text-primary tracking-tight leading-tight whitespace-nowrap">
-            Mindful Photography
+          <span className="max-w-[112px] sm:max-w-none font-headline text-[13px] min-[390px]:text-sm sm:text-base md:text-lg font-semibold text-primary tracking-tight leading-[1.05]">
+            <span className="block">Mindful</span>
+            <span className="block">Photography</span>
           </span>
         </Link>
 
@@ -116,6 +128,21 @@ export function Navbar() {
         </nav>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button
+            ref={searchToggleRef}
+            type="button"
+            onClick={() => {
+              setSearchOpen((open) => !open);
+              setCatOpen(false);
+              setProfOpen(false);
+            }}
+            aria-label={searchOpen ? "Close search" : "Open search"}
+            aria-expanded={searchOpen}
+            aria-controls="customer-navbar-search"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-tertiary/70 bg-surface-container-lowest text-primary shadow-sm transition-colors hover:bg-primary-container md:hidden"
+          >
+            <Search className="h-4 w-4" aria-hidden="true" />
+          </button>
           {hydrated && isLoggedIn ? (
             <div className="relative" ref={profRef}>
               <button
@@ -163,11 +190,20 @@ export function Navbar() {
         </div>
       </div>
 
-      <div className="w-full min-w-0 border-t border-outline-variant bg-surface px-3 sm:px-4 md:px-8 py-2.5">
-        <div className="w-full max-w-4xl mx-auto flex items-center gap-1.5 sm:gap-3 min-w-0">
-          <form ref={searchRef} onSubmit={handleSearchSubmit} className="flex-1 min-w-0">
+      <div
+        ref={searchPanelRef}
+        className={`${searchOpen ? "block" : "hidden"} md:block relative z-40 w-full min-w-0 border-t border-[#E8D8A8] bg-[#FFFDF7] px-3 sm:px-4 md:px-8 py-2.5 shadow-[0_5px_16px_rgba(142,105,35,0.08)] md:border-outline-variant md:bg-surface md:shadow-none`}
+      >
+        <div className="w-full max-w-4xl mx-auto flex flex-row items-center gap-2 md:gap-3 min-w-0">
+          <form
+            id="customer-navbar-search"
+            ref={searchRef}
+            onSubmit={handleSearchSubmit}
+            className={`${searchOpen ? "flex" : "hidden"} md:flex flex-1 min-w-0 w-auto`}
+          >
             <div className="relative w-full">
               <input
+                ref={searchInputRef}
                 type="search"
                 aria-label="Search products"
                 value={searchText}
@@ -206,12 +242,12 @@ export function Navbar() {
             </div>
           </form>
 
-          <div className="relative shrink-0" ref={catRef}>
-            <button type="button" onClick={() => { setCatOpen((v) => !v); setProfOpen(false); setSearchOpen(false); }} aria-expanded={catOpen} className="inline-flex shrink-0 items-center gap-1 px-2.5 sm:px-4 py-2.5 rounded-full border border-tertiary bg-surface-container-lowest font-label text-[11px] sm:text-sm font-semibold text-primary hover:bg-primary-container transition-colors cursor-pointer shadow-sm">
+          <div className={`${searchOpen ? "flex" : "hidden"} md:flex relative shrink-0 w-auto justify-end`} ref={catRef}>
+            <button type="button" onClick={() => { setCatOpen((v) => !v); setProfOpen(false); }} aria-expanded={catOpen} aria-haspopup="true" className="inline-flex shrink-0 items-center gap-1 px-2.5 sm:px-4 py-2.5 rounded-full border border-tertiary bg-surface-container-lowest font-label text-[11px] sm:text-sm font-semibold text-primary hover:bg-primary-container transition-colors cursor-pointer shadow-sm">
               <span>Categories</span>
               <ChevronDown className={`w-4 h-4 transition-transform ${catOpen ? "rotate-180" : ""}`} aria-hidden="true" />
             </button>
-            <div aria-hidden={!catOpen} className={`absolute right-0 top-full mt-2 w-72 origin-top-right rounded-2xl border border-black/5 bg-white py-2 text-gray-800 shadow-[0_16px_40px_rgba(0,0,0,0.16)] z-50 transition-all duration-150 ease-out motion-reduce:transition-none ${catOpen ? "pointer-events-auto translate-y-0 scale-100 opacity-100" : "pointer-events-none -translate-y-1 scale-95 opacity-0"}`}>
+            <div aria-hidden={!catOpen} className={`absolute right-0 top-full mt-2 w-[min(18rem,calc(100vw-1.5rem))] max-h-[min(70vh,28rem)] overflow-y-auto origin-top-right rounded-2xl border border-black/5 bg-white py-2 text-gray-800 shadow-[0_16px_40px_rgba(0,0,0,0.16)] z-[80] transition-all duration-150 ease-out motion-reduce:transition-none ${catOpen ? "pointer-events-auto translate-y-0 scale-100 opacity-100" : "pointer-events-none -translate-y-1 scale-95 opacity-0"}`}>
               <div className="flex items-center gap-3 px-4 py-3">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#f5e8c8] text-[#6b3d52]"><Camera className="h-5 w-5" aria-hidden="true" /></span>
                 <div><p className="text-sm font-semibold text-gray-900">Explore categories</p><p className="text-xs text-gray-500">Find the perfect photo product</p></div>
@@ -224,21 +260,28 @@ export function Navbar() {
               <Link href="/products" onClick={() => setCatOpen(false)} tabIndex={catOpen ? 0 : -1} className="block px-4 py-2.5 text-sm font-semibold text-[#6b3d52] transition-colors hover:bg-gray-100">View all products</Link>
             </div>
           </div>
+
         </div>
       </div>
 
-      {mobileOpen && (
-        <div onClick={() => setMobileOpen(false)} className="lg:hidden border-t border-tertiary bg-surface-container-lowest px-4 py-3">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <Link href="/" className={`px-3 py-2 rounded-md font-label text-xs font-semibold ${isHome ? "bg-primary text-on-primary" : "text-on-surface hover:bg-primary-container"}`}>Home</Link>
-            <Link href="/products" className={`px-3 py-2 rounded-md font-label text-xs font-semibold ${isProducts ? "bg-primary text-on-primary" : "text-on-surface hover:bg-primary-container"}`}>Products</Link>
-            <Link href="/wishlist" className={`px-3 py-2 rounded-md font-label text-xs font-semibold flex items-center justify-between ${isWishlist ? "bg-primary text-on-primary" : "text-on-surface hover:bg-primary-container"}`}><span>Wishlist</span>{hydrated && <span>({wishlistCount})</span>}</Link>
-            <Link href="/cart" className={`px-3 py-2 rounded-md font-label text-xs font-semibold flex items-center justify-between ${isCart ? "bg-primary text-on-primary" : "text-on-surface hover:bg-primary-container"}`}><span>Cart</span>{hydrated && <span>({cartCount})</span>}</Link>
-            <Link href="/support" className={`px-3 py-2 rounded-md font-label text-xs font-semibold ${isSupport ? "bg-primary text-on-primary" : "text-on-surface hover:bg-primary-container"}`}>Reviews &amp; Support</Link>
-            <Link href="/customer/auth" className="px-3 py-2 rounded-md font-label text-xs font-semibold text-primary hover:bg-primary-container">{hydrated && isLoggedIn ? "Account Session" : "Login / Register"}</Link>
-          </div>
-        </div>
-      )}
+      <nav aria-label="Mobile navigation" className="customer-mobile-bottom-nav fixed inset-x-0 bottom-0 z-[70] grid grid-cols-4 border-t border-tertiary/70 bg-surface-container-lowest/95 shadow-[0_-8px_24px_rgba(84,22,56,0.10)] backdrop-blur-lg lg:hidden">
+        <Link href="/" aria-current={isHome ? "page" : undefined} className={`flex min-h-14 flex-col items-center justify-center gap-0.5 px-2 py-1.5 transition-colors ${isHome ? "text-primary" : "text-on-surface-variant"}`}>
+          <Home className={`h-5 w-5 ${isHome ? "fill-primary/10" : ""}`} aria-hidden="true" />
+          <span className="text-[11px] font-semibold">Home</span>
+        </Link>
+        <Link href="/products" aria-current={isProducts ? "page" : undefined} className={`flex min-h-14 flex-col items-center justify-center gap-0.5 px-2 py-1.5 transition-colors ${isProducts ? "text-primary" : "text-on-surface-variant"}`}>
+          <Grid2X2 className="h-5 w-5" aria-hidden="true" />
+          <span className="text-[11px] font-semibold">Products</span>
+        </Link>
+        <Link href="/cart" aria-current={isCart ? "page" : undefined} className={`relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-2 py-1.5 transition-colors ${isCart ? "text-primary" : "text-on-surface-variant"}`}>
+          <span className="relative"><ShoppingCart className="h-5 w-5" aria-hidden="true" />{hydrated && cartCount > 0 && <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-on-primary">{cartCount}</span>}</span>
+          <span className="text-[11px] font-semibold">Cart</span>
+        </Link>
+        <Link href="/wishlist" aria-current={isWishlist ? "page" : undefined} className={`relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-2 py-1.5 transition-colors ${isWishlist ? "text-primary" : "text-on-surface-variant"}`}>
+          <span className="relative"><Heart className="h-5 w-5" aria-hidden="true" />{hydrated && wishlistCount > 0 && <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-on-primary">{wishlistCount}</span>}</span>
+          <span className="text-[11px] font-semibold">Favorite</span>
+        </Link>
+      </nav>
     </header>
   );
 }

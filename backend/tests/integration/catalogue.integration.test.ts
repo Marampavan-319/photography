@@ -135,6 +135,24 @@ describe('Public Catalogue API (/api/v1/catalogue)', () => {
 
     const errRes = await request(app).get('/api/v1/catalogue');
     expect(errRes.status).toBe(503);
+    expect(errRes.headers['cache-control']).toBeUndefined();
     expect(JSON.stringify(errRes.body)).not.toContain('sensitive internal postgres stack details');
+  });
+
+  it('sets safe public Cache-Control headers on GET /api/v1/catalogue', async () => {
+    const config = createConfiguredEnv();
+    const range = vi.fn().mockResolvedValue({ data: [], error: null, count: 0 });
+    const order = vi.fn().mockReturnValue({ range });
+    const eqPublished = vi.fn().mockReturnValue({ order, range });
+    const select = vi.fn().mockReturnValue({ eq: eqPublished });
+    const from = vi.fn().mockReturnValue({ select });
+    const app = createApp({
+      config,
+      supabaseClient: { from } as unknown as SupabaseClient,
+    });
+
+    const res = await request(app).get('/api/v1/catalogue');
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('public, max-age=30, stale-while-revalidate=60');
   });
 });

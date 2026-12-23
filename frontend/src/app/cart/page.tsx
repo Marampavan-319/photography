@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -12,19 +13,17 @@ import {
   ShieldCheck,
   ShoppingBag,
   Trash2,
+  X,
 } from "lucide-react";
 import { formatINR } from "@/data/catalogue";
 import { useStore } from "@/context/StoreContext";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 
 export default function ShoppingCartPage() {
+  const router = useRouter();
   const {
     hydrated,
-    isLoggedIn,
     cart,
-    cartLoading,
-    cartError,
-    refreshCustomerCart,
     cartCount,
     cartSubtotal,
     cartGst,
@@ -33,15 +32,17 @@ export default function ShoppingCartPage() {
     removeFromCart,
   } = useStore();
 
-  useEffect(() => {
-    if (!hydrated || !isLoggedIn) return;
-    const id = window.setTimeout(() => {
-      void refreshCustomerCart();
-    }, 0);
-    return () => window.clearTimeout(id);
-  }, [hydrated, isLoggedIn, refreshCustomerCart]);
-
   const [pendingRemoveId, setPendingRemoveId] = useState<string | null>(null);
+  const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mobileSummaryOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileSummaryOpen(false);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [mobileSummaryOpen]);
   const pendingItem = cart.find((c) => c.cartItemId === pendingRemoveId);
 
   return (
@@ -64,16 +65,7 @@ export default function ShoppingCartPage() {
         </Link>
       </div>
 
-      {hydrated && cartError && (
-        <div
-          role="alert"
-          className="mb-6 p-3 rounded-lg bg-error-container text-on-error-container text-xs font-semibold"
-        >
-          {cartError}
-        </div>
-      )}
-
-      {!hydrated || (cartLoading && cart.length === 0) ? (
+      {!hydrated ? (
         <div className="py-12 text-center text-sm text-on-surface-variant">
           Loading your shopping bag...
         </div>
@@ -108,7 +100,16 @@ export default function ShoppingCartPage() {
               cart.map((item) => (
                 <article
                   key={item.cartItemId}
-                  className="bg-surface-container-lowest rounded-xl border border-outline-variant p-4 sm:p-6 shadow-sm flex flex-col sm:flex-row gap-4 items-start sm:items-center"
+                  role="link"
+                  tabIndex={0}
+                  onClick={() => router.push(item.isCombo && item.comboSlug ? `/combos/${item.comboSlug}` : `/products/${item.productId}`)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      router.push(item.isCombo && item.comboSlug ? `/combos/${item.comboSlug}` : `/products/${item.productId}`);
+                    }
+                  }}
+                  className="bg-surface-container-lowest rounded-xl border border-outline-variant p-3 sm:p-6 shadow-sm flex flex-row gap-3 sm:gap-4 items-start sm:items-center cursor-pointer"
                 >
                   <Link
                     href={
@@ -116,7 +117,8 @@ export default function ShoppingCartPage() {
                         ? `/combos/${item.comboSlug}`
                         : `/products/${item.productId}`
                     }
-                    className="w-full sm:w-28 h-40 sm:h-28 shrink-0 overflow-hidden rounded-lg border border-outline-variant"
+                    onClick={(event) => event.stopPropagation()}
+                    className="w-24 h-24 sm:w-28 sm:h-28 shrink-0 overflow-hidden rounded-lg border border-outline-variant"
                   >
                     <img
                       src={item.img}
@@ -126,7 +128,7 @@ export default function ShoppingCartPage() {
                   </Link>
 
                   <div className="flex-1 min-w-0 w-full">
-                    <span className="inline-block px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container font-label text-xs font-semibold mb-1.5">
+                    <span className="cart-mobile-category inline-block px-2.5 py-0.5 max-md:px-2 rounded-full bg-primary-container text-on-primary-container font-label text-xs max-md:text-[9px] font-semibold mb-1.5">
                       {item.category}
                     </span>
                     <Link
@@ -135,16 +137,17 @@ export default function ShoppingCartPage() {
                           ? `/combos/${item.comboSlug}`
                           : `/products/${item.productId}`
                       }
+                      onClick={(event) => event.stopPropagation()}
                     >
-                      <h2 className="font-headline text-xl font-semibold text-primary hover:text-secondary">
+                      <h2 className="cart-mobile-title font-headline text-xl max-md:text-sm font-semibold text-primary hover:text-secondary">
                         {item.name}
                       </h2>
                     </Link>
-                    <p className="text-xs text-on-surface-variant mt-0.5">
+                    <p className="cart-mobile-meta text-xs max-md:text-[11px] text-on-surface-variant mt-0.5">
                       {item.meta}
                     </p>
                     {item.priceNote && (
-                      <p className="text-[11px] font-medium text-secondary mt-0.5">
+                      <p className="cart-mobile-price-note text-[11px] max-md:text-[10px] font-medium text-secondary mt-0.5">
                         {item.priceNote}
                       </p>
                     )}
@@ -172,6 +175,7 @@ export default function ShoppingCartPage() {
                             {grp.googleDriveLink ? (
                               <a
                                 href={grp.googleDriveLink}
+                                onClick={(event) => event.stopPropagation()}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="inline-flex items-center gap-1 text-[11px] text-secondary hover:underline max-w-full truncate"
@@ -209,6 +213,7 @@ export default function ShoppingCartPage() {
                           </span>
                           <a
                             href={item.googleDriveLink}
+                            onClick={(event) => event.stopPropagation()}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 text-[11px] text-secondary hover:underline truncate max-w-60"
@@ -238,11 +243,11 @@ export default function ShoppingCartPage() {
                       )
                     )}
 
-                    <div className="flex flex-wrap items-center justify-between gap-3 mt-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3 max-md:gap-2 mt-4 max-md:mt-2">
                       <div className="inline-flex items-center rounded-full border border-outline-variant bg-surface">
                         <button
                           type="button"
-                          onClick={() => updateCartQty(item.cartItemId, -1)}
+                          onClick={(event) => { event.stopPropagation(); updateCartQty(item.cartItemId, -1); }}
                           aria-label="Decrease quantity"
                           disabled={item.qty <= 1}
                           className="w-9 h-9 inline-flex items-center justify-center text-primary hover:bg-primary-container rounded-l-full disabled:opacity-40 cursor-pointer"
@@ -254,7 +259,7 @@ export default function ShoppingCartPage() {
                         </span>
                         <button
                           type="button"
-                          onClick={() => updateCartQty(item.cartItemId, 1)}
+                          onClick={(event) => { event.stopPropagation(); updateCartQty(item.cartItemId, 1); }}
                           aria-label="Increase quantity"
                           className="w-9 h-9 inline-flex items-center justify-center text-primary hover:bg-primary-container rounded-r-full cursor-pointer"
                         >
@@ -264,7 +269,7 @@ export default function ShoppingCartPage() {
 
                       <div className="flex items-center gap-4">
                         <div className="text-right">
-                          <p className="font-title text-lg font-semibold text-primary tabular-nums">
+                          <p className="cart-mobile-price font-title text-lg max-md:text-xs font-semibold text-primary tabular-nums">
                             {formatINR(item.price * item.qty)}
                           </p>
                           {item.qty > 1 && (
@@ -275,7 +280,7 @@ export default function ShoppingCartPage() {
                         </div>
                         <button
                           type="button"
-                          onClick={() => setPendingRemoveId(item.cartItemId)}
+                          onClick={(event) => { event.stopPropagation(); setPendingRemoveId(item.cartItemId); }}
                           aria-label={`Remove ${item.name}`}
                           className="inline-flex items-center gap-1 text-xs font-label font-semibold text-secondary hover:text-error cursor-pointer"
                         >
@@ -290,8 +295,84 @@ export default function ShoppingCartPage() {
             )}
           </section>
 
+
+          {cart.length > 0 && (
+            <div className="lg:hidden">
+              <button
+                type="button"
+                onClick={() => setMobileSummaryOpen(true)}
+                className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold shadow-sm hover:opacity-95 transition-opacity"
+              >
+                Proceed to Order
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+
+          {mobileSummaryOpen && (
+            <div
+              className="lg:hidden fixed inset-0 z-[100] flex items-end justify-center bg-black/50"
+              onClick={() => setMobileSummaryOpen(false)}
+              role="presentation"
+            >
+              <section
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="mobile-order-summary-title"
+                onClick={(event) => event.stopPropagation()}
+                className="w-full max-h-[85dvh] overflow-y-auto rounded-t-2xl bg-surface-container-lowest border border-outline-variant p-5 pb-8 shadow-2xl"
+              >
+                <div className="flex items-center justify-between gap-4 pb-3 border-b border-outline-variant">
+                  <h2 id="mobile-order-summary-title" className="font-headline text-xl font-semibold text-primary">
+                    Order Summary
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => setMobileSummaryOpen(false)}
+                    aria-label="Close order summary"
+                    className="w-9 h-9 inline-flex items-center justify-center rounded-full hover:bg-surface-container text-primary"
+                  >
+                    <X className="w-5 h-5" aria-hidden="true" />
+                  </button>
+                </div>
+                <dl className="flex flex-col gap-3 py-4 border-b border-outline-variant text-sm">
+                  <div className="flex items-center justify-between gap-4">
+                    <dt className="text-on-surface-variant">Subtotal ({cartCount} {cartCount === 1 ? "item" : "items"})</dt>
+                    <dd className="font-title font-semibold text-on-surface tabular-nums">{formatINR(cartSubtotal)}</dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-4">
+                    <dt className="text-on-surface-variant">Archival Packaging &amp; Shipping</dt>
+                    <dd className="font-label text-xs font-semibold text-primary">Complimentary</dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-4">
+                    <dt className="text-on-surface-variant">Estimated GST (12%)</dt>
+                    <dd className="font-title font-semibold text-on-surface tabular-nums">{formatINR(cartGst)}</dd>
+                  </div>
+                </dl>
+                <div className="flex items-center justify-between gap-4 py-4">
+                  <span className="font-headline text-lg font-semibold text-primary">Total Payable</span>
+                  <span className="font-headline text-2xl font-semibold text-primary tabular-nums">{formatINR(cartTotal)}</span>
+                </div>
+                <div className="mb-4 p-3.5 rounded-lg bg-primary-container/60 border border-outline-variant flex items-start gap-2.5">
+                  <ShieldCheck className="w-5 h-5 text-primary shrink-0 mt-0.5" aria-hidden="true" />
+                  <p className="text-xs text-on-surface-variant leading-relaxed">
+                    Every custom album and framed print undergoes a 3-point archival inspection at our Bengaluru studio before dispatch.
+                  </p>
+                </div>
+                <Link
+                  href="/checkout"
+                  onClick={() => setMobileSummaryOpen(false)}
+                  className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold shadow-sm hover:opacity-95 transition-opacity"
+                >
+                  <span>Proceed to Checkout</span>
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                </Link>
+              </section>
+            </div>
+          )}
+
           {/* Order Summary Panel */}
-          <aside className="lg:col-span-4 bg-surface-container-lowest rounded-xl border border-outline-variant p-6 shadow-sm sticky top-24">
+          <aside className="hidden lg:block lg:col-span-4 bg-surface-container-lowest rounded-xl border border-outline-variant p-6 shadow-sm sticky top-24">
             <h2 className="font-headline text-2xl font-semibold text-primary pb-3 border-b border-outline-variant">
               Order Summary
             </h2>

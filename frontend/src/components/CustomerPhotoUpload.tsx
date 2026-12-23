@@ -11,9 +11,11 @@ import {
 } from "lucide-react";
 import type { UploadedCustomerPhoto } from "@/types/store";
 import {
+  deleteUnattachedCustomerPhotos,
   formatFileSize,
   processCustomerPhotoUpload,
 } from "@/lib/photoUpload";
+import { useStore } from "@/context/StoreContext";
 
 interface CustomerPhotoUploadProps {
   photos: UploadedCustomerPhoto[];
@@ -32,7 +34,19 @@ export function CustomerPhotoUpload({
   onClearError,
   inputId = "customerPhotoInput",
 }: CustomerPhotoUploadProps) {
+  const { cart } = useStore();
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const isPathInCart = (storagePath?: string): boolean => {
+    if (!storagePath) return false;
+    return cart.some(
+      (item) =>
+        item.uploadedPhoto?.storagePath === storagePath ||
+        (item.uploadedPhotos ?? []).some((g) =>
+          g.photos.some((p) => p.storagePath === storagePath)
+        )
+    );
+  };
   const [localError, setLocalError] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
 
@@ -113,12 +127,24 @@ export function CustomerPhotoUpload({
     if (errors.length > 0) {
       setLocalError(errors[0]);
     }
+    if (
+      isReplaceSingle &&
+      nextUploaded.length > basePhotos.length &&
+      photos[0]?.storagePath &&
+      !isPathInCart(photos[0].storagePath)
+    ) {
+      void deleteUnattachedCustomerPhotos([photos[0].storagePath]);
+    }
     if (nextUploaded.length > 0 || !isReplaceSingle) {
       onChange(nextUploaded);
     }
   }
 
   function handleRemove(index: number) {
+    const removed = photos[index];
+    if (removed?.storagePath && !isPathInCart(removed.storagePath)) {
+      void deleteUnattachedCustomerPhotos([removed.storagePath]);
+    }
     setLocalError("");
     onClearError?.();
     onChange(photos.filter((_, idx) => idx !== index));
