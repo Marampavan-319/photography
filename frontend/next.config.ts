@@ -5,6 +5,12 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
+  // Legacy /images URLs in the catalogue, stored orders and CSS use the same resolver.
+  async rewrites() {
+    return { beforeFiles: [{ source: "/images/:path*", destination: "/api/catalogue-images/:path*" }], afterFiles: [], fallback: [] };
+  },
+  // Keep the local image fallback available for standalone/server deployments.
+  outputFileTracingIncludes: { "/api/catalogue-images/\\[\\.\\.\\.path\\]": ["./public/images/**/*"] },
   turbopack: {
     rules: {
       "*.css": {
