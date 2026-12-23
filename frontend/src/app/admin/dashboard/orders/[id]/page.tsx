@@ -1,5 +1,6 @@
 "use client";
 
+import { catalogueImageSrc } from "@/lib/catalogue-image-src";
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -90,7 +91,7 @@ export default function AdminOrderDetailPage() {
     </div>
 
     <DetailCard title="Ordered products and variants" icon={Package}>
-      <div className="space-y-4">{order.items.map((item, index) => <div key={`${item.productId}-${index}`} className="flex flex-col gap-3 rounded-xl border border-[#E5E7EB] p-3 sm:flex-row"><img src={item.img} alt={item.name} className="h-24 w-24 rounded-lg border border-[#E5E7EB] bg-[#F8F9FA] object-cover"/><div className="min-w-0 flex-1"><h3 className="font-semibold text-[#111827]">{item.name}</h3><p className="mt-1 text-xs text-[#DB2777]">{item.category}{item.meta ? ` · ${item.meta}` : ""}</p><div className="mt-2 flex flex-wrap gap-3 text-xs text-[#6B7280]"><span>Quantity: {item.qty}</span><span>Unit price: {formatINR(item.price)}</span><span>Line total: {formatINR(item.price * item.qty)}</span></div>{item.options && Object.keys(item.options).length > 0 && <p className="mt-2 text-xs text-[#6B7280]">{Object.entries(item.options).map(([key, value]) => `${key}: ${value}`).join(" · ")}</p>}</div></div>)}</div>
+      <div className="space-y-4">{order.items.map((item, index) => <div key={`${item.productId}-${index}`} className="flex flex-col gap-3 rounded-xl border border-[#E5E7EB] p-3 sm:flex-row"><img src={catalogueImageSrc(item.img, item.productId)} alt={item.name} className="h-24 w-24 rounded-lg border border-[#E5E7EB] bg-[#F8F9FA] object-cover"/><div className="min-w-0 flex-1"><h3 className="font-semibold text-[#111827]">{item.name}</h3><p className="mt-1 text-xs text-[#DB2777]">{item.category}{item.meta ? ` · ${item.meta}` : ""}</p><div className="mt-2 flex flex-wrap gap-3 text-xs text-[#6B7280]"><span>Quantity: {item.qty}</span><span>Unit price: {formatINR(item.price)}</span><span>Line total: {formatINR(item.price * item.qty)}</span></div>{item.options && Object.keys(item.options).length > 0 && <p className="mt-2 text-xs text-[#6B7280]">{Object.entries(item.options).map(([key, value]) => `${key}: ${value}`).join(" · ")}</p>}</div></div>)}</div>
     </DetailCard>
 
     <DetailCard title="Customer uploaded photos" icon={Camera}>
