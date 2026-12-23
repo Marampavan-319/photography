@@ -302,7 +302,7 @@ function AdminModuleContent({ module }: { module: AdminContentModuleKey }) {
     const refresh = () => {refreshRecords();const error=module==='ambassadors'?backendAmbassadorDirectoryError():backendCustomerDirectoryError();if(error)setNotice(error);};
     refresh();
     void refreshBackendCustomers();void refreshBackendAmbassadorDirectory();
-    const directoryTimer=window.setInterval(()=>{void refreshBackendCustomers();void refreshBackendAmbassadorDirectory();},60000);
+    const directoryTimer=window.setInterval(()=>{if(document.visibilityState!=="hidden"){void refreshBackendCustomers();void refreshBackendAmbassadorDirectory();}},120000);
     window.addEventListener("mp-portal-data-updated", refresh);
     window.addEventListener("storage", refresh);
     return () => {

@@ -2108,7 +2108,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if(currentBackendRole()!=="customer")throw Error("Please sign in as a customer.");
 
       if(!cart.length)throw Error("Your cart is empty.");
-      await refreshBackendInventory();
+      await refreshBackendInventory(true);
       const stock=readProductStock(), totals=new Map<string,number>();
       for(const item of cart){const sku=cartItemStockKey(item);if(!Number.isInteger(item.qty)||item.qty<1||item.qty>99)throw Error("Invalid quantity for "+item.name);totals.set(sku,(totals.get(sku)||0)+item.qty);}
       for(const [sku,qty] of totals){if(isProductPaused(sku)||qty>(stock[sku]??0))throw Error("Stock changed for "+(cart.find(item=>cartItemStockKey(item)===sku)?.name||sku)+". Please update your cart.");}
@@ -2146,7 +2146,27 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return ()=>{window.clearInterval(timer);window.removeEventListener("focus",verify);window.removeEventListener("mp-account-access-revoked",revoked);};
   },[showToast]);
 
-  useEffect(()=>{void refreshBackendInventory().catch(()=>{});const id=window.setInterval(()=>{if(currentBackendRole()){void refreshBackendOrders().catch(()=>{});void refreshBackendTickets().catch(()=>{});}void refreshBackendInventory().catch(()=>{});},5000);return()=>window.clearInterval(id);},[]);
+  useEffect(()=>{
+    let busy=false,lastSupport=0;
+    const refresh=async()=>{
+      if(busy||document.visibilityState==="hidden")return;
+      busy=true;
+      try{
+        const jobs:Promise<unknown>[]=[refreshBackendInventory()];
+        if(currentBackendRole()){
+          jobs.push(refreshBackendOrders());
+          if(Date.now()-lastSupport>=60000){lastSupport=Date.now();jobs.push(refreshBackendTickets());}
+        }
+        await Promise.allSettled(jobs);
+      }finally{busy=false;}
+    };
+    void refresh();
+    const id=window.setInterval(()=>{void refresh();},30000);
+    const focus=()=>{void refresh();};
+    window.addEventListener("focus",focus);
+    document.addEventListener("visibilitychange",focus);
+    return()=>{window.clearInterval(id);window.removeEventListener("focus",focus);document.removeEventListener("visibilitychange",focus);};
+  },[]);
 
   const advanceOrderStage=useCallback((_orderId:string)=>showToast("Only authorized staff may advance orders.","info"),[showToast]);
 
