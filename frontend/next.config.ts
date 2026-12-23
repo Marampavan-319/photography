@@ -16,8 +16,6 @@ const nextConfig: NextConfig = {
       afterFiles: [], fallback: [],
     };
   },
-  // Keep the local image fallback available for standalone/server deployments.
-  outputFileTracingIncludes: { "/api/catalogue-images/\\[\\.\\.\\.path\\]": ["./public/images/**/*"] },
   turbopack: {
     rules: {
       "*.css": {
