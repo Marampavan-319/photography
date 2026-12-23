@@ -2,7 +2,7 @@
 
 
 
-import { backendTickets, backendCreateSupport, refreshBackendTickets, backendLoadCart, backendSaveCart, refreshBackendInventory, backendAmbassadorCode, backendSignIn, backendRegister, backendSignOut, backendProfile, backendOrders, restoreBackend, refreshBackendOrders, uploadBackendPhoto, backendCheckout, currentBackendRole } from "@/lib/backend-v2";
+import { backendTickets, backendCreateSupport, refreshBackendTickets, backendLoadCart, backendSaveCart, refreshBackendInventory, backendAmbassadorCode, backendSignIn, backendRegister, backendSignOut, backendProfile, backendUpdateProfile, backendOrders, restoreBackend, refreshBackendOrders, uploadBackendPhoto, backendCheckout, currentBackendRole } from "@/lib/backend-v2";
 
 import React, {
 
@@ -412,7 +412,7 @@ interface StoreContextValue {
 
   logout: () => void;
 
-  updateProfile: (updated: Partial<CustomerProfile>) => void;
+  updateProfile: (updated: Partial<CustomerProfile>) => Promise<{ok:boolean;error?:string}>;
 
   loginAmbassador: (
 
@@ -426,7 +426,7 @@ interface StoreContextValue {
 
   logoutAmbassador: () => void;
 
-  updateAmbassadorProfile: (updated: Partial<AmbassadorProfile>) => void;
+  updateAmbassadorProfile: (updated: Partial<AmbassadorProfile>) => Promise<{ok:boolean;error?:string}>;
 
   loginManufacturer: (
 
@@ -740,17 +740,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     setProfile(
 
-      normalizedEmail
-
-        ? readLS<CustomerProfile>(
-
-            accountStorageKey(STORAGE_KEYS.PROFILE, normalizedEmail),
-
-            createProfileForEmail(normalizedEmail)
-
-          )
-
-        : EMPTY_CUSTOMER_PROFILE
+      normalizedEmail && currentBackendRole()==="customer" && backendProfile()?.email.toLowerCase()===normalizedEmail ? backendProfile()! : EMPTY_CUSTOMER_PROFILE
 
     );
 
@@ -1163,36 +1153,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
 
 
-  const upsertCustomerRecord = useCallback((cust: CustomerProfile) => {
-
-    setCustomers((prev) => {
-
-      const idx = prev.findIndex(
-
-        (c) =>
-
-          c.id === cust.id ||
-
-          c.email.toLowerCase() === cust.email.toLowerCase()
-
-      );
-
-      const next =
-
-        idx > -1
-
-          ? prev.map((c, i) => (i === idx ? { ...c, ...cust } : c))
-
-          : [cust, ...prev];
-
-      writeLS(STORAGE_KEYS.CUSTOMERS, next);
-
-      return next;
-
-    });
-
-  }, []);
-
 
 
   const login = useCallback(async (email: string,password: string) => {
@@ -1217,41 +1177,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
 
 
-  const updateProfile = useCallback(
-
-    (updated: Partial<CustomerProfile>) => {
-
-      setProfile((prev) => {
-
-        const next = { ...prev, ...updated };
-
-        writeLS(
-
-          accountStorageKey(STORAGE_KEYS.PROFILE, accountEmail || next.email),
-
-          next
-
-        );
-
-        upsertCustomerRecord(next);
-
-        return next;
-
-      });
-
-      recordPortalActivity({ actor: "Customer", portal: "Customer", action: "Customer profile updated", recordId: accountEmail || "customer", details: `${accountEmail || "Customer"} updated profile details.` });
-
-      window.dispatchEvent(new Event("mp-portal-data-updated"));
-
-      showToast("Profile details updated.");
-
-    },
-
-    [accountEmail, showToast, upsertCustomerRecord]
-
-  );
-
-
+  const updateProfile = useCallback(async (updated: Partial<CustomerProfile>): Promise<{ok:boolean;error?:string}> => {
+    try {
+      if(currentBackendRole()!=="customer")throw Error("Customer sign-in required.");
+      if(updated.email!==undefined&&updated.email.trim().toLowerCase()!==backendProfile()?.email.toLowerCase())throw Error("Email changes require verified authentication.");
+      const next=await backendUpdateProfile(updated);
+      setProfile(next);
+      showToast("Profile details saved to your account.");
+      return {ok:true};
+    } catch(error){return {ok:false,error:(error as Error).message};}
+  },[showToast]);
 
   const loginAmbassador=useCallback(async(email:string,password:string)=>{
 
@@ -1281,47 +1216,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
 
 
-  const updateAmbassadorProfile = useCallback(
-
-    (updated: Partial<AmbassadorProfile>) => {
-
-      setAmbassadorProfile((prev) => {
-
-        const next = { ...prev, ...updated };
-
-        writeLS(STORAGE_KEYS.AMB_PROFILE, next);
-
-        setAmbassadors((list) => {
-
-          const updatedList = list.map((a) =>
-
-            a.id === next.id || a.email.toLowerCase() === next.email.toLowerCase()
-
-              ? { ...a, ...next }
-
-              : a
-
-          );
-
-          writeLS(STORAGE_KEYS.AMBASSADORS, updatedList);
-
-          return updatedList;
-
-        });
-
-        return next;
-
-      });
-
-      showToast("Ambassador profile updated.");
-
-    },
-
-    [showToast]
-
-  );
-
-
+  const updateAmbassadorProfile = useCallback(async (updated: Partial<AmbassadorProfile>): Promise<{ok:boolean;error?:string}> => {
+    try {
+      if(currentBackendRole()!=="ambassador")throw Error("Ambassador sign-in required.");
+      const p=await backendUpdateProfile(updated);
+      setAmbassadorProfile(prev=>({...prev,...p,referralCode:backendAmbassadorCode()}));
+      return {ok:true};
+    } catch(error){return {ok:false,error:(error as Error).message};}
+  },[]);
 
   const loginManufacturer = useCallback(async (email: string, password: string): Promise<{ ok: boolean; error?: string }> => {
     try {

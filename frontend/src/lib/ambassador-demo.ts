@@ -1,4 +1,4 @@
-import { backendProfile, currentBackendRole, backendAmbassadorCode } from "@/lib/backend-v2";
+import { backendProfile, currentBackendRole, backendAmbassadorCode, backendUpdateProfile } from "@/lib/backend-v2";
 import {
   listManufacturerCustomers,
   listManufacturerOrders,
@@ -86,19 +86,14 @@ export function getAmbassadorSession():AmbassadorSession|null{const p=getAmbassa
 export function getAmbassadorProfile(ambassadorId: string): AmbassadorProfileRecord | null {
   const account = getAmbassadorAccounts().find((item) => item.id === ambassadorId);
   if (!account) return null;
-  let profiles: Array<Record<string, unknown>> = [];
-  try {
-    profiles = JSON.parse(window.localStorage.getItem("mp_ambassadors_v1") || "[]") as Array<Record<string, unknown>>;
-  } catch {
-    profiles = [];
-  }
-  const saved = profiles.find((item) => item.id === account.id || String(item.email || "").toLowerCase() === account.email.toLowerCase());
+  let saved: Record<string, unknown> = {};
+  try { saved = JSON.parse(window.localStorage.getItem("mp_ambassador_profile_extras:"+account.id) || "{}"); } catch {}
   return {
     id: account.id,
-    name: String(saved?.name || account.name),
+    name: account.name,
     email: account.email,
-    phone: String(saved?.phone || ""),
-    city: String(saved?.city || ""),
+    phone: backendProfile()?.phone || "",
+    city: backendProfile()?.city || "",
     college: String(account.college || saved?.college || ""),
     pincode: String(account.pincode || saved?.pincode || ""),
     social: String(saved?.social || ""),
@@ -107,10 +102,10 @@ export function getAmbassadorProfile(ambassadorId: string): AmbassadorProfileRec
   };
 }
 
-export function updateAmbassadorAccountProfile(
+export async function updateAmbassadorAccountProfile(
   ambassadorId: string,
   updates: Pick<AmbassadorProfileRecord, "name" | "phone" | "city" | "social" | "bio">
-): { ok: boolean; error?: string } {
+): Promise<{ ok: boolean; error?: string }> {
   const current = getAmbassadorProfile(ambassadorId);
   if (!current) return { ok: false, error: "Ambassador account not found." };
   const name = updates.name.trim();
@@ -118,16 +113,12 @@ export function updateAmbassadorAccountProfile(
   if (updates.phone.trim() && updates.phone.trim().length < 7) {
     return { ok: false, error: "Enter a valid phone number." };
   }
-  const next = { ...current, ...updates, name, phone: updates.phone.trim(), city: updates.city.trim(), social: updates.social.trim(), bio: updates.bio.trim() };
-  const profiles = (() => {
-    try { return JSON.parse(window.localStorage.getItem("mp_ambassadors_v1") || "[]") as Array<Record<string, unknown>>; }
-    catch { return []; }
-  })();
-  const exists = profiles.some((item) => item.id === ambassadorId || String(item.email || "").toLowerCase() === current.email.toLowerCase());
-  const updatedProfiles = exists
-    ? profiles.map((item) => item.id === ambassadorId || String(item.email || "").toLowerCase() === current.email.toLowerCase() ? { ...item, ...next } : item)
-    : [{ ...next, status: "Active", tier: "Commission rate not configured", registeredAt: new Date().toISOString() }, ...profiles];
-  window.localStorage.setItem("mp_ambassadors_v1", JSON.stringify(updatedProfiles));
+  try { await backendUpdateProfile({name,phone:updates.phone,city:updates.city}); }
+  catch(error) { return {ok:false,error:(error as Error).message}; }
+  // The legacy profile schema has no social/bio fields. Retain those existing preferences
+  // without storing the authoritative identity locally.
+  const next = { id: current.id, social: updates.social.trim(), bio: updates.bio.trim() };
+  window.localStorage.setItem("mp_ambassador_profile_extras:"+current.id, JSON.stringify(next));
 
   window.dispatchEvent(new Event("mp-portal-data-updated"));
   return { ok: true };

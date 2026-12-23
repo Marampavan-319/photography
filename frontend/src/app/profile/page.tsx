@@ -110,7 +110,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
     : [];
   const unreadNotifications = myNotifications.filter((n) => !n.read);
 
-  function handleSaveProfile(e: React.FormEvent) {
+  async function handleSaveProfile(e: React.FormEvent) {
     e.preventDefault();
     setProfError("");
     setProfSaved(false);
@@ -122,12 +122,13 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
       setProfError("Please provide a valid email address.");
       return;
     }
-    updateProfile({
+    const result = await updateProfile({
       name: profName.trim(),
       email: profEmail.trim(),
       phone: profPhone.trim(),
       city: profCity.trim(),
     });
+    if (!result.ok) { setProfError(result.error || "Profile could not be saved."); return; }
     setProfSaved(true);
   }
 
@@ -723,7 +724,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
               {profSaved && (
                 <span className="inline-flex items-center gap-1.5 font-label text-xs font-semibold text-primary">
                   <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                  <span>Profile updated in LocalStorage.</span>
+                  <span>Profile saved to your account.</span>
                 </span>
               )}
             </div>

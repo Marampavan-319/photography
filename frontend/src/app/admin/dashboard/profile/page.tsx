@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
-import { backendProfile } from "@/lib/backend-v2";
+import { backendProfile, backendUpdateProfile } from "@/lib/backend-v2";
 import { ImagePlus, KeyRound, Pencil, Save, UserRound, X } from "lucide-react";
 
 type Profile = { name: string; email: string; phone: string; address: string; photo: string };
@@ -69,17 +69,20 @@ export default function AdminProfilePage() {
     reader.readAsDataURL(file);
   }
 
-  function saveProfile(event: FormEvent<HTMLFormElement>) {
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const value = { ...draft, name: draft.name.trim(), email: draft.email.trim() };
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(value));
-      setProfile(value);
-      setDraft(value);
+      if(value.email.toLowerCase()!==backendProfile()?.email.toLowerCase()) throw Error("Email changes require verified authentication.");
+      const saved = await backendUpdateProfile({name:value.name,phone:value.phone});
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({address:value.address,photo:value.photo}));
+      const next = {...value,name:saved.name,email:saved.email,phone:saved.phone};
+      setProfile(next);
+      setDraft(next);
       setIsEditing(false);
-      setMessage("Your profile changes have been saved.");
-    } catch {
-      setMessage("Could not save your profile. Try a smaller image (maximum 5 MB).");
+      setMessage("Account details saved. Address and picture remain browser-only.");
+    } catch (error) {
+      setMessage((error as Error).message || "Could not save your profile.");
     }
   }
 
@@ -241,7 +244,7 @@ export default function AdminProfilePage() {
         </div>
       )}
 
-      <p className="mt-5 text-xs leading-5 text-[#6B7280]">Profile details and picture are saved in this browser for the current demo. Password updates require secure server-side authentication; no password is stored in browser storage.</p>
+      <p className="mt-5 text-xs leading-5 text-[#6B7280]">Name and phone are stored in Supabase. Address and picture remain browser-only until their database fields are available. Password updates require secure server-side authentication; no password is stored in browser storage.</p>
     </div>
   );
 }

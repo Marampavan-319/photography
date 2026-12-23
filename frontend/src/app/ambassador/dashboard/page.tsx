@@ -137,9 +137,9 @@ export default function AmbassadorDashboardPage() {
     setWorkspace(markAmbassadorNotificationRead(session.ambassadorId, notificationId));
   }
 
-  function handleSaveProfile() {
+  async function handleSaveProfile() {
     if (!session) return;
-    const result = updateAmbassadorAccountProfile(session.ambassadorId, profileDraft);
+    const result = await updateAmbassadorAccountProfile(session.ambassadorId, profileDraft);
     if (!result.ok) {
       setProfileNotice(result.error || "Profile could not be updated.");
       return;

@@ -56,3 +56,15 @@ export async function refreshBackendTickets(){const rows=await db("photo_v2_supp
 export async function backendCreateSupport(ticket:{subject:string;message:string;orderId?:string}){const text=ticket.orderId?.trim();const match=text?cache.find(o=>o.id===text||o.orderNumber===text):null;if(text&&!match)throw Error("Select your own order ID or leave it blank.");const id=await db("rpc/photo_support_create_v2",{method:"POST",body:JSON.stringify({p_subject:ticket.subject,p_message:ticket.message,p_order:match?.id||null})});await refreshBackendTickets();return supportCache.find(t=>t.id===id)!;}
 export async function backendUpdateSupport(id:string,status:string){await db("rpc/photo_support_update_v2",{method:"POST",body:JSON.stringify({p_id:id,p_status:status})});await refreshBackendTickets();}
 export async function backendSetManufacturerActive(id:string,active:boolean){await db("rpc/photo_staff_active_v2",{method:"POST",body:JSON.stringify({p_id:id,p_active:active})});await refreshBackendManufacturers();}
+
+// The database owns identity; only explicitly granted profile columns may be patched.
+export async function backendUpdateProfile(input: Partial<Pick<CustomerProfile,"name"|"phone"|"city">>): Promise<CustomerProfile> {
+ const s=await session(); if(!role||!profile||profile.id!==s.user.id) throw Error("Sign in before editing your profile.");
+ const changes: Record<string,string>={};
+ for(const field of ["name","phone","city"] as const){const value=input[field];if(typeof value==="string") changes[field]=value.trim();}
+ if(changes.name!==undefined&&changes.name.length<2)throw Error("Enter a name with at least two characters.");
+ const rows=await db("photo_profiles?id=eq."+s.user.id+"&select=id,email,name,phone,city,active,created_at",{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify(changes)});
+ if(!Array.isArray(rows)||rows.length!==1||rows[0].id!==s.user.id||!rows[0].active)throw Error("Profile update was not authorized.");
+ if(read()?.user.id!==s.user.id)throw Error("Session changed while saving.");
+ const p=rows[0];profile={id:p.id,email:p.email,name:p.name,phone:p.phone||"",city:p.city||"",status:"Active",registeredAt:p.created_at};notify();return profile;
+}
