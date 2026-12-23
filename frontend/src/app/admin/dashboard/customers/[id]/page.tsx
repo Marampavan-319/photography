@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import { refreshBackendCustomers } from "@/lib/backend-v2";
 import { ArrowLeft, UserRound, MapPin, ShoppingBag, CreditCard, PackageCheck } from "lucide-react";
 import { formatINR } from "@/data/catalogue";
-import { listManufacturerOrders } from "@/lib/portal-data";
+import { listManufacturerCustomers, listManufacturerOrders } from "@/lib/portal-data";
 
 type CustomerRecord = {
   id: string; name: string; email: string; phone: string; joined: string;
@@ -24,13 +26,24 @@ function Pill({value}:{value:string}) {
 }
 
 export default function AdminCustomerDetailPage() {
-  const params=useSearchParams();
-  let customer:CustomerRecord|null=null;
-  try { const raw=params.get("record"); if(raw) customer=JSON.parse(raw) as CustomerRecord; } catch { customer=null; }
+  const params=useParams<{id:string}>();
+  const [revision,setRevision]=useState(0);
+  const [loading,setLoading]=useState(true);
+  useEffect(()=>{
+    let alive=true;
+    const sync=()=>setRevision(v=>v+1);
+    window.addEventListener("mp-portal-data-updated",sync);
+    void refreshBackendCustomers().finally(()=>{if(alive){setLoading(false);sync();}});
+    return ()=>{alive=false;window.removeEventListener("mp-portal-data-updated",sync);};
+  },[params.id]);
+  void revision;
+  const p=listManufacturerCustomers().find(row=>row.id===params.id);
+  const customer:CustomerRecord|null=p?{id:p.id,name:p.name,email:p.email,phone:p.phone,joined:p.registeredAt?new Date(p.registeredAt).toLocaleDateString("en-IN"):"",orders:String(p.orderCount),spent:formatINR(p.totalSpend),status:p.status||"Active",deliveryAddress:"Saved addresses are private to the customer account."}:null;
+  if(loading&&!customer)return <p className="p-8 text-sm text-[#6B7280]">Loading customer details…</p>;
 
   if(!customer) return <div className="mx-auto max-w-4xl rounded-2xl border border-[#E5E7EB] bg-[#FFFFFF] p-8 text-center"><h1 className="text-xl font-semibold text-[#111827]">Customer details unavailable</h1><p className="mt-2 text-sm text-[#6B7280]">Return to Customer Management and select a customer.</p><Link href="/admin/dashboard/customers" className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#FF5C35] px-4 py-2.5 text-sm font-semibold text-[#FFFFFF] hover:bg-[#E04A26]"><ArrowLeft size={15}/> Back to customers</Link></div>;
 
-  const orders=listManufacturerOrders().filter(order=>order.customerEmail.trim().toLowerCase()===customer!.email.trim().toLowerCase());
+  const orders=listManufacturerOrders().filter(order=>order.customerId===customer.id);
   const delivered=orders.filter(order=>order.status==="Delivered").length;
   const pending=orders.filter(order=>order.status!=="Delivered").length;
   const refunded=orders.filter(order=>order.paymentStatus==="Refunded").length;
@@ -49,6 +62,6 @@ export default function AdminCustomerDetailPage() {
     <section className="rounded-2xl border border-[#E5E7EB] bg-[#FFFFFF] p-5"><div className="mb-4 flex items-center gap-2"><PackageCheck size={18} className="text-[#4F46E5]"/><h2 className="font-semibold text-[#111827]">Customer order history</h2></div>{orders.length===0?<p className="rounded-xl bg-[#F8F9FA] p-4 text-sm text-[#6B7280]">No orders have been recorded for this customer.</p>:<div className="space-y-3">{orders.map(order=><div key={order.id} className="rounded-xl border border-[#E5E7EB] p-4"><div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start"><div><p className="text-xs text-[#6B7280]">{order.orderNumber} · {order.date}</p><h3 className="mt-1 font-semibold text-[#111827]">{order.items.map(item=>`${item.name} × ${item.qty}`).join(", ")||"Order"}</h3><p className="mt-1 text-xs text-[#6B7280]">{order.items.map(item=>item.meta).filter(Boolean).join(" · ")}</p></div><div className="flex flex-wrap items-center gap-2"><Pill value={order.status}/><Pill value={order.paymentStatus||"Pending"}/></div></div><div className="mt-3 grid grid-cols-2 gap-3 border-t border-[#E5E7EB] pt-3 sm:grid-cols-3"><Field label="Order amount" value={formatINR(order.total)}/><Field label="Expected dispatch" value={order.estimatedDispatch||"—"}/><Field label="Payment method" value={order.paymentMethod||"—"}/></div></div>)}</div>}</section>
 
     <div className="grid gap-4 sm:grid-cols-2"><section className="rounded-2xl border border-[#E5E7EB] bg-[#FFFFFF] p-5"><div className="mb-3 flex items-center gap-2"><CreditCard size={17} className="text-[#4F46E5]"/><h2 className="font-semibold text-[#111827]">Payment summary</h2></div><div className="grid gap-4"><Field label="Payment records" value={paymentSummary}/><Field label="Refunded orders" value={String(refunded)}/><Field label="Cancelled orders" value={String(cancelled)}/><Field label="Confirmed spend" value={formatINR(totalSpent)}/></div></section><section className="rounded-2xl border border-[#E5E7EB] bg-[#FFFFFF] p-5"><div className="mb-3 flex items-center gap-2"><MapPin size={17} className="text-[#FF5C35]"/><h2 className="font-semibold text-[#111827]">Delivery information</h2></div><Field label="Saved delivery location" value={customer.deliveryAddress}/><p className="mt-3 text-xs leading-5 text-[#6B7280]">The delivery address for each individual order is shown in its order record when available.</p></section></div>
-    <p className="rounded-xl bg-[#F8F9FA] p-4 text-xs leading-5 text-[#6B7280]">Order history and payment summaries are calculated from the shared order records currently stored for this customer&apos;s email address. Failed payments: {failed}.</p>
+    <p className="rounded-xl bg-[#F8F9FA] p-4 text-xs leading-5 text-[#6B7280]">Order history and payment summaries are calculated from the shared order records currently stored for this customer&apos;s account ID. Failed payments: {failed}.</p>
   </div>;
 }

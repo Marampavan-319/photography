@@ -1,4 +1,4 @@
-import { backendApplications, backendTickets, backendUpdateSupport, backendSetManufacturerActive, backendInventory, backendMovements, backendStockUpdate, backendManufacturers, backendCreateManufacturer, backendOrders, backendProfile, currentBackendRole, backendUpdateOrder } from "@/lib/backend-v2";
+import { backendCustomerDirectory, backendApplications, backendTickets, backendUpdateSupport, backendSetManufacturerActive, backendInventory, backendMovements, backendStockUpdate, backendManufacturers, backendCreateManufacturer, backendOrders, backendProfile, currentBackendRole, backendUpdateOrder } from "@/lib/backend-v2";
 
 import type { CustomerOrder, CustomerProfile, SupportTicket } from "@/types/store";
 
@@ -402,64 +402,11 @@ export function createAdminAmbassadorAccount(_input: { name: string; email: stri
 }
 
 export function listManufacturerCustomers(): ManufacturerCustomer[] {
-
-  if (typeof window === "undefined") return [];
-
-  const customers: ManufacturerCustomer[] = [];
-
-  const seen = new Set<string>();
-
-
-
-  for (let index = 0; index < window.localStorage.length; index += 1) {
-
-    const key = window.localStorage.key(index);
-
-    if (!key?.startsWith(CUSTOMER_PROFILE_PREFIX)) continue;
-
-    try {
-
-      const profile = JSON.parse(window.localStorage.getItem(key) || "null") as CustomerProfile | null;
-
-      if (!profile?.email) continue;
-
-      const email = profile.email.trim().toLowerCase();
-
-      if (seen.has(email)) continue;
-
-      seen.add(email);
-
-      const orders = parseArray<CustomerOrder>(
-
-        window.localStorage.getItem(`${CUSTOMER_ORDERS_PREFIX}${encodeURIComponent(email)}`)
-
-      );
-
-      customers.push({
-
-        ...profile,
-
-        orderCount: orders.length,
-
-        totalSpend: orders.reduce((sum, order) => sum + (Number(order.total) || 0), 0),
-
-      });
-
-    } catch {
-
-      // Ignore malformed legacy records.
-
-    }
-
-  }
-
-
-
-  return customers.sort((a, b) => a.name.localeCompare(b.name));
-
+ return backendCustomerDirectory().map(profile=>{
+  const orders=backendOrders().filter(order=>order.customerId===profile.id);
+  return {...profile,orderCount:orders.length,totalSpend:orders.filter(o=>o.paymentStatus==="Confirmed").reduce((sum,o)=>sum+(Number(o.total)||0),0)};
+ }).sort((a,b)=>a.name.localeCompare(b.name));
 }
-
-
 
 /**
 
@@ -814,73 +761,9 @@ export function listPortalActivity(): PortalActivity[] {
 
 
 
-export function setCustomerAccountStatus(email: string, active: boolean): { ok: boolean; error?: string } {
-
-  if (typeof window === "undefined") return { ok: false, error: "Customer records are unavailable." };
-
-  const normalized = email.trim().toLowerCase();
-
-  if (!normalized) return { ok: false, error: "A customer email is required." };
-
-  const key = `${CUSTOMER_PROFILE_PREFIX}${encodeURIComponent(normalized)}`;
-
-  let profile: CustomerProfile | null = null;
-
-  try {
-
-    profile = JSON.parse(window.localStorage.getItem(key) || "null") as CustomerProfile | null;
-
-  } catch {
-
-    profile = null;
-
-  }
-
-  if (!profile) return { ok: false, error: "Customer record not found." };
-
-  const status = active ? "Active" : "Inactive";
-
-  window.localStorage.setItem(key, JSON.stringify({ ...profile, status }));
-
-  const directory = parseArray<CustomerProfile>(window.localStorage.getItem("mp_customers_v1"));
-
-  const updatedDirectory = directory.map((customer) =>
-
-    customer.email.toLowerCase() === normalized ? { ...customer, status } : customer
-
-  );
-
-  window.localStorage.setItem("mp_customers_v1", JSON.stringify(updatedDirectory));
-
-  if (!active) {
-
-    const session = window.localStorage.getItem("mp_customer_session_v2");
-
-    if (session?.toLowerCase() === normalized) window.localStorage.removeItem("mp_customer_session_v2");
-
-  }
-
-  recordPortalActivity({
-
-    actor: "Admin",
-
-    portal: "Admin",
-
-    action: active ? "Customer reactivated" : "Customer deactivated",
-
-    recordId: profile.id,
-
-    details: `${profile.email} account marked ${status}. Customer order and payment history retained.`,
-
-  });
-
-  window.dispatchEvent(new Event("mp-portal-data-updated"));
-
-  return { ok: true };
-
+export function setCustomerAccountStatus(_email:string,_active:boolean):{ok:boolean;error?:string}{
+ return {ok:false,error:"Customer status changes require the secure account activation operation. No local status was changed."};
 }
-
-
 
 export function setAmbassadorAccountStatus(ambassadorId: string, active: boolean): void {
 

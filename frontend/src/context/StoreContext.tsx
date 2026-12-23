@@ -794,59 +794,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       if (referralFromUrl) window.localStorage.setItem("mp_pending_referral_v1", referralFromUrl.trim());
 
-      const storedDirectory = readLS<CustomerProfile[]>(
-
-        STORAGE_KEYS.CUSTOMERS,
-
-        []
-
-      );
-
-      const perAccountProfiles = listManufacturerCustomers();
-
-      const mergedCustomers = storedDirectory.filter((customer) => !customer.email.toLowerCase().endsWith("@mindful.demo"));
-
-      perAccountProfiles.forEach((p) => {
-
-        const idx = mergedCustomers.findIndex(
-
-          (existing) => existing.email.toLowerCase() === p.email.toLowerCase()
-
-        );
-
-        if (idx === -1) {
-
-          mergedCustomers.push({
-
-            id: p.id,
-
-            name: p.name,
-
-            email: p.email,
-
-            phone: p.phone,
-
-            city: p.city,
-
-            avatarUrl: p.avatarUrl,
-
-            referredBy: p.referredBy,
-
-            status: p.status || "Active",
-
-            registeredAt: p.registeredAt || "08 Dec 2026",
-
-          });
-
-        }
-
-      });
-
-      setCustomers(mergedCustomers);
-
-      writeLS(STORAGE_KEYS.CUSTOMERS, mergedCustomers);
-
-
+      setCustomers(listManufacturerCustomers());
 
       setIsAmbassadorLoggedIn(currentBackendRole()==="ambassador");
 
@@ -1010,6 +958,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
 
     const refreshSharedAccounts = () => {
+      setCustomers(listManufacturerCustomers());
 
 
 
@@ -1226,125 +1175,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return { ok: false, error: "Password changes require secure backend account management." };
   }, []);
 
-  const toggleCustomerStatus = useCallback(
-
-    (customerId: string): { ok: boolean; error?: string } => {
-
-      if (currentBackendRole() !== "manufacturer") {
-
-        const err = "Manufacturer Team authorization required to change account status.";
-
-        showToast(err, "error");
-
-        return { ok: false, error: err };
-
-      }
-
-      const found = customers.find((c) => c.id === customerId);
-
-      if (!found) {
-
-        return { ok: false, error: "Customer not found." };
-
-      }
-
-      const nextStatus: "Active" | "Inactive" =
-
-        found.status === "Active" ? "Inactive" : "Active";
-
-      const targetEmail = found.email;
-
-      setCustomers((prev) => {
-
-        const next = prev.map((c) =>
-
-          c.id === customerId ? { ...c, status: nextStatus } : c
-
-        );
-
-        writeLS(STORAGE_KEYS.CUSTOMERS, next);
-
-        return next;
-
-      });
-
-      if (targetEmail) {
-
-        const storedPerAcc = readLS<CustomerProfile | null>(
-
-          accountStorageKey(STORAGE_KEYS.PROFILE, targetEmail),
-
-          null
-
-        );
-
-        if (storedPerAcc) {
-
-          writeLS(accountStorageKey(STORAGE_KEYS.PROFILE, targetEmail), {
-
-            ...storedPerAcc,
-
-            status: nextStatus,
-
-          });
-
-        }
-
-      }
-
-      if (
-
-        targetEmail &&
-
-        profile.email.toLowerCase() === targetEmail.toLowerCase()
-
-      ) {
-
-        setProfile((prev) => {
-
-          const updated = { ...prev, status: nextStatus };
-
-          writeLS(
-
-            accountStorageKey(STORAGE_KEYS.PROFILE, accountEmail || targetEmail),
-
-            updated
-
-          );
-
-          return updated;
-
-        });
-
-        if (nextStatus === "Inactive") {
-
-          setIsLoggedIn(false);
-
-          setAccountEmail(null);
-
-          window.localStorage.removeItem(STORAGE_KEYS.SESSION);
-
-          loadCustomerData(null);
-
-        }
-
-      }
-
-      recordPortalActivity({ actor: "Manufacturer", portal: "Manufacturer", action: nextStatus === "Active" ? "Customer reactivated" : "Customer deactivated", recordId: customerId, details: `Customer account ${targetEmail || customerId} marked ${nextStatus}.` });
-
-      window.dispatchEvent(new Event("mp-portal-data-updated"));
-
-      showToast(`Customer account marked ${nextStatus}.`);
-
-      return { ok: true };
-
-    },
-
-    [accountEmail, customers, isManufacturerLoggedIn, loadCustomerData, profile.email, showToast]
-
-  );
-
-
+  const toggleCustomerStatus = useCallback((_customerId:string):{ok:boolean;error?:string}=>{
+    return {ok:false,error:"Customer status changes require secure backend integration."};
+  },[]);
 
   const toggleAmbassadorStatus = useCallback(
 

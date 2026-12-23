@@ -1,0 +1,32 @@
+import { NextResponse } from "next/server";
+export const runtime="nodejs";
+export const dynamic="force-dynamic";
+export async function GET(request:Request){
+ const url=process.env.NEXT_PUBLIC_SUPABASE_URL,anon=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,secret=process.env.SUPABASE_SERVICE_ROLE_KEY;
+ if(!url||!anon||!secret)return NextResponse.json({error:"Server customer directory is not configured."},{status:503});
+ const token=request.headers.get("authorization")?.match(/^Bearer (.+)$/i)?.[1];
+ if(!token)return NextResponse.json({error:"Sign in required."},{status:401});
+ const api=async(path:string,key:string,bearer:string)=>{
+  const response=await fetch(url+path,{headers:{apikey:key,Authorization:"Bearer "+bearer},cache:"no-store"});
+  if(!response.ok)throw Error("Database request failed.");
+  return response.json();
+ };
+ try{
+  const user=await api("/auth/v1/user",anon,token).catch(()=>null);
+  if(!user?.id)return NextResponse.json({error:"Invalid session."},{status:401});
+  const [roles,own]=await Promise.all([api("/rest/v1/photo_v2_staff?select=role,active&user_id=eq."+user.id,anon,token),api("/rest/v1/photo_profiles?select=active&id=eq."+user.id,anon,token)]);
+  if(!roles[0]?.active||!own[0]?.active||!["admin","manufacturer"].includes(roles[0].role))return NextResponse.json({error:"Active staff access required."},{status:403});
+  async function all(path:string,order:string){
+   const rows:any[]=[];
+   for(let offset=0;;offset+=500){
+    const page=await api(path+"&order="+order+"&limit=500&offset="+offset,secret!,secret!);
+    rows.push(...page);if(page.length<500)return rows;
+   }
+  }
+  const [profiles,staff,legacyStaff]=await Promise.all([all("/rest/v1/photo_profiles?select=id,name,email,phone,city,active,created_at","id"),all("/rest/v1/photo_v2_staff?select=user_id","user_id"),all("/rest/v1/photo_staff?select=user_id","user_id")]);
+  const staffIds=new Set([...staff,...legacyStaff].map(s=>s.user_id));
+  // Ambassadors originate from customer accounts; keep their customer history visible.
+  const customers=profiles.filter(p=>!staffIds.has(p.id)).map(p=>({id:p.id,name:p.name,email:p.email,phone:p.phone||"",city:p.city||"",status:p.active?"Active":"Inactive",registeredAt:p.created_at}));
+  return NextResponse.json({customers},{headers:{"Cache-Control":"private, no-store"}});
+ }catch{return NextResponse.json({error:"Customer directory could not be loaded."},{status:502});}
+}
