@@ -1,4 +1,4 @@
-import type { CustomerOrder, CustomerProfile, CartItem, UploadedCustomerPhoto, SupportTicket } from "@/types/store";
+import type { AmbassadorApplication, CustomerOrder, CustomerProfile, CartItem, UploadedCustomerPhoto, SupportTicket } from "@/types/store";
 import { ORDER_STAGES } from "@/data/catalogue";
 type Role = "customer" | "admin" | "manufacturer" | "ambassador";
 let ambassadorRef="";export function backendAmbassadorCode(){return ambassadorRef;}
@@ -7,6 +7,22 @@ const key="mp_backend_session_v2";
 let cache: (CustomerOrder & {customerEmail:string;customerName:string;customerPhone:string})[]=[];
 let profile:CustomerProfile|null=null;
 let avatarPath:string|null=null;
+let profileAddress="";
+type AmbassadorExtras={college:string;pincode:string;social:string;bio:string};
+const emptyExtras=():AmbassadorExtras=>({college:"",pincode:"",social:"",bio:""});
+let ambassadorExtras=emptyExtras();
+let applicationCache:AmbassadorApplication[]=[];
+export function backendProfileAddress(){return profileAddress;}
+export function backendAmbassadorExtras(){return ambassadorExtras;}
+export function backendApplications(){return applicationCache;}
+function socialText(value:unknown):string{
+ if(typeof value==="string")return value;
+ if(Array.isArray(value))return value.filter(v=>typeof v==="string").join("\n");
+ if(value&&typeof value==="object")return Object.values(value).filter(v=>typeof v==="string").join("\n");
+ return "";
+}
+function readExtras(row:any):AmbassadorExtras{return {college:row.college||"",pincode:row.pincode||"",social:socialText(row.social_links),bio:row.bio||""};}
+
 export function backendAvatarPath(){return avatarPath;}
 async function avatarURL(path:string, owner:string):Promise<string>{
  if(!path.startsWith(owner+"/"))throw Error("Invalid avatar path.");
@@ -39,10 +55,10 @@ export function backendProfile(){return profile;}
 export function backendOrders(){return cache;}
 function notify(){window.dispatchEvent(new Event("mp-portal-data-updated"));}
 export async function refreshBackendOrders(){const rows=await db("photo_v2_orders?select=*&order=created_at.desc");const owner=(await session()).user.id;const next=await Promise.all(rows.map(async(r:any)=>({id:r.id,orderNumber:"MP-"+r.id.slice(0,8).toUpperCase(),customerId:r.customer_id,customerName:r.customer_name,customerEmail:r.customer_email,customerPhone:r.customer_phone,date:new Date(r.created_at).toLocaleDateString("en-GB"),status:ORDER_STAGES[r.stage],stageIndex:r.stage,stageHistory:r.stage_history,items:await Promise.all(r.items.map(async(item:any)=>({...item,uploadedPhotos:item.photos?.length?[{groupId:"stored",groupLabel:"Order photos",requiredCount:item.photos.length,photos:await Promise.all(item.photos.map(async(path:string)=>({dataUrl:await photoURL(path).catch(()=>""),fileName:path.split("/").pop()||"photo",fileSize:0,mimeType:"image/jpeg"})))}]:[]}))),subtotal:r.subtotal,gst:r.gst,total:r.subtotal+r.gst,paymentMethod:"Demo (no payment collected)",paymentStatus:r.payment_status,deliveryAddress:r.delivery_address,deliveryNotes:r.delivery_notes,estimatedDispatch:"4-5 business days"})));if(read()?.user.id===owner){cache=next;notify();}return cache;}
-export async function restoreBackend():Promise<Role|null>{if(!read())return null;const s=await session();await request("/auth/v1/user",{},s.access_token);const staff=await db("photo_v2_staff?select=role,active&user_id=eq."+s.user.id);if(staff.length&&!staff[0].active)throw Error("Staff account disabled.");role=staff[0]?.role||"customer";ambassadorRef="";if(!staff.length){const amb=await db("photo_ambassadors?select=referral_code,active&user_id=eq."+s.user.id);if(amb[0]?.active){role="ambassador";ambassadorRef=amb[0].referral_code;}}const rows=await db("photo_profiles?select=*&id=eq."+s.user.id);const p=rows[0];if(!p?.active)throw Error("Account disabled.");avatarPath=p.avatar_path||null;profile={id:p.id,email:p.email,name:p.name,phone:p.phone,city:p.city,status:"Active",registeredAt:p.created_at};await refreshBackendAvatar().catch(()=> "");await refreshBackendOrders();await refreshBackendInventory();await refreshBackendTickets();if(role==="admin")await refreshBackendManufacturers();return role;}
+export async function restoreBackend():Promise<Role|null>{if(!read())return null;const s=await session();await request("/auth/v1/user",{},s.access_token);const staff=await db("photo_v2_staff?select=role,active&user_id=eq."+s.user.id);if(staff.length&&!staff[0].active)throw Error("Staff account disabled.");role=staff[0]?.role||"customer";ambassadorRef="";ambassadorExtras=emptyExtras();if(!staff.length){const amb=await db("photo_ambassadors?select=referral_code,active,college,pincode,social_links,bio&user_id=eq."+s.user.id);if(amb[0]?.active){role="ambassador";ambassadorRef=amb[0].referral_code;ambassadorExtras=readExtras(amb[0]);}}const rows=await db("photo_profiles?select=*&id=eq."+s.user.id);const p=rows[0];if(!p?.active)throw Error("Account disabled.");avatarPath=p.avatar_path||null;profileAddress=p.address||"";profile={id:p.id,email:p.email,name:p.name,phone:p.phone,city:p.city,status:"Active",registeredAt:p.created_at};await refreshBackendAvatar().catch(()=> "");await refreshBackendApplications().catch(()=>{});await refreshBackendOrders();await refreshBackendInventory();await refreshBackendTickets();if(role==="admin")await refreshBackendManufacturers();return role;}
 export async function backendSignIn(email:string,password:string,expected:Role){await backendSignOut(false);const s=await request("/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify({email,password})});save(s);try{if(await restoreBackend()!==expected)throw Error("This account does not have "+expected+" access.");return profile!;}catch(e){await backendSignOut(false);throw e;}}
 export async function backendRegister(email:string,password:string,name:string,phone:string){const s=await request("/auth/v1/signup",{method:"POST",body:JSON.stringify({email,password,data:{name,phone}})});if(!s.access_token)throw Error("Check your email to verify registration before signing in.");save(s);if(await restoreBackend()!=="customer")throw Error("Customer account required.");return profile!;}
-export async function backendSignOut(remote=true){const s=read();if(remote&&s){try{await request("/auth/v1/logout",{method:"POST"},s.access_token)}catch{}}localStorage.removeItem(key);cache=[];staffCache=[];movements=[];supportCache=[];cartPhotoPaths.clear();signed.clear();profile=null;avatarPath=null;role=null;ambassadorRef="";notify();}
+export async function backendSignOut(remote=true){const s=read();if(remote&&s){try{await request("/auth/v1/logout",{method:"POST"},s.access_token)}catch{}}localStorage.removeItem(key);cache=[];staffCache=[];movements=[];supportCache=[];cartPhotoPaths.clear();signed.clear();profile=null;avatarPath=null;profileAddress="";ambassadorExtras=emptyExtras();applicationCache=[];role=null;ambassadorRef="";notify();}
 export type CheckoutLine={sku:string;qty:number;photos:string[];googleDriveLink?:string;monogram?:string};
 export async function uploadBackendPhoto(dataUrl:string){const s=await session();const blob=await (await fetch(dataUrl)).blob();if(!["image/jpeg","image/png","image/webp"].includes(blob.type)||blob.size>5242880)throw Error("Photo must be JPEG, PNG or WebP under 5 MB.");const path=s.user.id+"/"+crypto.randomUUID();const {url,token}=env();const r=await fetch(url+"/storage/v1/object/photo-order-images/"+path,{method:"POST",headers:{apikey:token,Authorization:"Bearer "+s.access_token,"Content-Type":blob.type},body:blob});if(!r.ok)throw Error("Photo upload failed.");return path;}
 export async function backendCheckout(requestId:string,p:{customerName:string;customerPhone:string;deliveryAddress:string;deliveryNotes?:string},lines:CheckoutLine[]){const id=await db("rpc/photo_checkout_v2",{method:"POST",body:JSON.stringify({p_request:requestId,p_name:p.customerName,p_phone:p.customerPhone,p_address:p.deliveryAddress,p_notes:p.deliveryNotes||"",p_lines:lines})});const all=await refreshBackendOrders();const order=all.find(o=>o.id===id);if(!order)throw Error("Order saved; refresh to see your order.");return order;}
@@ -73,15 +89,15 @@ export async function backendUpdateSupport(id:string,status:string){await db("rp
 export async function backendSetManufacturerActive(id:string,active:boolean){await db("rpc/photo_staff_active_v2",{method:"POST",body:JSON.stringify({p_id:id,p_active:active})});await refreshBackendManufacturers();}
 
 // The database owns identity; only explicitly granted profile columns may be patched.
-export async function backendUpdateProfile(input: Partial<Pick<CustomerProfile,"name"|"phone"|"city">>): Promise<CustomerProfile> {
+export async function backendUpdateProfile(input: Partial<Pick<CustomerProfile,"name"|"phone"|"city">> & {address?:string}): Promise<CustomerProfile> {
  const s=await session(); if(!role||!profile||profile.id!==s.user.id) throw Error("Sign in before editing your profile.");
  const changes: Record<string,string>={};
- for(const field of ["name","phone","city"] as const){const value=input[field];if(typeof value==="string") changes[field]=value.trim();}
+ for(const field of ["name","phone","city","address"] as const){const value=input[field];if(typeof value==="string") changes[field]=value.trim();}
  if(changes.name!==undefined&&changes.name.length<2)throw Error("Enter a name with at least two characters.");
- const rows=await db("photo_profiles?id=eq."+s.user.id+"&select=id,email,name,phone,city,active,created_at",{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify(changes)});
+ const rows=await db("photo_profiles?id=eq."+s.user.id+"&select=id,email,name,phone,city,active,created_at,address",{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify(changes)});
  if(!Array.isArray(rows)||rows.length!==1||rows[0].id!==s.user.id||!rows[0].active)throw Error("Profile update was not authorized.");
  if(read()?.user.id!==s.user.id)throw Error("Session changed while saving.");
- const p=rows[0];profile={id:p.id,email:p.email,name:p.name,phone:p.phone||"",city:p.city||"",status:"Active",registeredAt:p.created_at,avatarUrl:profile?.avatarUrl};notify();return profile;
+ const p=rows[0];profileAddress=p.address||"";profile={id:p.id,email:p.email,name:p.name,phone:p.phone||"",city:p.city||"",status:"Active",registeredAt:p.created_at,avatarUrl:profile?.avatarUrl};notify();return profile;
 }
 
 // Upload a new immutable object, then save its reference. Keep the old image until the reference succeeds.
@@ -109,4 +125,38 @@ export async function backendSaveAvatar(photo: string|null):Promise<string>{
  if(oldPath&&oldPath!==nextPath&&oldPath.startsWith(owner+"/"))await remove(oldPath).catch(()=>{});
  if(read()?.user.id!==owner||profile?.id!==owner)throw Error("Session changed.");
  avatarPath=nextPath;profile={...profile,avatarUrl:nextURL||undefined};notify();return nextURL;
+}
+
+export async function backendUpdateAmbassadorExtras(input:Partial<AmbassadorExtras>):Promise<AmbassadorExtras>{
+ const auth=await session(), owner=auth.user.id;
+ if(role!=="ambassador"||profile?.id!==owner)throw Error("Ambassador sign-in required.");
+ const body:Record<string,unknown>={};
+ for(const k of ["college","pincode","bio"] as const){if(input[k]!==undefined)body[k]=input[k]!.trim();}
+ if(input.social!==undefined)body.social_links=input.social.trim()?[input.social.trim()]:[];
+ if(body.pincode&& !/^\d{6}$/.test(String(body.pincode)))throw Error("Enter a valid 6-digit pincode.");
+ if(!Object.keys(body).length)return ambassadorExtras;
+ const rows=await request("/rest/v1/photo_ambassadors?user_id=eq."+owner+"&select=user_id,college,pincode,social_links,bio",{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify(body)},auth.access_token);
+ if(rows?.length!==1||rows[0].user_id!==owner||read()?.user.id!==owner)throw Error("Ambassador profile update not authorized.");
+ ambassadorExtras=readExtras(rows[0]);notify();return ambassadorExtras;
+}
+function mapApplication(row:any,email:string):AmbassadorApplication{
+ const date=(v:string)=>v?new Date(v).toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}):"";
+ return {id:row.id,customerId:row.customer_id,fullName:row.full_name,email,phone:row.phone,college:row.college||undefined,pincode:row.pincode||undefined,socialLinks:row.social,reason:row.reason,experience:row.experience||undefined,status:row.status,submittedAt:date(row.created_at),reviewedAt:row.reviewed_at?date(row.reviewed_at):undefined,reviewNotes:row.review_notes||undefined};
+}
+export async function refreshBackendApplications(){
+ const auth=await session(), owner=auth.user.id;
+ // RLS restricts these reads to owners or existing authorized staff.
+ const rows=await request("/rest/v1/photo_applications?select=*&order=created_at.desc",{},auth.access_token);
+ const ids=[...new Set<string>(rows.map((r:any)=>r.customer_id))];
+ const profiles=ids.length?await request("/rest/v1/photo_profiles?select=id,email&id=in.("+ids.join(",")+")",{},auth.access_token):[];
+ const emails=new Map<string,string>(profiles.map((p:any)=>[p.id,p.email]));
+ if(read()?.user.id!==owner)return [];
+ applicationCache=rows.map((r:any)=>mapApplication(r,emails.get(r.customer_id)||""));notify();return applicationCache;
+}
+export async function backendSubmitApplication(input:{fullName:string;phone:string;college:string;pincode:string;socialLinks:string;reason:string;experience?:string}):Promise<AmbassadorApplication>{
+ const auth=await session(),owner=auth.user.id;
+ if(role!=="customer"||profile?.id!==owner)throw Error("Customer sign-in required.");
+ const rows=await request("/rest/v1/photo_applications",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify({customer_id:owner,full_name:input.fullName.trim(),phone:input.phone.trim(),college:input.college,pincode:input.pincode,social:input.socialLinks.trim(),reason:input.reason.trim(),experience:input.experience?.trim()||""})},auth.access_token);
+ if(rows?.length!==1||rows[0].customer_id!==owner||read()?.user.id!==owner)throw Error("Application submission could not be verified.");
+ const app=mapApplication(rows[0],auth.user.email);applicationCache=[app,...applicationCache.filter(a=>a.id!==app.id)];notify();return app;
 }

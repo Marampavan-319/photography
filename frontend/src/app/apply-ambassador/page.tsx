@@ -87,6 +87,7 @@ function ApplyAmbassadorInner() {
   const [reason, setReason] = useState("");
   const [experience, setExperience] = useState("");
   const [formError, setFormError] = useState("");
+  const [submitting,setSubmitting]=useState(false);
   const [submittedAppId, setSubmittedAppId] = useState<string | null>(null);
 
   const isOtherSelected = selectedCollegeOption === OTHER_COLLEGE_VALUE;
@@ -100,7 +101,7 @@ function ApplyAmbassadorInner() {
   );
   const currentStatus = appInfo.status;
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setFormError("");
     setPincodeTouched(true);
@@ -114,7 +115,9 @@ function ApplyAmbassadorInner() {
       return;
     }
 
-    const res = submitAmbassadorApplication({
+    if(submitting)return;
+    setSubmitting(true);
+    const res = await submitAmbassadorApplication({
       fullName,
       email,
       phone,
@@ -126,6 +129,7 @@ function ApplyAmbassadorInner() {
       reason,
       experience,
     });
+    setSubmitting(false);
     if (!res.ok) {
       setFormError(res.error || "Unable to submit application.");
       return;
@@ -553,7 +557,7 @@ function ApplyAmbassadorInner() {
                 Track Status in My Profile →
               </Link>
               <button
-                type="submit"
+                type="submit" disabled={submitting}
                 className="inline-flex items-center gap-2 px-7 py-3 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold shadow-sm hover:opacity-95 cursor-pointer"
               >
                 <Send className="w-4 h-4" aria-hidden="true" />

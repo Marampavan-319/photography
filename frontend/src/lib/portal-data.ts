@@ -1,4 +1,4 @@
-import { backendTickets, backendUpdateSupport, backendSetManufacturerActive, backendInventory, backendMovements, backendStockUpdate, backendManufacturers, backendCreateManufacturer, backendOrders, backendProfile, currentBackendRole, backendUpdateOrder } from "@/lib/backend-v2";
+import { backendApplications, backendTickets, backendUpdateSupport, backendSetManufacturerActive, backendInventory, backendMovements, backendStockUpdate, backendManufacturers, backendCreateManufacturer, backendOrders, backendProfile, currentBackendRole, backendUpdateOrder } from "@/lib/backend-v2";
 
 import type { CustomerOrder, CustomerProfile, SupportTicket } from "@/types/store";
 
@@ -376,64 +376,8 @@ export function removeDemoAccountsFromStorage(): void {
 }
 
 export function readApplications(): SharedAmbassadorApplication[] {
-
-  if (typeof window === "undefined") return [];
-
-  const rawStorage = window.localStorage.getItem(AMBASSADOR_APPLICATIONS_KEY);
-
-  if (rawStorage === null) {
-
-    return [];
-
-  }
-
-  return parseArray<Record<string, unknown>>(
-
-    rawStorage
-
-  ).filter((raw) => !isDemoAccount(raw)).map((raw, index) => {
-
-    const status = raw.status === "Approved" || raw.status === "Rejected" ? raw.status : "Pending";
-
-    return {
-
-      id: typeof raw.id === "string" ? raw.id : `application-${index}`,
-
-      name: typeof raw.name === "string" ? raw.name : typeof raw.fullName === "string" ? raw.fullName : "Applicant",
-
-      email: typeof raw.email === "string" ? raw.email.trim().toLowerCase() : "",
-
-      phone: typeof raw.phone === "string" ? raw.phone : "",
-
-      college: typeof raw.college === "string" && raw.college.trim() ? raw.college.trim() : undefined,
-
-      pincode: typeof raw.pincode === "string" && raw.pincode.trim() ? raw.pincode.trim() : undefined,
-
-      isCustomCollege: Boolean(raw.isCustomCollege),
-
-      social: typeof raw.social === "string" ? raw.social : typeof raw.socialLinks === "string" ? raw.socialLinks : "",
-
-      about: typeof raw.about === "string" ? raw.about : typeof raw.reason === "string" ? raw.reason : "",
-
-      submittedAt: typeof raw.submittedAt === "string" ? raw.submittedAt : "",
-
-      status,
-
-      ambassadorAccountId: typeof raw.ambassadorAccountId === "string" ? raw.ambassadorAccountId : undefined,
-
-      referralCode: typeof raw.referralCode === "string" ? raw.referralCode : undefined,
-
-      temporaryPassword: undefined,
-
-      reviewNotes: typeof raw.reviewNotes === "string" ? raw.reviewNotes : undefined,
-
-    };
-
-  });
-
+ return backendApplications().map(a=>({id:a.id,name:a.fullName,email:a.email,phone:a.phone,college:a.college,pincode:a.pincode,social:a.socialLinks,about:a.reason,submittedAt:a.submittedAt,status:a.status,reviewedAt:a.reviewedAt,reviewNotes:a.reviewNotes}));
 }
-
-
 
 export function writeApplications(applications: SharedAmbassadorApplication[]): void {
 

@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
-import { backendProfile, backendUpdateProfile, backendSaveAvatar, refreshBackendAvatar } from "@/lib/backend-v2";
+import { backendProfile, backendUpdateProfile, backendSaveAvatar, refreshBackendAvatar, backendProfileAddress } from "@/lib/backend-v2";
 import { ImagePlus, KeyRound, Pencil, Save, UserRound, X } from "lucide-react";
 
 type Profile = { name: string; email: string; phone: string; address: string; photo: string };
-const STORAGE_KEY = "mindful_admin_profile";
 const EMPTY_PROFILE: Profile = { name: "Admin", email: "", phone: "", address: "", photo: "" };
 
 export default function AdminProfilePage() {
@@ -23,8 +22,7 @@ export default function AdminProfilePage() {
   useEffect(() => {
     try {
       const authenticated = backendProfile();
-      const saved = localStorage.getItem(STORAGE_KEY);
-      const value = { ...EMPTY_PROFILE, address: saved ? JSON.parse(saved).address || "" : "", photo: authenticated?.avatarUrl || "", name: authenticated?.name || EMPTY_PROFILE.name, email: authenticated?.email || "", phone: authenticated?.phone || "" };
+      const value = { ...EMPTY_PROFILE, address: backendProfileAddress(), photo: authenticated?.avatarUrl || "", name: authenticated?.name || EMPTY_PROFILE.name, email: authenticated?.email || "", phone: authenticated?.phone || "" };
       setProfile(value);
       setDraft(value);
     } catch {
@@ -84,14 +82,13 @@ export default function AdminProfilePage() {
     const value = { ...draft, name: draft.name.trim(), email: draft.email.trim() };
     try {
       if(value.email.toLowerCase()!==backendProfile()?.email.toLowerCase()) throw Error("Email changes require verified authentication.");
-      const saved = await backendUpdateProfile({name:value.name,phone:value.phone});
+      const saved = await backendUpdateProfile({name:value.name,phone:value.phone,address:value.address});
       const photo=value.photo!==profile.photo ? await backendSaveAvatar(value.photo||null) : saved.avatarUrl||profile.photo;
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({address:value.address}));
       const next = {...value,photo,name:saved.name,email:saved.email,phone:saved.phone};
       setProfile(next);
       setDraft(next);
       setIsEditing(false);
-      setMessage("Account details and profile picture saved. Address remains browser-only.");
+      setMessage("Account details and profile picture saved.");
     } catch (error) {
       setMessage((error as Error).message || "Could not save your profile.");
     } finally { setSaving(false); }
@@ -255,7 +252,7 @@ export default function AdminProfilePage() {
         </div>
       )}
 
-      <p className="mt-5 text-xs leading-5 text-[#6B7280]">Name, phone and profile picture are stored securely in Supabase. Address remains browser-only. Password updates require secure server-side authentication; no password is stored in browser storage.</p>
+      <p className="mt-5 text-xs leading-5 text-[#6B7280]">Name, phone, address and profile picture are stored securely in Supabase. Password updates require secure server-side authentication; no password is stored in browser storage.</p>
     </div>
   );
 }

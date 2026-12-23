@@ -2,7 +2,7 @@
 
 
 
-import { backendTickets, backendCreateSupport, refreshBackendTickets, backendLoadCart, backendSaveCart, refreshBackendInventory, backendAmbassadorCode, backendSignIn, backendRegister, backendSignOut, backendProfile, backendUpdateProfile, backendOrders, restoreBackend, refreshBackendOrders, uploadBackendPhoto, backendCheckout, currentBackendRole } from "@/lib/backend-v2";
+import { backendTickets, backendCreateSupport, refreshBackendTickets, backendLoadCart, backendSaveCart, refreshBackendInventory, backendAmbassadorCode, backendSignIn, backendRegister, backendSignOut, backendProfile, backendUpdateProfile, backendAmbassadorExtras, backendUpdateAmbassadorExtras, backendApplications, backendSubmitApplication, backendSaveAvatar, backendOrders, restoreBackend, refreshBackendOrders, uploadBackendPhoto, backendCheckout, currentBackendRole } from "@/lib/backend-v2";
 
 import React, {
 
@@ -488,7 +488,7 @@ interface StoreContextValue {
 
     experience?: string;
 
-  }) => {
+  }) => Promise<{
 
     ok: boolean;
 
@@ -496,7 +496,7 @@ interface StoreContextValue {
 
     application?: AmbassadorApplication;
 
-  };
+  }>;
 
   reviewAmbassadorApplication: (
 
@@ -786,7 +786,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
         if(r==="customer"){const p=backendProfile();if(p){setAccountEmail(p.email);loadCustomerData(p.email);setProfile(p);setOrders(backendOrders());setIsLoggedIn(true);}}
         if(r==="manufacturer"){setIsManufacturerLoggedIn(true);setManufacturerEmail(backendProfile()?.email || "");}
-        if(r==="ambassador"){const p=backendProfile();if(p){setIsAmbassadorLoggedIn(true);setAmbassadorProfile({...DEFAULT_AMBASSADOR_PROFILE,...p,referralCode:backendAmbassadorCode(),status:"Active"});}}
+        if(r==="ambassador"){const p=backendProfile();if(p){setIsAmbassadorLoggedIn(true);setAmbassadorProfile({...DEFAULT_AMBASSADOR_PROFILE,...p,...backendAmbassadorExtras(),referralCode:backendAmbassadorCode(),status:"Active"});}}
 
       }).catch(e=>showToast((e as Error).message,"error"));
 
@@ -920,23 +920,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
 
 
-      const rawApps = readLS<unknown[]>(
 
-        STORAGE_KEYS.AMB_APPLICATIONS,
 
-        []
-
-      );
-
-      setAmbassadorApplications(
-
-        Array.isArray(rawApps)
-
-          ? rawApps.map(normalizeApplicationRecord)
-
-          : []
-
-      );
+      setAmbassadorApplications(backendApplications());
 
       setCustomerNotifications(
 
@@ -1025,19 +1011,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     const refreshSharedAccounts = () => {
 
-      const rawApps = readLS<unknown[]>(
 
-        STORAGE_KEYS.AMB_APPLICATIONS,
 
-        []
-
-      );
-
-      setAmbassadorApplications(
-
-        Array.isArray(rawApps) ? rawApps.map(normalizeApplicationRecord) : []
-
-      );
+      setAmbassadorApplications(backendApplications());
 
       setCustomerNotifications(
 
@@ -1190,7 +1166,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const loginAmbassador=useCallback(async(email:string,password:string)=>{
 
-    try{const p=await backendSignIn(email,password,"ambassador");setIsAmbassadorLoggedIn(true);setAmbassadorProfile({...DEFAULT_AMBASSADOR_PROFILE,...p,referralCode:backendAmbassadorCode(),status:"Active"});return {ok:true};}
+    try{const p=await backendSignIn(email,password,"ambassador");setIsAmbassadorLoggedIn(true);setAmbassadorProfile({...DEFAULT_AMBASSADOR_PROFILE,...p,...backendAmbassadorExtras(),referralCode:backendAmbassadorCode(),status:"Active"});return {ok:true};}
 
     catch(e){return {ok:false,error:(e as Error).message};}
 
@@ -1220,7 +1196,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     try {
       if(currentBackendRole()!=="ambassador")throw Error("Ambassador sign-in required.");
       const p=await backendUpdateProfile(updated);
-      setAmbassadorProfile(prev=>({...prev,...p,referralCode:backendAmbassadorCode()}));
+      const extras=await backendUpdateAmbassadorExtras(updated);
+      setAmbassadorProfile(prev=>({...prev,...p,...extras,referralCode:backendAmbassadorCode()}));
       return {ok:true};
     } catch(error){return {ok:false,error:(error as Error).message};}
   },[]);
@@ -1463,227 +1440,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
 
 
-  const submitAmbassadorApplication = useCallback(
-
-    (data: {
-
-      fullName: string;
-
-      email: string;
-
-      phone: string;
-
-      college?: string;
-
-      pincode?: string;
-
-      isCustomCollege?: boolean;
-
-      avatarUrl?: string;
-
-      socialLinks: string;
-
-      reason: string;
-
-      experience?: string;
-
-    }): {
-
-      ok: boolean;
-
-      error?: string;
-
-      application?: AmbassadorApplication;
-
-    } => {
-
-      const email = data.email.trim().toLowerCase();
-
-      const collegeName = (data.college || "").trim();
-
-      const pincode = (data.pincode || "").trim();
-
-      if (data.fullName.trim().length < 2) {
-
-        return { ok: false, error: "Please enter your full name." };
-
-      }
-
-      if (!email.includes("@")) {
-
-        return { ok: false, error: "Please enter a valid email address." };
-
-      }
-
-      if (data.phone.trim().length < 7) {
-
-        return { ok: false, error: "Please enter a valid phone number." };
-
-      }
-
-      if (!collegeName || collegeName.toLowerCase() === "other") {
-
-        return { ok: false, error: "Please select or enter your college name." };
-
-      }
-
-      if (!/^\d{6}$/.test(pincode)) {
-
-        return { ok: false, error: "Please enter a valid 6-digit numeric pincode." };
-
-      }
-
-      if (!data.socialLinks.trim()) {
-
-        return { ok: false, error: "Please include your social media link(s)." };
-
-      }
-
-      if (data.reason.trim().length < 10) {
-
-        return {
-
-          ok: false,
-
-          error: "Please share your reason for becoming an Ambassador.",
-
-        };
-
-      }
-
-
-
-      const hasPending = ambassadorApplications.some(
-
-        (a) => a.email.toLowerCase() === email && a.status === "Pending"
-
-      );
-
-      if (hasPending) {
-
-        return {
-
-          ok: false,
-
-          error:
-
-            "You already have a Pending Ambassador application under review.",
-
-        };
-
-      }
-
-
-
-      const alreadyApproved = ambassadors.some(
-
-        (a) => a.email.toLowerCase() === email && a.status === "Active"
-
-      );
-
-      if (alreadyApproved) {
-
-        return {
-
-          ok: false,
-
-          error: "Your account is already an approved Mindful Photography Ambassador.",
-
-        };
-
-      }
-
-
-
-      const today = new Date().toLocaleDateString("en-GB", {
-
-        day: "2-digit",
-
-        month: "short",
-
-        year: "numeric",
-
-      });
-
-
-
-      const app: AmbassadorApplication = {
-
-        id: "app-" + Date.now(),
-
-        customerId: profile.id,
-
-        fullName: data.fullName.trim(),
-
-        email,
-
-        phone: data.phone.trim(),
-
-        college: collegeName,
-
-        pincode,
-
-        isCustomCollege: Boolean(data.isCustomCollege),
-
-        avatarUrl: data.avatarUrl || profile.avatarUrl,
-
-        socialLinks: data.socialLinks.trim(),
-
-        reason: data.reason.trim(),
-
-        experience: data.experience?.trim() || undefined,
-
-        status: "Pending",
-
-        submittedAt: today,
-
-      };
-
-
-
-      setAmbassadorApplications((prev) => {
-
-        const next = [app, ...prev];
-
-        writeLS(STORAGE_KEYS.AMB_APPLICATIONS, next);
-
-        return next;
-
-      });
-
-
-
-      recordPortalActivity({
-
-        actor: "Customer",
-
-        portal: "Customer",
-
-        action: "Ambassador application submitted",
-
-        recordId: app.id,
-
-        details: `${app.fullName} submitted an application (${collegeName}${app.isCustomCollege ? " - Custom college" : ""}, Pincode: ${pincode}).`,
-
-      });
-
-      window.dispatchEvent(new Event("mp-portal-data-updated"));
-
-      showToast(
-
-        "Ambassador application submitted to the Admin Team for review."
-
-      );
-
-      return { ok: true, application: app };
-
-    },
-
-    [ambassadorApplications, ambassadors, profile.avatarUrl, profile.id, showToast]
-
-  );
-
-
+  const submitAmbassadorApplication = useCallback(async (data: {
+    fullName:string;email:string;phone:string;college?:string;pincode?:string;isCustomCollege?:boolean;avatarUrl?:string;socialLinks:string;reason:string;experience?:string;
+  }):Promise<{ok:boolean;error?:string;application?:AmbassadorApplication}> => {
+    try{
+      const p=backendProfile(),college=data.college?.trim()||"",pincode=data.pincode?.trim()||"";
+      if(currentBackendRole()!=="customer"||!p||p.email.toLowerCase()!==data.email.trim().toLowerCase())throw Error("Use your signed-in customer email.");
+      if(data.fullName.trim().length<2||data.phone.trim().length<7||!college||!/^\d{6}$/.test(pincode)||!data.socialLinks.trim()||data.reason.trim().length<10)throw Error("Check all required application details.");
+      if(data.avatarUrl?.startsWith("data:")){const avatarUrl=await backendSaveAvatar(data.avatarUrl);setProfile(old=>({...old,avatarUrl}));}
+      const app=await backendSubmitApplication({...data,college,pincode});
+      setAmbassadorApplications(backendApplications());
+      showToast("Ambassador application submitted to the Admin Team for review.");
+      return {ok:true,application:app};
+    }catch(error){return {ok:false,error:(error as Error).message};}
+  },[showToast]);
 
   const reviewAmbassadorApplication = useCallback(
 
@@ -1821,11 +1591,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       );
 
-      const isActiveAmb = ambassadors.some(
-
-        (a) => a.email.toLowerCase() === normalized && a.status === "Active"
-
-      );
+      const isActiveAmb = currentBackendRole()==="ambassador" && backendProfile()?.email.toLowerCase()===normalized;
 
       if (isActiveAmb) {
 

@@ -1,4 +1,4 @@
-import { backendProfile, currentBackendRole, backendAmbassadorCode, backendUpdateProfile } from "@/lib/backend-v2";
+import { backendProfile, currentBackendRole, backendAmbassadorCode, backendUpdateProfile, backendAmbassadorExtras, backendUpdateAmbassadorExtras } from "@/lib/backend-v2";
 import {
   listManufacturerCustomers,
   listManufacturerOrders,
@@ -68,7 +68,7 @@ export type AmbassadorWorkspace = {
 export const AMBASSADOR_SESSION_KEY = "mp_ambassador_session_v1";
 export const AMBASSADOR_ACCOUNTS: AmbassadorAccount[] = [];
 
-export function getAmbassadorAccounts():AmbassadorAccount[]{const p=backendProfile();return p&&currentBackendRole()==="ambassador"?[{id:p.id,name:p.name,email:p.email,password:"",referralCode:backendAmbassadorCode()}]:[];}
+export function getAmbassadorAccounts():AmbassadorAccount[]{const p=backendProfile();return p&&currentBackendRole()==="ambassador"?[{id:p.id,name:p.name,email:p.email,password:"",referralCode:backendAmbassadorCode(),college:backendAmbassadorExtras().college,pincode:backendAmbassadorExtras().pincode}]:[];}
 export function authenticateAmbassador(_email:string,_password:string):AmbassadorAccount|null{return null;}
 export function createAmbassadorSession(account: AmbassadorAccount): AmbassadorSession {
   return {
@@ -86,8 +86,7 @@ export function getAmbassadorSession():AmbassadorSession|null{const p=getAmbassa
 export function getAmbassadorProfile(ambassadorId: string): AmbassadorProfileRecord | null {
   const account = getAmbassadorAccounts().find((item) => item.id === ambassadorId);
   if (!account) return null;
-  let saved: Record<string, unknown> = {};
-  try { saved = JSON.parse(window.localStorage.getItem("mp_ambassador_profile_extras:"+account.id) || "{}"); } catch {}
+  const saved = backendAmbassadorExtras();
   return {
     id: account.id,
     name: account.name,
@@ -113,12 +112,8 @@ export async function updateAmbassadorAccountProfile(
   if (updates.phone.trim() && updates.phone.trim().length < 7) {
     return { ok: false, error: "Enter a valid phone number." };
   }
-  try { await backendUpdateProfile({name,phone:updates.phone,city:updates.city}); }
+  try { await backendUpdateProfile({name,phone:updates.phone,city:updates.city}); await backendUpdateAmbassadorExtras({social:updates.social,bio:updates.bio}); }
   catch(error) { return {ok:false,error:(error as Error).message}; }
-  // The legacy profile schema has no social/bio fields. Retain those existing preferences
-  // without storing the authoritative identity locally.
-  const next = { id: current.id, social: updates.social.trim(), bio: updates.bio.trim() };
-  window.localStorage.setItem("mp_ambassador_profile_extras:"+current.id, JSON.stringify(next));
 
   window.dispatchEvent(new Event("mp-portal-data-updated"));
   return { ok: true };
