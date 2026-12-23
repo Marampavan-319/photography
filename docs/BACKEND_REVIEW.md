@@ -1,4 +1,6 @@
-# Mindful Photography — Complete Supabase-connected review project
+# Mindful Photography — Historical backend review (December 22)
+
+> Historical verification record, not a current production certification. See the root README for current setup.
 
 **Exact updated source:** Marampavan-319/photography (December 21 updated UI). Existing layout, CSS styling and catalogue artwork retained. Source prepared for the approved main branch update; no hosting change is included.
 

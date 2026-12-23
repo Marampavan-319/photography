@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:backend": "node tests/backend-adapter.test.cjs",
+    "seed:catalogue:sql": "node scripts/seed-v2.cjs"
   },
   "dependencies": {
     "jszip": "^3.10.2",
