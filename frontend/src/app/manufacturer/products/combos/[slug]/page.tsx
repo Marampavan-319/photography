@@ -1,4 +1,5 @@
 "use client";
+import { catalogueImageSrc } from "@/lib/catalogue-image-src";
 import { backendStockUpdate } from "@/lib/backend-v2";
 import { backendPausedIds } from "@/lib/portal-data";
 
@@ -169,7 +170,7 @@ export default function ManufacturerComboDetailPage() {
         <div className="space-y-5 lg:col-span-6">
           <div className="overflow-hidden rounded-xl border border-[#E5E7EB] bg-[#F8F9FA]">
             <img
-              src={selectedOption.img}
+              src={catalogueImageSrc(selectedOption.img, selectedOption.id, undefined, comboKey)}
               alt={`${combo.name} — ${displayOptionTitle}`}
               className="h-[320px] w-full object-contain sm:h-[400px]"
             />

@@ -1,4 +1,5 @@
 "use client";
+import { catalogueImageSrc } from "@/lib/catalogue-image-src";
 import { backendStockUpdate } from "@/lib/backend-v2";
 import { backendPausedIds } from "@/lib/portal-data";
 
@@ -167,7 +168,7 @@ export default function ManufacturerProductDetailPage() {
         <section className="space-y-4 lg:col-span-6">
           <div className="overflow-hidden rounded-xl border border-[#E5E7EB] bg-[#F8F9FA]">
             <img
-              src={activeImage}
+              src={catalogueImageSrc(activeImage, product.id, undefined, selectedVariantKey)}
               alt={product.name}
               className="h-[320px] w-full object-contain sm:h-[420px]"
             />
@@ -187,7 +188,7 @@ export default function ManufacturerProductDetailPage() {
                   }`}
                 >
                   <img
-                    src={imgUrl}
+                    src={catalogueImageSrc(imgUrl, product.id, undefined, selectedVariantKey)}
                     alt={`${product.name} view ${idx + 1}`}
                     className="h-20 w-full object-contain"
                   />

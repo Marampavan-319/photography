@@ -1,5 +1,6 @@
 "use client";
 
+import { catalogueImageSrc } from "@/lib/catalogue-image-src";
 import { restoreBackend } from "@/lib/backend-v2";
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -138,7 +139,7 @@ export default function AmbassadorShowcaseComboPage() {
           <div className="space-y-5 lg:col-span-6">
             <div className="overflow-hidden rounded-2xl border border-[#E5E7EB] bg-[#F8F9FA]">
               <img
-                src={selectedOption.img}
+                src={catalogueImageSrc(selectedOption.img, selectedOption.id, undefined, selectedStockKey)}
                 alt={`${combo.name} — ${displayOptionTitle}`}
                 className="h-[320px] w-full object-contain sm:h-[400px]"
               />

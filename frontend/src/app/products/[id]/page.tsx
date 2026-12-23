@@ -1,5 +1,6 @@
 "use client";
 
+import { catalogueImageSrc } from "@/lib/catalogue-image-src";
 import React, { Suspense, use, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -413,7 +414,7 @@ function ProductDetailsInner({
                       aria-label={`Open product image ${idx + 1} in full-screen viewer`}
                     >
                       <img
-                        src={imgUrl}
+                        src={catalogueImageSrc(imgUrl, product.id, undefined, selectedStockKey)}
                         alt={`${product.name} image ${idx + 1}`}                        className="w-full h-full object-contain"
                       />
                     </button>
@@ -575,7 +576,7 @@ function ProductDetailsInner({
                 </button>
               )}
               <img
-                src={galleryImages[selectedImageIdx]}
+                src={catalogueImageSrc(galleryImages[selectedImageIdx], product.id, undefined, selectedStockKey)}
                 alt={`${product.name} image ${selectedImageIdx + 1}`}
                 onClick={(event) => event.stopPropagation()}
                 className="max-w-full max-h-[88vh] object-contain select-none"

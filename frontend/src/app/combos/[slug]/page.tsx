@@ -1,5 +1,6 @@
 "use client";
 
+import { catalogueImageSrc } from "@/lib/catalogue-image-src";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -384,7 +385,7 @@ export default function ComboDetailPage() {
                   className="group relative block w-full h-full cursor-zoom-in"
                 >
                   <img
-                    src={galleryImages[currentImageIndex] ?? selectedOption.img}
+                    src={catalogueImageSrc(galleryImages[currentImageIndex] ?? selectedOption.img, selectedOption.id, undefined, selectedStockKey)}
                     alt={`${combo.name} — ${displayOptionTitle}, image ${currentImageIndex + 1}`}
                     className="w-full h-full object-contain bg-[#FAF6EE]"
                   />
@@ -902,7 +903,7 @@ export default function ComboDetailPage() {
               }}
             >
               <img
-                src={galleryImages[currentImageIndex] ?? selectedOption.img}
+                src={catalogueImageSrc(galleryImages[currentImageIndex] ?? selectedOption.img, selectedOption.id, undefined, selectedStockKey)}
                 alt={`${combo.name} — ${displayOptionTitle}, image ${currentImageIndex + 1}`}
                 className="max-h-full max-w-full select-none object-contain"
                 draggable={false}

@@ -1,5 +1,6 @@
 "use client";
 
+import { catalogueImageSrc } from "@/lib/catalogue-image-src";
 import { restoreBackend } from "@/lib/backend-v2";
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -203,7 +204,7 @@ function AmbassadorShowcaseProductInner() {
           <section className="space-y-4 lg:col-span-6">
             <div className="overflow-hidden rounded-2xl border border-[#E5E7EB] bg-[#F8F9FA]">
               <img
-                src={activeImage}
+                src={catalogueImageSrc(activeImage, product.id, undefined, selectedStockKey)}
                 alt={product.name}
                 className="h-[320px] w-full object-contain sm:h-[420px]"
               />
@@ -225,7 +226,7 @@ function AmbassadorShowcaseProductInner() {
                     }`}
                   >
                     <img
-                      src={image}
+                      src={catalogueImageSrc(image, product.id, undefined, selectedStockKey)}
                       alt={`${product.name} view ${index + 1}`}
                       className="h-20 w-full object-contain"
                     />
