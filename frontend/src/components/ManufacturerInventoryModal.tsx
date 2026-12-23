@@ -29,7 +29,7 @@ export function ManufacturerInventoryModal({
 
   if (!productId) return null;
 
-  function handleSubmit(direction: "add" | "reduce") {
+  async function handleSubmit(direction: "add" | "reduce") {
     if (!productId) return;
     setError("");
     const qty = Number(qtyInput);
@@ -46,7 +46,7 @@ export function ManufacturerInventoryModal({
     const change = direction === "add" ? qty : -qty;
     const defaultReason = "New stock received";
 
-    const result = adjustProductStock(
+    const result = await adjustProductStock(
       productId,
       change,
       reason.trim() || defaultReason,

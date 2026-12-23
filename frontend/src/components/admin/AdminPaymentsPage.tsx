@@ -35,18 +35,18 @@ export function AdminPaymentsPage() {
     };
   }, []);
 
-  function confirmIncoming(order: ManufacturerOrder) {
+  async function confirmIncoming(order: ManufacturerOrder) {
     if (order.paymentStatus === "Confirmed") return;
     if (!window.confirm(`Confirm that ${formatINR(order.total)} has actually been received for ${order.orderNumber} through ${order.paymentMethod}?`)) return;
-    const result = updateManufacturerOrderPaymentStatus(order.id, "Confirmed", "Admin");
+    const result = await updateManufacturerOrderPaymentStatus(order.id, "Confirmed", "Admin");
     setNotice(result.ok ? `Incoming payment recorded for ${order.orderNumber}.` : result.error || "Payment could not be updated.");
     refresh();
   }
 
-  function refundOrder(order: ManufacturerOrder) {
+  async function refundOrder(order: ManufacturerOrder) {
     if (order.paymentStatus !== "Confirmed") return;
     if (!window.confirm(`Record ${order.orderNumber} as refunded? Only do this after the refund is actually completed.`)) return;
-    const result = updateManufacturerOrderPaymentStatus(order.id, "Refunded", "Admin");
+    const result = await updateManufacturerOrderPaymentStatus(order.id, "Refunded", "Admin");
     setNotice(result.ok ? `Refund recorded for ${order.orderNumber}.` : result.error || "Refund could not be recorded.");
     refresh();
   }

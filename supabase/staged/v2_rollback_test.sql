@@ -1,0 +1,32 @@
+begin;
+create temp table v2_fixture as select id,row_number() over(order by created_at,id) n from public.photo_profiles where active limit 2;
+grant select on v2_fixture to authenticated;
+insert into public.photo_v2_staff(user_id,role,active) select id,'manufacturer',true from v2_fixture f where f.n=2;
+insert into public.photo_v2_inventory(sku,product_id,details,price,stock,active) values('temporary-rollback-test','temporary-test','{"name":"Test","img":"","category":"Frames","options":{}}',100,2,true);
+set local role authenticated;
+select set_config('request.jwt.claim.sub',(select id::text from v2_fixture f where f.n=1),true);
+do $$ declare x uuid;y uuid;n integer; begin
+x:=public.photo_checkout_v2('3265af30-1bde-46fe-8924-41ee50916449','Test Customer','1234567890','Test Address Only','Rollback only','[{"sku":"temporary-rollback-test","qty":1,"photos":[],"googleDriveLink":"https://drive.google.com/rollback-test"}]');
+y:=public.photo_checkout_v2('3265af30-1bde-46fe-8924-41ee50916449','Test Customer','1234567890','Test Address Only','Rollback only','[{"sku":"temporary-rollback-test","qty":1,"photos":[],"googleDriveLink":"https://drive.google.com/rollback-test"}]');
+if x<>y then raise exception 'Idempotency test failed';end if;
+select count(*) into n from public.photo_v2_orders where id=x and subtotal=100 and gst=12 and stage=0;
+if n<>1 then raise exception 'Customer read test failed';end if;
+begin perform public.photo_order_update_v2(x,0,1,null,null);raise exception 'CUSTOMER UNAUTHORIZED';exception when others then if sqlerrm='CUSTOMER UNAUTHORIZED' then raise;end if;end;
+perform set_config('request.jwt.claim.sub',(select id::text from v2_fixture f where f.n=2),true);
+select count(*) into n from public.photo_v2_orders where id=x;if n<>1 then raise exception 'Manufacturer read failed';end if;
+perform public.photo_order_update_v2(x,0,1,null,null);
+begin perform public.photo_order_update_v2(x,0,1,null,'Confirmed');raise exception 'MANUFACTURER PAYMENT UNAUTHORIZED';exception when others then if sqlerrm='MANUFACTURER PAYMENT UNAUTHORIZED' then raise;end if;end;
+perform set_config('request.jwt.claim.sub',(select id::text from v2_fixture f where f.n=1),true);
+select count(*) into n from public.photo_v2_orders where id=x and stage=1;if n<>1 then raise exception 'Customer sees updated stage failed';end if;
+end $$;
+reset role;
+update public.photo_v2_staff set role='admin' where user_id=(select id from v2_fixture f where f.n=2);
+set local role authenticated;
+select set_config('request.jwt.claim.sub',(select id::text from v2_fixture f where f.n=2),true);
+do $$ declare x uuid; begin
+select id into x from public.photo_v2_orders where request_id='3265af30-1bde-46fe-8924-41ee50916449';
+if x is null then raise exception 'Admin read failed';end if;
+perform public.photo_order_update_v2(x,1,1,null,'Confirmed');end $$;
+reset role;
+do $$ begin if (select stock from public.photo_v2_inventory where sku='temporary-rollback-test')<>1 then raise exception 'Atomic stock decrement failed'; end if; end $$;
+rollback;

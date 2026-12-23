@@ -1,4 +1,6 @@
 "use client";
+import { backendStockUpdate } from "@/lib/backend-v2";
+import { backendPausedIds } from "@/lib/portal-data";
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -73,13 +75,7 @@ export default function ManufacturerProductsPage() {
     setStockMap(readProductStock());
     setMovements(listStockMovements());
     try {
-      const stored = window.localStorage.getItem(PAUSED_PRODUCTS_KEY);
-      const parsed: unknown = stored ? JSON.parse(stored) : [];
-      setPausedIds(
-        Array.isArray(parsed)
-          ? parsed.filter((id): id is string => typeof id === "string")
-          : []
-      );
+      setPausedIds(backendPausedIds());
     } catch {
       setPausedIds([]);
     }
@@ -190,26 +186,7 @@ export default function ManufacturerProductsPage() {
     return list;
   }, [allItems, categoryFilter, query, sortBy, stockMap]);
 
-  function togglePause(itemId: string, itemName: string) {
-    const isPaused = pausedIds.includes(itemId);
-    const updated = isPaused
-      ? pausedIds.filter((id) => id !== itemId)
-      : [...pausedIds, itemId];
-    setPausedIds(updated);
-    try {
-      window.localStorage.setItem(PAUSED_PRODUCTS_KEY, JSON.stringify(updated));
-      window.dispatchEvent(new Event("mp-portal-data-updated"));
-      setStatusNote(
-        `${itemName} is now ${
-          isPaused ? "active and available" : "paused (unavailable)"
-        }. Stock level preserved (${stockMap[itemId] ?? 0} units).`
-      );
-    } catch {
-      setStatusNote(
-        "Unable to save product availability status in this browser."
-      );
-    }
-  }
+  async function togglePause(itemId:string,itemName:string){const isPaused=pausedIds.includes(itemId);try{await backendStockUpdate(itemId,null,"",isPaused);setPausedIds(backendPausedIds());setStatusNote(itemName+(isPaused?" is active.":" is paused."));}catch(e){setStatusNote((e as Error).message);}}
 
   const standaloneVariantKeys = PRODUCTS.flatMap((item) => productVariantStockKeys(item.id, item.optionGroups));
   const totalUnitsAvailable =

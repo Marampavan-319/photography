@@ -57,8 +57,8 @@ export default function CustomerAuthPage() {
     e.preventDefault();
     setLoginError("");
     setIsSubmittingLogin(true);
-    window.setTimeout(() => {
-      const res = login(loginEmail, loginPass);
+    window.setTimeout(async () => {
+      const res = await login(loginEmail, loginPass);
       setIsSubmittingLogin(false);
       if (!res.ok) {
         setLoginError(res.error || "Unable to sign in.");
@@ -88,8 +88,8 @@ export default function CustomerAuthPage() {
       return;
     }
     setIsSubmittingReg(true);
-    window.setTimeout(() => {
-      const res = registerCustomer({
+    window.setTimeout(async () => {
+      const res = await registerCustomer({
         name: regName,
         email: regEmail,
         phone: regPhone,

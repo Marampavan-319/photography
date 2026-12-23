@@ -1,5 +1,6 @@
 "use client";
 
+import { restoreBackend } from "@/lib/backend-v2";
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -44,7 +45,8 @@ export default function AmbassadorShowcaseComboPage() {
   }, []);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
+    const timer = window.setTimeout(async () => {
+      await restoreBackend().catch(()=>null);
       const currentSession = getAmbassadorSession();
       if (!currentSession) {
         window.localStorage.removeItem(AMBASSADOR_SESSION_KEY);

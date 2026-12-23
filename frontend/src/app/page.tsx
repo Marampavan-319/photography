@@ -64,7 +64,7 @@ export default function StorefrontHomePage() {
               <img
                 src="/images/portal_customer.jpg"
                 alt="Customer browsing Mindful Photography keepsake albums, walnut frames, and photo calendars"
-                className="w-full h-72 sm:h-80 md:h-[420px] object-cover"
+                className="w-full h-72 sm:h-80 md:h-[420px] lg:h-[315px] object-cover"
               />
             </div>
           </div>

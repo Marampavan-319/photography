@@ -3,31 +3,21 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { KeyRound, ShieldCheck } from "lucide-react";
-import { AMBASSADOR_SESSION_KEY, authenticateAmbassador, createAmbassadorSession } from "@/lib/ambassador-demo";
+import { backendSignIn } from "@/lib/backend-v2";
 
 export default function AmbassadorAuthPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("ambassador.test@mindful.test");
-  const [password, setPassword] = useState("Ambassador@123");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [notice, setNotice] = useState("");
   const [showForgot, setShowForgot] = useState(false);
 
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setNotice("");
 
-    // Credentials are checked against approved Ambassador records.
-    const account = authenticateAmbassador(email, password);
-    if (!account) {
-      setNotice("Invalid username, email address or password.");
-      return;
-    }
-
-    window.localStorage.setItem(
-      AMBASSADOR_SESSION_KEY,
-      JSON.stringify(createAmbassadorSession(account))
-    );
+    try { await backendSignIn(email,password,"ambassador"); } catch(e){setNotice((e as Error).message);return;}
     router.push("/ambassador/dashboard");
   }
 

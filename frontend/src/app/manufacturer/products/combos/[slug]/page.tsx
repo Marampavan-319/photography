@@ -1,4 +1,6 @@
 "use client";
+import { backendStockUpdate } from "@/lib/backend-v2";
+import { backendPausedIds } from "@/lib/portal-data";
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -42,13 +44,7 @@ export default function ManufacturerComboDetailPage() {
   function refreshState() {
     setStockMap(readProductStock());
     try {
-      const stored = window.localStorage.getItem(PAUSED_PRODUCTS_KEY);
-      const parsed: unknown = stored ? JSON.parse(stored) : [];
-      setPausedIds(
-        Array.isArray(parsed)
-          ? parsed.filter((id): id is string => typeof id === "string")
-          : []
-      );
+      setPausedIds(backendPausedIds());
     } catch {
       setPausedIds([]);
     }
@@ -108,27 +104,7 @@ export default function ManufacturerComboDetailPage() {
       ? selectedOption.upgradeOption.extraPrice
       : 0);
 
-  function togglePause() {
-    if (!combo) return;
-    const nextPaused = isPaused
-      ? pausedIds.filter((id) => id !== comboKey)
-      : [...pausedIds, comboKey];
-    setPausedIds(nextPaused);
-    try {
-      window.localStorage.setItem(
-        PAUSED_PRODUCTS_KEY,
-        JSON.stringify(nextPaused)
-      );
-      window.dispatchEvent(new Event("mp-portal-data-updated"));
-      setStatusNote(
-        `${displayOptionTitle} is now ${
-          isPaused ? "active and available" : "paused (unavailable)"
-        }.`
-      );
-    } catch {
-      setStatusNote("Unable to update combo availability.");
-    }
-  }
+  async function togglePause(){if(!combo)return;try{await backendStockUpdate(comboKey,null,"",isPaused);setPausedIds(backendPausedIds());setStatusNote(displayOptionTitle+(isPaused?" is active.":" is paused."));}catch(e){setStatusNote((e as Error).message);}}
 
   return (
     <ManufacturerShell

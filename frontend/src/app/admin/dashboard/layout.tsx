@@ -1,5 +1,6 @@
 "use client";
 
+import { restoreBackend, backendSignOut } from "@/lib/backend-v2";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -33,11 +34,7 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
   const [adminName, setAdminName] = useState("Admin");
 
   useEffect(() => {
-    if (sessionStorage.getItem(ADMIN_SESSION_KEY) !== "admin@test.com") {
-      router.replace("/admin/login");
-      return;
-    }
-    setIsAuthenticated(true);
+    void restoreBackend().then(r=>{if(r!=="admin")router.replace("/admin/login");else setIsAuthenticated(true);}).catch(()=>router.replace("/admin/login"));
   }, [router]);
 
   useEffect(() => {
@@ -60,7 +57,7 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
   }, [pathname]);
 
   function handleLogout() {
-    sessionStorage.removeItem(ADMIN_SESSION_KEY);
+    void backendSignOut();
     setIsAuthenticated(false);
     setIsSidebarOpen(false);
     setIsProfileOpen(false);

@@ -131,8 +131,8 @@ function CheckoutInner() {
   function handleConfirmOrder() {
     setStepError("");
     setIsPlacing(true);
-    window.setTimeout(() => {
-      const order = placeOrder({
+    window.setTimeout(async () => {
+      const order = await placeOrder({
         customerName: chkName,
         customerEmail: chkEmail,
         customerPhone: chkPhone,
