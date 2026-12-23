@@ -1,5 +1,6 @@
 "use client";
 
+import { catalogueImageSrc } from "@/lib/catalogue-image-src";
 import React, { useState } from "react";
 import Link from "next/link";
 import {
@@ -495,7 +496,7 @@ function CheckoutInner() {
                   >
                     <div className="flex items-center gap-3 flex-1 min-w-0">
                       <img
-                        src={item.img}
+                        src={catalogueImageSrc(item.img, item.productId)}
                         alt={item.name}
                         className="w-16 h-16 rounded-md object-cover border border-outline-variant shrink-0"
                       />
@@ -795,7 +796,7 @@ function CheckoutInner() {
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <img
-                        src={item.uploadedPhoto?.dataUrl || item.img}
+                        src={item.uploadedPhoto?.dataUrl || catalogueImageSrc(item.img, item.productId)}
                         alt={item.uploadedPhoto?.fileName || item.name}
                         className="w-12 h-12 rounded-md object-cover border border-tertiary shrink-0"
                       />
@@ -852,7 +853,7 @@ function CheckoutInner() {
                 className="flex items-center gap-2.5 text-xs"
               >
                 <img
-                  src={item.uploadedPhoto?.dataUrl || item.img}
+                  src={item.uploadedPhoto?.dataUrl || catalogueImageSrc(item.img, item.productId)}
                   alt={item.uploadedPhoto?.fileName || item.name}
                   className="w-10 h-10 rounded object-cover border border-tertiary shrink-0"
                 />
