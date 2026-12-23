@@ -1,5 +1,7 @@
 "use client";
 
+import { catalogueImageSrc } from "@/lib/catalogue-image-src";
+import { cartItemStockKey } from "@/lib/portal-data";
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -391,7 +393,7 @@ export default function ManufacturerOrderDetailPage() {
                   >
                     <div className="flex flex-col gap-4 sm:flex-row">
                       <img
-                        src={catalogueProduct?.img || item.img}
+                        src={catalogueImageSrc(item.img || comboMatch?.option.img || catalogueProduct?.img || "/images/catalogue/catalogue_showcase.jpg", item.comboOptionId || item.productId, undefined, cartItemStockKey(item))}
                         alt={item.name}
                         className="h-24 w-24 shrink-0 rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] object-contain"
                       />
@@ -457,10 +459,10 @@ export default function ManufacturerOrderDetailPage() {
                                 className="flex items-center gap-3 rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] p-2.5"
                               >
                                 <img
-                                  src={resolveComboComponentImage(
+                                  src={catalogueImageSrc(resolveComboComponentImage(
                                     comp.name,
                                     comp.size
-                                  )}
+                                  ))}
                                   alt={comp.name}
                                   className="h-12 w-12 shrink-0 rounded border border-[#E5E7EB] bg-[#FFFFFF] object-contain"
                                 />
