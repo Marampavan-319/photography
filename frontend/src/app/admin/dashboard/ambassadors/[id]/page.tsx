@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { backendAmbassadorDirectory, backendApplications, refreshBackendAmbassadorDirectory } from "@/lib/backend-v2";
 import { ArrowLeft, UserRound, Users, Wallet, Activity, CalendarDays, CreditCard, Gift, Clock3 } from "lucide-react";
 import { formatINR } from "@/data/catalogue";
 import {
@@ -40,19 +41,24 @@ function Pill({ value }: { value: string }) {
 }
 
 export default function AdminAmbassadorDetailPage() {
-  const params = useSearchParams();
+  const params = useParams<{id:string}>();
   const [summary, setSummary] = useState<AmbassadorCommissionSummary | null>(null);
   const [referralCount, setReferralCount] = useState(0);
   const [transactionReferences, setTransactionReferences] = useState<Record<string, string>>({});
   const [busyPayoutId, setBusyPayoutId] = useState<string | null>(null);
   const [payoutNotice, setPayoutNotice] = useState("");
-  let ambassador: Ambassador | null = null;
-  try {
-    const raw = params.get("record");
-    if (raw) ambassador = JSON.parse(raw) as Ambassador;
-  } catch {
-    ambassador = null;
-  }
+  const [loading,setLoading]=useState(true);
+  const [,setRevision]=useState(0);
+  useEffect(()=>{
+    let alive=true;
+    const sync=()=>setRevision(v=>v+1);
+    window.addEventListener("mp-portal-data-updated",sync);
+    void refreshBackendAmbassadorDirectory().finally(()=>{if(alive){setLoading(false);sync();}});
+    return ()=>{alive=false;window.removeEventListener("mp-portal-data-updated",sync);};
+  },[params.id]);
+  const account=backendAmbassadorDirectory().find(a=>a.id===params.id);
+  const application=backendApplications().find(a=>a.id===params.id);
+  const ambassador:Ambassador|null=account?{...account,joined:account.approvedAt,status:account.active?"Active":"Inactive"}:application?{id:application.id,name:application.fullName,email:application.email,phone:application.phone,college:application.college,pincode:application.pincode,joined:application.submittedAt,status:application.status}:null;
 
 
   useEffect(() => {
@@ -70,6 +76,7 @@ export default function AdminAmbassadorDetailPage() {
     };
   }, [ambassador?.id, ambassador?.referralCode]);
 
+  if(loading&&!ambassador)return <p className="p-8 text-sm text-[#6B7280]">Loading ambassador details…</p>;
   if (!ambassador) return <div className="mx-auto max-w-4xl rounded-2xl border border-[#E5E7EB] bg-white p-8 text-center"><h1 className="text-xl font-semibold text-[#111827]">Ambassador details unavailable</h1><p className="mt-2 text-sm text-[#6B7280]">Return to Ambassador Management and select an ambassador.</p><Link href="/admin/dashboard/ambassadors" className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#FF5C35] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#e84e29]"><ArrowLeft size={15} /> Back to ambassadors</Link></div>;
 
   const rows = summary?.rows ?? [];

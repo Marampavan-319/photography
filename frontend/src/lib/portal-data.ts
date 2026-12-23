@@ -1,4 +1,4 @@
-import { backendCustomerDirectory, backendApplications, backendTickets, backendUpdateSupport, backendSetManufacturerActive, backendInventory, backendMovements, backendStockUpdate, backendManufacturers, backendCreateManufacturer, backendOrders, backendProfile, currentBackendRole, backendUpdateOrder } from "@/lib/backend-v2";
+import { backendAmbassadorDirectory, backendCustomerDirectory, backendApplications, backendTickets, backendUpdateSupport, backendSetManufacturerActive, backendInventory, backendMovements, backendStockUpdate, backendManufacturers, backendCreateManufacturer, backendOrders, backendProfile, currentBackendRole, backendUpdateOrder } from "@/lib/backend-v2";
 
 import type { CustomerOrder, CustomerProfile, SupportTicket } from "@/types/store";
 
@@ -391,7 +391,7 @@ export function writeApplications(applications: SharedAmbassadorApplication[]): 
 
 // Local approved-account records are retired. Real ambassador directory/provisioning
 // must be supplied by the authorized backend, not browser storage.
-export function readApprovedAmbassadors(): ApprovedAmbassador[] { return []; }
+export function readApprovedAmbassadors(): ApprovedAmbassador[] { return backendAmbassadorDirectory().map(a=>({...a,password:"",username:a.email.split("@")[0]})); }
 
 export function updateAmbassadorPassword(_ambassadorId: string, _password: string): { ok: boolean; error?: string } {
   return { ok: false, error: "Password resets require secure backend account management." };
@@ -765,63 +765,9 @@ export function setCustomerAccountStatus(_email:string,_active:boolean):{ok:bool
  return {ok:false,error:"Customer status changes require the secure account activation operation. No local status was changed."};
 }
 
-export function setAmbassadorAccountStatus(ambassadorId: string, active: boolean): void {
-
-  if (typeof window === "undefined") return;
-
-  const accounts = readApprovedAmbassadors().map((account) =>
-
-    account.id === ambassadorId ? { ...account, active } : account
-
-  );
-
-  window.localStorage.setItem(APPROVED_AMBASSADORS_KEY, JSON.stringify(accounts));
-
-  const profiles = parseArray<Record<string, unknown>>(window.localStorage.getItem("mp_ambassadors_v1"));
-
-  const updatedProfiles = profiles.map((profile) =>
-
-    profile.id === ambassadorId ? { ...profile, status: active ? "Active" : "Inactive" } : profile
-
-  );
-
-  window.localStorage.setItem("mp_ambassadors_v1", JSON.stringify(updatedProfiles));
-
-  if (!active) {
-
-    try {
-
-      const session = JSON.parse(window.localStorage.getItem("mp_ambassador_session_v1") || "null") as { ambassadorId?: string } | null;
-
-      if (session?.ambassadorId === ambassadorId) window.localStorage.removeItem("mp_ambassador_session_v1");
-
-    } catch {
-
-      // Leave malformed session cleanup to the login guard.
-
-    }
-
-  }
-
-  recordPortalActivity({
-
-    actor: "Admin",
-
-    portal: "Admin",
-
-    action: active ? "Ambassador reactivated" : "Ambassador deactivated",
-
-    recordId: ambassadorId,
-
-    details: `Ambassador access marked ${active ? "Active" : "Inactive"}. Referral and commission history retained.`,
-
-  });
-
-  window.dispatchEvent(new Event("mp-portal-data-updated"));
-
+export function setAmbassadorAccountStatus(_id:string,_active:boolean):void {
+ throw Error("Ambassador status changes require secure backend integration.");
 }
-
-
 
 export async function updateManufacturerOrderStage(orderId:string,targetStage:CustomerOrder["status"],reason?:string,_actor:"Admin"|"Manufacturer"="Admin"):Promise<{ok:boolean;error?:string;order?:CustomerOrder}>{
 
@@ -1202,180 +1148,12 @@ export type AmbassadorDirectoryEntry = {
 
 
 export function listAmbassadorsWithCollege(): AmbassadorDirectoryEntry[] {
-
-  if (typeof window === "undefined") return [];
-
-  const accounts = readApprovedAmbassadors();
-
-  const profiles = parseArray<Record<string, unknown>>(
-
-    window.localStorage.getItem("mp_ambassadors_v1")
-
-  );
-
-  return accounts.map((acc) => {
-
-    const profile = profiles.find(
-
-      (item) =>
-
-        item.id === acc.id ||
-
-        String(item.email || "").toLowerCase() === acc.email.toLowerCase()
-
-    );
-
-    const college = String(acc.college || profile?.college || "").trim();
-
-    const pincode = String(acc.pincode || profile?.pincode || "").trim();
-
-    return {
-
-      id: acc.id,
-
-      name: String(profile?.name || acc.name),
-
-      email: acc.email,
-
-      phone: String(profile?.phone || ""),
-
-      college,
-
-      pincode,
-
-      referralCode: acc.referralCode,
-
-      active: acc.active !== false,
-
-    };
-
-  });
-
+ return backendAmbassadorDirectory().map(a=>({id:a.id,name:a.name,email:a.email,phone:a.phone,college:a.college,pincode:a.pincode,referralCode:a.referralCode,active:a.active}));
 }
 
-
-
-export function updateAmbassadorCollege(
-
-  ambassadorId: string,
-
-  college: string
-
-): { ok: boolean; error?: string } {
-
-  if (typeof window === "undefined") {
-
-    return { ok: false, error: "Storage is unavailable." };
-
-  }
-
-  const cleanCollege = college.trim();
-
-  if (!cleanCollege) {
-
-    return { ok: false, error: "Select or enter a college name." };
-
-  }
-
-  const accounts = readApprovedAmbassadors();
-
-  const target = accounts.find((a) => a.id === ambassadorId);
-
-  if (!target) {
-
-    return { ok: false, error: "Ambassador account not found." };
-
-  }
-
-
-
-  const nextAccounts = accounts.map((a) =>
-
-    a.id === ambassadorId ? { ...a, college: cleanCollege } : a
-
-  );
-
-  window.localStorage.setItem(APPROVED_AMBASSADORS_KEY, JSON.stringify(nextAccounts));
-
-
-
-  const profiles = parseArray<Record<string, unknown>>(
-
-    window.localStorage.getItem("mp_ambassadors_v1")
-
-  );
-
-  const exists = profiles.some(
-
-    (p) =>
-
-      p.id === ambassadorId ||
-
-      String(p.email || "").toLowerCase() === target.email.toLowerCase()
-
-  );
-
-  const nextProfiles = exists
-
-    ? profiles.map((p) =>
-
-        p.id === ambassadorId ||
-
-        String(p.email || "").toLowerCase() === target.email.toLowerCase()
-
-          ? { ...p, college: cleanCollege }
-
-          : p
-
-      )
-
-    : [
-
-        {
-
-          id: target.id,
-
-          name: target.name,
-
-          email: target.email,
-
-          college: cleanCollege,
-
-          referralCode: target.referralCode,
-
-          status: target.active === false ? "Inactive" : "Active",
-
-        },
-
-        ...profiles,
-
-      ];
-
-  window.localStorage.setItem("mp_ambassadors_v1", JSON.stringify(nextProfiles));
-
-
-
-  recordPortalActivity({
-
-    actor: "Admin",
-
-    portal: "Admin",
-
-    action: "Ambassador college updated",
-
-    recordId: ambassadorId,
-
-    details: `${target.name} assigned to ${cleanCollege}.`,
-
-  });
-
-  window.dispatchEvent(new Event("mp-portal-data-updated"));
-
-  return { ok: true };
-
+export function updateAmbassadorCollege(_id:string,_college:string):{ok:boolean;error?:string}{
+ return {ok:false,error:"Staff college changes require an authorized backend update."};
 }
-
-
 
 export function listAvailableColleges(): string[] {
 

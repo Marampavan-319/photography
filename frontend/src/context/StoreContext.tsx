@@ -2,7 +2,7 @@
 
 
 
-import { backendTickets, backendCreateSupport, refreshBackendTickets, backendLoadCart, backendSaveCart, refreshBackendInventory, backendAmbassadorCode, backendSignIn, backendRegister, backendSignOut, backendProfile, backendUpdateProfile, backendAmbassadorExtras, backendUpdateAmbassadorExtras, backendApplications, backendSubmitApplication, backendSaveAvatar, backendOrders, restoreBackend, refreshBackendOrders, uploadBackendPhoto, backendCheckout, currentBackendRole } from "@/lib/backend-v2";
+import { backendAmbassadorDirectory, backendTickets, backendCreateSupport, refreshBackendTickets, backendLoadCart, backendSaveCart, refreshBackendInventory, backendAmbassadorCode, backendSignIn, backendRegister, backendSignOut, backendProfile, backendUpdateProfile, backendAmbassadorExtras, backendUpdateAmbassadorExtras, backendApplications, backendSubmitApplication, backendSaveAvatar, backendOrders, restoreBackend, refreshBackendOrders, uploadBackendPhoto, backendCheckout, currentBackendRole } from "@/lib/backend-v2";
 
 import React, {
 
@@ -806,69 +806,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
 
 
-      const storedAmbassadors = readLS<AmbassadorProfile[]>(
-
-        STORAGE_KEYS.AMBASSADORS,
-
-        []
-
-      );
-
-      const approvedFromPortalData = readApprovedAmbassadors();
-
-      const mergedAmbassadors = [...storedAmbassadors];
-
-      approvedFromPortalData.forEach((a) => {
-
-        const exists = mergedAmbassadors.some(
-
-          (m) => m.email.toLowerCase() === a.email.toLowerCase()
-
-        );
-
-        if (!exists) {
-
-          mergedAmbassadors.push({
-
-            id: a.id,
-
-            name: a.name,
-
-            email: a.email.toLowerCase(),
-
-            phone: "+91 98450 00000",
-
-            city: "Bengaluru, Karnataka",
-
-            social: "@mindfulpartner",
-
-            bio: "Approved Mindful Photography Partner.",
-
-            referralCode: a.referralCode,
-
-            tier: "Commission rate not configured",
-
-            status: a.active === false ? "Inactive" : "Active",
-
-            registeredAt: "01 Dec 2026",
-
-            referredCustomersCount: 0,
-
-            referredOrdersCount: 0,
-
-            totalCommissionEarned: 0,
-
-          });
-
-        }
-
-      });
-
-      setAmbassadors(mergedAmbassadors);
-
-
-
-
+      setAmbassadors(backendAmbassadorDirectory().map(a=>({...DEFAULT_AMBASSADOR_PROFILE,...a,status:a.active?"Active":"Inactive",registeredAt:a.approvedAt})));
 
       setAmbassadorApplications(backendApplications());
 
@@ -972,69 +910,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
 
 
-      const stored = readLS<AmbassadorProfile[]>(
-
-        STORAGE_KEYS.AMBASSADORS,
-
-        []
-
-      );
-
-      const merged = [...stored];
-
-      readApprovedAmbassadors().forEach((account) => {
-
-        const existingIndex = merged.findIndex(
-
-          (item) => item.id === account.id || item.email.toLowerCase() === account.email.toLowerCase()
-
-        );
-
-        const current = existingIndex >= 0 ? merged[existingIndex] : undefined;
-
-        const nextProfile: AmbassadorProfile = {
-
-          id: account.id,
-
-          name: account.name,
-
-          email: account.email.toLowerCase(),
-
-          phone: current?.phone || "",
-
-          city: current?.city || "",
-
-          social: current?.social || "",
-
-          bio: current?.bio || "Approved Mindful Photography Partner.",
-
-          referralCode: account.referralCode,
-
-          tier: current?.tier || "Commission rate not configured",
-
-          status: account.active === false ? "Inactive" : "Active",
-
-          registeredAt: current?.registeredAt || account.approvedAt,
-
-          referredCustomersCount: current?.referredCustomersCount || 0,
-
-          referredOrdersCount: current?.referredOrdersCount || 0,
-
-          totalCommissionEarned: current?.totalCommissionEarned || 0,
-
-        };
-
-        if (existingIndex >= 0) merged[existingIndex] = { ...current, ...nextProfile };
-
-        else merged.push(nextProfile);
-
-      });
-
-      setAmbassadors(merged);
+      setAmbassadors(backendAmbassadorDirectory().map(a=>({...DEFAULT_AMBASSADOR_PROFILE,...a,status:a.active?"Active":"Inactive",registeredAt:a.approvedAt})));
 
     };
-
-
 
     window.addEventListener("mp-portal-data-updated", refreshSharedAccounts);
 
@@ -1179,99 +1057,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return {ok:false,error:"Customer status changes require secure backend integration."};
   },[]);
 
-  const toggleAmbassadorStatus = useCallback(
-
-    (ambassadorId: string): { ok: boolean; error?: string } => {
-
-      if (!isManufacturerLoggedIn) {
-
-        const err = "Manufacturer Team authorization required to change ambassador status.";
-
-        showToast(err, "error");
-
-        return { ok: false, error: err };
-
-      }
-
-      const found = ambassadors.find((a) => a.id === ambassadorId);
-
-      if (!found) {
-
-        return { ok: false, error: "Ambassador not found." };
-
-      }
-
-      const nextStatus: "Active" | "Inactive" =
-
-        found.status === "Active" ? "Inactive" : "Active";
-
-      const targetEmail = found.email;
-
-      setAmbassadors((prev) => {
-
-        const next = prev.map((a) =>
-
-          a.id === ambassadorId ? { ...a, status: nextStatus } : a
-
-        );
-
-        writeLS(STORAGE_KEYS.AMBASSADORS, next);
-
-        return next;
-
-      });
-
-      const approvedAccounts = readApprovedAmbassadors().map((account) =>
-
-        account.id === ambassadorId ? { ...account, active: nextStatus === "Active" } : account
-
-      );
-
-      window.localStorage.setItem(APPROVED_AMBASSADORS_KEY, JSON.stringify(approvedAccounts));
-
-      if (
-
-        targetEmail &&
-
-        ambassadorProfile.email.toLowerCase() === targetEmail.toLowerCase()
-
-      ) {
-
-        setAmbassadorProfile((prev) => {
-
-          const updated = { ...prev, status: nextStatus };
-
-          writeLS(STORAGE_KEYS.AMB_PROFILE, updated);
-
-          return updated;
-
-        });
-
-        if (nextStatus === "Inactive") {
-
-          setIsAmbassadorLoggedIn(false);
-
-          window.localStorage.removeItem(STORAGE_KEYS.AMB_SESSION);
-
-        }
-
-      }
-
-      recordPortalActivity({ actor: "Manufacturer", portal: "Manufacturer", action: nextStatus === "Active" ? "Ambassador reactivated" : "Ambassador deactivated", recordId: ambassadorId, details: `Ambassador account marked ${nextStatus}.` });
-
-      window.dispatchEvent(new Event("mp-portal-data-updated"));
-
-      showToast(`Ambassador account marked ${nextStatus}.`);
-
-      return { ok: true };
-
-    },
-
-    [ambassadorProfile.email, ambassadors, isManufacturerLoggedIn, showToast]
-
-  );
-
-
+  const toggleAmbassadorStatus = useCallback((_id:string):{ok:boolean;error?:string}=>({ok:false,error:"Ambassador status changes require secure backend integration."}),[]);
 
   const submitAmbassadorApplication = useCallback(async (data: {
     fullName:string;email:string;phone:string;college?:string;pincode?:string;isCustomCollege?:boolean;avatarUrl?:string;socialLinks:string;reason:string;experience?:string;
