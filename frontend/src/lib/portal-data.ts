@@ -623,67 +623,9 @@ export function approveAmbassadorApplication(
   return { application: null, account: null, error: "Approval requires secure backend ambassador provisioning. The application has not been changed." };
 }
 
-export function rejectAmbassadorApplication(applicationId: string, reviewNotes?: string, actor = "Admin"): void {
-
-  const applications = readApplications();
-
-  const target = applications.find((item) => item.id === applicationId && item.status === "Pending");
-
-  if (!target) return;
-
-  writeApplications(applications.map((item) =>
-
-    item.id === applicationId
-
-      ? { ...item, status: "Rejected", reviewNotes: reviewNotes?.trim() || undefined, reviewedAt: new Date().toISOString() }
-
-      : item
-
-  ));
-
-  const notificationKey = "mp_customer_notifications_v1";
-
-  const notifications = parseArray<Record<string, unknown>>(window.localStorage.getItem(notificationKey));
-
-  window.localStorage.setItem(notificationKey, JSON.stringify([{
-
-    id: `notif-${Date.now()}`,
-
-    recipientEmail: target.email.toLowerCase(),
-
-    title: "Ambassador Application Update",
-
-    message: reviewNotes?.trim() || "Your Ambassador application was not approved at this time.",
-
-    type: "rejected",
-
-    createdAt: new Date().toISOString(),
-
-    read: false,
-
-  }, ...notifications]));
-
-  recordPortalActivity({
-
-    actor,
-
-    portal: actor === "Admin" ? "Admin" : "Manufacturer",
-
-    action: "Ambassador application rejected",
-
-    recordId: applicationId,
-
-    details: `${target.name} application rejected.${reviewNotes?.trim() ? ` Reason: ${reviewNotes.trim()}` : ""}`,
-
-  });
-
-  window.dispatchEvent(new Event("mp-portal-data-updated"));
-
+export function rejectAmbassadorApplication(_applicationId:string,_reviewNotes?:string,_actor="Admin"):{ok:boolean;error?:string}{
+ return {ok:false,error:"Application rejection requires a verified backend operation. No changes were saved."};
 }
-
-
-
-
 
 export const ADMIN_ACTIVITY_KEY = "mp_admin_activity_v1";
 
@@ -878,36 +820,6 @@ export type StockMovement = {
 
 // This survives reloads in the same browser; a backend/database is still required for cross-device production data.
 
-let productStockState: ProductStock = {};
-
-let stockMovementsState: StockMovement[] = [];
-
-function hydrateInventory(): void {
-
-  if (typeof window === "undefined") return;
-
-  try {
-
-    const rawStock = window.localStorage.getItem(PRODUCT_STOCK_KEY);
-
-    const parsedStock = rawStock ? JSON.parse(rawStock) as ProductStock : {};
-
-    productStockState = parsedStock && typeof parsedStock === "object" && !Array.isArray(parsedStock) ? parsedStock : {};
-
-    stockMovementsState = parseArray<StockMovement>(window.localStorage.getItem(STOCK_MOVEMENTS_KEY));
-
-  } catch {
-
-    productStockState = {};
-
-    stockMovementsState = [];
-
-  }
-
-}
-
-
-
 export function readProductStock():ProductStock{return Object.fromEntries(backendInventory().map(r=>[r.sku,r.stock]));}
 
 export function listStockMovements():StockMovement[]{return backendMovements();}
@@ -917,103 +829,6 @@ export async function adjustProductStock(productId:string,change:number,reason="
  try{const movement=await backendStockUpdate(productId,change,reason,null);if(!movement)throw Error("Stock history unavailable");return {ok:true,stock:readProductStock(),movement};}catch(e){return {ok:false,error:(e as Error).message}}
 
 }
-
-export function setCatalogStockForTesting(
-
-  productIds: string[],
-
-  comboOptionKeys: string[],
-
-  quantity = 10,
-
-  actor = "Manufacturer"
-
-): { ok: true; stock: ProductStock; movements: StockMovement[] } | { ok: false; error: string } {
-
-  if (typeof window === "undefined") {
-
-    return { ok: false, error: "Inventory is not available in this environment." };
-
-  }
-
-  if (!Number.isInteger(quantity) || quantity < 0) {
-
-    return { ok: false, error: "Testing stock must be a whole number zero or greater." };
-
-  }
-
-
-
-  hydrateInventory();
-
-  const stock = { ...productStockState };
-
-  const keys = [...new Set([...productIds, ...comboOptionKeys])];
-
-  const now = new Date().toISOString();
-
-  const movements = keys
-
-    .filter((key) => (stock[key] ?? 0) !== quantity)
-
-    .map((key): StockMovement => {
-
-      const previousQuantity = stock[key] ?? 0;
-
-      stock[key] = quantity;
-
-      return {
-
-        id: `stock-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-
-        productId: key,
-
-        change: quantity - previousQuantity,
-
-        previousQuantity,
-
-        newQuantity: quantity,
-
-        reason: `Testing inventory set to ${quantity}`,
-
-        actor,
-
-        createdAt: now,
-
-      };
-
-    });
-
-
-
-  productStockState = stock;
-
-  stockMovementsState = [...movements, ...stockMovementsState].slice(0, 100);
-
-  window.localStorage.setItem(PRODUCT_STOCK_KEY, JSON.stringify(productStockState));
-
-  window.localStorage.setItem(STOCK_MOVEMENTS_KEY, JSON.stringify(stockMovementsState));
-
-  recordPortalActivity({
-
-    actor,
-
-    portal: "Manufacturer",
-
-    action: "Testing catalogue stock initialized",
-
-    recordId: "catalogue-inventory",
-
-    details: `Set ${keys.length} standalone product and combo-option stock records to ${quantity}.`,
-
-  });
-
-  window.dispatchEvent(new Event("mp-portal-data-updated"));
-
-  return { ok: true, stock: { ...productStockState }, movements };
-
-}
-
 
 
 export function isProductOutOfStock(productId: string): boolean {

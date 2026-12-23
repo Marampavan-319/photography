@@ -2,7 +2,7 @@
 
 
 
-import { backendSetAccountActive, verifyBackendAccountStatus, backendAmbassadorDirectory, backendTickets, backendCreateSupport, refreshBackendTickets, backendLoadCart, backendSaveCart, refreshBackendInventory, backendAmbassadorCode, backendSignIn, backendRegister, backendSignOut, backendProfile, backendUpdateProfile, backendAmbassadorExtras, backendUpdateAmbassadorExtras, backendApplications, backendSubmitApplication, backendSaveAvatar, backendOrders, restoreBackend, refreshBackendOrders, uploadBackendPhoto, backendCheckout, currentBackendRole } from "@/lib/backend-v2";
+import { installBackendSessionSync, backendSetAccountActive, verifyBackendAccountStatus, backendAmbassadorDirectory, backendTickets, backendCreateSupport, refreshBackendTickets, backendLoadCart, backendSaveCart, refreshBackendInventory, backendAmbassadorCode, backendSignIn, backendRegister, backendSignOut, backendProfile, backendUpdateProfile, backendAmbassadorExtras, backendUpdateAmbassadorExtras, backendApplications, backendSubmitApplication, backendSaveAvatar, backendOrders, restoreBackend, refreshBackendOrders, uploadBackendPhoto, backendCheckout, currentBackendRole } from "@/lib/backend-v2";
 
 import React, {
 
@@ -1046,125 +1046,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   },[showToast]);
 
   const reviewAmbassadorApplication = useCallback(
-
-    (
-
-      applicationId: string,
-
-      decision: "Approved" | "Rejected",
-
-      reviewNotes?: string
-
-    ): { ok: boolean; error?: string } => {
-
-      if (!isManufacturerLoggedIn) {
-
-        const err =
-
-          "Manufacturer Team authorization required to review applications.";
-
-        showToast(err, "error");
-
-        return { ok: false, error: err };
-
-      }
-      if (decision === "Approved") {
-        return { ok: false, error: "Approval requires secure backend ambassador provisioning." };
-      }
-
-
-
-      const target = ambassadorApplications.find((a) => a.id === applicationId);
-
-      if (!target) {
-
-        return { ok: false, error: "Application not found." };
-
-      }
-
-
-
-      const today = new Date().toLocaleDateString("en-GB", {
-
-        day: "2-digit",
-
-        month: "short",
-
-        year: "numeric",
-
-      });
-
-      const notes = reviewNotes?.trim() || undefined;
-
-
-
-      setAmbassadorApplications((prev) => {
-
-        const next = prev.map((a) =>
-
-          a.id === applicationId
-
-            ? { ...a, status: decision, reviewedAt: today, reviewNotes: notes }
-
-            : a
-
-        );
-
-        writeLS(STORAGE_KEYS.AMB_APPLICATIONS, next);
-
-        return next;
-
-      });
-
-
-
-
-
-        const notif: CustomerNotification = {
-
-          id: "notif-" + Date.now(),
-
-          recipientEmail: target.email.toLowerCase(),
-
-          title: "Ambassador Application Update",
-
-          message: notes
-
-            ? `Your Ambassador application was not approved at this time. Studio note: ${notes}`
-
-            : "Your Ambassador application was not approved at this time. Your Customer account remains active.",
-
-          type: "rejected",
-
-          createdAt: today,
-
-          read: false,
-
-        };
-
-        setCustomerNotifications((prev) => {
-
-          const next = [notif, ...prev];
-
-          writeLS(STORAGE_KEYS.NOTIFICATIONS, next);
-
-          return next;
-
-        });
-
-        showToast(`Application for ${target.fullName} marked Rejected.`, "info");
-
-
-      recordPortalActivity({ actor: "Manufacturer", portal: "Manufacturer", action: "Ambassador application rejected", recordId: applicationId, details: `${target.fullName} application ${decision.toLowerCase()}.${notes ? ` Review note: ${notes}` : ""}` });
-
-      window.dispatchEvent(new Event("mp-portal-data-updated"));
-
-      return { ok: true };
-
-    },
-
-    [ambassadorApplications, isManufacturerLoggedIn, showToast]
-
+    (_applicationId:string,_decision:"Approved"|"Rejected",_reviewNotes?:string):{ok:boolean;error?:string}=>({ok:false,error:"Application review requires a verified backend operation. No changes were saved."}),[]
   );
 
 
@@ -2138,12 +2020,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   },[cart,accountEmail,showToast,profile.id]);
 
   useEffect(()=>{
-    const revoked=()=>{setIsLoggedIn(false);setIsAmbassadorLoggedIn(false);setIsManufacturerLoggedIn(false);setAccountEmail(null);setManufacturerEmail("");setProfile(EMPTY_CUSTOMER_PROFILE);setAmbassadorProfile(DEFAULT_AMBASSADOR_PROFILE);setCustomers([]);setAmbassadors([]);setOrders([]);setTickets([]);setCart([]);setAddresses([]);setWishlistIds([]);showToast("Your account access has been disabled.","error");};
+    const clearSession=()=>{setIsLoggedIn(false);setIsAmbassadorLoggedIn(false);setIsManufacturerLoggedIn(false);setAccountEmail(null);setManufacturerEmail("");setProfile(EMPTY_CUSTOMER_PROFILE);setAmbassadorProfile(DEFAULT_AMBASSADOR_PROFILE);setCustomers([]);setAmbassadors([]);setOrders([]);setTickets([]);setCart([]);setAddresses([]);setWishlistIds([]);};
+    const revoked=()=>{clearSession();showToast("Your account access has been disabled.","error");};
+    const unsubscribe=installBackendSessionSync();
+    window.addEventListener("mp-session-ended",clearSession);
+    const changed=()=>window.location.reload();
+    window.addEventListener("mp-session-changed",changed);
     const verify=()=>{void verifyBackendAccountStatus().catch(()=>{});};
     window.addEventListener("mp-account-access-revoked",revoked);
     window.addEventListener("focus",verify);
     const timer=window.setInterval(verify,60000);
-    return ()=>{window.clearInterval(timer);window.removeEventListener("focus",verify);window.removeEventListener("mp-account-access-revoked",revoked);};
+    return ()=>{unsubscribe();window.removeEventListener("mp-session-ended",clearSession);window.removeEventListener("mp-session-changed",changed);window.clearInterval(timer);window.removeEventListener("focus",verify);window.removeEventListener("mp-account-access-revoked",revoked);};
   },[showToast]);
 
   useEffect(()=>{
