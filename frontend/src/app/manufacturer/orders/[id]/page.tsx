@@ -1,6 +1,6 @@
 "use client";
 
-import { catalogueImageSrc } from "@/lib/catalogue-image-src";
+import { catalogueAsset, catalogueImageSrc } from "@/lib/catalogue-image-src";
 import { cartItemStockKey } from "@/lib/portal-data";
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -41,19 +41,19 @@ import { ManufacturerShell } from "@/components/ManufacturerShell";
 
 function resolveComboComponentImage(itemName: string, size?: string): string {
   const lower = `${itemName} ${size ?? ""}`.toLowerCase();
-  if (lower.includes("polaroid")) return "/images/catalogue/polaroid_10.jpg";
-  if (lower.includes("journey book")) return "/images/catalogue/journey_book.jpg";
-  if (lower.includes("6-page")) return "/images/catalogue/calendar_6p.jpg";
-  if (lower.includes("calendar")) return "/images/catalogue/calendar_3p.jpg";
+  if (lower.includes("polaroid")) return catalogueAsset("polaroid_10");
+  if (lower.includes("journey book")) return catalogueAsset("journey_book");
+  if (lower.includes("6-page")) return catalogueAsset("calendar_6p");
+  if (lower.includes("calendar")) return catalogueAsset("calendar_3p");
   if (lower.includes("12 × 18") || lower.includes("12x18") || lower.includes("hero photo frame")) {
-    return "/images/catalogue/frame_12x18.jpg";
+    return catalogueAsset("frame_12x18");
   }
   if (lower.includes("frame") || lower.includes("portrait")) {
-    return "/images/catalogue/frame_12x8.jpg";
+    return catalogueAsset("frame_12x8");
   }
-  if (lower.includes("signature")) return "/images/catalogue/album_signature.jpg";
-  if (lower.includes("album")) return "/images/catalogue/album_premium.jpg";
-  return "/images/catalogue/catalogue_showcase.jpg";
+  if (lower.includes("signature")) return catalogueAsset("album_signature");
+  if (lower.includes("album")) return catalogueAsset("album_premium");
+  return catalogueAsset("catalogue_showcase");
 }
 
 function findComboOption(item: ManufacturerOrder["items"][number]) {
@@ -393,7 +393,7 @@ export default function ManufacturerOrderDetailPage() {
                   >
                     <div className="flex flex-col gap-4 sm:flex-row">
                       <img
-                        src={catalogueImageSrc(item.img || comboMatch?.option.img || catalogueProduct?.img || "/images/catalogue/catalogue_showcase.jpg", item.comboOptionId || item.productId, undefined, cartItemStockKey(item))}
+                        src={catalogueImageSrc(item.img || comboMatch?.option.img || catalogueProduct?.img || catalogueAsset("catalogue_showcase"), item.comboOptionId || item.productId, undefined, cartItemStockKey(item))}
                         alt={item.name}
                         className="h-24 w-24 shrink-0 rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] object-contain"
                       />
