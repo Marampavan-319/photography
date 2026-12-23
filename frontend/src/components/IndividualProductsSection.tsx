@@ -1,5 +1,6 @@
 "use client";
 
+import { catalogueImageSrc } from "@/lib/catalogue-image-src";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { CATEGORIES } from "@/data/catalogue";
@@ -76,7 +77,7 @@ export function IndividualProductsSection() {
               >
                 <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#FAF6EE] border-b border-outline-variant shrink-0 lg:aspect-[5/4]">
                   <img
-                    src={cat.img}
+                    src={catalogueImageSrc(cat.img, "category:" + cat.name.toLowerCase().replace(/\s+/g, "-"))}
                     alt={cat.name}
                     className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
                   />

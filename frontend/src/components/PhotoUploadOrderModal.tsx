@@ -1,5 +1,6 @@
 "use client";
 
+import { catalogueImageSrc } from "@/lib/catalogue-image-src";
 import React, { useMemo, useState } from "react";
 import { ShoppingBag, X } from "lucide-react";
 import Link from "next/link";
@@ -176,7 +177,7 @@ function PhotoUploadOrderModalInner({
         <div className="flex items-start justify-between gap-3 pb-4 border-b border-outline-variant">
           <div className="flex items-center gap-3">
             <img
-              src={product.img}
+              src={catalogueImageSrc(product.img, product.id)}
               alt={product.name}
               className="w-14 h-14 rounded-lg object-cover border border-outline-variant shrink-0"
             />

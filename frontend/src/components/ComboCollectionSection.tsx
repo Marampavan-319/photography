@@ -1,5 +1,6 @@
 "use client";
 
+import { catalogueImageSrc } from "@/lib/catalogue-image-src";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Heart } from "lucide-react";
@@ -50,7 +51,7 @@ export function ComboCollectionSection() {
                   className="block h-full w-full"
                 >
                   <img
-                    src={combo.coverImg}
+                    src={catalogueImageSrc(combo.coverImg, "collection:" + combo.slug)}
                     alt={combo.name}
                     className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
                   />

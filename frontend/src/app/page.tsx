@@ -1,5 +1,6 @@
 "use client";
 
+import { catalogueImageSrc } from "@/lib/catalogue-image-src";
 import React from "react";
 import { ArrowRight } from "lucide-react";
 import { IndividualProductsSection } from "@/components/IndividualProductsSection";
@@ -62,7 +63,7 @@ export default function StorefrontHomePage() {
           <div className="hidden sm:block lg:col-span-7">
             <div className="rounded-2xl overflow-hidden border-4 border-tertiary border-gold-frame shadow-xl bg-primary">
               <img
-                src="/images/portal_customer.jpg"
+                src={catalogueImageSrc("/images/portal_customer.jpg", "site:banners")}
                 alt="Customer browsing Mindful Photography keepsake albums, walnut frames, and photo calendars"
                 className="w-full h-72 sm:h-80 md:h-[420px] lg:h-[315px] object-cover"
               />

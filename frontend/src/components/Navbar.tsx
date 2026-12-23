@@ -1,5 +1,6 @@
 "use client";
 
+import { catalogueImageSrc } from "@/lib/catalogue-image-src";
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -225,7 +226,7 @@ export function Navbar() {
                       <p className="px-4 pt-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-gray-500">Matching products</p>
                       {searchResults.map((product) => (
                         <Link key={product.id} href={"/products/" + product.id} onClick={() => { setSearchOpen(false); setSearchText(""); }} className="flex items-center gap-3 px-3 sm:px-4 py-2.5 sm:py-3 text-sm hover:bg-gray-50">
-                          <Image src={product.img} alt={product.name} width={56} height={56} className="h-12 w-12 sm:h-14 sm:w-14 shrink-0 rounded-lg object-cover bg-gray-100" />
+                          <Image src={catalogueImageSrc(product.img, product.id)} alt={product.name} width={56} height={56} className="h-12 w-12 sm:h-14 sm:w-14 shrink-0 rounded-lg object-cover bg-gray-100" />
                           <span className="min-w-0 flex-1">
                             <span className="block truncate font-semibold text-gray-900">{product.name}</span>
                             <span className="block text-xs text-gray-500">{product.category}</span>
