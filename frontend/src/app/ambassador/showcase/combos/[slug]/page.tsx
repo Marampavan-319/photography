@@ -94,7 +94,7 @@ export default function AmbassadorShowcaseComboPage() {
     );
   }
 
-  const selectedStockKey = comboOptionStockKey(combo.slug, selectedOption.id);
+  const selectedStockKey = comboOptionStockKey(combo.slug, selectedOption.id, Boolean(upgradeSelected && selectedOption.upgradeOption));
   const selectedStockConfigured = Object.prototype.hasOwnProperty.call(stockMap, selectedStockKey);
   const selectedStock = stockMap[selectedStockKey] ?? 0;
   const selectedPaused = isProductPaused(selectedStockKey);

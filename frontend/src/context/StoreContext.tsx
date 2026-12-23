@@ -41,6 +41,7 @@ import {
   readProductStock,
 
   comboOptionStockKey,
+  cartItemStockKey,
 
   productVariantStockKey,
 
@@ -1648,7 +1649,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     }): { ok: boolean; error?: string } => {
 
-      const comboStockKey = comboOptionStockKey(combo.slug, option.id);
+      const comboStockKey = comboOptionStockKey(combo.slug, option.id, Boolean(upgradeSelected && option.upgradeOption));
+      if (!Number.isInteger(qty) || qty < 1) return {ok:false,error:"Select a valid bundle quantity."};
 
       if (isProductPaused(comboStockKey)) {
 
@@ -1662,7 +1664,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       const availableStock = readProductStock()[comboStockKey] ?? 0;
 
-      const alreadyInCart = cart.filter((item) => item.isCombo && item.comboSlug === combo.slug && item.comboOptionId === option.id).reduce((sum, item) => sum + item.qty, 0);
+      const alreadyInCart = cart.filter((item) => cartItemStockKey(item) === comboStockKey).reduce((sum, item) => sum + item.qty, 0);
 
       if (availableStock <= 0 || alreadyInCart + qty > availableStock) {
 
@@ -1903,6 +1905,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (item.cartItemId !== cartItemId) return item;
 
         const nextQty = Math.max(1, item.qty + delta);
+        if (item.isCombo && nextQty > item.qty) {
+          const sku=cartItemStockKey(item);
+          const total=prev.filter(other=>cartItemStockKey(other)===sku).reduce((sum,other)=>sum+other.qty,0);
+          if(isProductPaused(sku)||total-item.qty+nextQty>(readProductStock()[sku]??0)) return item;
+        }
 
         return { ...item, qty: nextQty };
 
@@ -2110,7 +2117,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
         if(links.length>1)throw Error("Multiple Drive links require a separately verified checkout.");
 
-        return {sku:item.isCombo&&item.comboSlug&&item.comboOptionId?comboOptionStockKey(item.comboSlug,item.comboOptionId)+(item.options.Upgrade?"-upgrade":""):productVariantStockKey(item.productId,item.options),qty:item.qty,photos:await Promise.all(photos.map(photo=>photo.backendPath?Promise.resolve(photo.backendPath):uploadBackendPhoto(photo.dataUrl))),googleDriveLink:links[0],monogram:item.monogram};
+        return {sku:cartItemStockKey(item),qty:item.qty,photos:await Promise.all(photos.map(photo=>photo.backendPath?Promise.resolve(photo.backendPath):uploadBackendPhoto(photo.dataUrl))),googleDriveLink:links[0],monogram:item.monogram};
 
       }));
 

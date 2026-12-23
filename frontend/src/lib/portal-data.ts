@@ -759,7 +759,13 @@ export async function updateManufacturerOrderStage(orderId:string,targetStage:Cu
 
 }
 
-export function isProductPaused(productId:string):boolean{const rows=backendInventory().filter(r=>r.sku===productId||r.product_id===productId||r.sku.startsWith(productId+"-"));return rows.length>0&&rows.every(r=>!r.active);}
+export function isProductPaused(productId:string):boolean{
+ const inventory=backendInventory();
+ const exact=inventory.find(r=>r.sku===productId);
+ if(exact)return !exact.active;
+ const rows=inventory.filter(r=>r.product_id===productId||r.sku.startsWith(productId+"-"));
+ return rows.length>0&&rows.every(r=>!r.active);
+}
 
 export function backendPausedIds():string[]{const rows=backendInventory();return [...rows.filter(r=>!r.active).map(r=>r.sku),...new Set(rows.map(r=>r.product_id).filter(id=>rows.filter(r=>r.product_id===id).every(r=>!r.active)))];}
 
@@ -775,10 +781,13 @@ export type ProductStock = Record<string, number>;
 
 
 
-export function comboOptionStockKey(comboSlug: string, optionId: string): string {
-
-  return `combo-${comboSlug}-${optionId}`;
-
+export function comboOptionStockKey(comboSlug: string, optionId: string, upgraded = false): string {
+  return `combo-${comboSlug}-${optionId}${upgraded ? "-upgrade" : ""}`;
+}
+export function cartItemStockKey(item: {productId:string; options?:Record<string,string>; isCombo?:boolean; comboSlug?:string; comboOptionId?:string}):string {
+  return item.isCombo&&item.comboSlug&&item.comboOptionId
+    ? comboOptionStockKey(item.comboSlug,item.comboOptionId,Boolean(item.options?.Upgrade))
+    : productVariantStockKey(item.productId,item.options);
 }
 
 

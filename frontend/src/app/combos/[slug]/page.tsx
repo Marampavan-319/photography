@@ -231,7 +231,7 @@ export default function ComboDetailPage() {
   const allPhotosComplete =
     completedProductsCount === selectedOption.photoRequirements.length;
 
-  const selectedStockKey = comboOptionStockKey(combo.slug, selectedOption.id);
+  const selectedStockKey = comboOptionStockKey(combo.slug, selectedOption.id, Boolean(upgradeSelected && selectedOption.upgradeOption));
   const selectedStock = stockMap[selectedStockKey] ?? 0;
   const selectedPaused = isProductPaused(selectedStockKey);
   const selectedAvailable = selectedStock > 0 && !selectedPaused;
