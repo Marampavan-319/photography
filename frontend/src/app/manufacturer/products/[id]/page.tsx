@@ -21,8 +21,8 @@ import {
   productVariantStockKey,
   type ProductStock,
 } from "@/lib/portal-data";
-import { ManufacturerShell } from "@/components/ManufacturerShell";
-import { ManufacturerInventoryModal } from "@/components/ManufacturerInventoryModal";
+import { ManufacturerShell } from "@/components/manufacturer/ManufacturerShell";
+import { ManufacturerInventoryModal } from "@/components/manufacturer/ManufacturerInventoryModal";
 
 export default function ManufacturerProductDetailPage() {
   const params = useParams<{ id: string }>();

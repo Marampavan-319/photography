@@ -4,9 +4,9 @@ import React, { Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { CATEGORIES } from "@/data/catalogue";
-import { IndividualProductsSection } from "@/components/IndividualProductsSection";
-import { ComboCollectionSection } from "@/components/ComboCollectionSection";
-import { CatalogueBrowser } from "@/components/CatalogueBrowser";
+import { IndividualProductsSection } from "@/components/customer/IndividualProductsSection";
+import { ComboCollectionSection } from "@/components/customer/ComboCollectionSection";
+import { CatalogueBrowser } from "@/components/customer/CatalogueBrowser";
 
 function ProductsContent() {
   const searchParams = useSearchParams();

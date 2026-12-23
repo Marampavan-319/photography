@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { CatalogueImageFallback } from "@/components/CatalogueImageFallback";
+import { CatalogueImageFallback } from "@/components/shared/CatalogueImageFallback";
 import { Bodoni_Moda, Raleway, Source_Code_Pro } from "next/font/google";
 import "./globals.css";
-import { PortalShell } from "@/components/PortalShell";
+import { PortalShell } from "@/components/shared/PortalShell";
 
 const bodoniModa = Bodoni_Moda({
   subsets: ["latin"],

@@ -12,7 +12,7 @@ import {
   getAmbassadorSession,
 } from "@/lib/ambassador-demo";
 import { isProductPaused, readProductStock, productVariantStockKey, type ProductStock } from "@/lib/portal-data";
-import { AmbassadorShell } from "@/components/AmbassadorShell";
+import { AmbassadorShell } from "@/components/ambassador/AmbassadorShell";
 
 export default function AmbassadorShowcaseProductPage() {
   return (

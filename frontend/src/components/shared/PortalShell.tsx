@@ -3,9 +3,9 @@
 import { useEffect, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { StoreProvider } from "@/context/StoreContext";
-import { Navbar } from "@/components/Navbar";
-import { Footer } from "@/components/Footer";
-import { ToastBanner } from "@/components/ToastBanner";
+import { Navbar } from "@/components/shared/Navbar";
+import { Footer } from "@/components/shared/Footer";
+import { ToastBanner } from "@/components/shared/ToastBanner";
 
 export function PortalShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();

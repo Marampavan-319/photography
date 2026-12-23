@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { getAmbassadorSession, getAmbassadorWorkspace, markAmbassadorNotificationRead, updateAmbassadorAccountProfile } from "@/lib/ambassador-demo";
 import type { AmbassadorSession, AmbassadorWorkspace } from "@/lib/ambassador-demo";
 import { getAmbassadorCommissionSummary, requestAmbassadorPayout, type AmbassadorCommissionSummary } from "@/lib/portal-data";
-import { AmbassadorShell } from "@/components/AmbassadorShell";
+import { AmbassadorShell } from "@/components/ambassador/AmbassadorShell";
 import {
   Bell,
   CircleDollarSign,

@@ -8,7 +8,7 @@ import { Heart, ShoppingBag, Trash2 } from "lucide-react";
 import { PRODUCTS, formatINR } from "@/data/catalogue";
 import { COMBO_COLLECTIONS } from "@/data/combos";
 import { useStore } from "@/context/StoreContext";
-import { PhotoUploadOrderModal } from "@/components/PhotoUploadOrderModal";
+import { PhotoUploadOrderModal } from "@/components/customer/PhotoUploadOrderModal";
 import type { Product } from "@/types/store";
 
 export default function WishlistPage() {

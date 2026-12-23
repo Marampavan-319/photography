@@ -14,7 +14,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
-import { UserAvatar } from "@/components/UserAvatar";
+import { UserAvatar } from "@/components/shared/UserAvatar";
 import { processCustomerPhotoUpload } from "@/lib/photoUpload";
 import { DEFAULT_COLLEGES, listAvailableColleges } from "@/lib/portal-data";
 import type { ApplicationStatus } from "@/types/store";

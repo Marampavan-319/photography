@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { CATEGORIES, PRODUCTS } from "@/data/catalogue";
 import { useStore } from "@/context/StoreContext";
-import { UserAvatar } from "@/components/UserAvatar";
+import { UserAvatar } from "@/components/shared/UserAvatar";
 
 export function Navbar() {
   const pathname = usePathname();

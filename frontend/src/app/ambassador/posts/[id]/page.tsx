@@ -22,7 +22,7 @@ import {
   type AdminPost,
   type AdminPostImage,
 } from "@/lib/portal-data";
-import { AmbassadorShell } from "@/components/AmbassadorShell";
+import { AmbassadorShell } from "@/components/ambassador/AmbassadorShell";
 
 export default function AmbassadorPostDetailPage() {
   const router = useRouter();

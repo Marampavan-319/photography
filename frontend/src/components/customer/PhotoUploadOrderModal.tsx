@@ -6,8 +6,8 @@ import { ShoppingBag, X } from "lucide-react";
 import Link from "next/link";
 import type { Product, UploadedCustomerPhoto, UploadedPhotoGroup } from "@/types/store";
 import { resolveProductPrice } from "@/data/catalogue";
-import { CustomerPhotoUpload } from "@/components/CustomerPhotoUpload";
-import { GoogleDriveLinkInput } from "@/components/GoogleDriveLinkInput";
+import { CustomerPhotoUpload } from "@/components/customer/CustomerPhotoUpload";
+import { GoogleDriveLinkInput } from "@/components/customer/GoogleDriveLinkInput";
 import {
   requiresGoogleDriveLink,
   resolveProductRequiredPhotoCount,

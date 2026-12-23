@@ -37,7 +37,7 @@ import {
   extractOrderPhotoGroups,
   openOrderDriveLinks,
 } from "@/lib/orderPhotoZip";
-import { ManufacturerShell } from "@/components/ManufacturerShell";
+import { ManufacturerShell } from "@/components/manufacturer/ManufacturerShell";
 
 function resolveComboComponentImage(itemName: string, size?: string): string {
   const lower = `${itemName} ${size ?? ""}`.toLowerCase();

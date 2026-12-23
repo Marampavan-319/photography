@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { formatINR } from "@/data/catalogue";
 import { useStore } from "@/context/StoreContext";
-import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 
 export default function ShoppingCartPage() {
   const router = useRouter();

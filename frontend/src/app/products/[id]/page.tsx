@@ -17,10 +17,10 @@ import {
 } from "lucide-react";
 import { PRODUCTS, getProductById, resolveProductPrice } from "@/data/catalogue";
 import { useStore } from "@/context/StoreContext";
-import { ProductCard } from "@/components/ProductCard";
-import { VariantDropdown } from "@/components/VariantDropdown";
-import { CustomerPhotoUpload } from "@/components/CustomerPhotoUpload";
-import { GoogleDriveLinkInput } from "@/components/GoogleDriveLinkInput";
+import { ProductCard } from "@/components/customer/ProductCard";
+import { VariantDropdown } from "@/components/shared/VariantDropdown";
+import { CustomerPhotoUpload } from "@/components/customer/CustomerPhotoUpload";
+import { GoogleDriveLinkInput } from "@/components/customer/GoogleDriveLinkInput";
 import {
   requiresGoogleDriveLink,
   resolveProductRequiredPhotoCount,

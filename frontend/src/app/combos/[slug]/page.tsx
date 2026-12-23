@@ -19,8 +19,8 @@ import {
 } from "lucide-react";
 import { getComboBySlug } from "@/data/combos";
 import { formatINR } from "@/data/catalogue";
-import { MultiPhotoUploadField } from "@/components/MultiPhotoUploadField";
-import { GoogleDriveLinkInput } from "@/components/GoogleDriveLinkInput";
+import { MultiPhotoUploadField } from "@/components/customer/MultiPhotoUploadField";
+import { GoogleDriveLinkInput } from "@/components/customer/GoogleDriveLinkInput";
 import {
   comboRequirementUsesDriveLink,
   validateGoogleDriveLink,

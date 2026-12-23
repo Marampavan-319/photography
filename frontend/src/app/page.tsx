@@ -3,9 +3,9 @@
 import { catalogueImageSrc } from "@/lib/catalogue-image-src";
 import React from "react";
 import { ArrowRight } from "lucide-react";
-import { IndividualProductsSection } from "@/components/IndividualProductsSection";
-import { ComboCollectionSection } from "@/components/ComboCollectionSection";
-import { CompanyAchievementsSection } from "@/components/CompanyAchievementsSection";
+import { IndividualProductsSection } from "@/components/customer/IndividualProductsSection";
+import { ComboCollectionSection } from "@/components/customer/ComboCollectionSection";
+import { CompanyAchievementsSection } from "@/components/customer/CompanyAchievementsSection";
 
 export default function StorefrontHomePage() {
   return (

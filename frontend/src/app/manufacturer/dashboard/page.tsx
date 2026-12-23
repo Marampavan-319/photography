@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { ManufacturerSupportTickets } from "@/components/ManufacturerSupportTickets";
+import { ManufacturerSupportTickets } from "@/components/manufacturer/ManufacturerSupportTickets";
 import { useRouter } from "next/navigation";
 import { formatINR } from "@/data/catalogue";
 import {
@@ -27,7 +27,7 @@ import {
   MANUFACTURER_ACTIVE_TAB_KEY,
   ManufacturerShell,
   type MfgTab,
-} from "@/components/ManufacturerShell";
+} from "@/components/manufacturer/ManufacturerShell";
 
 function OrderStatusBadge({
   status,

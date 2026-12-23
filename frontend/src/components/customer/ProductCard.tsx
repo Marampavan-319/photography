@@ -7,7 +7,7 @@ import { Heart, ShoppingBag } from "lucide-react";
 import type { Product } from "@/types/store";
 import { resolveProductPrice } from "@/data/catalogue";
 import { useStore } from "@/context/StoreContext";
-import { PhotoUploadOrderModal } from "@/components/PhotoUploadOrderModal";
+import { PhotoUploadOrderModal } from "@/components/customer/PhotoUploadOrderModal";
 import { readProductStock, productVariantStockKeys } from "@/lib/portal-data";
 
 interface ProductCardProps {

@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import { PRODUCTS } from "@/data/catalogue";
-import { ProductCard } from "@/components/ProductCard";
+import { ProductCard } from "@/components/customer/ProductCard";
 import { PAUSED_PRODUCTS_KEY } from "@/lib/portal-data";
 
 interface CatalogueBrowserProps {

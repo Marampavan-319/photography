@@ -12,7 +12,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
-import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 
 type AuthView = "login" | "register";
 

@@ -27,7 +27,7 @@ import {
   type ProductStock,
   type StockMovement,
 } from "@/lib/portal-data";
-import { ManufacturerShell } from "@/components/ManufacturerShell";
+import { ManufacturerShell } from "@/components/manufacturer/ManufacturerShell";
 
 type CatalogueUnifiedItem =
   | {

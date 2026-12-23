@@ -14,7 +14,7 @@ Current application: Next.js with React and TypeScript, backed by Supabase datab
 ## Repository layout
 
 - frontend/src/app: pages and server API routes
-- frontend/src/components: portal and shared UI
+- frontend/src/components/{customer,ambassador,manufacturer,admin,shared}: portal-specific and common UI
 - frontend/src/context, data, lib, types: application state, catalogue, integration and types
 - frontend/public: retained local media
 - frontend/scripts: development SQL generation

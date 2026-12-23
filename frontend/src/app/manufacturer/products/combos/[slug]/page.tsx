@@ -25,8 +25,8 @@ import {
   type ProductStock,
   comboOptionStockKey,
 } from "@/lib/portal-data";
-import { ManufacturerShell } from "@/components/ManufacturerShell";
-import { ManufacturerInventoryModal } from "@/components/ManufacturerInventoryModal";
+import { ManufacturerShell } from "@/components/manufacturer/ManufacturerShell";
+import { ManufacturerInventoryModal } from "@/components/manufacturer/ManufacturerInventoryModal";
 
 export default function ManufacturerComboDetailPage() {
   const params = useParams<{ slug: string }>();

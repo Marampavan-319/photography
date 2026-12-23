@@ -19,7 +19,7 @@ import {
   type AmbassadorSession,
   getAmbassadorSession,
 } from "@/lib/ambassador-demo";
-import { AmbassadorShell } from "@/components/AmbassadorShell";
+import { AmbassadorShell } from "@/components/ambassador/AmbassadorShell";
 import { comboOptionStockKey, isProductPaused, readProductStock } from "@/lib/portal-data";
 
 export default function AmbassadorShowcaseComboPage() {

@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import { ORDER_STAGES, formatINR } from "@/data/catalogue";
 import { useStore } from "@/context/StoreContext";
-import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import type { SavedAddress } from "@/types/store";
 
 type ProfileTab = "orders" | "details" | "addresses" | "ambassador";
