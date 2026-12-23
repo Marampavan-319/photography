@@ -347,11 +347,12 @@ function AdminModuleContent({ module }: { module: AdminContentModuleKey }) {
   const updateStatus = async (row: Row, status: "Active" | "Inactive") => {
     if (status === "Inactive" && !window.confirm(`Deactivate access for ${row.name || row.email || "this account"}? Linked orders and history will be retained.`)) return;
     if (module === "customers") {
-      const result = setCustomerAccountStatus(row.email, status === "Active");
+      const result = await setCustomerAccountStatus(row.email, status === "Active");
       if (!result.ok) setNotice(result.error || "Customer status could not be updated.");
       else setNotice(`Customer account ${status.toLowerCase()}. Existing orders and history were retained.`);
     } else if (module === "ambassadors" && row.recordType === "account") {
-      setNotice("Ambassador status changes require secure backend integration.");
+      const result=await setAmbassadorAccountStatus(row.id,status==="Active");
+      setNotice(result.ok? `Ambassador access ${status.toLowerCase()}. Referral and commission history retained.`:result.error||"Ambassador access could not be updated.");
     } else if (module === "manufacturers" && row.recordType === "account") {
       const result = await setManufacturerAccountStatus(row.id, status === "Active");
       setNotice(result.ok ? `Manufacturer portal access ${status.toLowerCase()}. Related records were retained.` : result.error || "Manufacturer access could not be updated.");

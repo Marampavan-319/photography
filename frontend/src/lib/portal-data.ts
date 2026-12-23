@@ -1,4 +1,4 @@
-import { backendAmbassadorDirectory, backendCustomerDirectory, backendApplications, backendTickets, backendUpdateSupport, backendSetManufacturerActive, backendInventory, backendMovements, backendStockUpdate, backendManufacturers, backendCreateManufacturer, backendOrders, backendProfile, currentBackendRole, backendUpdateOrder } from "@/lib/backend-v2";
+import { backendSetAccountActive, backendAmbassadorDirectory, backendCustomerDirectory, backendApplications, backendTickets, backendUpdateSupport, backendSetManufacturerActive, backendInventory, backendMovements, backendStockUpdate, backendManufacturers, backendCreateManufacturer, backendOrders, backendProfile, currentBackendRole, backendUpdateOrder } from "@/lib/backend-v2";
 
 import type { CustomerOrder, CustomerProfile, SupportTicket } from "@/types/store";
 
@@ -761,12 +761,12 @@ export function listPortalActivity(): PortalActivity[] {
 
 
 
-export function setCustomerAccountStatus(_email:string,_active:boolean):{ok:boolean;error?:string}{
- return {ok:false,error:"Customer status changes require the secure account activation operation. No local status was changed."};
+export async function setCustomerAccountStatus(email:string,active:boolean):Promise<{ok:boolean;error?:string}>{
+ try{const customer=backendCustomerDirectory().find(p=>p.email.toLowerCase()===email.trim().toLowerCase());if(!customer)throw Error("Customer not found.");await backendSetAccountActive("customer",customer.id,active);return {ok:true};}catch(error){return {ok:false,error:(error as Error).message};}
 }
 
-export function setAmbassadorAccountStatus(_id:string,_active:boolean):void {
- throw Error("Ambassador status changes require secure backend integration.");
+export async function setAmbassadorAccountStatus(id:string,active:boolean):Promise<{ok:boolean;error?:string}>{
+ try{await backendSetAccountActive("ambassador",id,active);return {ok:true};}catch(error){return {ok:false,error:(error as Error).message};}
 }
 
 export async function updateManufacturerOrderStage(orderId:string,targetStage:CustomerOrder["status"],reason?:string,_actor:"Admin"|"Manufacturer"="Admin"):Promise<{ok:boolean;error?:string;order?:CustomerOrder}>{

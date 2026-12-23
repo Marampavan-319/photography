@@ -34,6 +34,9 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
 
   useEffect(() => {
     void restoreBackend().then(r=>{if(r!=="admin")router.replace("/admin/login");else setIsAuthenticated(true);}).catch(()=>router.replace("/admin/login"));
+    const revoked=()=>{setIsAuthenticated(false);router.replace("/admin/login");};
+    window.addEventListener("mp-account-access-revoked",revoked);
+    return ()=>window.removeEventListener("mp-account-access-revoked",revoked);
   }, [router]);
 
   useEffect(() => {

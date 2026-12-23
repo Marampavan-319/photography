@@ -133,7 +133,37 @@ export function backendTickets(){return supportCache;}
 export async function refreshBackendTickets(){const rows=await db("photo_v2_support?select=*&order=created_at.desc");supportCache=rows.map((r:any)=>({id:r.id,name:r.name,email:r.email,customerEmail:r.email,customerName:r.name,subject:r.subject,message:r.message,orderId:r.order_id,status:r.status,createdAt:r.created_at}));notify();}
 export async function backendCreateSupport(ticket:{subject:string;message:string;orderId?:string}){const text=ticket.orderId?.trim();const match=text?cache.find(o=>o.id===text||o.orderNumber===text):null;if(text&&!match)throw Error("Select your own order ID or leave it blank.");const id=await db("rpc/photo_support_create_v2",{method:"POST",body:JSON.stringify({p_subject:ticket.subject,p_message:ticket.message,p_order:match?.id||null})});await refreshBackendTickets();return supportCache.find(t=>t.id===id)!;}
 export async function backendUpdateSupport(id:string,status:string){await db("rpc/photo_support_update_v2",{method:"POST",body:JSON.stringify({p_id:id,p_status:status})});await refreshBackendTickets();}
-export async function backendSetManufacturerActive(id:string,active:boolean){await db("rpc/photo_staff_active_v2",{method:"POST",body:JSON.stringify({p_id:id,p_active:active})});await refreshBackendManufacturers();}
+export async function backendSetManufacturerActive(id:string,active:boolean){await backendSetAccountActive("manufacturer",id,active);}
+export async function backendSetAccountActive(kind:"customer"|"ambassador"|"manufacturer",id:string,active:boolean){
+ const auth=await session(),owner=auth.user.id;
+ if(role!=="admin"&&role!=="manufacturer")throw Error("Staff access required.");
+ const response=await fetch("/api/staff/accounts/status",{method:"PATCH",headers:{Authorization:"Bearer "+auth.access_token,"Content-Type":"application/json"},body:JSON.stringify({kind,id,active}),cache:"no-store"});
+ const data=await response.json();
+ if(!response.ok)throw Error(data.error||"Account status change failed.");
+ if(read()?.user.id!==owner)throw Error("Session changed.");
+ await Promise.all([refreshBackendCustomers(),refreshBackendAmbassadorDirectory(),...(role==="admin"?[refreshBackendManufacturers()]:[])]);
+}
+let statusCheck:Promise<void>|null=null;
+export async function verifyBackendAccountStatus():Promise<void>{
+ if(!role||!read())return;
+ if(statusCheck)return statusCheck;
+ const expected=role,auth=await session(),owner=auth.user.id;
+ const run=async()=>{
+  const profiles=await request("/rest/v1/photo_profiles?select=active&id=eq."+owner,{},auth.access_token);
+  let allowed=profiles[0]?.active===true;
+  if(allowed&&(expected==="admin"||expected==="manufacturer")){
+   const staff=await request("/rest/v1/photo_v2_staff?select=role,active&user_id=eq."+owner,{},auth.access_token);
+   allowed=staff[0]?.active===true&&staff[0]?.role===expected;
+  }
+  if(allowed&&expected==="ambassador"){
+   const amb=await request("/rest/v1/photo_ambassadors?select=active&user_id=eq."+owner,{},auth.access_token);
+   allowed=amb[0]?.active===true;
+  }
+  if(!allowed&&read()?.user.id===owner){await backendSignOut(false);window.dispatchEvent(new Event("mp-account-access-revoked"));}
+ };
+ const pending=run();statusCheck=pending;
+ try{await pending;}finally{if(statusCheck===pending)statusCheck=null;}
+}
 
 // The database owns identity; only explicitly granted profile columns may be patched.
 export async function backendUpdateProfile(input: Partial<Pick<CustomerProfile,"name"|"phone"|"city">> & {address?:string}): Promise<CustomerProfile> {

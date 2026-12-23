@@ -2,7 +2,7 @@
 
 
 
-import { backendAmbassadorDirectory, backendTickets, backendCreateSupport, refreshBackendTickets, backendLoadCart, backendSaveCart, refreshBackendInventory, backendAmbassadorCode, backendSignIn, backendRegister, backendSignOut, backendProfile, backendUpdateProfile, backendAmbassadorExtras, backendUpdateAmbassadorExtras, backendApplications, backendSubmitApplication, backendSaveAvatar, backendOrders, restoreBackend, refreshBackendOrders, uploadBackendPhoto, backendCheckout, currentBackendRole } from "@/lib/backend-v2";
+import { backendSetAccountActive, verifyBackendAccountStatus, backendAmbassadorDirectory, backendTickets, backendCreateSupport, refreshBackendTickets, backendLoadCart, backendSaveCart, refreshBackendInventory, backendAmbassadorCode, backendSignIn, backendRegister, backendSignOut, backendProfile, backendUpdateProfile, backendAmbassadorExtras, backendUpdateAmbassadorExtras, backendApplications, backendSubmitApplication, backendSaveAvatar, backendOrders, restoreBackend, refreshBackendOrders, uploadBackendPhoto, backendCheckout, currentBackendRole } from "@/lib/backend-v2";
 
 import React, {
 
@@ -450,21 +450,21 @@ interface StoreContextValue {
 
   }) => Promise<{ ok: boolean; error?: string; message?: string }>;
 
-  toggleCustomerStatus: (customerId: string) => {
+  toggleCustomerStatus: (customerId: string) => Promise<{
 
     ok: boolean;
 
     error?: string;
 
-  };
+  }>;
 
-  toggleAmbassadorStatus: (ambassadorId: string) => {
+  toggleAmbassadorStatus: (ambassadorId: string) => Promise<{
 
     ok: boolean;
 
     error?: string;
 
-  };
+  }>;
 
   submitAmbassadorApplication: (data: {
 
@@ -1053,11 +1053,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return { ok: false, error: "Password changes require secure backend account management." };
   }, []);
 
-  const toggleCustomerStatus = useCallback((_customerId:string):{ok:boolean;error?:string}=>{
-    return {ok:false,error:"Customer status changes require secure backend integration."};
-  },[]);
+  const toggleCustomerStatus = useCallback(async (id:string):Promise<{ok:boolean;error?:string}>=>{
+    try{const p=customers.find(c=>c.id===id);if(!p)throw Error("Customer not found.");await backendSetAccountActive("customer",id,p.status!=="Active");return {ok:true};}catch(error){return {ok:false,error:(error as Error).message};}
+  },[customers]);
 
-  const toggleAmbassadorStatus = useCallback((_id:string):{ok:boolean;error?:string}=>({ok:false,error:"Ambassador status changes require secure backend integration."}),[]);
+  const toggleAmbassadorStatus = useCallback(async (id:string):Promise<{ok:boolean;error?:string}>=>{
+    try{const p=ambassadors.find(a=>a.id===id);if(!p)throw Error("Ambassador not found.");await backendSetAccountActive("ambassador",id,p.status!=="Active");return {ok:true};}catch(error){return {ok:false,error:(error as Error).message};}
+  },[ambassadors]);
 
   const submitAmbassadorApplication = useCallback(async (data: {
     fullName:string;email:string;phone:string;college?:string;pincode?:string;isCustomCollege?:boolean;avatarUrl?:string;socialLinks:string;reason:string;experience?:string;
@@ -2155,6 +2157,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }catch(e){showToast((e as Error).message,"error");return null;}
 
   },[cart,accountEmail,showToast,profile.id]);
+
+  useEffect(()=>{
+    const revoked=()=>{setIsLoggedIn(false);setIsAmbassadorLoggedIn(false);setIsManufacturerLoggedIn(false);setAccountEmail(null);setManufacturerEmail("");setProfile(EMPTY_CUSTOMER_PROFILE);setAmbassadorProfile(DEFAULT_AMBASSADOR_PROFILE);setCustomers([]);setAmbassadors([]);setOrders([]);setTickets([]);setCart([]);setAddresses([]);setWishlistIds([]);showToast("Your account access has been disabled.","error");};
+    const verify=()=>{void verifyBackendAccountStatus().catch(()=>{});};
+    window.addEventListener("mp-account-access-revoked",revoked);
+    window.addEventListener("focus",verify);
+    const timer=window.setInterval(verify,60000);
+    return ()=>{window.clearInterval(timer);window.removeEventListener("focus",verify);window.removeEventListener("mp-account-access-revoked",revoked);};
+  },[showToast]);
 
   useEffect(()=>{void refreshBackendInventory().catch(()=>{});const id=window.setInterval(()=>{if(currentBackendRole()){void refreshBackendOrders().catch(()=>{});void refreshBackendTickets().catch(()=>{});}void refreshBackendInventory().catch(()=>{});},5000);return()=>window.clearInterval(id);},[]);
 
