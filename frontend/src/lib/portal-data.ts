@@ -330,106 +330,50 @@ function isDemoAccount(value: { id?: unknown; email?: unknown }): boolean {
  */
 
 export function removeDemoAccountsFromStorage(): void {
-
   if (typeof window === "undefined") return;
-
-
-
-  const resetKey = "mp_empty_launch_reset_v3";
-
-  if (window.localStorage.getItem(resetKey) === "done") return;
-
-
-
-  const exactKeys = [
-
-    "mp_customers_v1",
-
-    "mp_customer_credentials_v1",
-
-    "mp_customer_session_v2",
-
-    "mp_customer_notifications_v1",
-
-    "mp_ambassadors_v1",
-
-    APPROVED_AMBASSADORS_KEY,
-
-    AMBASSADOR_APPLICATIONS_KEY,
-
-    "mp_ambassador_session_v1",
-
-    "mp_ambassador_profile_v1",
-
-    "mp_ambassador_payouts_v1",
-
-    "mp_orders_v1",
-
-    "mp_reviews_v1",
-
-    "mp_support_tickets_v1",
-
-    "mp_wishlist_v1",
-
-    "mp_cart_v1",
-
-    "mp_addresses_v1",
-
-    "mp_pending_referral_v1",
-
-    "mp_admin_activity_v1",
-
-    "mp_ambassador_post_notifications_v1",
-
+  // Remove obsolete account/credential stores only; never touch the real backend session,
+  // carts, orders, photos, application submissions, or other customer data.
+  const storage = window.localStorage;
+  const retiredKeys = [
+    "mp_customer_credentials_v1", "mp_customer_session_v2",
+    "mp_manufacturer_accounts_v1", "mp_manufacturer_session_v1",
+    "mp_manufacturer_auth_digest_v1", "mp_ambassador_session_v1",
+    "mp_approved_ambassadors_v1", "mindful_admin_authenticated"
   ];
+  retiredKeys.forEach(key => storage.removeItem(key));
 
+  const marker = "mp_local_account_cleanup_v4";
+  if (storage.getItem(marker) === "done") return;
 
-
-  exactKeys.forEach((key) => window.localStorage.removeItem(key));
-
-
-
-  const accountScopedPrefixes = [
-
-    "mp_customer_profile_v1",
-
-    "mp_orders_v1",
-
-    "mp_support_tickets_v1",
-
-    "mp_ambassador_workspace_v1:",
-
-  ];
-
-  for (let index = window.localStorage.length - 1; index >= 0; index -= 1) {
-
-    const key = window.localStorage.key(index);
-
-    if (key && accountScopedPrefixes.some((prefix) => key.startsWith(prefix))) {
-
-      window.localStorage.removeItem(key);
-
-    }
-
+  // Keep only cached profiles with database-shaped IDs; they never authorize login.
+  const isDatabaseProfile = (value: Record<string, unknown>) =>
+    typeof value.id === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.id) &&
+    !isDemoAccount(value);
+  const stripCredentials = (value: Record<string, unknown>) => {
+    const clean = { ...value };
+    for (const field of ["password", "passwordHash", "passwordDigest", "temporaryPassword", "credentials"]) delete clean[field];
+    return clean;
+  };
+  for (const key of ["mp_customers_v1", "mp_ambassadors_v1"]) {
+    const raw = storage.getItem(key);
+    if (raw !== null) storage.setItem(key, JSON.stringify(parseArray<Record<string, unknown>>(raw).filter(isDatabaseProfile).map(stripCredentials)));
   }
-
-
-
-  // Preserve the Admin login, catalogue, products, collections, stock settings,
-
-  // manufacturer configuration and all unrelated application preferences.
-
-  window.localStorage.setItem(resetKey, "done");
-
-  window.dispatchEvent(new Event("mp-portal-data-updated"));
-
+  for (let i = storage.length - 1; i >= 0; i--) {
+    const key = storage.key(i);
+    if (!key || !(key === "mp_customer_profile_v1" || key.startsWith(CUSTOMER_PROFILE_PREFIX) || key === "mp_ambassador_profile_v1")) continue;
+    try {
+      const value = JSON.parse(storage.getItem(key) || "null");
+      if (value && isDatabaseProfile(value)) storage.setItem(key, JSON.stringify(stripCredentials(value)));
+      else storage.removeItem(key);
+    } catch { storage.removeItem(key); }
+  }
+  const applications = storage.getItem(AMBASSADOR_APPLICATIONS_KEY);
+  if (applications !== null) storage.setItem(AMBASSADOR_APPLICATIONS_KEY, JSON.stringify(parseArray<Record<string, unknown>>(applications).map(stripCredentials)));
+  // Old admin profile contains a prototype identity; the authenticated profile supplies identity.
+  storage.removeItem("mindful_admin_profile");
+  storage.setItem(marker, "done");
 }
-
-
-
-
-
-
 
 export function readApplications(): SharedAmbassadorApplication[] {
 
@@ -479,7 +423,7 @@ export function readApplications(): SharedAmbassadorApplication[] {
 
       referralCode: typeof raw.referralCode === "string" ? raw.referralCode : undefined,
 
-      temporaryPassword: typeof raw.temporaryPassword === "string" ? raw.temporaryPassword : undefined,
+      temporaryPassword: undefined,
 
       reviewNotes: typeof raw.reviewNotes === "string" ? raw.reviewNotes : undefined,
 
@@ -493,7 +437,7 @@ export function readApplications(): SharedAmbassadorApplication[] {
 
 export function writeApplications(applications: SharedAmbassadorApplication[]): void {
 
-  window.localStorage.setItem(AMBASSADOR_APPLICATIONS_KEY, JSON.stringify(applications));
+  window.localStorage.setItem(AMBASSADOR_APPLICATIONS_KEY, JSON.stringify(applications.map(application => ({ ...application, temporaryPassword: undefined }))));
 
   window.dispatchEvent(new Event("mp-portal-data-updated"));
 
@@ -501,179 +445,17 @@ export function writeApplications(applications: SharedAmbassadorApplication[]): 
 
 
 
-export function readApprovedAmbassadors(): ApprovedAmbassador[] {
+// Local approved-account records are retired. Real ambassador directory/provisioning
+// must be supplied by the authorized backend, not browser storage.
+export function readApprovedAmbassadors(): ApprovedAmbassador[] { return []; }
 
-  if (typeof window === "undefined") return [];
-
-  return parseArray<ApprovedAmbassador>(window.localStorage.getItem(APPROVED_AMBASSADORS_KEY))
-
-    .filter((account) => !isDemoAccount(account));
-
+export function updateAmbassadorPassword(_ambassadorId: string, _password: string): { ok: boolean; error?: string } {
+  return { ok: false, error: "Password resets require secure backend account management." };
 }
 
-
-
-export function updateAmbassadorPassword(
-
-  ambassadorId: string,
-
-  password: string
-
-): { ok: boolean; error?: string } {
-
-  if (typeof window === "undefined") return { ok: false, error: "Browser storage is unavailable." };
-
-  if (
-
-    password.length < 10 ||
-
-    /\s/.test(password) ||
-
-    !/[A-Z]/.test(password) ||
-
-    !/[a-z]/.test(password) ||
-
-    !/\d/.test(password) ||
-
-    !/[^A-Za-z0-9]/.test(password)
-
-  ) {
-
-    return { ok: false, error: "Password must be at least 10 characters and include uppercase, lowercase, a number and a symbol, with no spaces." };
-
-  }
-
-  const accounts = readApprovedAmbassadors();
-
-  const target = accounts.find((account) => account.id === ambassadorId);
-
-  if (!target) return { ok: false, error: "Ambassador account not found." };
-
-  window.localStorage.setItem(
-
-    APPROVED_AMBASSADORS_KEY,
-
-    JSON.stringify(accounts.map((account) =>
-
-      account.id === ambassadorId ? { ...account, password } : account
-
-    ))
-
-  );
-
-  recordPortalActivity({
-
-    actor: "Admin",
-
-    portal: "Admin",
-
-    action: "Ambassador credentials reset",
-
-    recordId: ambassadorId,
-
-    details: `Credentials reset for ${target.name}. Password value was not included in the activity record.`,
-
-  });
-
-  window.dispatchEvent(new Event("mp-portal-data-updated"));
-
-  return { ok: true };
-
+export function createAdminAmbassadorAccount(_input: { name: string; email: string; phone?: string; college?: string; password: string }): { ok: boolean; error?: string; account?: ApprovedAmbassador } {
+  return { ok: false, error: "Ambassador account creation requires backend provisioning. No local account was created." };
 }
-
-
-
-
-
-export function createAdminAmbassadorAccount(input: { name: string; email: string; phone?: string; college?: string; password: string }): { ok: boolean; error?: string; account?: ApprovedAmbassador } {
-
-  if (typeof window === "undefined") return { ok: false, error: "Ambassador accounts are unavailable." };
-
-  const name = input.name.trim();
-
-  const email = input.email.trim().toLowerCase();
-
-  const phone = (input.phone || "").trim();
-
-  const college = (input.college || "").trim();
-
-  const password = input.password;
-
-  if (name.length < 2) return { ok: false, error: "Enter a name with at least two characters." };
-
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: "Enter a valid email address." };
-
-  if (phone && phone.length < 7) return { ok: false, error: "Enter a valid phone number." };
-
-  if (password.length < 10 || /\s/.test(password) || !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/\d/.test(password) || !/[^A-Za-z0-9]/.test(password)) {
-
-    return { ok: false, error: "Password must be at least 10 characters and include uppercase, lowercase, a number and a symbol, with no spaces." };
-
-  }
-
-  const accounts = readApprovedAmbassadors();
-
-  if (accounts.some(item => item.email.trim().toLowerCase() === email)) return { ok: false, error: "An Ambassador account already exists for this email." };
-
-  const applications = readApplications();
-
-  if (applications.some(item => item.email.trim().toLowerCase() === email && item.status === "Pending")) return { ok: false, error: "This email has a pending Ambassador application. Review that application instead." };
-
-  let referralCode = "";
-
-  do { referralCode = "MP-" + Math.random().toString(36).slice(2, 7).toUpperCase(); }
-
-  while (accounts.some(item => item.referralCode === referralCode));
-
-  const account: ApprovedAmbassador = {
-
-    id: "AMB-" + Date.now().toString().slice(-6),
-
-    name,
-
-    email,
-
-    password,
-
-    referralCode,
-
-    college: college || undefined,
-
-    approvedAt: new Date().toISOString(),
-
-    applicationId: "ADMIN-CREATED",
-
-    active: true,
-
-  };
-
-  window.localStorage.setItem(APPROVED_AMBASSADORS_KEY, JSON.stringify([...accounts, account]));
-
-  const profiles = parseArray<Record<string, unknown>>(window.localStorage.getItem("mp_ambassadors_v1"));
-
-  window.localStorage.setItem("mp_ambassadors_v1", JSON.stringify([{
-
-    id: account.id, name, email, phone, college, city: "", social: "", bio: "",
-
-    referralCode, status: "Active", tier: "2% commission", registeredAt: account.approvedAt,
-
-  }, ...profiles]));
-
-  recordPortalActivity({
-
-    actor: "Admin", portal: "Admin", action: "Ambassador account created",
-
-    recordId: account.id, details: name + (college ? " (" + college + ")" : "") + " added with referral code " + referralCode + ".",
-
-  });
-
-  window.dispatchEvent(new Event("mp-portal-data-updated"));
-
-  return { ok: true, account };
-
-}
-
-
 
 export function listManufacturerCustomers(): ManufacturerCustomer[] {
 
@@ -959,344 +741,12 @@ export async function revertManufacturerOrder(order: ManufacturerOrder, reason?:
 
 
 export function approveAmbassadorApplication(
-
-  applicationId: string,
-
-  actor = "Admin",
-
-  options?: { name?: string; email?: string; username?: string; password?: string; referralCode?: string }
-
-): {
-
-  application: SharedAmbassadorApplication | null;
-
-  account: ApprovedAmbassador | null;
-
-  error?: string;
-
-} {
-
-  const applications = readApplications();
-
-  const target = applications.find((item) => item.id === applicationId);
-
-  if (!target || target.status !== "Pending") {
-
-    return { application: null, account: null, error: "This application is no longer pending." };
-
-  }
-
-
-
-  const finalName = options?.name?.trim() || target.name;
-
-  const finalEmail = (options?.email?.trim() || target.email).toLowerCase();
-
-  const chosenPassword = options?.password?.trim();
-
-  const chosenUsername = options?.username?.trim();
-
-  const chosenReferralCode = options?.referralCode?.trim().toUpperCase();
-
-
-
-  const existingAccounts = readApprovedAmbassadors();
-
-  if (chosenUsername && existingAccounts.some((item) =>
-
-    (item.username || item.email.split("@")[0]).toLowerCase() === chosenUsername.toLowerCase() &&
-
-    item.email.toLowerCase() !== finalEmail
-
-  )) {
-
-    return { application: null, account: null, error: "That username is already assigned to another Ambassador." };
-
-  }
-
-  if (chosenReferralCode && existingAccounts.some((item) =>
-
-    item.referralCode.trim().toUpperCase() === chosenReferralCode &&
-
-    item.email.toLowerCase() !== finalEmail
-
-  )) {
-
-    return { application: null, account: null, error: "That referral code is already assigned. Generate another code." };
-
-  }
-
-  const existing = existingAccounts.find(
-
-    (item) => item.email.toLowerCase() === finalEmail
-
-  );
-
-  if (existing) {
-
-    const reactivated: ApprovedAmbassador = {
-
-      ...existing,
-
-      name: finalName,
-
-      username: chosenUsername || existing.username || existing.email.split("@")[0],
-
-      password: chosenPassword || existing.password,
-
-      referralCode: chosenReferralCode || existing.referralCode,
-
-      active: true,
-
-      college: target.college?.trim() || existing.college || undefined,
-
-      pincode: existing.pincode || target.pincode?.trim() || undefined,
-
-    };
-
-    window.localStorage.setItem(
-
-      APPROVED_AMBASSADORS_KEY,
-
-      JSON.stringify(existingAccounts.map((item) => item.id === existing.id ? reactivated : item))
-
-    );
-
-    const approved = {
-
-      ...target,
-
-      name: finalName,
-
-      email: finalEmail,
-
-      status: "Approved" as const,
-
-      ambassadorAccountId: existing.id,
-
-      referralCode: reactivated.referralCode,
-
-      reviewedAt: new Date().toISOString(),
-
-    };
-
-    writeApplications(applications.map((item) => item.id === applicationId ? approved : item));
-
-    const notificationKey = "mp_customer_notifications_v1";
-
-    const notifications = parseArray<Record<string, unknown>>(window.localStorage.getItem(notificationKey));
-
-    window.localStorage.setItem(notificationKey, JSON.stringify([{
-
-      id: `notif-${Date.now()}`,
-
-      recipientEmail: finalEmail,
-
-      title: "Ambassador Application Approved",
-
-      message: `Your application was approved. Your referral code is ${reactivated.referralCode}.`,
-
-      type: "approved",
-
-      createdAt: new Date().toISOString(),
-
-      read: false,
-
-    }, ...notifications]));
-
-    recordPortalActivity({
-
-      actor,
-
-      portal: actor === "Admin" ? "Admin" : "Manufacturer",
-
-      action: "Ambassador application approved",
-
-      recordId: applicationId,
-
-      details: `${finalName} approved; referral identity ${reactivated.referralCode} activated.`,
-
-    });
-
-    window.dispatchEvent(new Event("mp-portal-data-updated"));
-
-    return { application: approved, account: reactivated };
-
-  }
-
-
-
-  let referralCode = chosenReferralCode || "";
-
-  if (!referralCode) {
-
-    do {
-
-      referralCode = `MP-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
-
-    } while (existingAccounts.some((item) => item.referralCode.trim().toUpperCase() === referralCode));
-
-  }
-
-  const suffix = Math.random().toString(36).slice(2, 7).toUpperCase();
-
-  const id = `AMB-${Date.now().toString().slice(-6)}`;
-
-  const password = chosenPassword || `MP-${suffix}-2026`;
-
-  const account: ApprovedAmbassador = {
-
-    id,
-
-    name: finalName,
-
-    email: finalEmail,
-
-    username: chosenUsername || finalEmail.split("@")[0],
-
-    password,
-
-    referralCode,
-
-    college: target.college?.trim() || undefined,
-
-    pincode: target.pincode?.trim() || undefined,
-
-    approvedAt: new Date().toISOString(),
-
-    applicationId,
-
-    active: true,
-
-  };
-
-  window.localStorage.setItem(
-
-    APPROVED_AMBASSADORS_KEY,
-
-    JSON.stringify([...existingAccounts, account])
-
-  );
-
-  const approved = {
-
-    ...target,
-
-    name: finalName,
-
-    email: finalEmail,
-
-    status: "Approved" as const,
-
-    ambassadorAccountId: account.id,
-
-    referralCode: account.referralCode,
-
-    temporaryPassword: account.password,
-
-    reviewedAt: new Date().toISOString(),
-
-  };
-
-  writeApplications(applications.map((item) => item.id === applicationId ? approved : item));
-
-
-
-  const profiles = parseArray<Record<string, unknown>>(window.localStorage.getItem("mp_ambassadors_v1"));
-
-  const existingProfile = profiles.find((profile) => String(profile.email || "").toLowerCase() === finalEmail);
-
-  const profile = {
-
-    id: account.id,
-
-    name: finalName,
-
-    email: account.email,
-
-    phone: target.phone,
-
-    college: target.college?.trim() || "",
-
-    pincode: target.pincode?.trim() || "",
-
-    city: "",
-
-    social: target.social,
-
-    bio: target.about,
-
-    referralCode: account.referralCode,
-
-    tier: "2% commission",
-
-    status: "Active",
-
-    registeredAt: new Date().toISOString(),
-
-    referredCustomersCount: 0,
-
-    referredOrdersCount: 0,
-
-    totalCommissionEarned: 0,
-
-  };
-
-  const nextProfiles = existingProfile
-
-    ? profiles.map((item) => item === existingProfile ? { ...item, ...profile } : item)
-
-    : [profile, ...profiles];
-
-  window.localStorage.setItem("mp_ambassadors_v1", JSON.stringify(nextProfiles));
-
-
-
-  const notificationKey = "mp_customer_notifications_v1";
-
-  const notifications = parseArray<Record<string, unknown>>(window.localStorage.getItem(notificationKey));
-
-  window.localStorage.setItem(notificationKey, JSON.stringify([{
-
-    id: `notif-${Date.now()}`,
-
-    recipientEmail: finalEmail,
-
-    title: "Ambassador Application Approved",
-
-    message: `Your application was approved. Your referral code is ${account.referralCode}.`,
-
-    type: "approved",
-
-    createdAt: new Date().toISOString(),
-
-    read: false,
-
-  }, ...notifications]));
-
-
-
-  recordPortalActivity({
-
-    actor,
-
-    portal: actor === "Admin" ? "Admin" : "Manufacturer",
-
-    action: "Ambassador application approved",
-
-    recordId: applicationId,
-
-    details: `${finalName} approved and Ambassador account ${account.id} (${account.referralCode}) created.`,
-
-  });
-
-  window.dispatchEvent(new Event("mp-portal-data-updated"));
-
-  return { application: approved, account };
-
+  _applicationId: string,
+  _actor = "Admin",
+  _options?: { name?: string; email?: string; username?: string; password?: string; referralCode?: string }
+): { application: SharedAmbassadorApplication | null; account: ApprovedAmbassador | null; error?: string } {
+  return { application: null, account: null, error: "Approval requires secure backend ambassador provisioning. The application has not been changed." };
 }
-
-
 
 export function rejectAmbassadorApplication(applicationId: string, reviewNotes?: string, actor = "Admin"): void {
 

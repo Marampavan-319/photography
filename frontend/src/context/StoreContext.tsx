@@ -42,8 +42,6 @@ import {
 
   readApprovedAmbassadors,
 
-  readManufacturerAccounts,
-
   readProductStock,
 
   comboOptionStockKey,
@@ -55,8 +53,6 @@ import {
   removeDemoAccountsFromStorage,
 
 } from "@/lib/portal-data";
-
-import { authenticateAmbassador } from "@/lib/ambassador-demo";
 
 import {
 
@@ -799,6 +795,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       void restoreBackend().then(r=>{
 
         if(r==="customer"){const p=backendProfile();if(p){setAccountEmail(p.email);loadCustomerData(p.email);setProfile(p);setOrders(backendOrders());setIsLoggedIn(true);}}
+        if(r==="manufacturer"){setIsManufacturerLoggedIn(true);setManufacturerEmail(backendProfile()?.email || "");}
+        if(r==="ambassador"){const p=backendProfile();if(p){setIsAmbassadorLoggedIn(true);setAmbassadorProfile({...DEFAULT_AMBASSADOR_PROFILE,...p,referralCode:backendAmbassadorCode(),status:"Active"});}}
 
       }).catch(e=>showToast((e as Error).message,"error"));
 
@@ -956,11 +954,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       );
 
-      const manufacturerSession = readLS<{ email?: string } | boolean>(STORAGE_KEYS.MFG_SESSION, false);
-
-      setIsManufacturerLoggedIn(Boolean(manufacturerSession));
-
-      setManufacturerEmail(typeof manufacturerSession === "object" && manufacturerSession?.email ? manufacturerSession.email : "");
+      setIsManufacturerLoggedIn(currentBackendRole() === "manufacturer");
+      setManufacturerEmail(currentBackendRole() === "manufacturer" ? backendProfile()?.email || "" : "");
 
       setReviews(readLS<ProductReview[]>(STORAGE_KEYS.REVIEWS, []));
 
@@ -1278,7 +1273,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     setIsAmbassadorLoggedIn(false);void backendSignOut();
 
-    writeLS(STORAGE_KEYS.AMB_SESSION, false);
+    window.localStorage.removeItem(STORAGE_KEYS.AMB_SESSION);
 
     showToast("Signed out of Ambassador Portal.", "info");
 
@@ -1328,91 +1323,35 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
 
 
-  const loginManufacturer = useCallback(
-
-    async (email: string, password: string): Promise<{ ok: boolean; error?: string }> => {
-
-      const normalizedEmail = email.trim().toLowerCase();
-
-      const account = readManufacturerAccounts().find((item) => item.email.trim().toLowerCase() === normalizedEmail);
-
-      if (!account || account.password !== password) return { ok: false, error: "Invalid manufacturer email or password." };
-
-      if (!account.active) return { ok: false, error: "This manufacturer account is inactive. Contact the administrator." };
-
+  const loginManufacturer = useCallback(async (email: string, password: string): Promise<{ ok: boolean; error?: string }> => {
+    try {
+      const p = await backendSignIn(email, password, "manufacturer");
       setIsManufacturerLoggedIn(true);
-
-      setManufacturerEmail(account.email);
-
-      writeLS(STORAGE_KEYS.MFG_SESSION, { email: account.email, authenticatedAt: new Date().toISOString() });
-
-      showToast("Welcome to the Manufacturer Portal.", "success");
-
+      setManufacturerEmail(p.email);
       return { ok: true };
-
-    },
-
-    [showToast]
-
-  );
-
-
+    } catch (error) { return { ok: false, error: (error as Error).message }; }
+  }, []);
 
   const loginManufacturerDemo = useCallback(() => {
-
-    showToast("Use the seeded Manufacturer test account credentials to sign in.", "info");
-
+    showToast("Sign in with your registered manufacturer account.", "info");
   }, [showToast]);
-
-
 
   const logoutManufacturer = useCallback(() => {
-
+    void backendSignOut();
     setIsManufacturerLoggedIn(false);
-
     setManufacturerEmail("");
-
-    writeLS(STORAGE_KEYS.MFG_SESSION, false);
-
     showToast("Signed out of Manufacturer Team.", "info");
-
   }, [showToast]);
 
-
-
-  const resetManufacturerPassword = useCallback(
-
-    async (params: { currentPassword: string; newPassword: string; confirmPassword: string }): Promise<{ ok: boolean; error?: string; message?: string }> => {
-
-      if (params.newPassword.length < 10 || /\\s/.test(params.newPassword) || !/[A-Z]/.test(params.newPassword) || !/[a-z]/.test(params.newPassword) || !/\\d/.test(params.newPassword) || !/[^A-Za-z0-9]/.test(params.newPassword)) return { ok: false, error: "Password must be at least 10 characters and include uppercase, lowercase, number and symbol, with no spaces." };
-
-      if (params.newPassword !== params.confirmPassword) return { ok: false, error: "New password and confirmation do not match." };
-
-      const accounts = readManufacturerAccounts();
-
-      const index = accounts.findIndex((item) => item.email.toLowerCase() === manufacturerEmail.toLowerCase());
-
-      if (index < 0 || accounts[index].password !== params.currentPassword) return { ok: false, error: "Current password is incorrect." };
-
-      const updated = accounts.map((item, i) => i === index ? { ...item, password: params.newPassword } : item);
-
-      window.localStorage.setItem("mp_manufacturer_accounts_v1", JSON.stringify(updated));
-
-      return { ok: true, message: "Password updated successfully." };
-
-    },
-
-    [manufacturerEmail]
-
-  );
-
-
+  const resetManufacturerPassword = useCallback(async (_params: { currentPassword: string; newPassword: string; confirmPassword: string }): Promise<{ ok: boolean; error?: string; message?: string }> => {
+    return { ok: false, error: "Password changes require secure backend account management." };
+  }, []);
 
   const toggleCustomerStatus = useCallback(
 
     (customerId: string): { ok: boolean; error?: string } => {
 
-      if (!isManufacturerLoggedIn) {
+      if (currentBackendRole() !== "manufacturer") {
 
         const err = "Manufacturer Team authorization required to change account status.";
 
@@ -1600,7 +1539,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
           setIsAmbassadorLoggedIn(false);
 
-          writeLS(STORAGE_KEYS.AMB_SESSION, false);
+          window.localStorage.removeItem(STORAGE_KEYS.AMB_SESSION);
 
         }
 
@@ -1867,6 +1806,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, error: err };
 
       }
+      if (decision === "Approved") {
+        return { ok: false, error: "Approval requires secure backend ambassador provisioning." };
+      }
 
 
 
@@ -1914,159 +1856,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
 
 
-      if (decision === "Approved") {
 
-        const firstToken =
-
-          target.fullName
-
-            .split(/\s+/)[0]
-
-            .replace(/[^A-Za-z0-9]/g, "")
-
-            .toUpperCase() || "PARTNER";
-
-        const newAmb: AmbassadorProfile = {
-
-          id: "amb-" + Date.now(),
-
-          name: target.fullName,
-
-          email: target.email.toLowerCase(),
-
-          phone: target.phone,
-
-          city: "Bengaluru, Karnataka",
-
-          college: target.college,
-
-          pincode: target.pincode,
-
-          social: target.socialLinks,
-
-          bio: target.reason,
-
-          referralCode: `${firstToken}-MP10`,
-
-          tier: "Commission rate not configured",
-
-          avatarUrl: target.avatarUrl,
-
-          status: "Active",
-
-          registeredAt: today,
-
-          referredCustomersCount: 0,
-
-          referredOrdersCount: 0,
-
-          totalCommissionEarned: 0,
-
-        };
-
-
-
-        setAmbassadors((prev) => {
-
-          const existsIdx = prev.findIndex(
-
-            (a) => a.email.toLowerCase() === target.email.toLowerCase()
-
-          );
-
-          const next =
-
-            existsIdx > -1
-
-              ? prev.map((a, i) =>
-
-                  i === existsIdx ? { ...a, ...newAmb, id: a.id, status: "Active" as const } : a
-
-                )
-
-              : [newAmb, ...prev];
-
-          writeLS(STORAGE_KEYS.AMBASSADORS, next);
-
-          return next;
-
-        });
-
-
-
-        const existingPortalAmbs = readApprovedAmbassadors();
-
-        const emailLower = target.email.toLowerCase();
-
-        if (!existingPortalAmbs.some((a) => a.email.toLowerCase() === emailLower)) {
-
-          writeLS(APPROVED_AMBASSADORS_KEY, [
-
-            ...existingPortalAmbs,
-
-            {
-
-              id: newAmb.id,
-
-              name: newAmb.name,
-
-              email: emailLower,
-
-              password: `MP-${firstToken}-2026`,
-
-              referralCode: newAmb.referralCode,
-
-              college: target.college,
-
-              pincode: target.pincode,
-
-              approvedAt: new Date().toISOString(),
-
-              applicationId: target.id,
-
-              active: true,
-
-            },
-
-          ]);
-
-        }
-
-
-
-        const notif: CustomerNotification = {
-
-          id: "notif-" + Date.now(),
-
-          recipientEmail: target.email.toLowerCase(),
-
-          title: "Ambassador Application Approved",
-
-          message: `Congratulations ${target.fullName}! The Manufacturer Team approved your Ambassador application. Your referral code is ${newAmb.referralCode}, and your Customer account & orders remain intact.`,
-
-          type: "approved",
-
-          createdAt: today,
-
-          read: false,
-
-        };
-
-        setCustomerNotifications((prev) => {
-
-          const next = [notif, ...prev];
-
-          writeLS(STORAGE_KEYS.NOTIFICATIONS, next);
-
-          return next;
-
-        });
-
-
-
-        showToast(`Approved ${target.fullName} as a Mindful Photography Ambassador.`);
-
-      } else {
 
         const notif: CustomerNotification = {
 
@@ -2102,11 +1892,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
         showToast(`Application for ${target.fullName} marked Rejected.`, "info");
 
-      }
 
-
-
-      recordPortalActivity({ actor: "Manufacturer", portal: "Manufacturer", action: decision === "Approved" ? "Ambassador application approved" : "Ambassador application rejected", recordId: applicationId, details: `${target.fullName} application ${decision.toLowerCase()}.${notes ? ` Review note: ${notes}` : ""}` });
+      recordPortalActivity({ actor: "Manufacturer", portal: "Manufacturer", action: "Ambassador application rejected", recordId: applicationId, details: `${target.fullName} application ${decision.toLowerCase()}.${notes ? ` Review note: ${notes}` : ""}` });
 
       window.dispatchEvent(new Event("mp-portal-data-updated"));
 

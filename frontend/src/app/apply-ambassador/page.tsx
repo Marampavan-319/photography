@@ -63,7 +63,6 @@ function ApplyAmbassadorInner() {
     hydrated,
     isLoggedIn,
     profile,
-    loginDemo,
     submitAmbassadorApplication,
     getCustomerApplicationStatus,
   } = useStore();
@@ -171,13 +170,6 @@ function ApplyAmbassadorInner() {
             >
               Customer Login / Register
             </Link>
-            <button
-              type="button"
-              onClick={loginDemo}
-              className="px-6 py-2.5 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold hover:opacity-95 cursor-pointer"
-            >
-              Demo Customer Login (Meera Nair)
-            </button>
           </div>
         </div>
       ) : currentStatus === "Pending" || submittedAppId ? (

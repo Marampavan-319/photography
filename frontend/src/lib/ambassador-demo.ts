@@ -4,7 +4,6 @@ import {
   listManufacturerOrders,
   listPostNotificationsForAmbassador,
   markPostNotificationRead,
-  readApprovedAmbassadors,
   type ManufacturerCustomer,
   type ManufacturerOrder,
 } from "@/lib/portal-data";
@@ -130,15 +129,6 @@ export function updateAmbassadorAccountProfile(
     : [{ ...next, status: "Active", tier: "Commission rate not configured", registeredAt: new Date().toISOString() }, ...profiles];
   window.localStorage.setItem("mp_ambassadors_v1", JSON.stringify(updatedProfiles));
 
-  const approved = readApprovedAmbassadors().map((item) =>
-    item.id === ambassadorId ? { ...item, name } : item
-  );
-  window.localStorage.setItem("mp_approved_ambassadors_v1", JSON.stringify(approved));
-
-  const session = getAmbassadorSession();
-  if (session?.ambassadorId === ambassadorId) {
-    window.localStorage.setItem(AMBASSADOR_SESSION_KEY, JSON.stringify({ ...session, name }));
-  }
   window.dispatchEvent(new Event("mp-portal-data-updated"));
   return { ok: true };
 }

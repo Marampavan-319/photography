@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { backendProfile } from "@/lib/backend-v2";
 import { ImagePlus, KeyRound, Pencil, Save, UserRound, X } from "lucide-react";
 
 type Profile = { name: string; email: string; phone: string; address: string; photo: string };
 const STORAGE_KEY = "mindful_admin_profile";
-const EMPTY_PROFILE: Profile = { name: "Admin", email: "admin@test.com", phone: "", address: "", photo: "" };
+const EMPTY_PROFILE: Profile = { name: "Admin", email: "", phone: "", address: "", photo: "" };
 
 export default function AdminProfilePage() {
   const [profile, setProfile] = useState<Profile>(EMPTY_PROFILE);
@@ -20,12 +21,11 @@ export default function AdminProfilePage() {
 
   useEffect(() => {
     try {
+      const authenticated = backendProfile();
       const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const value = { ...EMPTY_PROFILE, ...JSON.parse(saved) };
-        setProfile(value);
-        setDraft(value);
-      }
+      const value = { ...EMPTY_PROFILE, ...(saved ? JSON.parse(saved) : {}), name: authenticated?.name || EMPTY_PROFILE.name, email: authenticated?.email || "", phone: authenticated?.phone || "" };
+      setProfile(value);
+      setDraft(value);
     } catch {
       setProfile(EMPTY_PROFILE);
       setDraft(EMPTY_PROFILE);
