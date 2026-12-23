@@ -13,6 +13,8 @@ export type CatalogueImage = {
 type ImageIndex = { rows: CatalogueImage[]; base: string };
 const TTL = 5 * 60_000;
 const RETRY_DELAY = 30_000;
+const MAX_STALE = 30 * 60_000;
+let lastSuccess = 0;
 let cached: ImageIndex | null = null;
 let refreshAt = 0;
 let pending: Promise<ImageIndex | null> | null = null;
@@ -70,10 +72,12 @@ export async function loadCatalogueImageIndex(): Promise<ImageIndex | null> {
   if (pending) return pending;
   pending = readIndex().then(index => {
     cached = index;
-    refreshAt = Date.now() + TTL;
+    lastSuccess = Date.now();
+    refreshAt = lastSuccess + TTL;
     return index;
   }).catch(() => {
     refreshAt = Date.now() + RETRY_DELAY;
+    if (Date.now() - lastSuccess >= MAX_STALE) cached = null;
     return cached;
   }).finally(() => { pending = null; });
   return pending;
