@@ -1,18 +1,11 @@
-import { defineConfig, globalIgnores } from "eslint/config";
-import nextVitals from "eslint-config-next/core-web-vitals";
-import nextTs from "eslint-config-next/typescript";
-
-const eslintConfig = defineConfig([
-  ...nextVitals,
-  ...nextTs,
-  // Override default ignores of eslint-config-next.
-  globalIgnores([
-    // Default ignores of eslint-config-next:
-    ".next/**",
-    "out/**",
-    "build/**",
-    "next-env.d.ts",
-  ]),
+import { defineConfig, globalIgnores } from 'eslint/config';
+import next from '@next/eslint-plugin-next';
+import hooks from 'eslint-plugin-react-hooks';
+import tseslint from 'typescript-eslint';
+import globals from 'globals';
+export default defineConfig([
+  globalIgnores(['.next/**', 'out/**', 'build/**', 'next-env.d.ts']),
+  { files: ['**/*.{js,mjs,cjs,jsx,ts,tsx}'], languageOptions: { globals: {...globals.browser, ...globals.node}, parserOptions: {ecmaFeatures:{jsx:true}} } },
+  next.configs.recommended, next.configs['core-web-vitals'], hooks.configs.flat.recommended,
+  ...tseslint.configs.recommended,
 ]);
-
-export default eslintConfig
