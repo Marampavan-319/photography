@@ -23,26 +23,12 @@ export async function GET(request: Request, { params }: RouteContext): Promise<R
   const row = slot && index && imageForSlot(index.rows, slot);
   if (!row || !index) return placeholder();
 
-  // Fetch the public object here so storage failures can use the generic placeholder.
-  // Only registered public buckets and validated metadata paths reach this request.
-  try {
-    const remote = await fetch(publicCatalogueImageUrl(index.base, row), {
-      cache: "no-store",
-      signal: AbortSignal.timeout(5000),
-      redirect: "error",
-    });
-    const type = remote.headers.get("content-type") || "";
-    if (!remote.ok || !/^image\/(jpeg|png|webp|gif|avif)(?:;|$)/i.test(type)) {
-      await remote.body?.cancel();
-      return placeholder();
-    }
-    // Buffer before responding so interrupted upstream transfers also fall back.
-    const data = await remote.arrayBuffer();
-    if (!data.byteLength) return placeholder();
-    return new Response(data, {
-      headers: { "Content-Type": type, "Cache-Control": "public, max-age=60, stale-while-revalidate=120", "X-Content-Type-Options": "nosniff" },
-    });
-  } catch {
-    return placeholder();
-  }
+  // The browser follows the public Storage URL; the app never transfers image bytes.
+  return new Response(null, {
+    status: 307,
+    headers: {
+      Location: publicCatalogueImageUrl(index.base, row),
+      "Cache-Control": "public, max-age=60",
+    },
+  });
 }
