@@ -1,5 +1,6 @@
 "use client";
 
+import { backendSignOut } from "@/lib/backend-v2";
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -71,7 +72,7 @@ export function AmbassadorShell({
         ).length;
 
   function handleLogout() {
-    window.localStorage.removeItem(AMBASSADOR_SESSION_KEY);
+    window.localStorage.removeItem(AMBASSADOR_SESSION_KEY);void backendSignOut();
     router.replace("/ambassador/auth");
   }
 

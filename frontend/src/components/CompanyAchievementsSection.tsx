@@ -38,7 +38,7 @@ export function CompanyAchievementsSection() {
               className={`flex min-w-0 flex-col items-center justify-center gap-1.5 px-1.5 py-4 text-center sm:gap-2 sm:px-4 sm:py-5 lg:items-start lg:gap-3 lg:px-7 lg:py-8 lg:text-left xl:px-10 xl:py-10 max-md:gap-1 max-md:px-1 max-md:py-2 ${isPavanBranch ? "lg:gap-[0.35rem] lg:px-4 lg:py-[1.05rem] xl:px-5 xl:py-[1.3125rem]" : ""}`}
             >
               <div className={`flex min-h-7 items-center justify-center lg:min-h-12 lg:justify-start max-md:min-h-6 ${isPavanBranch ? "lg:min-h-7" : ""}`}>
-                {item.icon ? (
+                {"icon" in item ? (
                   <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-container text-tertiary sm:h-9 sm:w-9 lg:h-12 lg:w-12 xl:h-14 xl:w-14 max-md:h-6 max-md:w-6 ${isPavanBranch ? "lg:h-7 lg:w-7 xl:h-8 xl:w-8" : ""}`}>
                     <Star
                       className={`h-4 w-4 fill-tertiary sm:h-[18px] sm:w-[18px] lg:h-6 lg:w-6 xl:h-7 xl:w-7 max-md:h-3.5 max-md:w-3.5 ${isPavanBranch ? "lg:h-4 lg:w-4 xl:h-[18px] xl:w-[18px]" : ""}`}
@@ -47,7 +47,7 @@ export function CompanyAchievementsSection() {
                   </span>
                 ) : (
                   <span className={`whitespace-nowrap font-headline text-lg font-semibold leading-none text-primary tabular-nums sm:text-2xl lg:text-4xl lg:font-bold xl:text-5xl max-md:text-[14px] ${isPavanBranch ? "lg:text-2xl xl:text-3xl" : ""}`}>
-                    {item.value}
+                    {"value" in item ? item.value : ""}
                   </span>
                 )}
               </div>

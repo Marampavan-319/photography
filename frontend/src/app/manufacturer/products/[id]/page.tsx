@@ -1,4 +1,6 @@
 "use client";
+import { backendStockUpdate } from "@/lib/backend-v2";
+import { backendPausedIds } from "@/lib/portal-data";
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -47,13 +49,7 @@ export default function ManufacturerProductDetailPage() {
   function refreshState() {
     setStockMap(readProductStock());
     try {
-      const stored = window.localStorage.getItem(PAUSED_PRODUCTS_KEY);
-      const parsed: unknown = stored ? JSON.parse(stored) : [];
-      setPausedIds(
-        Array.isArray(parsed)
-          ? parsed.filter((id): id is string => typeof id === "string")
-          : []
-      );
+      setPausedIds(backendPausedIds());
     } catch {
       setPausedIds([]);
     }
@@ -106,29 +102,7 @@ export default function ManufacturerProductDetailPage() {
   const units = stockMap[selectedVariantKey] ?? 0;
   const isPaused = pausedIds.includes(product.id) || pausedIds.includes(selectedVariantKey);
 
-  function togglePause() {
-    if (!product) return;
-    const nextPaused = isPaused
-      ? pausedIds.filter(
-          (id) => id !== product.id && id !== selectedVariantKey
-        )
-      : [...pausedIds, product.id];
-    setPausedIds(nextPaused);
-    try {
-      window.localStorage.setItem(
-        PAUSED_PRODUCTS_KEY,
-        JSON.stringify(nextPaused)
-      );
-      window.dispatchEvent(new Event("mp-portal-data-updated"));
-      setStatusNote(
-        `${product.name} is now ${
-          isPaused ? "active and available" : "paused (unavailable)"
-        }.`
-      );
-    } catch {
-      setStatusNote("Unable to update product availability.");
-    }
-  }
+  async function togglePause(){if(!product)return;try{await backendStockUpdate(product.id,null,"",isPaused);setPausedIds(backendPausedIds());setStatusNote(product.name+(isPaused?" is active.":" is paused."));}catch(e){setStatusNote((e as Error).message);}}
 
   return (
     <ManufacturerShell

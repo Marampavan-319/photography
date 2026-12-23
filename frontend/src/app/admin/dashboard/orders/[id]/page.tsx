@@ -42,19 +42,19 @@ export default function AdminOrderDetailPage() {
   const photoGroups = useMemo(() => order ? extractOrderPhotoGroups(order) : [], [order]);
   const photoCount = useMemo(() => photoGroups.reduce((total, group) => total + group.photos.length, 0), [photoGroups]);
 
-  function advanceOrderStage() {
+  async function advanceOrderStage() {
     if (!order) return;
     const nextStage = MANUFACTURER_ORDER_STAGES[MANUFACTURER_ORDER_STAGES.indexOf(order.status) + 1];
     if (!nextStage) return;
-    const result = updateManufacturerOrderStage(order.id, nextStage);
+    const result = await updateManufacturerOrderStage(order.id, nextStage);
     setNotice(result.ok ? `${order.orderNumber} advanced to ${nextStage}.` : result.error || "Order stage could not be updated.");
     setOrder(getManufacturerOrderById(params.id));
   }
 
-  function confirmCustomerPayment() {
+  async function confirmCustomerPayment() {
     if (!order || order.paymentStatus === "Confirmed") return;
     if (!window.confirm(`Confirm that ${formatINR(order.total)} has actually been received for ${order.orderNumber}?`)) return;
-    const result = updateManufacturerOrderPaymentStatus(order.id, "Confirmed", "Admin");
+    const result = await updateManufacturerOrderPaymentStatus(order.id, "Confirmed", "Admin");
     setNotice(result.ok ? `Incoming payment confirmed for ${order.orderNumber}.` : result.error || "Payment could not be updated.");
     setOrder(getManufacturerOrderById(params.id));
   }

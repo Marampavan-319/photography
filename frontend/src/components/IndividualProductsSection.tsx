@@ -64,7 +64,7 @@ export function IndividualProductsSection() {
 
         <div
           ref={carouselRef}
-          className={`flex gap-3 md:grid md:grid-cols-3 ${isPavanBranch ? "lg:grid-cols-6 lg:gap-3" : ""} md:gap-4 overflow-x-auto md:overflow-x-visible overflow-y-hidden md:overflow-y-visible pb-3 md:pb-0 snap-x snap-mandatory md:snap-none touch-pan-x md:touch-auto overscroll-x-contain md:overscroll-x-auto scroll-smooth md:scroll-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
+          className={`flex gap-3 md:grid md:grid-cols-3 lg:grid-cols-6 ${isPavanBranch ? "lg:gap-3" : ""} md:gap-4 overflow-x-auto md:overflow-x-visible overflow-y-hidden md:overflow-y-visible pb-3 md:pb-0 snap-x snap-mandatory md:snap-none touch-pan-x md:touch-auto overscroll-x-contain md:overscroll-x-auto scroll-smooth md:scroll-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
           aria-label="Browse product categories horizontally"
           tabIndex={0}
         >

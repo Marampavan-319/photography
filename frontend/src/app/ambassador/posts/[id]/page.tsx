@@ -1,5 +1,6 @@
 "use client";
 
+import { restoreBackend } from "@/lib/backend-v2";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -57,7 +58,7 @@ export default function AmbassadorPostDetailPage() {
       setReady(true);
     };
 
-    const timer = window.setTimeout(refresh, 0);
+    const timer = window.setTimeout(async()=>{await restoreBackend().catch(()=>null);refresh();}, 0);
     window.addEventListener("mp-portal-data-updated", refresh);
     window.addEventListener("storage", refresh);
     return () => {

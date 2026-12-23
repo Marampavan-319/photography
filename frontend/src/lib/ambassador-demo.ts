@@ -1,3 +1,4 @@
+import { backendProfile, currentBackendRole, backendAmbassadorCode } from "@/lib/backend-v2";
 import {
   listManufacturerCustomers,
   listManufacturerOrders,
@@ -68,36 +69,8 @@ export type AmbassadorWorkspace = {
 export const AMBASSADOR_SESSION_KEY = "mp_ambassador_session_v1";
 export const AMBASSADOR_ACCOUNTS: AmbassadorAccount[] = [];
 
-export function getAmbassadorAccounts(): AmbassadorAccount[] {
-  const approved = typeof window === "undefined" ? [] : readApprovedAmbassadors();
-  const merged: AmbassadorAccount[] = [];
-  approved.filter((account) => account.active !== false).forEach((account) => {
-    if (!merged.some((item) => item.id === account.id || item.email.toLowerCase() === account.email.toLowerCase())) {
-      merged.push({
-        id: account.id,
-        name: account.name,
-        email: account.email,
-        username: account.username || account.email.split("@")[0],
-        password: account.password,
-        referralCode: account.referralCode,
-        college: account.college,
-        pincode: account.pincode,
-      });
-    }
-  });
-  return merged;
-}
-
-export function authenticateAmbassador(email: string, password: string): AmbassadorAccount | null {
-  const normalizedEmail = email.trim().toLowerCase();
-  return getAmbassadorAccounts().find(
-    (account) =>
-      (account.email.toLowerCase() === normalizedEmail ||
-        (account.username || account.email.split("@")[0]).toLowerCase() === normalizedEmail) &&
-      account.password === password
-  ) ?? null;
-}
-
+export function getAmbassadorAccounts():AmbassadorAccount[]{const p=backendProfile();return p&&currentBackendRole()==="ambassador"?[{id:p.id,name:p.name,email:p.email,password:"",referralCode:backendAmbassadorCode()}]:[];}
+export function authenticateAmbassador(_email:string,_password:string):AmbassadorAccount|null{return null;}
 export function createAmbassadorSession(account: AmbassadorAccount): AmbassadorSession {
   return {
     ambassadorId: account.id,
@@ -109,20 +82,7 @@ export function createAmbassadorSession(account: AmbassadorAccount): AmbassadorS
   };
 }
 
-export function getAmbassadorSession(): AmbassadorSession | null {
-  const raw = window.localStorage.getItem(AMBASSADOR_SESSION_KEY);
-  if (!raw) return null;
-
-  try {
-    const session = JSON.parse(raw) as AmbassadorSession;
-    const account = getAmbassadorAccounts().find(
-      (item) => item.id === session.ambassadorId && item.email.toLowerCase() === session.email.toLowerCase()
-    );
-    return account ? session : null;
-  } catch {
-    return null;
-  }
-}
+export function getAmbassadorSession():AmbassadorSession|null{const p=getAmbassadorAccounts()[0];return p?createAmbassadorSession(p):null;}
 
 export function getAmbassadorProfile(ambassadorId: string): AmbassadorProfileRecord | null {
   const account = getAmbassadorAccounts().find((item) => item.id === ambassadorId);
