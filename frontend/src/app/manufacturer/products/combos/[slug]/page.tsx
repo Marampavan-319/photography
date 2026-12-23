@@ -88,7 +88,7 @@ export default function ManufacturerComboDetailPage() {
     );
   }
 
-  const comboKey = comboOptionStockKey(combo.slug, selectedOption.id);
+  const comboKey = comboOptionStockKey(combo.slug, selectedOption.id, Boolean(upgradeSelected && selectedOption.upgradeOption));
   const units = stockMap[comboKey] ?? 0;
   const isPaused = pausedIds.includes(comboKey);
 

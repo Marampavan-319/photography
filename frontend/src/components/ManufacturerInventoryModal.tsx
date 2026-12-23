@@ -26,11 +26,13 @@ export function ManufacturerInventoryModal({
   const [qtyInput, setQtyInput] = useState("");
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
+  const [busy,setBusy]=useState(false);
+  const submitting=React.useRef(false);
 
   if (!productId) return null;
 
   async function handleSubmit(direction: "add" | "reduce") {
-    if (!productId) return;
+    if (!productId||submitting.current) return;
     setError("");
     const qty = Number(qtyInput);
     if (!Number.isInteger(qty) || qty <= 0) {
@@ -46,6 +48,8 @@ export function ManufacturerInventoryModal({
     const change = direction === "add" ? qty : -qty;
     const defaultReason = "New stock received";
 
+    submitting.current=true;setBusy(true);
+    try{
     const result = await adjustProductStock(
       productId,
       change,
@@ -66,6 +70,7 @@ export function ManufacturerInventoryModal({
       } by ${qty}. New available stock: ${result.movement.newQuantity}.`
     );
     onClose();
+    }catch(e){setError((e as Error).message);}finally{submitting.current=false;setBusy(false);}
   }
 
   return (
@@ -157,7 +162,7 @@ export function ManufacturerInventoryModal({
         <div className="mt-5 grid grid-cols-2 gap-3">
           <button
             type="button"
-            onClick={() => handleSubmit("add")}
+            onClick={()=>handleSubmit("add")} disabled={busy}
             className="rounded-lg bg-[#FF5C35] px-4 py-3 text-sm font-semibold text-[#FFFFFF] hover:opacity-90 cursor-pointer"
           >
             Add Stock
@@ -165,7 +170,7 @@ export function ManufacturerInventoryModal({
           <button
             type="button"
             onClick={() => handleSubmit("reduce")}
-            disabled={currentStock === 0}
+            disabled={busy || currentStock === 0}
             className="rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] px-4 py-3 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
           >
             Reduce Stock

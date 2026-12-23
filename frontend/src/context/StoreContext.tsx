@@ -1905,7 +1905,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (item.cartItemId !== cartItemId) return item;
 
         const nextQty = Math.max(1, item.qty + delta);
-        if (item.isCombo && nextQty > item.qty) {
+        if (nextQty > item.qty) {
           const sku=cartItemStockKey(item);
           const total=prev.filter(other=>cartItemStockKey(other)===sku).reduce((sum,other)=>sum+other.qty,0);
           if(isProductPaused(sku)||total-item.qty+nextQty>(readProductStock()[sku]??0)) return item;
@@ -2108,6 +2108,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if(currentBackendRole()!=="customer")throw Error("Please sign in as a customer.");
 
       if(!cart.length)throw Error("Your cart is empty.");
+      await refreshBackendInventory();
+      const stock=readProductStock(), totals=new Map<string,number>();
+      for(const item of cart){const sku=cartItemStockKey(item);if(!Number.isInteger(item.qty)||item.qty<1||item.qty>99)throw Error("Invalid quantity for "+item.name);totals.set(sku,(totals.get(sku)||0)+item.qty);}
+      for(const [sku,qty] of totals){if(isProductPaused(sku)||qty>(stock[sku]??0))throw Error("Stock changed for "+(cart.find(item=>cartItemStockKey(item)===sku)?.name||sku)+". Please update your cart.");}
 
       const lines=await Promise.all(cart.map(async item=>{
 

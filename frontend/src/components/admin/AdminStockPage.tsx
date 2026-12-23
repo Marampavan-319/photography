@@ -62,8 +62,8 @@ function variantImage(product: Product, label: string, index: number) {
   return match || gallery[index] || product.img;
 }
 
-function comboQuantity(stock: ProductStock, comboSlug: string, optionId: string): number | null {
-  const key = comboOptionStockKey(comboSlug, optionId);
+function comboQuantity(stock: ProductStock, comboSlug: string, optionId: string, upgraded=false): number | null {
+  const key = comboOptionStockKey(comboSlug, optionId, upgraded);
   return Object.prototype.hasOwnProperty.call(stock, key) ? stock[key] : null;
 }
 
@@ -72,7 +72,8 @@ function toStockRecords(movements: StockMovement[]): StockRecord[] {
     const combo = COMBO_COLLECTIONS.find((item) => movement.productId.startsWith(`combo-${item.slug}-`) || movement.productId === `combo-${item.slug}`);
     const comboPrefix = combo ? `combo-${combo.slug}-` : "";
     const optionId = combo && movement.productId.startsWith(comboPrefix) ? movement.productId.slice(comboPrefix.length) : "";
-    const option = combo?.options.find((item) => item.id === optionId);
+    const upgraded=optionId.endsWith("-upgrade");
+    const option = combo?.options.find((item) => item.id === (upgraded?optionId.slice(0,-8):optionId));
     const product = combo ? undefined : PRODUCTS.find((item) => movement.productId === item.id || movement.productId.startsWith(`product-${item.id}-`));
     const productVariant = product && movement.productId.startsWith(`product-${product.id}-`)
       ? movement.productId.slice(`product-${product.id}-`.length).split("&").map((part) => part.split("=").map((value) => decodeURIComponent(value)).join(": ")).join(" · ")
@@ -83,7 +84,7 @@ function toStockRecords(movements: StockMovement[]): StockRecord[] {
       itemType: combo ? "Combo" : "Product",
       itemId: combo?.slug ?? product?.id ?? movement.productId,
       itemName: combo?.name ?? product?.name ?? movement.productId,
-      variant: option ? `${option.tierLabel}${option.comboTitle ? ` · ${option.comboTitle}` : ""}` : combo ? "Legacy collection-level stock" : productVariant || "Legacy product stock",
+      variant: option ? `${option.tierLabel}${option.comboTitle ? ` · ${option.comboTitle}` : ""}${upgraded ? " · Upgraded" : ""}` : combo ? "Legacy collection-level stock" : productVariant || "Legacy product stock",
       previous: movement.previousQuantity,
       quantity: movement.newQuantity,
       change: movement.change,
@@ -215,6 +216,7 @@ export function AdminStockPage() {
                     <div className="flex items-start justify-between gap-2"><div><h3 className="text-sm font-semibold text-[#111827]">{option.comboTitle}</h3><p className="mt-1 text-xs text-[#6B7280]">{option.tierLabel}</p></div><Status value={status}/></div>
                     <div className="flex items-center justify-between text-sm"><span className="text-xs text-[#6B7280]">Combo price</span><strong className="text-[#111827]">{option.priceOnRequest ? option.priceSubtitle || "Price on request" : formatINR(option.price)}</strong></div>
                     <div className="rounded-lg bg-[#F8F9FA] p-3"><p className="text-[11px] text-[#6B7280]">Available bundles</p><p className="mt-1 text-xl font-semibold text-[#111827]">{quantity === null ? "Not configured" : `${quantity} bundles`}</p></div>
+                    {option.upgradeOption && <div className="rounded-lg bg-[#F8F9FA] p-3"><p className="text-[11px] text-[#6B7280]">Upgraded bundles</p><p className="mt-1 text-xl font-semibold text-[#111827]">{comboQuantity(stock,selectedCombo!.slug,option.id,true) ?? "Not configured"}</p></div>}
                     <div><p className="text-xs font-semibold text-[#111827]">Included in this combo</p><ul className="mt-2 space-y-1 text-xs text-[#6B7280]">{option.includedItems.map((item, itemIndex) => <li key={itemIndex}>{item.qty} {item.name}{item.size ? ` · ${item.size}` : ""}</li>)}</ul></div>
                     {option.extraNote && <p className="text-xs text-[#6B7280]">{option.extraNote}</p>}
                   </div>
@@ -234,7 +236,7 @@ export function AdminStockPage() {
   }
 
   const trackedProductVariants = PRODUCTS.flatMap((item) => productVariants(item).map((variant) => ({ item, variant })));
-  const trackedComboVariants = COMBO_COLLECTIONS.flatMap((combo) => combo.options.map((option) => ({ combo, option, quantity: comboQuantity(stock, combo.slug, option.id) })));
+  const trackedComboVariants = COMBO_COLLECTIONS.flatMap(combo=>combo.options.flatMap(option=>[{combo,option,quantity:comboQuantity(stock,combo.slug,option.id)},...(option.upgradeOption?[{combo,option,quantity:comboQuantity(stock,combo.slug,option.id,true)}]:[])]));
   const trackedVariantsCount = trackedProductVariants.length + trackedComboVariants.length;
   const lowCount = trackedProductVariants.filter(({ variant }) => variant.status === "Low stock").length + trackedComboVariants.filter(({ quantity }) => stockStatus(quantity) === "Low stock").length;
   const outCount = trackedProductVariants.filter(({ variant }) => variant.status === "Out of stock").length + trackedComboVariants.filter(({ quantity }) => stockStatus(quantity) === "Out of stock").length;
