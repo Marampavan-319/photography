@@ -1,12 +1,21 @@
-// Catalogue URLs are stable application aliases, not physical storage URLs.
-// Preserve legacy saved cart/order paths and leave private uploads untouched.
+import { CATALOGUE_IMAGE_SLOTS } from "./catalogue-image-slots";
+
+// Stable aliases resolve through the server; private uploads and unknown media stay untouched.
 export function catalogueImageSrc(src: string, entity?: string, size?: string, sku?: string): string {
-  if (!src.startsWith("/images/")) return src;
-  const path = src.slice("/images/".length);
-  if (!/^[a-zA-Z0-9_/-]+\.jpg$/.test(path) || path.split("/").some(part => !part || part === ".." || part === ".")) return src;
-  const query = new URLSearchParams();
+  const legacy = "/images/";
+  const api = "/api/catalogue-images/";
+  const prefix = src.startsWith(legacy) ? legacy : src.startsWith(api) ? api : null;
+  if (!prefix) return src;
+  const [path, existing = ""] = src.slice(prefix.length).split("?", 2);
+  if (!Object.prototype.hasOwnProperty.call(CATALOGUE_IMAGE_SLOTS, path)) return src;
+  const query = new URLSearchParams(existing);
   if (entity) query.set("entity", entity);
   if (size) query.set("size", size);
   if (sku) query.set("sku", sku);
-  return "/api/catalogue-images/" + path + (query.size ? "?" + query.toString() : "");
+  return api + path + (query.size ? "?" + query.toString() : "");
+}
+
+// Catalogue definitions use logical asset names rather than public-folder URLs.
+export function catalogueAsset(name: string, entity?: string, size?: string): string {
+  return catalogueImageSrc("/images/catalogue/" + name + ".jpg", entity, size);
 }
