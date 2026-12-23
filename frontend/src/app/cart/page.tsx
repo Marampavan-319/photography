@@ -1,5 +1,6 @@
 "use client";
 
+import { catalogueImageSrc } from "@/lib/catalogue-image-src";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -121,7 +122,7 @@ export default function ShoppingCartPage() {
                     className="w-24 h-24 sm:w-28 sm:h-28 shrink-0 overflow-hidden rounded-lg border border-outline-variant"
                   >
                     <img
-                      src={item.img}
+                      src={catalogueImageSrc(item.img, item.productId)}
                       alt={item.name}
                       className="w-full h-full object-cover"
                     />
