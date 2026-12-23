@@ -1,5 +1,7 @@
 "use client";
 
+import { catalogueImageSrc } from "@/lib/catalogue-image-src";
+import { cartItemStockKey } from "@/lib/portal-data";
 import React, { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -491,7 +493,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
                         className="flex flex-wrap items-center gap-4"
                       >
                         <img
-                          src={item.img}
+                          src={catalogueImageSrc(item.img, item.comboOptionId || item.productId, undefined, cartItemStockKey(item))}
                           alt={item.name}
                           className="w-16 h-16 rounded-md object-cover border border-outline-variant shrink-0"
                         />
