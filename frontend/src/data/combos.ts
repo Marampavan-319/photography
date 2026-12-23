@@ -1,3 +1,4 @@
+import { catalogueAsset } from "@/lib/catalogue-image-src";
 import type { ComboCollection } from "@/types/store";
 
 // Verbatim combo collections, included products, quantities, sizes, upgrade options, and pricing
@@ -8,13 +9,13 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
     slug: "family-collection",
     name: "Family Collection",
     tagline: "Every Family Has a Story Worth Keeping Forever.",
-    coverImg: "/images/catalogue/family_memories_premium.jpg",
+    coverImg: catalogueAsset("family_memories_premium", "collection:family-collection"),
     options: [
       {
         id: "family-budget",
         tierLabel: "Budget Combo",
         comboTitle: "Family Mini",
-        img: "/images/catalogue/family_mini_budget.jpg",
+        img: catalogueAsset("family_mini_budget", "family-budget"),
         includedItems: [
           { qty: "1 (One)", name: "Framed Family Portrait", size: "12 × 8" },
           { qty: "1 (One)", name: "Wall-Mounted 3-Page Calendar", size: "3 Pages" },
@@ -50,7 +51,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
         id: "family-premium",
         tierLabel: "Premium Combo",
         comboTitle: "Family Memories",
-        img: "/images/catalogue/family_memories_premium.jpg",
+        img: catalogueAsset("family_memories_premium", "family-premium"),
         includedItems: [
           { qty: "1 (One)", name: "Framed Family Portrait", size: "12 × 18" },
           { qty: "1 (One)", name: "100-Photo A4 Album", size: "A4 · 100 Photos" },
@@ -97,13 +98,13 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
     slug: "dads-little-princess",
     name: "Dad's Little Princess",
     tagline: "For the Man Who Will Always Be Her First Hero.",
-    coverImg: "/images/catalogue/dads_love_budget.jpg",
+    coverImg: catalogueAsset("dads_love_budget", "collection:dads-little-princess"),
     options: [
       {
         id: "dads-budget",
         tierLabel: "Budget Combo",
         comboTitle: "Daddy's Love",
-        img: "/images/catalogue/dads_love_budget.jpg",
+        img: catalogueAsset("dads_love_budget", "dads-budget"),
         includedItems: [
           { qty: "1 ×", name: "Framed Father-Daughter Portrait", size: "12 × 8" },
           { qty: "5 ×", name: "Polaroid Photos", size: "5 Photos" },
@@ -131,7 +132,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
         id: "dads-premium",
         tierLabel: "Premium Combo",
         comboTitle: "Dad's Little Princess",
-        img: "/images/catalogue/dads_princess_premium.jpg",
+        img: catalogueAsset("dads_princess_premium", "dads-premium"),
         includedItems: [
           { qty: "1 ×", name: "Hero Photo Frame", size: "12 × 18" },
           { qty: "6 ×", name: "Polaroid Photos", size: "6 Photos" },
@@ -170,13 +171,13 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
     slug: "moms-little-prince",
     name: "Mom's Little Prince",
     tagline: "Her Love Is the First Gift. Give Her Memories That Last Forever.",
-    coverImg: "/images/catalogue/moms_champ_budget.jpg",
+    coverImg: catalogueAsset("moms_champ_budget", "collection:moms-little-prince"),
     options: [
       {
         id: "moms-budget",
         tierLabel: "Budget Combo",
         comboTitle: "Mom's Little Champ",
-        img: "/images/catalogue/moms_champ_budget.jpg",
+        img: catalogueAsset("moms_champ_budget", "moms-budget"),
         includedItems: [
           { qty: "One", name: "Framed Mother-Son Portrait", size: "12 × 8" },
           { qty: "5", name: "Polaroid Photos", size: "5 Photos" },
@@ -204,7 +205,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
         id: "moms-premium",
         tierLabel: "Premium Combo",
         comboTitle: "Mom's Little Prince",
-        img: "/images/catalogue/moms_prince_premium.jpg",
+        img: catalogueAsset("moms_prince_premium", "moms-premium"),
         includedItems: [
           { qty: "One", name: "Hero Photo Frame", size: "12 × 18" },
           { qty: "6", name: "Polaroid Photos", size: "6 Photos" },
@@ -243,13 +244,13 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
     slug: "memory-starter",
     name: "Memory Starter",
     tagline: "Small Packages, Beautiful Memories.",
-    coverImg: "/images/catalogue/memory_starter_c2.jpg",
+    coverImg: catalogueAsset("memory_starter_c2", "collection:memory-starter"),
     options: [
       {
         id: "starter-c1",
         tierLabel: "Combo 1",
         comboTitle: "Combo 1",
-        img: "/images/catalogue/memory_starter_c1.jpg",
+        img: catalogueAsset("memory_starter_c1", "starter-c1"),
         includedItems: [
           { qty: "1 ×", name: "12 × 8 Frame", size: "12 × 8" },
           { qty: "1 ×", name: "3-Page Calendar", size: "3 Pages" },
@@ -276,7 +277,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
         id: "starter-c2",
         tierLabel: "Combo 2",
         comboTitle: "Combo 2",
-        img: "/images/catalogue/memory_starter_c2.jpg",
+        img: catalogueAsset("memory_starter_c2", "starter-c2"),
         includedItems: [
           { qty: "1 ×", name: "12 × 8 Frame", size: "12 × 8" },
           { qty: "1 ×", name: "3-Page Calendar", size: "3 Pages" },
@@ -313,13 +314,13 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
     slug: "friends-forever",
     name: "Friends Forever",
     tagline: "Some Memories Are Better When Shared With Friends.",
-    coverImg: "/images/catalogue/friends_forever_c2.jpg",
+    coverImg: catalogueAsset("friends_forever_c2", "collection:friends-forever"),
     options: [
       {
         id: "friends-c1",
         tierLabel: "Combo 1",
         comboTitle: "Combo 1",
-        img: "/images/catalogue/friends_forever_c1.jpg",
+        img: catalogueAsset("friends_forever_c1", "friends-c1"),
         includedItems: [
           { qty: "1 ×", name: "12 × 8 Frame", size: "12 × 8" },
           { qty: "1 ×", name: "3-Page Calendar", size: "3 Pages" },
@@ -354,7 +355,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
         id: "friends-c2",
         tierLabel: "Combo 2",
         comboTitle: "Combo 2",
-        img: "/images/catalogue/friends_forever_c2.jpg",
+        img: catalogueAsset("friends_forever_c2", "friends-c2"),
         includedItems: [
           { qty: "1 ×", name: "12 × 18 Frame", size: "12 × 18" },
           { qty: "1 ×", name: "6-Page Calendar", size: "6 Pages" },
@@ -391,13 +392,13 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
     slug: "teachers-memories",
     name: "Teacher's Memories",
     tagline: "A Little Appreciation. A Lifetime of Memories.",
-    coverImg: "/images/catalogue/teacher_c1.jpg",
+    coverImg: catalogueAsset("teacher_c1", "collection:teachers-memories"),
     options: [
       {
         id: "teacher-c1",
         tierLabel: "Combo 1",
         comboTitle: "Combo 1",
-        img: "/images/catalogue/teacher_c1.jpg",
+        img: catalogueAsset("teacher_c1", "teacher-c1"),
         includedItems: [
           { qty: "1 ×", name: "12 × 8 Frame", size: "12 × 8" },
           { qty: "1 ×", name: "3-Page Calendar", size: "3 Pages" },
@@ -432,7 +433,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
         id: "teacher-c2",
         tierLabel: "Combo 2",
         comboTitle: "Combo 2",
-        img: "/images/catalogue/teacher_c2.jpg",
+        img: catalogueAsset("teacher_c2", "teacher-c2"),
         includedItems: [
           { qty: "1 ×", name: "12 × 18 Frame", size: "12 × 18" },
           { qty: "1 ×", name: "6-Page Calendar", size: "6 Pages" },
@@ -459,7 +460,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
         id: "teacher-c3",
         tierLabel: "Combo 3",
         comboTitle: "Combo 3",
-        img: "/images/catalogue/teacher_c3.jpg",
+        img: catalogueAsset("teacher_c3", "teacher-c3"),
         includedItems: [
           { qty: "1 ×", name: "80 Photos Album", size: "80 Photos" },
           { qty: "1 ×", name: "12 × 8 Frame", size: "12 × 8" },
@@ -501,13 +502,13 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
     slug: "timeless-memories",
     name: "Timeless Memories",
     tagline: "Because Some Moments Deserve to Be Remembered Forever.",
-    coverImg: "/images/catalogue/timeless_c1.jpg",
+    coverImg: catalogueAsset("timeless_c1", "collection:timeless-memories"),
     options: [
       {
         id: "timeless-c1",
         tierLabel: "Combo 1",
         comboTitle: "Combo 1",
-        img: "/images/catalogue/timeless_c1.jpg",
+        img: catalogueAsset("timeless_c1", "timeless-c1"),
         includedItems: [
           { qty: "1 ×", name: "100 Photos Album", size: "100 Photos" },
           { qty: "1 ×", name: "12 × 8 Frame", size: "12 × 8" },
@@ -547,7 +548,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
         id: "timeless-c2",
         tierLabel: "Combo 2",
         comboTitle: "Combo 2",
-        img: "/images/catalogue/timeless_c2.jpg",
+        img: catalogueAsset("timeless_c2", "timeless-c2"),
         includedItems: [
           { qty: "1 ×", name: "100 Photos Album", size: "100 Photos" },
           { qty: "1 ×", name: "12 × 18 Frame", size: "12 × 18" },
@@ -589,13 +590,13 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
     slug: "department-chronicles",
     name: "Department Chronicles",
     tagline: "One Department. Countless Memories. One Beautiful Collection.",
-    coverImg: "/images/catalogue/dept_c1.jpg",
+    coverImg: catalogueAsset("dept_c1", "collection:department-chronicles"),
     options: [
       {
         id: "dept-c1",
         tierLabel: "Combo 1",
         comboTitle: "Combo 1",
-        img: "/images/catalogue/dept_c1.jpg",
+        img: catalogueAsset("dept_c1", "dept-c1"),
         includedItems: [
           { qty: "1 ×", name: "12 × 18 Frame", size: "12 × 18" },
           { qty: "1 ×", name: "80 Photos Album", size: "80 Photos" },
@@ -627,7 +628,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
         id: "dept-c2",
         tierLabel: "Combo 2",
         comboTitle: "Combo 2",
-        img: "/images/catalogue/dept_c2.jpg",
+        img: catalogueAsset("dept_c2", "dept-c2"),
         includedItems: [
           { qty: "1 ×", name: "150 Photos Album", size: "150 Photos" },
           { qty: "1 ×", name: "12 × 8 Frame", size: "12 × 8" },
@@ -659,7 +660,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
         id: "dept-c3",
         tierLabel: "Combo 3",
         comboTitle: "Combo 3",
-        img: "/images/catalogue/dept_c3.jpg",
+        img: catalogueAsset("dept_c3", "dept-c3"),
         includedItems: [
           { qty: "1 ×", name: "100 Photos Album", size: "100 Photos" },
           { qty: "1 ×", name: "6-Page Calendar", size: "6 Pages" },
@@ -691,7 +692,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
         id: "dept-c4",
         tierLabel: "Combo 4",
         comboTitle: "Combo 4",
-        img: "/images/catalogue/dept_c4.jpg",
+        img: catalogueAsset("dept_c4", "dept-c4"),
         includedItems: [
           { qty: "1 ×", name: "6-Page Calendar", size: "6 Pages" },
           { qty: "1 ×", name: "80 Photos Album", size: "80 Photos" },
@@ -725,13 +726,13 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
     slug: "signature-collection",
     name: "Signature Collection",
     tagline: "Premium Memories Deserve a Premium Touch.",
-    coverImg: "/images/catalogue/sig_c2.jpg",
+    coverImg: catalogueAsset("sig_c2", "collection:signature-collection"),
     options: [
       {
         id: "sig-c1",
         tierLabel: "Combo 1",
         comboTitle: "Combo 1",
-        img: "/images/catalogue/sig_c1.jpg",
+        img: catalogueAsset("sig_c1", "sig-c1"),
         includedItems: [
           { qty: "1 ×", name: "80 Photos A3 Premium Album", size: "A3 · 80 Photos" },
           { qty: "1 ×", name: "6-Page Calendar", size: "6 Pages" },
@@ -763,7 +764,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
         id: "sig-c2",
         tierLabel: "Combo 2",
         comboTitle: "Combo 2",
-        img: "/images/catalogue/sig_c2.jpg",
+        img: catalogueAsset("sig_c2", "sig-c2"),
         includedItems: [
           { qty: "1 ×", name: "80 Photos Signature (Pad with Bag) Album", size: "Signature · 80 Photos" },
           { qty: "1 ×", name: "12 × 8 Frame", size: "12 × 8" },
@@ -791,7 +792,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
         id: "sig-c3",
         tierLabel: "Combo 3",
         comboTitle: "Combo 3",
-        img: "/images/catalogue/sig_c3.jpg",
+        img: catalogueAsset("sig_c3", "sig-c3"),
         includedItems: [
           { qty: "1 ×", name: "100 Photos A3 Premium Album", size: "A3 · 100 Photos" },
           { qty: "1 ×", name: "12 × 18 Frame", size: "12 × 18" },
@@ -823,7 +824,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
         id: "sig-c4",
         tierLabel: "Combo 4",
         comboTitle: "Combo 4",
-        img: "/images/catalogue/sig_c4.jpg",
+        img: catalogueAsset("sig_c4", "sig-c4"),
         includedItems: [
           { qty: "1 ×", name: "150 Photos Signature (Pad with Bag) Album", size: "Signature · 150 Photos" },
           { qty: "1 ×", name: "12 × 8 Frame", size: "12 × 8" },
@@ -851,7 +852,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
         id: "sig-c5",
         tierLabel: "Combo 5",
         comboTitle: "Combo 5",
-        img: "/images/catalogue/sig_c5.jpg",
+        img: catalogueAsset("sig_c5", "sig-c5"),
         includedItems: [
           { qty: "1 ×", name: "200 Photos A3 Premium Album", size: "A3 · 200 Photos" },
           { qty: "1 ×", name: "6-Page Calendar", size: "6 Pages" },
@@ -883,7 +884,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
         id: "sig-c6",
         tierLabel: "Combo 6",
         comboTitle: "Combo 6",
-        img: "/images/catalogue/sig_c6.jpg",
+        img: catalogueAsset("sig_c6", "sig-c6"),
         includedItems: [
           { qty: "1 ×", name: "200 Photos Signature (Pad with Bag) Album", size: "Signature · 200 Photos" },
           { qty: "1 ×", name: "12 × 18 Frame", size: "12 × 18" },
@@ -913,13 +914,13 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
     slug: "my-gang",
     name: "My Gang",
     tagline: "Good Times. Crazy Friends. Unforgettable Memories.",
-    coverImg: "/images/catalogue/mygang_c3.jpg",
+    coverImg: catalogueAsset("mygang_c3", "collection:my-gang"),
     options: [
       {
         id: "gang-c1",
         tierLabel: "Combo 1",
         comboTitle: "Combo 1",
-        img: "/images/catalogue/mygang_c1.jpg",
+        img: catalogueAsset("mygang_c1", "gang-c1"),
         includedItems: [
           { qty: "2 Pieces", name: "12 × 8 Frame × 2 Pieces", size: "12 × 8" },
         ],
@@ -938,7 +939,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
         id: "gang-c2",
         tierLabel: "Combo 2",
         comboTitle: "Combo 2",
-        img: "/images/catalogue/mygang_c2.jpg",
+        img: catalogueAsset("mygang_c2", "gang-c2"),
         includedItems: [
           { qty: "3 ×", name: "3 × (12 × 8 Frame)", size: "12 × 8" },
           { qty: "3 ×", name: "3-Page Calendar × 3", size: "3 Pages" },
@@ -965,7 +966,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
         id: "gang-c3",
         tierLabel: "Combo 3",
         comboTitle: "Combo 3",
-        img: "/images/catalogue/mygang_c3.jpg",
+        img: catalogueAsset("mygang_c3", "gang-c3"),
         includedItems: [
           { qty: "2 Pieces", name: "12 × 8 Frame (2 Pieces)", size: "12 × 8" },
           { qty: "10 ×", name: "10 Polaroid Photos", size: "10 Photos" },
@@ -992,7 +993,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
         id: "gang-c4",
         tierLabel: "Combo 4",
         comboTitle: "Combo 4",
-        img: "/images/catalogue/mygang_c4.jpg",
+        img: catalogueAsset("mygang_c4", "gang-c4"),
         includedItems: [
           { qty: "1 ×", name: "12 × 18 Frame", size: "12 × 18" },
           { qty: "20 ×", name: "20 Polaroid Photos", size: "20 Photos" },
@@ -1019,7 +1020,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
         id: "gang-c5",
         tierLabel: "Combo 5",
         comboTitle: "Combo 5",
-        img: "/images/catalogue/mygang_c5.jpg",
+        img: catalogueAsset("mygang_c5", "gang-c5"),
         includedItems: [
           { qty: "1 ×", name: "5 × 7 Journey Book", size: "5 × 7" },
           { qty: "1 ×", name: "12 × 8 Frame", size: "12 × 8" },
@@ -1048,7 +1049,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
         id: "gang-c6",
         tierLabel: "Combo 6",
         comboTitle: "Combo 6",
-        img: "/images/catalogue/mygang_c6.jpg",
+        img: catalogueAsset("mygang_c6", "gang-c6"),
         includedItems: [
           { qty: "1 ×", name: "12 × 18 Frame", size: "12 × 18" },
           { qty: "1 ×", name: "8 × 10 Journey Book", size: "8 × 10" },
