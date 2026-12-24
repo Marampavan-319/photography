@@ -218,7 +218,7 @@ export default function CustomerAuthPage() {
                     type="email"
                     required
                     value={loginEmail}
-                    onChange={(e) = autoComplete="off"> setLoginEmail(e.target.value)}
+                    autoComplete="off" onChange={(e) => setLoginEmail(e.target.value)}
                     className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                   />
                 </label>
@@ -228,7 +228,7 @@ export default function CustomerAuthPage() {
                     type="password"
                     required
                     value={loginPass}
-                    onChange={(e) = autoComplete="new-password"> setLoginPass(e.target.value)}
+                    autoComplete="new-password" onChange={(e) => setLoginPass(e.target.value)}
                     className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                   />
                 </label>
@@ -283,7 +283,7 @@ export default function CustomerAuthPage() {
                       type="email"
                       required
                       value={forgotEmail}
-                      onChange={(e) = autoComplete="off"> setForgotEmail(e.target.value)}
+                      autoComplete="off" onChange={(e) => setForgotEmail(e.target.value)}
                       placeholder="you@example.com"
                       className="rounded-md border border-outline-variant bg-surface-container-lowest px-3.5 py-3 text-sm text-on-surface"
                     />
@@ -337,7 +337,7 @@ export default function CustomerAuthPage() {
               </label>
               <label className="flex flex-col gap-1">
                 <span className="font-label text-xs font-semibold text-primary">Email Address</span>
-                <input name="customer-registration-email" type="email" required value={regEmail} onChange={(e) = autoComplete="off"> setRegEmail(e.target.value)} placeholder="aarav@example.in" className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+                <input name="customer-registration-email" type="email" required value={regEmail} autoComplete="off" onChange={(e) => setRegEmail(e.target.value)} placeholder="aarav@example.in" className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
               </label>
               <label className="flex flex-col gap-1">
                 <span className="font-label text-xs font-semibold text-primary">Phone Number</span>
@@ -358,11 +358,11 @@ export default function CustomerAuthPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="flex flex-col gap-1">
                   <span className="font-label text-xs font-semibold text-primary">Password</span>
-                  <input name="customer-registration-password" type="password" required minLength={6} value={regPass} onChange={(e) = autoComplete="new-password"> setRegPass(e.target.value)} placeholder="Min. 6 characters" className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+                  <input name="customer-registration-password" type="password" required minLength={6} value={regPass} autoComplete="new-password" onChange={(e) => setRegPass(e.target.value)} placeholder="Min. 6 characters" className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
                 </label>
                 <label className="flex flex-col gap-1">
                   <span className="font-label text-xs font-semibold text-primary">Confirm Password</span>
-                  <input name="customer-registration-confirm-password" type="password" required value={regConfirm} onChange={(e) = autoComplete="new-password"> setRegConfirm(e.target.value)} placeholder="Re-enter password" className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+                  <input name="customer-registration-confirm-password" type="password" required value={regConfirm} autoComplete="new-password" onChange={(e) => setRegConfirm(e.target.value)} placeholder="Re-enter password" className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
                 </label>
               </div>
               <button type="submit" disabled={isSubmittingReg} className="mt-2 py-3 px-6 rounded-full bg-primary text-on-primary font-label text-sm font-semibold hover:bg-secondary transition-colors cursor-pointer disabled:opacity-60">
