@@ -1,7 +1,7 @@
 "use client";
 
 import { catalogueThumbnailProps, catalogueImageSrc } from "@/lib/catalogue-image-src";
-import { restoreBackend } from "@/lib/backend-v2";
+import { useAmbassadorSession } from "@/hooks/useAmbassadorSession";
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -22,10 +22,13 @@ import { AmbassadorShell } from "@/components/ambassador/AmbassadorShell";
 
 export default function AmbassadorShowcasePage() {
   const router = useRouter();
-  const [session, setSession] = useState<AmbassadorSession | null>(null);
+  const {
+    session,
+    setSession,
+    isError: sessionError,
+    retry: retrySessionFn,
+  } = useAmbassadorSession();
   const [ready, setReady] = useState(false);
-  const [sessionError, setSessionError] = useState(false);
-  const [retrySession, setRetrySession] = useState(0);
   const [category, setCategory] = useState("All");
   const [query, setQuery] = useState("");
   const [sortBy, setSortBy] = useState("featured");
@@ -66,28 +69,10 @@ export default function AmbassadorShowcasePage() {
   }, []);
 
   useEffect(() => {
-    let active = true;
-    setSessionError(false);
-    const timer = window.setTimeout(async () => {
-      try {
-        if (!getAmbassadorSession()) await restoreBackend();
-      } catch {
-        if (!active) return;
-        setSessionError(true);
-        return;
-      }
-      if (!active) return;
-      const currentSession = getAmbassadorSession();
-      if (!currentSession) {
-        router.replace("/ambassador/auth");
-        return;
-      }
-      setSession(currentSession);
-      setReady(true);
-      window.dispatchEvent(new Event("mp-ambassador-session-ready"));
-    }, 0);
-    return () => { active=false; window.clearTimeout(timer); };
-  }, [router,retrySession]);
+    if (!session) return;
+    setReady(true);
+    window.dispatchEvent(new Event("mp-ambassador-session-ready"));
+  }, [session]);
 
   async function handleShare(itemName: string, destinationPath: string) {
     if (!session) return;
@@ -182,7 +167,7 @@ export default function AmbassadorShowcasePage() {
   if (!ready || !session) {
     return (
       <main className="min-h-screen grid place-items-center text-[#6B7280]">
-        {sessionError ? <div role="alert" className="text-center"><p>Unable to verify your session. Check your connection and retry.</p><button className="mt-3 underline" onClick={()=>setRetrySession(n=>n+1)}>Retry</button><button className="ml-4 underline" onClick={()=>router.replace("/ambassador/auth")}>Sign in</button></div> : "Opening Our Product..."}
+        {sessionError ? <div role="alert" className="text-center"><p>Unable to verify your session. Check your connection and retry.</p><button className="mt-3 underline" onClick={retrySessionFn}>Retry</button><button className="ml-4 underline" onClick={()=>router.replace("/ambassador/auth")}>Sign in</button></div> : "Opening Our Product..."}
       </main>
     );
   }

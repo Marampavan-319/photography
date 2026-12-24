@@ -2191,10 +2191,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if(authPage)return;
     if(pathname==="/ambassador"||pathname.startsWith("/ambassador/")){
       let busy=false, disposed=false;
+      const getSection=()=>new URLSearchParams(window.location.search).get("section")||undefined;
       const refresh=async()=>{
         if(busy||disposed||document.visibilityState==="hidden"||currentBackendRole()!=="ambassador")return;
         busy=true;
-        try{await refreshAmbassadorPage(pathname);}
+        try{await refreshAmbassadorPage(pathname,getSection());}
         catch{if(!disposed)showToast("Ambassador data could not be loaded. Please retry or refresh the page.","error");}
         finally{busy=false;}
       };
@@ -2204,7 +2205,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       window.addEventListener("focus",focus);
       document.addEventListener("visibilitychange",focus);
       window.addEventListener("mp-ambassador-session-ready",focus);
-      return()=>{disposed=true;window.clearInterval(id);window.removeEventListener("focus",focus);document.removeEventListener("visibilitychange",focus);window.removeEventListener("mp-ambassador-session-ready",focus);};
+      window.addEventListener("mp-ambassador-section-change",focus);
+      return()=>{disposed=true;window.clearInterval(id);window.removeEventListener("focus",focus);document.removeEventListener("visibilitychange",focus);window.removeEventListener("mp-ambassador-session-ready",focus);window.removeEventListener("mp-ambassador-section-change",focus);};
     }
     const partner=isPartnerRoute(pathname)&&currentBackendRole()!=="customer";
     let busy=false,lastSupport=0;

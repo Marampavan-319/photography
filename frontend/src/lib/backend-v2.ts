@@ -280,17 +280,62 @@ async function loadBackendSession():Promise<Role|null>{
  return role;
 }
 // Ambassador routes only fetch data that their current UI can actually use.
-export function refreshAmbassadorPage(pathname:string):Promise<void>{
- if(role!=="ambassador")return Promise.resolve();
- const g=readGeneration;
- const showcase=pathname==="/ambassador/showcase"||pathname.startsWith("/ambassador/showcase/");
- if(!showcase&&!pathname.startsWith("/ambassador/dashboard"))return Promise.resolve();
- return sharedRead("ambassador-page:"+(showcase?"showcase":"dashboard"),async()=>{
-  assertGeneration(g);
-  if(showcase)await refreshBackendInventory();
-  else await refreshCustomerAvatarForAmbassador();
-  assertGeneration(g);notify();
- },showcase?60000:300000);
+export type AmbassadorPageSection =
+  | "dashboard"
+  | "customers"
+  | "orders"
+  | "commissions"
+  | "notifications"
+  | "profile"
+  | "showcase"
+  | "posts";
+
+export function resolveAmbassadorResourceKey(pathname: string, section?: string): AmbassadorPageSection | null {
+  if (pathname === "/ambassador/showcase" || pathname.startsWith("/ambassador/showcase/")) return "showcase";
+  if (pathname.startsWith("/ambassador/posts/")) return "posts";
+  if (pathname.startsWith("/ambassador/dashboard")) {
+    if (
+      section === "customers" ||
+      section === "orders" ||
+      section === "commissions" ||
+      section === "notifications" ||
+      section === "profile" ||
+      section === "dashboard"
+    ) {
+      return section;
+    }
+    return "dashboard";
+  }
+  return null;
+}
+
+export function refreshAmbassadorPage(pathname: string, section?: string): Promise<void> {
+  if (role !== "ambassador") return Promise.resolve();
+  const g = readGeneration;
+  const target = resolveAmbassadorResourceKey(pathname, section);
+  if (!target) return Promise.resolve();
+  const ttl =
+    target === "showcase" || target === "notifications"
+      ? 60000
+      : target === "orders" || target === "customers" || target === "commissions"
+      ? 120000
+      : 300000;
+  return sharedRead(
+    `ambassador-page:${target}`,
+    async () => {
+      assertGeneration(g);
+      if (target === "showcase") {
+        await refreshBackendInventory();
+      } else if (target === "dashboard" || target === "profile") {
+        await refreshCustomerAvatarForAmbassador();
+      }
+      // customers, orders, commissions, notifications, and posts use
+      // ambassador-specific adapters without calling staff-only endpoints.
+      assertGeneration(g);
+      notify();
+    },
+    ttl,
+  );
 }
 function refreshCustomerAvatarForAmbassador(){
  return sharedRead("ambassador-avatar",refreshBackendAvatar,300000);

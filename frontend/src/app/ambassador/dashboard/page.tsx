@@ -1,6 +1,6 @@
 "use client";
 
-import { restoreBackend } from "@/lib/backend-v2";
+import { useAmbassadorSession } from "@/hooks/useAmbassadorSession";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -54,11 +54,14 @@ function EmptyState({
 
 export default function AmbassadorDashboardPage() {
   const router = useRouter();
-  const [session, setSession] = useState<AmbassadorSession | null>(null);
+  const {
+    session,
+    setSession,
+    isError: sessionError,
+    retry: retrySessionFn,
+  } = useAmbassadorSession();
   const [workspace, setWorkspace] = useState<AmbassadorWorkspace | null>(null);
   const [ready, setReady] = useState(false);
-  const [sessionError, setSessionError] = useState(false);
-  const [retrySession, setRetrySession] = useState(0);
   const [activeSection, setActiveSection] = useState<Section>("dashboard");
   const [copied, setCopied] = useState(false);
   const [copyNotice, setCopyNotice] = useState("");
@@ -69,50 +72,36 @@ export default function AmbassadorDashboardPage() {
   const [commissionNotice, setCommissionNotice] = useState("");
 
   useEffect(() => {
-    let active = true;
-    setSessionError(false);
-    const id = window.setTimeout(async () => {
-      try {
-        if (!getAmbassadorSession()) await restoreBackend();
-      } catch {
-        if (!active) return;
-        setSessionError(true);
-        return;
-      }
-      if (!active) return;
-      const parsed = getAmbassadorSession();
-      if (!parsed) {
-        router.replace("/ambassador/auth");
-        return;
-      }
+    if (!session) return;
+    const nextWorkspace = getAmbassadorWorkspace(session.ambassadorId);
+    setWorkspace(nextWorkspace);
+    setCommissionSummary(getAmbassadorCommissionSummary(session.ambassadorId, session.referralCode));
+    setProfileDraft({
+      name: nextWorkspace.profile.name,
+      phone: nextWorkspace.profile.phone,
+      city: nextWorkspace.profile.city,
+      social: nextWorkspace.profile.social,
+      bio: nextWorkspace.profile.bio,
+    });
+    const urlSection = new URLSearchParams(window.location.search).get("section");
+    if (
+      urlSection === "dashboard" ||
+      urlSection === "customers" ||
+      urlSection === "orders" ||
+      urlSection === "commissions" ||
+      urlSection === "profile" ||
+      urlSection === "notifications"
+    ) {
+      setActiveSection(urlSection);
+    }
+    setReady(true);
+    window.dispatchEvent(new Event("mp-ambassador-session-ready"));
+  }, [session]);
 
-      setSession(parsed);
-      const nextWorkspace = getAmbassadorWorkspace(parsed.ambassadorId);
-      setWorkspace(nextWorkspace);
-      setCommissionSummary(getAmbassadorCommissionSummary(parsed.ambassadorId, parsed.referralCode));
-      setProfileDraft({
-        name: nextWorkspace.profile.name,
-        phone: nextWorkspace.profile.phone,
-        city: nextWorkspace.profile.city,
-        social: nextWorkspace.profile.social,
-        bio: nextWorkspace.profile.bio,
-      });
-      const urlSection = new URLSearchParams(window.location.search).get("section");
-      if (
-        urlSection === "dashboard" ||
-        urlSection === "customers" ||
-        urlSection === "orders" ||
-        urlSection === "commissions" ||
-        urlSection === "profile" ||
-        urlSection === "notifications"
-      ) {
-        setActiveSection(urlSection);
-      }
-      setReady(true);
-      window.dispatchEvent(new Event("mp-ambassador-session-ready"));
-    }, 0);
-    return () => { active=false; window.clearTimeout(id); };
-  }, [router,retrySession]);
+  useEffect(() => {
+    if (!ready) return;
+    window.dispatchEvent(new CustomEvent("mp-ambassador-section-change", { detail: { section: activeSection } }));
+  }, [activeSection, ready]);
 
   useEffect(() => {
     if (!session) return;
@@ -218,7 +207,7 @@ export default function AmbassadorDashboardPage() {
   if (!ready || !session) {
     return (
       <main className="min-h-[60vh] flex items-center justify-center px-4">
-        {sessionError ? <div role="alert" className="text-center text-[#6B7280]"><p>Unable to verify your session. Check your connection and retry.</p><button className="mt-3 underline" onClick={()=>setRetrySession(n=>n+1)}>Retry</button><button className="ml-4 underline" onClick={()=>router.replace("/ambassador/auth")}>Sign in</button></div> : <p className="text-base text-[#6B7280]">Opening your Ambassador workspace...</p>}
+        {sessionError ? <div role="alert" className="text-center text-[#6B7280]"><p>Unable to verify your session. Check your connection and retry.</p><button className="mt-3 underline" onClick={retrySessionFn}>Retry</button><button className="ml-4 underline" onClick={()=>router.replace("/ambassador/auth")}>Sign in</button></div> : <p className="text-base text-[#6B7280]">Opening your Ambassador workspace...</p>}
       </main>
     );
   }
