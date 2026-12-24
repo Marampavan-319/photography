@@ -55,16 +55,20 @@ export default function CustomerAuthPage() {
 
   async function handleSignIn(e: React.FormEvent) {
     e.preventDefault();
+    if (isSubmittingLogin) return;
     setLoginError("");
     setIsSubmittingLogin(true);
     try {
       const res = await login(loginEmail, loginPass);
       if (!res.ok) {
         setLoginError(res.error || "Unable to sign in.");
-      } else {
-        router.replace("/");
+        setIsSubmittingLogin(false);
+        return;
       }
-    } finally {
+      // Keep the submitting view until navigation unmounts this page.
+      router.replace("/");
+    } catch {
+      setLoginError("Unable to sign in. Please try again.");
       setIsSubmittingLogin(false);
     }
   }
@@ -97,16 +101,16 @@ export default function CustomerAuthPage() {
         password: regPass,
         referralCode: regReferralCode,
       });
-      setIsSubmittingReg(false);
       if (!res.ok) {
         setRegError(res.error || "Please review your registration details.");
+        setIsSubmittingReg(false);
       } else {
         router.replace("/");
       }
     }, 250);
   }
 
-  if (hydrated && isLoggedIn) {
+  if (hydrated && isLoggedIn && !isSubmittingLogin && !isSubmittingReg) {
     return (
       <main className="flex-1 max-w-3xl mx-auto w-full px-4 py-12">
         <div className="bg-surface-container-lowest rounded-xl border-4 border-tertiary border-gold-frame p-8 shadow-sm text-center flex flex-col items-center gap-4">
