@@ -16,6 +16,15 @@ export function CatalogueImageFallback() {
         return;
       }
       if (url.origin !== window.location.origin || url.searchParams.get("local") === "1") return;
+      if (url.pathname === "/_next/image") {
+        const original = url.searchParams.get("url");
+        if (!original?.startsWith("/api/catalogue-images/")) return;
+        const alias = original.slice("/api/catalogue-images/".length).split("?")[0];
+        if (!Object.prototype.hasOwnProperty.call(CATALOGUE_IMAGE_SLOTS, alias)) return;
+        target.removeAttribute("srcset");
+        target.src = original;
+        return;
+      }
       const prefix = ["/api/catalogue-images/", "/images/"].find((p) => url.pathname.startsWith(p));
       if (!prefix) return;
       const alias = url.pathname.slice(prefix.length);

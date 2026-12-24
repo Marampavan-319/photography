@@ -1,5 +1,5 @@
 "use client";
-import { catalogueImageSrc } from "@/lib/catalogue-image-src";
+import { catalogueThumbnailProps, catalogueImageSrc } from "@/lib/catalogue-image-src";
 import { backendStockUpdate } from "@/lib/backend-v2";
 import { backendPausedIds } from "@/lib/portal-data";
 
@@ -416,7 +416,7 @@ export default function ManufacturerProductsPage() {
                         className="block border-b border-[#E5E7EB] bg-[#F8F9FA]"
                       >
                         <img
-                          src={catalogueImageSrc(item.img)}
+                          {...catalogueThumbnailProps(catalogueImageSrc(item.img))}
                           alt={item.name}
                           className="h-28 sm:h-32 xl:h-36 w-full object-contain transition-transform duration-300 hover:scale-[1.02]"
                         />

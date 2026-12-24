@@ -28,7 +28,7 @@ export async function GET(request: Request, { params }: RouteContext): Promise<R
     status: 307,
     headers: {
       Location: publicCatalogueImageUrl(index.base, row),
-      "Cache-Control": "public, max-age=60",
+      "Cache-Control": "public, max-age=300, s-maxage=300, stale-while-revalidate=60",
     },
   });
 }

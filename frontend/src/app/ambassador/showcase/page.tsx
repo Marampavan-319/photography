@@ -1,6 +1,6 @@
 "use client";
 
-import { catalogueImageSrc } from "@/lib/catalogue-image-src";
+import { catalogueThumbnailProps, catalogueImageSrc } from "@/lib/catalogue-image-src";
 import { restoreBackend } from "@/lib/backend-v2";
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -347,7 +347,7 @@ export default function AmbassadorShowcasePage() {
                       className="block overflow-hidden bg-[#F8F9FA] border-b border-[#E5E7EB]"
                     >
                       <img
-                        src={catalogueImageSrc(activeSizeOption?.img ?? product.img, product.id, activeSizeOption?.label)}
+                        {...catalogueThumbnailProps(catalogueImageSrc(activeSizeOption?.img ?? product.img, product.id, activeSizeOption?.label))}
                         alt={activeSizeOption?.variantName ?? product.name}
                         className="h-28 sm:h-32 xl:h-36 w-full object-contain transition-transform duration-300 hover:scale-[1.02]"
                       />
@@ -499,7 +499,7 @@ export default function AmbassadorShowcasePage() {
                       className="block overflow-hidden bg-[#F8F9FA] border-b border-[#E5E7EB]"
                     >
                       <img
-                        src={catalogueImageSrc(combo.coverImg, "collection:" + combo.slug)}
+                        {...catalogueThumbnailProps(catalogueImageSrc(combo.coverImg, "collection:" + combo.slug))}
                         alt={combo.name}
                         className="h-28 sm:h-32 xl:h-36 w-full object-contain transition-transform duration-300 hover:scale-[1.02]"
                       />

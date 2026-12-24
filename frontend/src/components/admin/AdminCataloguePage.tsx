@@ -1,6 +1,6 @@
 "use client";
 
-import { catalogueImageSrc } from "@/lib/catalogue-image-src";
+import { catalogueThumbnailProps, catalogueImageSrc } from "@/lib/catalogue-image-src";
 import { useMemo, useState } from "react";
 import { ArrowLeft, Search } from "lucide-react";
 import { COMBO_COLLECTIONS, updateComboCatalogue } from "@/data/combos";
@@ -125,7 +125,7 @@ export function AdminCataloguePage() {
 
         <section className="admin-card overflow-hidden">
           <div className="grid gap-5 p-5 md:grid-cols-[220px_1fr] md:p-6">
-            <img src={catalogueImageSrc(selectedProduct.img, selectedProduct.id)} alt={selectedProduct.name} className="h-52 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] object-cover md:h-56" />
+            <img {...catalogueThumbnailProps(catalogueImageSrc(selectedProduct.img, selectedProduct.id))} alt={selectedProduct.name} className="h-52 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] object-cover md:h-56" />
             <div className="min-w-0">
               <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#DB2777]">{selectedProduct.category}</p>
               <div className="mt-1 flex flex-wrap items-start justify-between gap-3">
@@ -150,7 +150,7 @@ export function AdminCataloguePage() {
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {selectedProduct.sizeOptions.map((option, index) => (
                 <article key={option.label} className="admin-card overflow-hidden">
-                  <img src={catalogueImageSrc(variantImage(selectedProduct, option.label, index), selectedProduct.id, option.label)} alt={option.label} className="h-44 w-full border-b border-[#E5E7EB] bg-[#F8F9FA] object-cover" />
+                  <img {...catalogueThumbnailProps(catalogueImageSrc(variantImage(selectedProduct, option.label, index), selectedProduct.id, option.label))} alt={option.label} className="h-44 w-full border-b border-[#E5E7EB] bg-[#F8F9FA] object-cover" />
                   <div className="flex items-center justify-between gap-3 p-4">
                     <h3 className="text-sm font-semibold text-[#111827]">{option.label}</h3>
                     <p className="text-sm font-semibold text-[#111827]"><Price value={option.price} priceOnRequest={option.priceOnRequest} priceLabel={option.priceLabel} /></p>
@@ -169,7 +169,7 @@ export function AdminCataloguePage() {
               {Object.entries(selectedProduct.photoCountPrices).map(([size, prices], index) => (
                 <div key={size} className="grid gap-3 border-t border-[#E5E7EB] pt-4 sm:grid-cols-[112px_1fr]">
                   <div>
-                    <img src={catalogueImageSrc(variantImage(selectedProduct, size, index), selectedProduct.id, size)} alt={size} className="h-24 w-28 rounded-lg border border-[#E5E7EB] bg-[#F8F9FA] object-cover" />
+                    <img {...catalogueThumbnailProps(catalogueImageSrc(variantImage(selectedProduct, size, index), selectedProduct.id, size))} alt={size} className="h-24 w-28 rounded-lg border border-[#E5E7EB] bg-[#F8F9FA] object-cover" />
                     <p className="mt-2 text-xs font-semibold text-[#111827]">{size}</p>
                   </div>
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -219,7 +219,7 @@ export function AdminCataloguePage() {
 
         <section className="admin-card overflow-hidden">
           <div className="grid gap-5 p-5 md:grid-cols-[220px_1fr] md:p-6">
-            <img src={catalogueImageSrc(selectedCombo.coverImg, "collection:" + selectedCombo.slug)} alt={selectedCombo.name} className="h-52 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] object-cover md:h-56" />
+            <img {...catalogueThumbnailProps(catalogueImageSrc(selectedCombo.coverImg, "collection:" + selectedCombo.slug))} alt={selectedCombo.name} className="h-52 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] object-cover md:h-56" />
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#DB2777]">Studio Combo</p>
               <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#111827]">{selectedCombo.name}</h1>
@@ -238,7 +238,7 @@ export function AdminCataloguePage() {
             {selectedCombo.options.map((option) => (
               <article key={option.id} className="admin-card overflow-hidden">
                 <div className="grid gap-4 p-4 md:grid-cols-[180px_1fr]">
-                  <img src={catalogueImageSrc(option.img || selectedCombo.coverImg, option.id)} alt={option.comboTitle || option.tierLabel} className="h-44 w-full rounded-lg border border-[#E5E7EB] bg-[#F8F9FA] object-cover" />
+                  <img {...catalogueThumbnailProps(catalogueImageSrc(option.img || selectedCombo.coverImg, option.id))} alt={option.comboTitle || option.tierLabel} className="h-44 w-full rounded-lg border border-[#E5E7EB] bg-[#F8F9FA] object-cover" />
                   <div>
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
@@ -317,7 +317,7 @@ export function AdminCataloguePage() {
             {productRows.map((product) => (
               <button key={product.id} type="button" onClick={() => setSelected({ type: "product", id: product.id })} className="admin-card group overflow-hidden text-left transition hover:border-[#FF5C35]/40 hover:bg-[#FFF4F0]/30">
                 <div className="flex gap-4 p-4">
-                  <img src={catalogueImageSrc(product.img, product.id)} alt={product.name} className="h-24 w-24 shrink-0 rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] object-cover" />
+                  <img {...catalogueThumbnailProps(catalogueImageSrc(product.img, product.id))} alt={product.name} className="h-24 w-24 shrink-0 rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] object-cover" />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#DB2777]">{product.category}</p><h3 className="mt-1 font-semibold text-[#111827]">{product.name}</h3></div><span className="rounded-full bg-[#E6F7EE] px-2.5 py-1 text-[10px] font-semibold text-[#1E9E63]">{product.availability}</span></div>
                     <p className="mt-2 text-xs leading-5 text-[#6B7280]">{product.description}</p>
@@ -338,7 +338,7 @@ export function AdminCataloguePage() {
             {comboRows.map((combo) => (
               <button key={combo.slug} type="button" onClick={() => setSelected({ type: "combo", id: combo.slug })} className="admin-card group overflow-hidden text-left transition hover:border-[#FF5C35]/40 hover:bg-[#FFF4F0]/30">
                 <div className="flex gap-4 p-4">
-                  <img src={catalogueImageSrc(combo.coverImg, "collection:" + combo.slug)} alt={combo.name} className="h-24 w-24 shrink-0 rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] object-cover" />
+                  <img {...catalogueThumbnailProps(catalogueImageSrc(combo.coverImg, "collection:" + combo.slug))} alt={combo.name} className="h-24 w-24 shrink-0 rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] object-cover" />
                   <div className="min-w-0 flex-1"><p className="text-[11px] font-semibold uppercase tracking-wider text-[#4F46E5]">Studio Combo</p><h3 className="mt-1 font-semibold text-[#111827]">{combo.name}</h3><p className="mt-1 text-xs leading-5 text-[#6B7280]">{combo.tagline}</p><p className="mt-2 text-xs font-semibold text-[#111827]">{combo.options.some((option) => !option.priceOnRequest) ? `From ${formatINR(Math.min(...combo.options.filter((option) => !option.priceOnRequest).map((option) => option.price)))}` : "Price on Request"}</p><span className="mt-2 inline-flex text-xs font-semibold text-[#FF5C35] group-hover:underline">Open combo details →</span></div>
                 </div>
               </button>

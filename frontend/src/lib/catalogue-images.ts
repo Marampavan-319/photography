@@ -56,7 +56,7 @@ async function readIndex(): Promise<ImageIndex> {
       offset: String(offset),
     });
     const response = await fetch(base + "/rest/v1/photo_images?" + query.toString(), {
-      headers, cache: "no-store", signal: AbortSignal.timeout(5000),
+      headers, next: { revalidate: 300 }, signal: AbortSignal.timeout(5000),
     });
     if (!response.ok) throw new Error("Catalogue image metadata unavailable (" + response.status + ").");
     const page: unknown = await response.json();

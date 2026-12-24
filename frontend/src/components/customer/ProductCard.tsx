@@ -1,6 +1,6 @@
 "use client";
 
-import { catalogueImageSrc } from "@/lib/catalogue-image-src";
+import { catalogueThumbnailProps, catalogueImageSrc } from "@/lib/catalogue-image-src";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Heart, ShoppingBag } from "lucide-react";
@@ -67,7 +67,7 @@ export function ProductCard({
               aria-label={`View ${cardTitle ?? product.name} details`}
             >
               <img
-                src={catalogueImageSrc(cardImage, product.id, activeSizeOption?.label)}
+                {...catalogueThumbnailProps(catalogueImageSrc(cardImage, product.id, activeSizeOption?.label))}
                 alt={cardTitle ?? product.name}
                 className="w-full h-full object-contain group-hover:scale-[1.02] transition-transform duration-300"
               />
