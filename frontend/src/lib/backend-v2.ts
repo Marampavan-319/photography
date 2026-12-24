@@ -224,7 +224,7 @@ export function refreshCustomerAvatar():Promise<void>{
 export async function backendSignIn(email:string,password:string,expected:Role){await backendSignOut(false);const g=readGeneration;const s=await request("/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify({email,password})});assertGeneration(g);save(s);try{if(await restoreBackend()!==expected)throw Error("This account does not have "+expected+" access.");return profile!;}catch(e){if(g===readGeneration)await backendSignOut(false);throw e;}}
 export async function backendRegister(email:string,password:string,name:string,phone:string){await backendSignOut(false);const g=readGeneration;const s=await request("/auth/v1/signup",{method:"POST",body:JSON.stringify({email,password,data:{name,phone}})});if(!s.access_token)throw Error("Check your email to verify registration before signing in.");assertGeneration(g);save(s);if(await restoreBackend()!=="customer")throw Error("Customer account required.");return profile!;}
 function clearSessionCache(){
- readGeneration++;statusCheck=null;sessionOwner=null;refreshing=null;pendingReads.clear();lastReads.clear();cache=[];staffCache=[];movements=[];supportCache=[];cartPhotoPaths.clear();signed.clear();profile=null;avatarPath=null;profileAddress="";ambassadorExtras=emptyExtras();applicationCache=[];ambassadorDirectory=[];ambassadorDirectoryError="";ambassadorDirectoryRequest=null;customerDirectory=[];directoryError="";directoryRequest=null;role=null;ambassadorRef="";notify();
+ readGeneration++;cartWrites=Promise.resolve();statusCheck=null;sessionOwner=null;refreshing=null;pendingReads.clear();lastReads.clear();cache=[];staffCache=[];movements=[];supportCache=[];cartPhotoPaths.clear();signed.clear();profile=null;avatarPath=null;profileAddress="";ambassadorExtras=emptyExtras();applicationCache=[];ambassadorDirectory=[];ambassadorDirectoryError="";ambassadorDirectoryRequest=null;customerDirectory=[];directoryError="";directoryRequest=null;role=null;ambassadorRef="";notify();
  if(typeof window!=="undefined")window.dispatchEvent(new Event("mp-session-ended"));
 }
 export async function backendSignOut(remote=true){
@@ -244,7 +244,7 @@ export function installBackendSessionSync(){
 }
 
 export type CheckoutLine={sku:string;qty:number;photos:string[];googleDriveLink?:string;monogram?:string};
-export async function uploadBackendPhoto(dataUrl:string){const s=await session();const blob=await (await fetch(dataUrl)).blob();if(!["image/jpeg","image/png","image/webp"].includes(blob.type)||blob.size>5242880)throw Error("Photo must be JPEG, PNG or WebP under 5 MB.");const path=s.user.id+"/"+crypto.randomUUID();const {url,token}=env();const r=await limitedFetch(url+"/storage/v1/object/photo-order-images/"+path,{method:"POST",headers:{apikey:token,Authorization:"Bearer "+s.access_token,"Content-Type":blob.type},body:blob},"storage");if(!r.ok)throw Error("Photo upload failed.");return path;}
+export async function uploadBackendPhoto(dataUrl:string){const g=readGeneration,s=await session();assertGeneration(g);const blob=await (await fetch(dataUrl)).blob();assertGeneration(g);if(!["image/jpeg","image/png","image/webp"].includes(blob.type)||blob.size>5242880)throw Error("Photo must be JPEG, PNG or WebP under 5 MB.");const path=s.user.id+"/"+crypto.randomUUID();const {url,token}=env();const r=await limitedFetch(url+"/storage/v1/object/photo-order-images/"+path,{method:"POST",headers:{apikey:token,Authorization:"Bearer "+s.access_token,"Content-Type":blob.type},body:blob},"storage");if(!r.ok)throw Error("Photo upload failed.");assertGeneration(g);return path;}
 export async function backendCheckout(requestId:string,p:{customerName:string;customerPhone:string;deliveryAddress:string;deliveryNotes?:string},lines:CheckoutLine[]){const id=await db("rpc/photo_checkout_v2",{method:"POST",body:JSON.stringify({p_request:requestId,p_name:p.customerName,p_phone:p.customerPhone,p_address:p.deliveryAddress,p_notes:p.deliveryNotes||"",p_lines:lines})});const all=await refreshBackendOrders(true);await refreshBackendInventory(true).catch(()=>{});const order=all.find(o=>o.id===id);if(!order)throw Error("Order saved; refresh to see your order.");return order;}
 export async function backendUpdateOrder(id:string,expected:number,target:number,reason?:string,payment?:string){await db("rpc/photo_order_update_v2",{method:"POST",body:JSON.stringify({p_id:id,p_expected:expected,p_target:target,p_reason:reason||null,p_payment:payment||null})});return (await refreshBackendOrders(true)).find(o=>o.id===id);}
 
@@ -260,7 +260,7 @@ async function loadBackendInventory(){const g=readGeneration;const s=read();cons
 export async function backendStockUpdate(sku:string,delta:number|null,reason:string,active:boolean|null){const id=await db("rpc/photo_stock_update_v2",{method:"POST",body:JSON.stringify({p_sku:sku,p_delta:delta,p_reason:reason,p_active:active})});await refreshBackendInventory(true);return movements.find(m=>m.id===id);}
 
 const cartPhotoPaths=new Map<string,string>();let cartWrites:Promise<void>=Promise.resolve();
-async function persistCartPhoto(p:UploadedCustomerPhoto):Promise<UploadedCustomerPhoto>{let path=p.backendPath||cartPhotoPaths.get(p.dataUrl);if(!path){path=await uploadBackendPhoto(p.dataUrl);cartPhotoPaths.set(p.dataUrl,path);}return {...p,dataUrl:"",backendPath:path};}
+async function persistCartPhoto(p:UploadedCustomerPhoto):Promise<UploadedCustomerPhoto>{const g=readGeneration;let path=p.backendPath||cartPhotoPaths.get(p.dataUrl);if(!path){path=await uploadBackendPhoto(p.dataUrl);assertGeneration(g);cartPhotoPaths.set(p.dataUrl,path);}return {...p,dataUrl:"",backendPath:path};}
 async function restoreCartPhoto(p:UploadedCustomerPhoto):Promise<UploadedCustomerPhoto>{return p.backendPath?{...p,dataUrl:await photoURL(p.backendPath).catch(()=>""),backendPath:p.backendPath}:p;}
 async function mapCartPhotos(lines:CartItem[],fn:(p:UploadedCustomerPhoto)=>Promise<UploadedCustomerPhoto>):Promise<CartItem[]>{return Promise.all(lines.map(async item=>({...item,uploadedPhoto:item.uploadedPhoto?await fn(item.uploadedPhoto):undefined,uploadedPhotos:item.uploadedPhotos?await Promise.all(item.uploadedPhotos.map(async g=>({...g,photos:await Promise.all(g.photos.map(fn))}))):undefined})));}
 function readSavedCart():Promise<CartItem[]>{
@@ -278,7 +278,32 @@ export async function backendLoadCart():Promise<CartItem[]>{
  const g=readGeneration,rows=await readSavedCart();assertGeneration(g);
  const lines=await mapCartPhotos(rows,restoreCartPhoto);assertGeneration(g);return lines;
 }
-export function backendSaveCart(lines:CartItem[]):Promise<void>{const owner=read()?.user.id,g=readGeneration;if(!owner||role!=="customer")return Promise.resolve();const run=async()=>{if(g!==readGeneration||read()?.user.id!==owner)return;const clean=await mapCartPhotos(lines,persistCartPhoto);if(g!==readGeneration||read()?.user.id!==owner)return;await db("photo_saved_cart?on_conflict=user_id",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({user_id:owner,lines:clean})});await invalidateRead("cart-lines",g,owner);};const p=cartWrites.catch(()=>{}).then(run);cartWrites=p;return p;}
+export function backendSaveCart(lines:CartItem[]):Promise<void>{
+ const owner=read()?.user.id,g=readGeneration;
+ if(!owner||role!=="customer")return Promise.reject(Error("Customer sign-in required."));
+ const snapshot=JSON.parse(JSON.stringify(lines)) as CartItem[];
+ const run=async()=>{
+  assertGeneration(g);
+  const auth=await session();assertGeneration(g);
+  if(auth.user.id!==owner)throw Error("Session changed.");
+  const clean=await mapCartPhotos(snapshot,async photo=>{
+   assertGeneration(g);
+   if(photo.backendPath&&!photo.backendPath.startsWith(owner+"/"))throw Error("Invalid cart photo owner.");
+   const result=await persistCartPhoto(photo);assertGeneration(g);return result;
+  });
+  assertGeneration(g);
+  await request("/rest/v1/photo_saved_cart?on_conflict=user_id",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({user_id:owner,lines:clean})},auth.access_token);
+  await invalidateRead("cart-lines",g,owner);assertGeneration(g);
+ };
+ const pending=cartWrites.catch(()=>{}).then(run);cartWrites=pending;return pending;
+}
+export function flushBackendCart():Promise<void>{return cartWrites;}
+export async function backendCartPhotoPath(photo:UploadedCustomerPhoto):Promise<string>{
+ const g=readGeneration,owner=read()?.user.id;
+ if(!owner||role!=="customer")throw Error("Customer sign-in required.");
+ if(photo.backendPath&&!photo.backendPath.startsWith(owner+"/"))throw Error("Invalid cart photo owner.");
+ const result=await persistCartPhoto(photo);assertGeneration(g);return result.backendPath!;
+}
 
 let supportCache:(SupportTicket&{customerEmail:string;customerName:string})[]=[];
 export function backendTickets(){return supportCache;}

@@ -33,6 +33,16 @@ function load(){const f=path.resolve(__dirname,'../src/lib/backend-v2.ts');const
  await b.backendLoadCart();
  assert.deepEqual(requests,['/storage/v1/object/sign/photo-order-images/customer/photo.png']);
  requests=[];await b.backendSaveCart([]);assert.equal(await b.backendLoadCartCount(),0);assert.deepEqual(requests,['/rest/v1/photo_saved_cart','/rest/v1/photo_saved_cart']);
+ requests=[];
+ const photo={backendPath:'customer/photo.png',dataUrl:'https://staging.invalid/signed/test',fileName:'photo.png',fileSize:0,mimeType:'image/png'};
+ await Promise.all([b.backendSaveCart([{cartItemId:'a',qty:1,uploadedPhoto:photo}]),b.backendSaveCart([{cartItemId:'a',qty:3,uploadedPhoto:photo}])]);
+ assert.equal(await b.backendLoadCartCount(),3);
+ assert.equal(savedCart[0].uploadedPhoto.backendPath,'customer/photo.png');
+ assert.equal(savedCart[0].uploadedPhoto.dataUrl,'');
+ assert.ok(!requests.some(p=>p.includes('/storage/')));
+ await assert.rejects(b.backendSaveCart([{qty:1,uploadedPhoto:{...photo,backendPath:'other/photo.png'}}]),/Invalid cart photo owner/);
+ assert.equal(await b.backendLoadCartCount(),3);
+
 
  assert.equal(b.currentBackendRole(),'customer');
  await Promise.allSettled([b.refreshBackendOrders(),b.refreshBackendInventory(),b.refreshBackendTickets(),b.refreshBackendApplications(),b.refreshCustomerAvatar()]);

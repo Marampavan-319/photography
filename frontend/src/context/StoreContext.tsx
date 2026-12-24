@@ -2,7 +2,7 @@
 
 
 
-import { installBackendSessionSync, backendSetAccountActive, verifyBackendAccountStatus, backendAmbassadorDirectory, backendTickets, backendCreateSupport, refreshBackendTickets, refreshCustomerAvatar, refreshBackendApplications, backendLoadCartCount, backendLoadCart, backendSaveCart, refreshBackendInventory, backendAmbassadorCode, backendSignIn, backendRegister, backendSignOut, backendProfile, backendUpdateProfile, backendAmbassadorExtras, backendUpdateAmbassadorExtras, backendApplications, backendSubmitApplication, backendSaveAvatar, backendOrders, restoreBackend, refreshBackendOrders, uploadBackendPhoto, backendCheckout, currentBackendRole } from "@/lib/backend-v2";
+import { installBackendSessionSync, backendSetAccountActive, verifyBackendAccountStatus, backendAmbassadorDirectory, backendTickets, backendCreateSupport, refreshBackendTickets, refreshCustomerAvatar, refreshBackendApplications, backendLoadCartCount, backendLoadCart, backendSaveCart, flushBackendCart, backendCartPhotoPath, refreshBackendInventory, backendAmbassadorCode, backendSignIn, backendRegister, backendSignOut, backendProfile, backendUpdateProfile, backendAmbassadorExtras, backendUpdateAmbassadorExtras, backendApplications, backendSubmitApplication, backendSaveAvatar, backendOrders, restoreBackend, refreshBackendOrders, uploadBackendPhoto, backendCheckout, currentBackendRole } from "@/lib/backend-v2";
 
 import { usePathname } from "next/navigation";
 import { customerPageResources, isPartnerRoute, CUSTOMER_POLL_MS, customerPollingDue, type CustomerDataResource } from "@/lib/customer-page-data";
@@ -716,6 +716,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
 
   const [cart, setCart] = useState<CartItem[]>([]);
+  const cartCurrent=useRef<CartItem[]>([]);
+  const cartCheckout=useRef(false);
+  const cartRevision=useRef(0);
   const cartLoadRef = useRef<{owner:string;status:"loading"|"ready"|"failed"}|null>(null);
 
   const [addresses, setAddresses] = useState<SavedAddress[]>([]);
@@ -732,19 +735,30 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const loadCustomerCart = useCallback(async(owner:string):Promise<void> => {
     const previous=cartLoadRef.current;
-    if(previous?.owner===owner&&(previous.status==="loading"||previous.status==="ready"))return;
+    if(previous?.owner===owner&&previous.status==="loading")return;
+    if(previous?.owner===owner&&previous.status==="ready"){
+      const key=accountStorageKey(STORAGE_KEYS.CART,backendProfile()!.email.toLowerCase());
+      if(!readLS<boolean>(key+":pending",false))return;
+    }
     const attempt:{owner:string;status:"loading"|"ready"|"failed"}={owner,status:"loading"};
     cartLoadRef.current=attempt;
     try {
       const lines=await backendLoadCart();
       if(cartLoadRef.current!==attempt||currentBackendRole()!=="customer"||backendProfile()?.id!==owner)return;
-      const local=readLS<CartItem[]|null>(accountStorageKey(STORAGE_KEYS.CART,backendProfile()!.email),null);
-      setCart(local??lines);
-      attempt.status="ready";
+      const key=accountStorageKey(STORAGE_KEYS.CART,backendProfile()!.email.toLowerCase());
+      const local=readLS<CartItem[]|null>(key,null);
+      const pending=readLS<boolean>(key+":pending",false);
+      // Preserve legacy local-only items without replacing server items.
+      const merged=pending&&local!==null?local:[...lines,...(local||[]).filter(item=>!lines.some(remote=>remote.cartItemId===item.cartItemId))];
+      cartCurrent.current=merged;setCart(merged);
+      if(pending||merged.length!==lines.length){
+        writeLS(key+":pending",true);
+        await backendSaveCart(merged);
+        if(cartLoadRef.current===attempt){writeLS(key,merged);writeLS(key+":pending",false);}
+      }else{writeLS(key,merged);}
+      if(cartLoadRef.current===attempt)attempt.status="ready";
     } catch(error) {
       if(cartLoadRef.current!==attempt||currentBackendRole()!=="customer"||backendProfile()?.id!==owner)return;
-      const local=readLS<CartItem[]|null>(accountStorageKey(STORAGE_KEYS.CART,backendProfile()!.email),null);
-      if(local!==null){setCart(local);attempt.status="ready";return;}
       attempt.status="failed";throw error;
     }
   }, []);
@@ -770,13 +784,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if(cartLoadRef.current?.owner!==customer.id){
         cartLoadRef.current=null;
         const local=readLS<CartItem[]|null>(accountStorageKey(STORAGE_KEYS.CART,normalizedEmail),null);
-        setCart(local??[]);
-        // Browser cart stays authoritative until its persistence migration.
-        if(local!==null)cartLoadRef.current={owner:customer.id,status:"ready"};
+        cartCurrent.current=local??[];setCart(cartCurrent.current);
       }
     }else{
       cartLoadRef.current=null;
-      setCart(readLS<CartItem[]>(accountStorageKey(STORAGE_KEYS.CART, normalizedEmail), []));
+      cartCurrent.current=readLS<CartItem[]>(accountStorageKey(STORAGE_KEYS.CART, normalizedEmail), []);setCart(cartCurrent.current);
     }
 
     setAddresses(
@@ -921,9 +933,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       // Backend refreshes must not replace a server-restored cart with stale
       // local storage. Still allow actual cart changes from another tab.
-      if(currentBackendRole()!=="customer"||
-        (event.type==="storage"&&(event as StorageEvent).key===accountStorageKey(STORAGE_KEYS.CART,accountEmail)&&cartLoadRef.current?.status==="ready")){
-        setCart(readLS<CartItem[]>(accountStorageKey(STORAGE_KEYS.CART,accountEmail),[]));
+      if(currentBackendRole()!=="customer"){
+        cartCurrent.current=readLS<CartItem[]>(accountStorageKey(STORAGE_KEYS.CART,accountEmail),[]);
+        setCart(cartCurrent.current);
       }
 
       setAddresses(
@@ -1029,7 +1041,26 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
 
 
+  const commitCart=useCallback((change:(previous:CartItem[])=>CartItem[])=>{
+    if(cartCheckout.current)return;
+    const next=change(cartCurrent.current);
+    cartCurrent.current=next;setCart(next);
+    const owner=backendProfile()?.id;
+    const email=backendProfile()?.email.toLowerCase()??accountEmail;
+    const key=accountStorageKey(STORAGE_KEYS.CART,email);
+    writeLS(key,next);
+    if(currentBackendRole()!=="customer"||!owner)return;
+    const revision=++cartRevision.current,epoch=resourceEpoch.current;
+    writeLS(key+":pending",true);
+    void backendSaveCart(next).then(()=>{
+      if(resourceEpoch.current===epoch&&cartRevision.current===revision&&backendProfile()?.id===owner)writeLS(key+":pending",false);
+    }).catch(()=>{
+      if(resourceEpoch.current===epoch&&cartRevision.current===revision){showToast("Cart kept in this browser. Server save failed; retry from your cart.","error");}
+    });
+  },[accountEmail,showToast]);
+
   const ensureCustomerCartReady = useCallback(()=>{
+    if(cartCheckout.current){showToast("Checkout is in progress.","info");return false;}
     if(currentBackendRole()!=="customer")return true;
     const owner=backendProfile()?.id;
     if(!owner)return false;
@@ -1056,7 +1087,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   },[loadCustomerData]);
 
-  const logout=useCallback(()=>{void backendSignOut();setIsLoggedIn(false);setAccountEmail(null);loadCustomerData(null);},[loadCustomerData]);
+  const logout=useCallback(()=>{void flushBackendCart().catch(()=>{}).then(()=>backendSignOut()).then(()=>{setIsLoggedIn(false);setAccountEmail(null);loadCustomerData(null);});},[loadCustomerData]);
 
 
 
@@ -1331,6 +1362,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     ): { ok: boolean; error?: string } => {
 
       if(!ensureCustomerCartReady())return {ok:false,error:"Your saved cart is loading. Please try again shortly."};
+      const cart=cartCurrent.current;
       const resolvedOptions: Record<string, string> = options ? { ...options } : {};
 
       if (!options) {
@@ -1499,7 +1531,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
 
 
-      setCart((prev) => {
+      commitCart((prev) => {
 
         const existingIndex = prev.findIndex((item) => {
 
@@ -1579,7 +1611,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
         }
 
-        writeLS(accountStorageKey(STORAGE_KEYS.CART, accountEmail), next);
+
 
         return next;
 
@@ -1601,7 +1633,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     },
 
-    [accountEmail, cart, showToast, ensureCustomerCartReady]
+    [accountEmail, cart, showToast, ensureCustomerCartReady,commitCart]
 
   );
 
@@ -1636,6 +1668,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }): { ok: boolean; error?: string } => {
 
       if(!ensureCustomerCartReady())return {ok:false,error:"Your saved cart is loading. Please try again shortly."};
+      const cart=cartCurrent.current;
       const comboStockKey = comboOptionStockKey(combo.slug, option.id, Boolean(upgradeSelected && option.upgradeOption));
       if (!Number.isInteger(qty) || qty < 1) return {ok:false,error:"Select a valid bundle quantity."};
 
@@ -1761,7 +1794,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
 
 
-      setCart((prev) => {
+      commitCart((prev) => {
 
         const newItem: CartItem = {
 
@@ -1815,7 +1848,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
         const next = [newItem, ...prev];
 
-        writeLS(accountStorageKey(STORAGE_KEYS.CART, accountEmail), next);
+
 
         return next;
 
@@ -1829,7 +1862,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     },
 
-    [accountEmail, cart, showToast, ensureCustomerCartReady]
+    [accountEmail, cart, showToast, ensureCustomerCartReady,commitCart]
 
   );
 
@@ -1886,7 +1919,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const updateCartQty = useCallback((cartItemId: string, delta: number) => {
 
     if(!ensureCustomerCartReady())return;
-    setCart((prev) => {
+    commitCart((prev) => {
 
       const next = prev.map((item) => {
 
@@ -1903,13 +1936,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       });
 
-      writeLS(accountStorageKey(STORAGE_KEYS.CART, accountEmail), next);
+
 
       return next;
 
     });
 
-  }, [accountEmail,ensureCustomerCartReady]);
+  }, [accountEmail,ensureCustomerCartReady,commitCart]);
 
 
 
@@ -1918,13 +1951,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     (cartItemId: string) => {
 
       if(!ensureCustomerCartReady())return;
-      setCart((prev) => {
+      commitCart((prev) => {
 
         const target = prev.find((i) => i.cartItemId === cartItemId);
 
         const next = prev.filter((i) => i.cartItemId !== cartItemId);
 
-        writeLS(accountStorageKey(STORAGE_KEYS.CART, accountEmail), next);
+
 
         if (target) {
 
@@ -1938,7 +1971,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     },
 
-    [accountEmail, showToast,ensureCustomerCartReady]
+    [accountEmail, showToast,ensureCustomerCartReady,commitCart]
 
   );
 
@@ -1947,11 +1980,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const clearCart = useCallback(() => {
 
     if(!ensureCustomerCartReady())return;
-    setCart([]);
+    commitCart(()=>[]);
 
-    writeLS(accountStorageKey(STORAGE_KEYS.CART, accountEmail), []);
-
-  }, [accountEmail,ensureCustomerCartReady]);
+  }, [accountEmail,ensureCustomerCartReady,commitCart]);
 
 
 
@@ -2093,13 +2124,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const placeOrder = useCallback(async(params:{customerName:string;customerEmail:string;customerPhone:string;deliveryAddress:string;deliveryNotes?:string;paymentMethod:string}):Promise<CustomerOrder|null>=>{
 
+    if(cartCheckout.current)return null;
+    const epoch=resourceEpoch.current,owner=backendProfile()?.id;
+    const check=()=>{if(resourceEpoch.current!==epoch||backendProfile()?.id!==owner||currentBackendRole()!=="customer")throw Error("Session changed.");};
     try{
 
       if(currentBackendRole()!=="customer")throw Error("Please sign in as a customer.");
       if(!ensureCustomerCartReady())return null;
 
+      cartCheckout.current=true;
+      const cart=cartCurrent.current;
+      await flushBackendCart().catch(()=>{});check();
       if(!cart.length)throw Error("Your cart is empty.");
-      await refreshBackendInventory(true);
+      await refreshBackendInventory(true);check();
       const stock=readProductStock(), totals=new Map<string,number>();
       for(const item of cart){const sku=cartItemStockKey(item);if(!Number.isInteger(item.qty)||item.qty<1||item.qty>99)throw Error("Invalid quantity for "+item.name);totals.set(sku,(totals.get(sku)||0)+item.qty);}
       for(const [sku,qty] of totals){if(isProductPaused(sku)||qty>(stock[sku]??0))throw Error("Stock changed for "+(cart.find(item=>cartItemStockKey(item)===sku)?.name||sku)+". Please update your cart.");}
@@ -2112,24 +2149,29 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
         if(links.length>1)throw Error("Multiple Drive links require a separately verified checkout.");
 
-        return {sku:cartItemStockKey(item),qty:item.qty,photos:await Promise.all(photos.map(photo=>photo.backendPath?Promise.resolve(photo.backendPath):uploadBackendPhoto(photo.dataUrl))),googleDriveLink:links[0],monogram:item.monogram};
+        return {sku:cartItemStockKey(item),qty:item.qty,photos:await Promise.all(photos.map(photo=>backendCartPhotoPath(photo))),googleDriveLink:links[0],monogram:item.monogram};
 
       }));
 
+      check();
       const pendingKey="mp_pending_checkout_"+profile.id+"_"+cart.map(c=>c.cartItemId+":"+c.qty).join("|");
 
       const requestId=sessionStorage.getItem(pendingKey)||crypto.randomUUID(); sessionStorage.setItem(pendingKey,requestId);
 
       const order=await backendCheckout(requestId,params,lines);sessionStorage.removeItem(pendingKey);
 
-      setOrders(backendOrders());setCart([]);writeLS(accountStorageKey(STORAGE_KEYS.CART,accountEmail),[]);await backendSaveCart([]);showToast("Order confirmed!");return order;
+      check();setOrders(backendOrders());cartCurrent.current=[];setCart([]);
+      const key=accountStorageKey(STORAGE_KEYS.CART,accountEmail);
+      writeLS(key,[]);writeLS(key+":pending",true);
+      try{await backendSaveCart([]);check();writeLS(key+":pending",false);}catch{if(resourceEpoch.current===epoch)showToast("Order confirmed. Cart clearance will retry on your next sign-in.","info");return order;}
+      showToast("Order confirmed!");return order;
 
-    }catch(e){showToast((e as Error).message,"error");return null;}
+    }catch(e){if(resourceEpoch.current===epoch)showToast((e as Error).message,"error");return null;}finally{if(resourceEpoch.current===epoch)cartCheckout.current=false;}
 
   },[cart,accountEmail,showToast,profile.id,ensureCustomerCartReady]);
 
   useEffect(()=>{
-    const clearSession=()=>{resourceEpoch.current++;resourceRequests.current.clear();setCustomerDataStatus({inventory:"idle",orders:"idle",tickets:"idle",applications:"idle",avatar:"idle",cart:"idle"});setRemoteCartCount(0);cartCountOwner.current=null;cartLoadRef.current=null;setIsLoggedIn(false);setIsAmbassadorLoggedIn(false);setIsManufacturerLoggedIn(false);setAccountEmail(null);setManufacturerEmail("");setProfile(EMPTY_CUSTOMER_PROFILE);setAmbassadorProfile(DEFAULT_AMBASSADOR_PROFILE);setCustomers([]);setAmbassadors([]);setOrders([]);setTickets([]);setCart([]);setAddresses([]);setWishlistIds([]);};
+    const clearSession=()=>{cartCurrent.current=[];cartCheckout.current=false;cartRevision.current++;resourceEpoch.current++;resourceRequests.current.clear();setCustomerDataStatus({inventory:"idle",orders:"idle",tickets:"idle",applications:"idle",avatar:"idle",cart:"idle"});setRemoteCartCount(0);cartCountOwner.current=null;cartLoadRef.current=null;setIsLoggedIn(false);setIsAmbassadorLoggedIn(false);setIsManufacturerLoggedIn(false);setAccountEmail(null);setManufacturerEmail("");setProfile(EMPTY_CUSTOMER_PROFILE);setAmbassadorProfile(DEFAULT_AMBASSADOR_PROFILE);setCustomers([]);setAmbassadors([]);setOrders([]);setTickets([]);setCart([]);setAddresses([]);setWishlistIds([]);};
     const revoked=()=>{clearSession();showToast("Your account access has been disabled.","error");};
     const unsubscribe=installBackendSessionSync();
     window.addEventListener("mp-session-ended",clearSession);
