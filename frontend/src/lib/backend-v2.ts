@@ -182,17 +182,14 @@ async function loadBackendSession():Promise<Role|null>{
  if(role==="admin"||role==="manufacturer")await Promise.all([refreshBackendCustomers(),refreshBackendAmbassadorDirectory()]);
  assertGeneration(g);sessionOwner=s.user.id;return role;
 }
-export function refreshBackendCustomerData():Promise<void>{
- return sharedRead("customer-data",async()=>{
+// Each resource has its own deduplicated read and freshness policy.
+export function refreshCustomerAvatar():Promise<void>{
+ return sharedRead("customer-avatar",async()=>{
   if(role!=="customer"||!profile||read()?.user.id!==profile.id)return;
   const g=readGeneration;
-  // Nonessential data failures must never invalidate a verified customer session.
-  const jobs=[
-   refreshBackendAvatar().then(()=>{if(g===readGeneration)notify();}),
-   refreshBackendApplications(),refreshBackendOrders(),refreshBackendInventory(),refreshBackendTickets(),
-  ];
-  await Promise.allSettled(jobs);
- },15000);
+  await refreshBackendAvatar();
+  if(g===readGeneration)notify();
+ },300000);
 }
 export async function backendSignIn(email:string,password:string,expected:Role){await backendSignOut(false);const g=readGeneration;const s=await request("/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify({email,password})});assertGeneration(g);save(s);try{if(await restoreBackend()!==expected)throw Error("This account does not have "+expected+" access.");return profile!;}catch(e){if(g===readGeneration)await backendSignOut(false);throw e;}}
 export async function backendRegister(email:string,password:string,name:string,phone:string){await backendSignOut(false);const g=readGeneration;const s=await request("/auth/v1/signup",{method:"POST",body:JSON.stringify({email,password,data:{name,phone}})});if(!s.access_token)throw Error("Check your email to verify registration before signing in.");assertGeneration(g);save(s);if(await restoreBackend()!=="customer")throw Error("Customer account required.");return profile!;}
@@ -236,14 +233,28 @@ const cartPhotoPaths=new Map<string,string>();let cartWrites:Promise<void>=Promi
 async function persistCartPhoto(p:UploadedCustomerPhoto):Promise<UploadedCustomerPhoto>{let path=p.backendPath||cartPhotoPaths.get(p.dataUrl);if(!path){path=await uploadBackendPhoto(p.dataUrl);cartPhotoPaths.set(p.dataUrl,path);}return {...p,dataUrl:"",backendPath:path};}
 async function restoreCartPhoto(p:UploadedCustomerPhoto):Promise<UploadedCustomerPhoto>{return p.backendPath?{...p,dataUrl:await photoURL(p.backendPath).catch(()=>""),backendPath:p.backendPath}:p;}
 async function mapCartPhotos(lines:CartItem[],fn:(p:UploadedCustomerPhoto)=>Promise<UploadedCustomerPhoto>):Promise<CartItem[]>{return Promise.all(lines.map(async item=>({...item,uploadedPhoto:item.uploadedPhoto?await fn(item.uploadedPhoto):undefined,uploadedPhotos:item.uploadedPhotos?await Promise.all(item.uploadedPhotos.map(async g=>({...g,photos:await Promise.all(g.photos.map(fn))}))):undefined})));}
-export async function backendLoadCart():Promise<CartItem[]>{const g=readGeneration,s=await session();assertGeneration(g);const rows=await db("photo_saved_cart?select=lines&user_id=eq."+s.user.id);assertGeneration(g);const lines=await mapCartPhotos(rows[0]?.lines||[],restoreCartPhoto);assertGeneration(g);return lines;}
+function readSavedCart():Promise<CartItem[]>{
+ return sharedRead("cart-lines",async()=>{
+  const g=readGeneration,s=await session();assertGeneration(g);
+  const rows=await db("photo_saved_cart?select=lines&user_id=eq."+s.user.id);
+  assertGeneration(g);return (rows[0]?.lines||[]) as CartItem[];
+ });
+}
+export async function backendLoadCartCount():Promise<number>{
+ const g=readGeneration,lines=await readSavedCart();assertGeneration(g);
+ return lines.reduce((sum,item)=>sum+item.qty,0);
+}
+export async function backendLoadCart():Promise<CartItem[]>{
+ const g=readGeneration,rows=await readSavedCart();assertGeneration(g);
+ const lines=await mapCartPhotos(rows,restoreCartPhoto);assertGeneration(g);return lines;
+}
 export function backendSaveCart(lines:CartItem[]):Promise<void>{const owner=read()?.user.id;if(!owner||role!=="customer")return Promise.resolve();const run=async()=>{if(read()?.user.id!==owner)return;const clean=await mapCartPhotos(lines,persistCartPhoto);if(read()?.user.id!==owner)return;await db("photo_saved_cart?on_conflict=user_id",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({user_id:owner,lines:clean})});};const p=cartWrites.catch(()=>{}).then(run);cartWrites=p;return p;}
 
 let supportCache:(SupportTicket&{customerEmail:string;customerName:string})[]=[];
 export function backendTickets(){return supportCache;}
 export function refreshBackendTickets(force=false){return sharedRead("tickets",loadBackendTickets,15000,force);}
 async function loadBackendTickets(){const g=readGeneration;const rows=await db("photo_v2_support?select=*&order=created_at.desc");assertGeneration(g);supportCache=rows.map((r:any)=>({id:r.id,name:r.name,email:r.email,customerEmail:r.email,customerName:r.name,subject:r.subject,message:r.message,orderId:r.order_id,status:r.status,createdAt:r.created_at}));notify();}
-export async function backendCreateSupport(ticket:{subject:string;message:string;orderId?:string}){const text=ticket.orderId?.trim();const match=text?cache.find(o=>o.id===text||o.orderNumber===text):null;if(text&&!match)throw Error("Select your own order ID or leave it blank.");const id=await db("rpc/photo_support_create_v2",{method:"POST",body:JSON.stringify({p_subject:ticket.subject,p_message:ticket.message,p_order:match?.id||null})});await refreshBackendTickets(true);return supportCache.find(t=>t.id===id)!;}
+export async function backendCreateSupport(ticket:{subject:string;message:string;orderId?:string}){const g=readGeneration;const text=ticket.orderId?.trim();if(text)await refreshBackendOrders();assertGeneration(g);const match=text?cache.find(o=>o.id===text||o.orderNumber===text):null;if(text&&!match)throw Error("Select your own order ID or leave it blank.");const id=await db("rpc/photo_support_create_v2",{method:"POST",body:JSON.stringify({p_subject:ticket.subject,p_message:ticket.message,p_order:match?.id||null})});await refreshBackendTickets(true);return supportCache.find(t=>t.id===id)!;}
 export async function backendUpdateSupport(id:string,status:string){await db("rpc/photo_support_update_v2",{method:"POST",body:JSON.stringify({p_id:id,p_status:status})});await refreshBackendTickets(true);}
 export async function backendSetManufacturerActive(id:string,active:boolean){await backendSetAccountActive("manufacturer",id,active);}
 export async function backendSetAccountActive(kind:"customer"|"ambassador"|"manufacturer",id:string,active:boolean){

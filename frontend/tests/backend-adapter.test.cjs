@@ -7,6 +7,8 @@ global.fetch=async(url,init={})=>{const p=new URL(url,"https://app.invalid").pat
  if(p.endsWith('/user'))return response({id:token});
  if(failData&&/photo_(v2_orders|v2_inventory|v2_support|applications)$/.test(p))return response({message:'Unavailable'},503);
  if(p.endsWith('/photo_applications'))return response([]);
+ if(p.endsWith('/photo_saved_cart'))return response([{lines:[{qty:2,uploadedPhoto:{backendPath:'customer/photo.png'}}]}]);
+ if(p.includes('/object/sign/'))return response({signedURL:'/signed/test'});
  if(p.endsWith('/photo_v2_staff'))return response(role==='customer'?[]:[{role,active:true}]);
  if(['/photo_ambassadors','/photo_v2_inventory','/photo_v2_stock_history','/photo_v2_support'].some(endpoint=>p.endsWith(endpoint)))return response([]);
  if(p.endsWith('/photo_profiles'))return response([{id:token,name:token,email:token,phone:'1234567890',city:'Test',active:!disabledProfile}]);
@@ -23,8 +25,15 @@ function load(){const f=path.resolve(__dirname,'../src/lib/backend-v2.ts');const
  failData=true;requests=[];
  await b.backendSignIn('customer','password','customer');
  assert.deepEqual(requests,authPaths);
+ requests=[];
+ assert.equal(await b.backendLoadCartCount(),2);
+ assert.deepEqual(requests,['/rest/v1/photo_saved_cart']);
+ requests=[];
+ await b.backendLoadCart();
+ assert.deepEqual(requests,['/rest/v1/photo_saved_cart','/storage/v1/object/sign/photo-order-images/customer/photo.png']);
+
  assert.equal(b.currentBackendRole(),'customer');
- await b.refreshBackendCustomerData();
+ await Promise.allSettled([b.refreshBackendOrders(),b.refreshBackendInventory(),b.refreshBackendTickets(),b.refreshBackendApplications(),b.refreshCustomerAvatar()]);
  assert.equal(b.currentBackendRole(),'customer');
  assert.equal(b.backendProfile().email,'customer');
  failData=false;
@@ -35,10 +44,10 @@ function load(){const f=path.resolve(__dirname,'../src/lib/backend-v2.ts');const
  await b.restoreBackend();
  assert.deepEqual(requests,authPaths.slice(1));
  assert.equal(b.backendOrders().length,0);
- await b.refreshBackendCustomerData();
+ await b.refreshBackendOrders();
  assert.equal(b.backendOrders().length,1);
  await b.backendSignIn('other','password','customer');
- await b.refreshBackendCustomerData();
+ await b.refreshBackendOrders();
  assert.equal(b.backendOrders().length,0);
  await assert.rejects(b.backendSignIn('customer','password','admin'));
  assert.equal(b.currentBackendRole(),null);
@@ -51,7 +60,7 @@ function load(){const f=path.resolve(__dirname,'../src/lib/backend-v2.ts');const
  await b.backendSignIn('manufacturer','password','manufacturer');
  assert.equal(b.backendOrders()[0].stageIndex,1);
  await b.backendSignIn('customer','password','customer');
- await b.refreshBackendCustomerData();
+ await b.refreshBackendOrders();
  await assert.rejects(b.backendUpdateOrder(orders[0].id,1,2));
  assert.equal(b.backendOrders()[0].stageIndex,1);
  console.log('PASS: customer login and restore make only identity/role/profile requests; optional data failures do not reject sign-in; idempotency, owner isolation, disabled account and role rejection, staff workflow regression. Database enforcement NOT tested by this mock.');

@@ -22,8 +22,9 @@ import type { CustomerOrder } from "@/types/store";
 type StepNum = 1 | 2 | 3 | 4 | 5;
 
 export default function CheckoutPage() {
-  const { hydrated } = useStore();
-  return <CheckoutInner key={hydrated ? "hydrated" : "ssr"} />;
+  const { hydrated,sessionReady,isLoggedIn,profile,customerDataStatus,loadCustomerResource } = useStore();
+  if(!hydrated||!sessionReady||(isLoggedIn&&customerDataStatus.cart!=="ready"))return <main className="flex-1 max-w-4xl w-full mx-auto px-4 py-14 text-center text-sm text-on-surface-variant" role="status">{customerDataStatus.cart==="error"?<>Could not load your shopping bag. <button type="button" className="underline" onClick={()=>void loadCustomerResource("cart").catch(()=>{})}>Retry</button></>:"Loading your shopping bag..."}</main>;
+  return <CheckoutInner key={profile.id} />;
 }
 
 function CheckoutInner() {

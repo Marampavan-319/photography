@@ -2,7 +2,10 @@
 
 
 
-import { installBackendSessionSync, backendSetAccountActive, verifyBackendAccountStatus, backendAmbassadorDirectory, backendTickets, backendCreateSupport, refreshBackendTickets, refreshBackendCustomerData, backendLoadCart, backendSaveCart, refreshBackendInventory, backendAmbassadorCode, backendSignIn, backendRegister, backendSignOut, backendProfile, backendUpdateProfile, backendAmbassadorExtras, backendUpdateAmbassadorExtras, backendApplications, backendSubmitApplication, backendSaveAvatar, backendOrders, restoreBackend, refreshBackendOrders, uploadBackendPhoto, backendCheckout, currentBackendRole } from "@/lib/backend-v2";
+import { installBackendSessionSync, backendSetAccountActive, verifyBackendAccountStatus, backendAmbassadorDirectory, backendTickets, backendCreateSupport, refreshBackendTickets, refreshCustomerAvatar, refreshBackendApplications, backendLoadCartCount, backendLoadCart, backendSaveCart, refreshBackendInventory, backendAmbassadorCode, backendSignIn, backendRegister, backendSignOut, backendProfile, backendUpdateProfile, backendAmbassadorExtras, backendUpdateAmbassadorExtras, backendApplications, backendSubmitApplication, backendSaveAvatar, backendOrders, restoreBackend, refreshBackendOrders, uploadBackendPhoto, backendCheckout, currentBackendRole } from "@/lib/backend-v2";
+
+import { usePathname } from "next/navigation";
+import { customerPageResources, isPartnerRoute, type CustomerDataResource } from "@/lib/customer-page-data";
 
 import React, {
 
@@ -330,6 +333,10 @@ interface ToastState {
 interface StoreContextValue {
 
   hydrated: boolean;
+  sessionReady: boolean;
+  customerDataStatus: Record<CustomerDataResource, "idle"|"loading"|"ready"|"error">;
+  loadCustomerResource: (resource: CustomerDataResource) => Promise<void>;
+
 
   isLoggedIn: boolean;
 
@@ -601,7 +608,7 @@ interface StoreContextValue {
 
     comment: string;
 
-  }) => void;
+  }) => Promise<void>;
 
   addSupportTicket: (ticket: {
 
@@ -667,7 +674,14 @@ function writeLS<T>(key: string, value: T): void {
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
 
+  const pathname = usePathname() || "/";
   const [hydrated, setHydrated] = useState(false);
+  const [sessionReady, setSessionReady] = useState(false);
+  const [customerDataStatus, setCustomerDataStatus] = useState<Record<CustomerDataResource,"idle"|"loading"|"ready"|"error">>({inventory:"idle",orders:"idle",tickets:"idle",applications:"idle",avatar:"idle",cart:"idle"});
+  const resourceEpoch=useRef(0);
+  const resourceRequests=useRef(new Map<CustomerDataResource,Promise<void>>());
+  const [remoteCartCount,setRemoteCartCount]=useState(0);
+  const cartCountOwner=useRef<string|null>(null);
 
   const [isLoggedIn, setIsLoggedIn] = useState(false);
 
@@ -716,25 +730,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
 
 
-  const loadCustomerCart = useCallback((owner:string) => {
+  const loadCustomerCart = useCallback(async(owner:string):Promise<void> => {
     const previous=cartLoadRef.current;
     if(previous?.owner===owner&&(previous.status==="loading"||previous.status==="ready"))return;
     const attempt:{owner:string;status:"loading"|"ready"|"failed"}={owner,status:"loading"};
     cartLoadRef.current=attempt;
-    void backendLoadCart().then(lines=>{
+    try {
+      const lines=await backendLoadCart();
       if(cartLoadRef.current!==attempt||currentBackendRole()!=="customer"||backendProfile()?.id!==owner)return;
-      // Preserve an existing browser-side cart, which the current cart actions
-      // still use as their persistence source. Fall back to the server cart for
-      // a fresh browser; changing cart persistence is a separate migration.
-      setCart(readLS<CartItem[]|null>(accountStorageKey(STORAGE_KEYS.CART,backendProfile()!.email),null)??lines);
+      const local=readLS<CartItem[]|null>(accountStorageKey(STORAGE_KEYS.CART,backendProfile()!.email),null);
+      setCart(local??lines);
       attempt.status="ready";
-    }).catch(()=>{
+    } catch(error) {
       if(cartLoadRef.current!==attempt||currentBackendRole()!=="customer"||backendProfile()?.id!==owner)return;
       const local=readLS<CartItem[]|null>(accountStorageKey(STORAGE_KEYS.CART,backendProfile()!.email),null);
       if(local!==null){setCart(local);attempt.status="ready";return;}
-      attempt.status="failed";
-      showToast("Could not load your saved cart. Please retry.","error");
-    });
+      attempt.status="failed";throw error;
+    }
   }, []);
 
   const loadCustomerData = useCallback((email: string | null) => {
@@ -755,8 +767,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     const customer=backendProfile();
     if(normalizedEmail&&currentBackendRole()==="customer"&&customer?.email.toLowerCase()===normalizedEmail){
-      if(cartLoadRef.current?.owner!==customer.id){cartLoadRef.current=null;setCart([]);}
-      loadCustomerCart(customer.id);
+      if(cartLoadRef.current?.owner!==customer.id){
+        cartLoadRef.current=null;
+        const local=readLS<CartItem[]|null>(accountStorageKey(STORAGE_KEYS.CART,normalizedEmail),null);
+        setCart(local??[]);
+        // Browser cart stays authoritative until its persistence migration.
+        if(local!==null)cartLoadRef.current={owner:customer.id,status:"ready"};
+      }
     }else{
       cartLoadRef.current=null;
       setCart(readLS<CartItem[]>(accountStorageKey(STORAGE_KEYS.CART, normalizedEmail), []));
@@ -780,7 +797,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     );
 
-  }, [loadCustomerCart]);
+  }, []);
 
 
 
@@ -798,7 +815,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if(r==="manufacturer"){setIsManufacturerLoggedIn(true);setManufacturerEmail(backendProfile()?.email || "");}
         if(r==="ambassador"){const p=backendProfile();if(p){setIsAmbassadorLoggedIn(true);setAmbassadorProfile({...DEFAULT_AMBASSADOR_PROFILE,...p,...backendAmbassadorExtras(),referralCode:backendAmbassadorCode(),status:"Active"});}}
 
-      }).catch(e=>showToast((e as Error).message,"error"));
+      }).catch(e=>showToast((e as Error).message,"error")).finally(()=>setSessionReady(true));
 
       const referralFromUrl = new URLSearchParams(window.location.search).get("ref");
 
@@ -841,14 +858,48 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
 
 
-  // Hydrate application data only after authentication has completed and React
-  // has published the signed-in account. Neither this effect nor its requests
-  // are awaited by the login handler.
+  // Requests are scoped to the visible page, never the entire customer account.
+  const loadCustomerResource=useCallback((resource:CustomerDataResource):Promise<void>=>{
+    const existing=resourceRequests.current.get(resource);
+    if(existing)return existing;
+    const owner=backendProfile()?.id,epoch=resourceEpoch.current;
+    if(resource!=="inventory"&&(currentBackendRole()!=="customer"||!owner))return Promise.resolve();
+    setCustomerDataStatus(old=>({...old,[resource]:"loading"}));
+    const work=(async()=>{
+      try{
+        switch(resource){
+          case "inventory":await refreshBackendInventory();break;
+          case "orders":await refreshBackendOrders();break;
+          case "tickets":await refreshBackendTickets();break;
+          case "applications":await refreshBackendApplications();break;
+          case "avatar":await refreshCustomerAvatar();break;
+          case "cart":await loadCustomerCart(owner!);break;
+        }
+        if(resourceEpoch.current===epoch)setCustomerDataStatus(old=>({...old,[resource]:"ready"}));
+      }catch(error){
+        if(resourceEpoch.current===epoch)setCustomerDataStatus(old=>({...old,[resource]:"error"}));
+        throw error;
+      }
+    })();
+    resourceRequests.current.set(resource,work);
+    void work.finally(()=>{if(resourceRequests.current.get(resource)===work)resourceRequests.current.delete(resource);}).catch(()=>{});
+    return work;
+  },[loadCustomerCart]);
+
   useEffect(()=>{
-    if(isLoggedIn&&accountEmail&&currentBackendRole()==="customer"&&backendProfile()?.email===accountEmail){
-      void refreshBackendCustomerData().catch(()=>{});
+    if(!sessionReady||isPartnerRoute(pathname))return;
+    for(const resource of customerPageResources(pathname,isLoggedIn)){
+      void loadCustomerResource(resource).catch(()=>{});
     }
-  },[isLoggedIn,accountEmail]);
+    // The header needs only a count, not signed photo URLs or full cart hydration.
+    if(isLoggedIn&&currentBackendRole()==="customer"&&cartLoadRef.current?.status!=="ready"&&cartCountOwner.current!==backendProfile()?.id){
+      const epoch=resourceEpoch.current,owner=backendProfile()?.id;
+      cartCountOwner.current=owner??null;
+      void backendLoadCartCount().then(count=>{
+        if(resourceEpoch.current===epoch&&backendProfile()?.id===owner)setRemoteCartCount(count);
+      }).catch(()=>{if(resourceEpoch.current===epoch)cartCountOwner.current=null;});
+    }
+  },[pathname,isLoggedIn,accountEmail,sessionReady,loadCustomerResource]);
 
   useEffect(() => {
 
@@ -984,14 +1035,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if(!owner)return false;
     const load=cartLoadRef.current;
     if(load?.owner===owner&&load.status==="ready")return true;
-    loadCustomerCart(owner);
+    void loadCustomerResource("cart").catch(()=>{});
     showToast("Your saved cart is loading. Please try again shortly.","info");
     return false;
-  },[loadCustomerCart,showToast]);
+  },[loadCustomerResource,showToast]);
 
   const login = useCallback(async (email: string,password: string) => {
 
-    try { const p=await backendSignIn(email,password,"customer"); setAccountEmail(p.email); loadCustomerData(p.email); setProfile(p); setOrders(backendOrders()); setIsLoggedIn(true); return {ok:true}; }
+    try { const p=await backendSignIn(email,password,"customer"); setAccountEmail(p.email); loadCustomerData(p.email); setProfile(p); setOrders(backendOrders()); setIsLoggedIn(true);setSessionReady(true); return {ok:true}; }
 
     catch(e){return {ok:false,error:(e as Error).message};}
 
@@ -999,7 +1050,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const registerCustomer=useCallback(async(data:{name:string;email:string;phone:string;password:string;referralCode?:string})=>{
 
-    try { if(data.referralCode) return {ok:false,error:"Referral registration is not enabled in the staged backend."}; const p=await backendRegister(data.email,data.password,data.name,data.phone); setAccountEmail(p.email); loadCustomerData(p.email);setProfile(p);setOrders(backendOrders());setIsLoggedIn(true);return {ok:true};}
+    try { if(data.referralCode) return {ok:false,error:"Referral registration is not enabled in the staged backend."}; const p=await backendRegister(data.email,data.password,data.name,data.phone); setAccountEmail(p.email); loadCustomerData(p.email);setProfile(p);setOrders(backendOrders());setIsLoggedIn(true);setSessionReady(true);return {ok:true};}
 
     catch(e){return {ok:false,error:(e as Error).message};}
 
@@ -2028,7 +2079,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
 
 
-  const cartCount = cart.reduce((sum, i) => sum + i.qty, 0);
+  const cartCount = isLoggedIn&&cartLoadRef.current?.status!=="ready" ? remoteCartCount : cart.reduce((sum, i) => sum + i.qty, 0);
 
   const wishlistCount = wishlistIds.length;
 
@@ -2078,7 +2129,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   },[cart,accountEmail,showToast,profile.id,ensureCustomerCartReady]);
 
   useEffect(()=>{
-    const clearSession=()=>{cartLoadRef.current=null;setIsLoggedIn(false);setIsAmbassadorLoggedIn(false);setIsManufacturerLoggedIn(false);setAccountEmail(null);setManufacturerEmail("");setProfile(EMPTY_CUSTOMER_PROFILE);setAmbassadorProfile(DEFAULT_AMBASSADOR_PROFILE);setCustomers([]);setAmbassadors([]);setOrders([]);setTickets([]);setCart([]);setAddresses([]);setWishlistIds([]);};
+    const clearSession=()=>{resourceEpoch.current++;resourceRequests.current.clear();setCustomerDataStatus({inventory:"idle",orders:"idle",tickets:"idle",applications:"idle",avatar:"idle",cart:"idle"});setRemoteCartCount(0);cartCountOwner.current=null;cartLoadRef.current=null;setIsLoggedIn(false);setIsAmbassadorLoggedIn(false);setIsManufacturerLoggedIn(false);setAccountEmail(null);setManufacturerEmail("");setProfile(EMPTY_CUSTOMER_PROFILE);setAmbassadorProfile(DEFAULT_AMBASSADOR_PROFILE);setCustomers([]);setAmbassadors([]);setOrders([]);setTickets([]);setCart([]);setAddresses([]);setWishlistIds([]);};
     const revoked=()=>{clearSession();showToast("Your account access has been disabled.","error");};
     const unsubscribe=installBackendSessionSync();
     window.addEventListener("mp-session-ended",clearSession);
@@ -2092,34 +2143,38 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   },[showToast]);
 
   useEffect(()=>{
+    if(!sessionReady)return;
     let busy=false,lastSupport=0;
     const refresh=async()=>{
       if(busy||document.visibilityState==="hidden")return;
       busy=true;
       try{
-        const jobs:Promise<unknown>[]=[refreshBackendInventory()];
-        if(currentBackendRole()){
-          jobs.push(refreshBackendOrders());
-          if(Date.now()-lastSupport>=60000){lastSupport=Date.now();jobs.push(refreshBackendTickets());}
+        if(isPartnerRoute(pathname)&&currentBackendRole()!=="customer"){
+          const jobs:Promise<unknown>[]=[refreshBackendInventory()];
+          if(currentBackendRole()){
+            jobs.push(refreshBackendOrders());
+            if(Date.now()-lastSupport>=60000){lastSupport=Date.now();jobs.push(refreshBackendTickets());}
+          }
+          await Promise.allSettled(jobs);
+        }else{
+          const resources=customerPageResources(pathname,isLoggedIn).filter(r=>r==="inventory"||r==="tickets");
+          await Promise.allSettled(resources.map(loadCustomerResource));
         }
-        await Promise.allSettled(jobs);
       }finally{busy=false;}
     };
-    void refresh();
+    if(isPartnerRoute(pathname)&&currentBackendRole()!=="customer")void refresh();
     const id=window.setInterval(()=>{void refresh();},30000);
     const focus=()=>{void refresh();};
     window.addEventListener("focus",focus);
     document.addEventListener("visibilitychange",focus);
-    return()=>{window.clearInterval(id);window.removeEventListener("focus",focus);document.removeEventListener("visibilitychange",focus);};
-  },[]);
+    return ()=>{window.clearInterval(id);window.removeEventListener("focus",focus);document.removeEventListener("visibilitychange",focus);};
+  },[pathname,isLoggedIn,sessionReady,loadCustomerResource]);
 
   const advanceOrderStage=useCallback((_orderId:string)=>showToast("Only authorized staff may advance orders.","info"),[showToast]);
 
-
-
   const addReview = useCallback(
 
-    (review: {
+    async (review: {
 
       productId: string;
 
@@ -2135,6 +2190,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     }) => {
 
+      if(currentBackendRole()==="customer")await loadCustomerResource("orders");
+      const verifiedOrders=currentBackendRole()==="customer"?backendOrders():orders;
       const today = new Date().toLocaleDateString("en-GB", {
 
         day: "2-digit",
@@ -2163,7 +2220,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
         date: today,
 
-        verified: orders.some((order) => order.items.some((item) => item.productId === review.productId)),
+        verified: verifiedOrders.some((order) => order.items.some((item) => item.productId === review.productId)),
 
       };
 
@@ -2185,7 +2242,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     },
 
-    [orders, profile.name, showToast]
+    [orders, profile.name, showToast,loadCustomerResource]
 
   );
 
@@ -2205,6 +2262,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       value={{
 
         hydrated,
+        sessionReady,customerDataStatus,loadCustomerResource,
 
         isLoggedIn,
 

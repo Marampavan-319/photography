@@ -36,7 +36,7 @@ const FAQS = [
 
 export default function ReviewsAndSupportPage() {
   const {
-    hydrated,
+    hydrated,isLoggedIn,customerDataStatus,loadCustomerResource,
     profile,
     reviews,
     tickets,
@@ -51,6 +51,8 @@ export default function ReviewsAndSupportPage() {
   const [revRating, setRevRating] = useState<number>(5);
   const [revText, setRevText] = useState<string>("");
   const [revSubmitted, setRevSubmitted] = useState(false);
+  const [reviewError,setReviewError]=useState("");
+  const [reviewSubmitting,setReviewSubmitting]=useState(false);
 
   // Support form state
   const [supName, setSupName] = useState(profile.name);
@@ -76,11 +78,12 @@ export default function ReviewsAndSupportPage() {
         ).toFixed(1)
       : "5.0";
 
-  function handleReviewSubmit(e: React.FormEvent) {
+  async function handleReviewSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!revText.trim()) return;
+    if (!revText.trim()||reviewSubmitting) return;
+    setReviewError("");setReviewSubmitting(true);
     const prod = PRODUCTS.find((p) => p.id === revProdId) ?? PRODUCTS[0];
-    addReview({
+    try { await addReview({
       productId: prod.id,
       productName: prod.name,
       author: revAuthor.trim() || profile.name,
@@ -91,6 +94,7 @@ export default function ReviewsAndSupportPage() {
     setRevText("");
     setRevAuthor("");
     setRevSubmitted(true);
+    }catch{setReviewError("Could not verify your order history. Please retry.");}finally{setReviewSubmitting(false);}
   }
 
   async function handleSupportSubmit(e: React.FormEvent) {
@@ -310,7 +314,8 @@ export default function ReviewsAndSupportPage() {
                 Submit Review
               </button>
 
-              {revSubmitted && (
+              {reviewError&&<p role="alert" className="text-sm text-error">{reviewError}</p>}
+            {revSubmitted && (
                 <p className="inline-flex items-center gap-1.5 font-label text-xs font-semibold text-primary">
                   <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
                   <span>Thank you! Your review is now live above.</span>
@@ -471,6 +476,7 @@ export default function ReviewsAndSupportPage() {
               </button>
             </div>
 
+            {isLoggedIn&&customerDataStatus.tickets!=="ready"&&<p className="text-xs text-on-surface-variant" role="status">{customerDataStatus.tickets==="error"?<>Could not load support requests. <button type="button" className="underline" onClick={()=>void loadCustomerResource("tickets").catch(()=>{})}>Retry</button></>:"Loading support requests..."}</p>}
             {hydrated && tickets.length > 0 && (
               <div className="mt-4 pt-4 border-t border-outline-variant">
                 <p className="font-label text-xs font-semibold text-primary mb-2">

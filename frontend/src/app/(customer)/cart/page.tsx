@@ -23,7 +23,7 @@ import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 export default function ShoppingCartPage() {
   const router = useRouter();
   const {
-    hydrated,
+    hydrated,sessionReady,isLoggedIn,customerDataStatus,loadCustomerResource,
     cart,
     cartCount,
     cartSubtotal,
@@ -66,9 +66,9 @@ export default function ShoppingCartPage() {
         </Link>
       </div>
 
-      {!hydrated ? (
+      {!hydrated || !sessionReady || (isLoggedIn && customerDataStatus.cart!=="ready") ? (
         <div className="py-12 text-center text-sm text-on-surface-variant">
-          Loading your shopping bag...
+          {isLoggedIn && customerDataStatus.cart==="error" ? <>Could not load your shopping bag. <button type="button" className="underline" onClick={()=>void loadCustomerResource("cart").catch(()=>{})}>Retry</button></> : "Loading your shopping bag..."}
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">

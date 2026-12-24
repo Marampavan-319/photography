@@ -54,14 +54,15 @@ function StatusBadge({ status }: { status: ApplicationStatus }) {
 }
 
 export default function ApplyAmbassadorPage() {
-  const { hydrated } = useStore();
-  return <ApplyAmbassadorInner key={hydrated ? "hydrated" : "ssr"} />;
+  const { hydrated,sessionReady,profile } = useStore();
+  return <ApplyAmbassadorInner key={hydrated && sessionReady ? profile.id : "ssr"} />;
 }
 
 function ApplyAmbassadorInner() {
   const {
     hydrated,
     isLoggedIn,
+    sessionReady,customerDataStatus,loadCustomerResource,
     profile,
     submitAmbassadorApplication,
     getCustomerApplicationStatus,
@@ -115,7 +116,7 @@ function ApplyAmbassadorInner() {
       return;
     }
 
-    if(submitting)return;
+    if(submitting||customerDataStatus.applications!=="ready")return;
     setSubmitting(true);
     const res = await submitAmbassadorApplication({
       fullName,
@@ -151,11 +152,13 @@ function ApplyAmbassadorInner() {
             Applications are reviewed by the Admin Team.
           </p>
         </div>
-        {hydrated && <StatusBadge status={currentStatus} />}
+        {hydrated && sessionReady && (!isLoggedIn || customerDataStatus.applications==="ready") && <StatusBadge status={currentStatus} />}
       </div>
 
       {/* Require Customer Login before applying */}
-      {hydrated && !isLoggedIn ? (
+      {!sessionReady || (isLoggedIn && customerDataStatus.applications!=="ready") ? (
+        <p role="status" className="text-sm text-on-surface-variant">{customerDataStatus.applications==="error"?"Could not load your application. ":"Loading your application..."}{customerDataStatus.applications==="error"&&<button type="button" className="underline" onClick={()=>void loadCustomerResource("applications").catch(()=>{})}>Retry</button>}</p>
+      ) : !isLoggedIn ? (
         <div className="bg-surface-container-lowest rounded-xl border-4 border-tertiary border-gold-frame p-8 shadow-sm text-center flex flex-col items-center gap-4">
           <span className="w-12 h-12 rounded-full bg-primary-container text-primary inline-flex items-center justify-center">
             <UserCheck className="w-6 h-6" aria-hidden="true" />

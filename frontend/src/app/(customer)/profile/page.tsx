@@ -2,7 +2,7 @@
 
 import { catalogueImageSrc } from "@/lib/catalogue-image-src";
 import { cartItemStockKey } from "@/lib/portal-data";
-import React, { Suspense, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -57,6 +57,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
   const {
     hydrated,
     isLoggedIn,
+    sessionReady,customerDataStatus,loadCustomerResource,
     profile,
     orders,
     addresses,
@@ -70,6 +71,16 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
     markNotificationsReadForEmail,
     logout,
   } = useStore();
+
+  const activeResource=activeTab==="orders"?"orders":activeTab==="ambassador"?"applications":null;
+  useEffect(()=>{
+    if(!sessionReady||!isLoggedIn||!activeResource)return;
+    const refresh=()=>{if(document.visibilityState!=="hidden")void loadCustomerResource(activeResource).catch(()=>{});};
+    refresh();
+    const id=window.setInterval(refresh,30000);
+    window.addEventListener("focus",refresh);
+    return ()=>{window.clearInterval(id);window.removeEventListener("focus",refresh);};
+  },[activeResource,sessionReady,isLoggedIn,profile.id,loadCustomerResource]);
 
   // Personal Details state
   const [profName, setProfName] = useState(profile.name);
@@ -291,7 +302,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
               : "bg-surface-container-lowest border border-outline-variant text-primary hover:bg-primary-container"
           }`}
         >
-          Order History &amp; Tracking ({hydrated ? orders.length : 0})
+          Order History &amp; Tracking{hydrated && customerDataStatus.orders==="ready" ? ` (${orders.length})` : ""}
         </button>
 
         <button
@@ -334,7 +345,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
           }`}
         >
           <span>Ambassador Application</span>
-          {hydrated && appSummary.status !== "Not Applied" && (
+          {hydrated && customerDataStatus.applications==="ready" && appSummary.status !== "Not Applied" && (
             <span
               className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                 activeTab === "ambassador"
@@ -355,10 +366,12 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
       {/* Panel 1: Order History & 8-Stage Horizontal Tracking */}
       {activeTab === "orders" && (
         <section id="orders" className="flex flex-col gap-6">
-          {!hydrated ? (
+          {!hydrated || !sessionReady || (isLoggedIn && customerDataStatus.orders !== "ready" && customerDataStatus.orders !== "error") ? (
             <p className="text-sm text-on-surface-variant">
               Loading your orders...
             </p>
+          ) : isLoggedIn && customerDataStatus.orders==="error" ? (
+            <p role="alert" className="text-sm text-on-surface-variant">Could not load your orders. <button type="button" className="underline" onClick={()=>void loadCustomerResource("orders").catch(()=>{})}>Retry</button></p>
           ) : orders.length === 0 ? (
             <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-10 text-center flex flex-col items-center gap-3">
               <Package className="w-10 h-10 text-primary" aria-hidden="true" />
@@ -972,7 +985,10 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
       )}
 
       {/* TAB 4: AMBASSADOR APPLICATION & NOTIFICATIONS */}
-      {activeTab === "ambassador" && (
+      {activeTab==="ambassador"&&isLoggedIn&&customerDataStatus.applications!=="ready"&&(
+        <p className="text-sm text-on-surface-variant" role="status">{customerDataStatus.applications==="error"?"Could not load your application. ":"Loading your application..."}{customerDataStatus.applications==="error"&&<button type="button" className="underline" onClick={()=>void loadCustomerResource("applications").catch(()=>{})}>Retry</button>}</p>
+      )}
+      {activeTab === "ambassador" && sessionReady && (!isLoggedIn || customerDataStatus.applications==="ready") && (
         <section className="space-y-6">
           <div className="bg-surface-container-lowest rounded-2xl border border-outline-variant p-6 md:p-8 shadow-sm">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-outline-variant">
