@@ -3,7 +3,7 @@ import type { AmbassadorApplication, CustomerOrder, CustomerProfile, CartItem, U
 import { ORDER_STAGES } from "@/data/catalogue";
 type Role = "customer" | "admin" | "manufacturer" | "ambassador";
 let ambassadorRef="";export function backendAmbassadorCode(){return ambassadorRef;}
-type Session = { access_token:string; refresh_token:string; expires_at?:number; user:{id:string;email:string} };
+type Session = { client_session_id?:string; access_token:string; refresh_token:string; expires_at?:number; user:{id:string;email:string} };
 const key="mp_backend_session_v2";
 let cache: (CustomerOrder & {customerEmail:string;customerName:string;customerPhone:string})[]=[];
 let profile:CustomerProfile|null=null;
@@ -106,6 +106,7 @@ const cooldowns=new Map<string,number>();
 let readGeneration=0;
 function assertGeneration(g:number){if(g!==readGeneration)throw Error("Session changed.");}
 let sessionOwner:string|null=null;
+let sessionIdentity:string|null=null;
 
 function sharedRead<T>(name:string,run:()=>Promise<T>,ttl=0,force=false):Promise<T>{
  const generation=readGeneration, key=generation+":"+(read()?.user.id||"guest")+":"+name;
@@ -113,7 +114,7 @@ function sharedRead<T>(name:string,run:()=>Promise<T>,ttl=0,force=false):Promise
  if(pending)return force?pending.catch(()=>{}).then(()=>{assertGeneration(generation);return sharedRead(name,run,ttl,true);}):pending;
  const cached=lastReads.get(key);
  if(!force&&cached&&Date.now()-cached.at<ttl)return Promise.resolve(cached.value as T);
- const work=Promise.resolve().then(()=>{assertGeneration(generation);return run();}).then(value=>{if(generation===readGeneration)lastReads.set(key,{at:Date.now(),value});return value;});
+ const work=Promise.resolve().then(()=>{assertGeneration(generation);return run();}).then(value=>{assertGeneration(generation);lastReads.set(key,{at:Date.now(),value});return value;});
  pendingReads.set(key,work);
  void work.finally(()=>{if(pendingReads.get(key)===work)pendingReads.delete(key);}).catch(()=>{});
  return work;
@@ -141,11 +142,72 @@ async function limitedFetch(url:string,init:RequestInit={},group:string){
 }
 
 function env(){const url=process.env.NEXT_PUBLIC_SUPABASE_URL, token=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;if(!url||!token) throw Error("Supabase backend is not configured.");return {url,token};}
-function read():Session|null { try{return JSON.parse(localStorage.getItem(key)||"null")}catch{return null} }
-function save(s:Session){localStorage.setItem(key,JSON.stringify(s));sessionOwner=s.user.id;}
-async function request(path:string,init:RequestInit={},auth?:string){const {url,token}=env();const response=await limitedFetch(url+path,{...init,headers:{apikey:token,...(auth?{Authorization:"Bearer "+auth}:{}),"Content-Type":"application/json",...init.headers},cache:"no-store"},rateGroup(path));const t=await response.text();let data;try{data=t?JSON.parse(t):null}catch{data=t}if(!response.ok)throw Error(data?.message||data?.msg||data?.error_description||"Backend request failed ("+response.status+")");return data;}
-async function session():Promise<Session>{const s=read();if(!s)throw Error("Please sign in.");if(!s.expires_at||s.expires_at>Date.now()/1000+45)return s;if(!refreshing){const g=readGeneration;const work=request("/auth/v1/token?grant_type=refresh_token",{method:"POST",body:JSON.stringify({refresh_token:s.refresh_token})}).then((x:Session)=>{assertGeneration(g);if(read()?.refresh_token!==s.refresh_token)throw Error("Session changed.");save(x);return x;});refreshing=work;void work.finally(()=>{if(refreshing===work)refreshing=null;}).catch(()=>{});}return refreshing;}
-async function db(path:string,init:RequestInit={}){return request("/rest/v1/"+path,init,(await session()).access_token);}
+function read():Session|null {
+ try{
+  const value=JSON.parse(localStorage.getItem(key)||"null");
+  return validSession(value)?value:null;
+ }catch{return null;}
+}
+function validSession(value:any):value is Session{
+ return !!value&&typeof value.access_token==="string"&&!!value.access_token&&typeof value.refresh_token==="string"&&!!value.refresh_token&&typeof value.user?.id==="string"&&!!value.user.id&&typeof value.user.email==="string"&&(value.expires_at===undefined||Number.isFinite(value.expires_at));
+}
+function identity(s:Session){return s.client_session_id||s.user.id;}
+function save(s:Session){if(!validSession(s))throw Error("Invalid authentication response.");localStorage.setItem(key,JSON.stringify(s));sessionOwner=s.user.id;sessionIdentity=identity(s);}
+class BackendRequestError extends Error{constructor(message:string,readonly status:number){super(message);}}
+async function request(path:string,init:RequestInit={},auth?:string){
+ const {url,token}=env();
+ const response=await limitedFetch(url+path,{...init,headers:{apikey:token,...(auth?{Authorization:"Bearer "+auth}:{}),"Content-Type":"application/json",...init.headers},cache:"no-store"},rateGroup(path));
+ const t=await response.text();let data;try{data=t?JSON.parse(t):null}catch{data=t}
+ if(!response.ok)throw new BackendRequestError(data?.message||data?.msg||data?.error_description||"Backend request failed ("+response.status+")",response.status);
+ return data;
+}
+function fresh(s:Session){return !!s.expires_at&&s.expires_at>Date.now()/1000+45;}
+function sameSession(a:Session|null,b:Session){return !!a&&a.user.id===b.user.id&&identity(a)===identity(b);}
+async function session():Promise<Session>{
+ const original=read();if(!original)throw Error("Please sign in.");
+ if(sessionOwner&&(original.user.id!==sessionOwner||identity(original)!==sessionIdentity))throw Error("Session changed.");
+ if(fresh(original))return original;
+ if(!refreshing){
+  const g=readGeneration;
+  const refresh=async()=>{
+   assertGeneration(g);
+   const current=read();
+   if(!sameSession(current,original))throw Error("Session changed.");
+   if(fresh(current!))return current!;
+   try{
+    const next=await request("/auth/v1/token?grant_type=refresh_token",{method:"POST",body:JSON.stringify({refresh_token:current!.refresh_token})});
+    assertGeneration(g);
+    if(!sameSession(read(),current!))throw Error("Session changed.");
+    if(!validSession(next)||next.user.id!==current!.user.id||!fresh(next)){
+     await backendSignOut(false);throw Error("Invalid refreshed session. Please sign in.");
+    }
+    const latest=read();
+    if(latest?.refresh_token!==current!.refresh_token){
+     if(sameSession(latest,current!)&&fresh(latest!))return latest!;
+     throw Error("Session changed.");
+    }
+    const updated={...next,client_session_id:current!.client_session_id};save(updated);return updated;
+   }catch(error){
+    if(error instanceof BackendRequestError&&[400,401,403].includes(error.status)&&g===readGeneration&&sameSession(read(),current!)){
+     const latest=read();
+     if(latest?.refresh_token!==current!.refresh_token&&fresh(latest!))return latest!;
+     await backendSignOut(false);
+    }
+    throw error;
+   }
+  };
+  // Browser-wide lock prevents rotating the same refresh token in two tabs.
+  const locks=typeof navigator!=="undefined"?navigator.locks:undefined;
+  const work:Promise<Session>=locks?Promise.resolve(locks.request("mp-backend-refresh-v2",refresh)).then(value=>value):refresh();
+  refreshing=work;void work.finally(()=>{if(refreshing===work)refreshing=null;}).catch(()=>{});
+ }
+ return refreshing;
+}
+async function db(path:string,init:RequestInit={}){
+ const g=readGeneration,auth=await session();assertGeneration(g);
+ try{const data=await request("/rest/v1/"+path,init,auth.access_token);assertGeneration(g);if(!sameSession(read(),auth))throw Error("Session changed.");return data;}
+ catch(error){if(error instanceof BackendRequestError&&error.status===401&&g===readGeneration&&sameSession(read(),auth)&&read()?.access_token===auth.access_token)await backendSignOut(false);throw error;}
+}
 export function currentBackendRole(){return role;}
 export function backendProfile(){return profile;}
 export function backendOrders(){return cache;}
@@ -175,20 +237,28 @@ export async function loadCustomerOrderPhotos(orderId:string):Promise<CustomerOr
  if(role!=="customer"||read()?.user.id!==owner)throw Error("Session changed.");
  return items;
 }
-export function restoreBackend():Promise<Role|null>{return sharedRead("restore",loadBackendSession,10000);}
+export function restoreBackend():Promise<Role|null>{
+ const g=readGeneration;
+ return sharedRead("restore",loadBackendSession,0).catch(async error=>{
+  if(g===readGeneration)await backendSignOut(false);
+  throw error;
+ });
+}
 async function loadBackendSession():Promise<Role|null>{
- if(!read())return null;
- const g=readGeneration,s=await session();
+ if(!read()){if(role||localStorage.getItem(key))await backendSignOut(false);return null;}
+ const g=readGeneration,s=await session();sessionOwner=s.user.id;sessionIdentity=identity(s);
  const verified=await request("/auth/v1/user",{},s.access_token);
  assertGeneration(g);
  if(verified?.id!==s.user.id)throw Error("Session identity could not be verified.");
  const staff=await db("photo_v2_staff?select=role,active&user_id=eq."+s.user.id);
  assertGeneration(g);
  if(staff.length&&!staff[0].active)throw Error("Staff account disabled.");
+ if(staff.length&&!["admin","manufacturer"].includes(staff[0].role))throw Error("Invalid staff role.");
  let nextRole:Role=staff[0]?.role||"customer",nextRef="",nextExtras=emptyExtras();
  if(!staff.length){
   const amb=await db("photo_ambassadors?select=referral_code,active,college,pincode,social_links,bio&user_id=eq."+s.user.id);
   assertGeneration(g);
+  if(amb.length&&!amb[0].active)throw Error("Ambassador account disabled.");
   if(amb[0]?.active){nextRole="ambassador";nextRef=amb[0].referral_code;nextExtras=readExtras(amb[0]);}
  }
  const rows=await db("photo_profiles?select=*&id=eq."+s.user.id);
@@ -221,10 +291,18 @@ export function refreshCustomerAvatar():Promise<void>{
   if(g===readGeneration)notify();
  },300000);
 }
-export async function backendSignIn(email:string,password:string,expected:Role){await backendSignOut(false);const g=readGeneration;const s=await request("/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify({email,password})});assertGeneration(g);save(s);try{if(await restoreBackend()!==expected)throw Error("This account does not have "+expected+" access.");return profile!;}catch(e){if(g===readGeneration)await backendSignOut(false);throw e;}}
-export async function backendRegister(email:string,password:string,name:string,phone:string){await backendSignOut(false);const g=readGeneration;const s=await request("/auth/v1/signup",{method:"POST",body:JSON.stringify({email,password,data:{name,phone}})});if(!s.access_token)throw Error("Check your email to verify registration before signing in.");assertGeneration(g);save(s);if(await restoreBackend()!=="customer")throw Error("Customer account required.");return profile!;}
+export async function backendSignIn(email:string,password:string,expected:Role){await backendSignOut(false);const g=readGeneration;const s=await request("/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify({email,password})});assertGeneration(g);save({...s,client_session_id:crypto.randomUUID()});try{if(await restoreBackend()!==expected)throw Error("This account does not have "+expected+" access.");return profile!;}catch(e){if(g===readGeneration)await backendSignOut(false);throw e;}}
+export async function backendRegister(email:string,password:string,name:string,phone:string){
+ await backendSignOut(false);const g=readGeneration;
+ try{
+  const s=await request("/auth/v1/signup",{method:"POST",body:JSON.stringify({email,password,data:{name,phone}})});
+  if(!s.access_token)throw Error("Check your email to verify registration before signing in.");
+  assertGeneration(g);save({...s,client_session_id:crypto.randomUUID()});
+  if(await restoreBackend()!=="customer")throw Error("Customer account required.");return profile!;
+ }catch(error){if(g===readGeneration)await backendSignOut(false);throw error;}
+}
 function clearSessionCache(){
- readGeneration++;cartWrites=Promise.resolve();statusCheck=null;sessionOwner=null;refreshing=null;pendingReads.clear();lastReads.clear();cache=[];staffCache=[];movements=[];supportCache=[];cartPhotoPaths.clear();signed.clear();profile=null;avatarPath=null;profileAddress="";ambassadorExtras=emptyExtras();applicationCache=[];ambassadorDirectory=[];ambassadorDirectoryError="";ambassadorDirectoryRequest=null;customerDirectory=[];directoryError="";directoryRequest=null;role=null;ambassadorRef="";notify();
+ readGeneration++;cartWrites=Promise.resolve();statusCheck=null;sessionOwner=null;sessionIdentity=null;refreshing=null;pendingReads.clear();lastReads.clear();cache=[];staffCache=[];movements=[];supportCache=[];cartPhotoPaths.clear();signed.clear();profile=null;avatarPath=null;profileAddress="";ambassadorExtras=emptyExtras();applicationCache=[];ambassadorDirectory=[];ambassadorDirectoryError="";ambassadorDirectoryRequest=null;customerDirectory=[];directoryError="";directoryRequest=null;role=null;ambassadorRef="";notify();
  if(typeof window!=="undefined")window.dispatchEvent(new Event("mp-session-ended"));
 }
 export async function backendSignOut(remote=true){
@@ -234,8 +312,8 @@ export async function backendSignOut(remote=true){
 export function installBackendSessionSync(){
  const sync=(event:StorageEvent)=>{
   if(event.key!==key&&event.key!==null)return;
-  const next=read()?.user.id||null;
-  if(next===sessionOwner&&next!==null)return;
+  const stored=read(),next=stored?.user.id||null;
+  if(next===sessionOwner&&stored&&identity(stored)===sessionIdentity)return;
   clearSessionCache();
   if(next)window.dispatchEvent(new Event("mp-session-changed"));
  };
@@ -330,18 +408,22 @@ export async function verifyBackendAccountStatus():Promise<void>{
   const auth=await session(),owner=auth.user.id;assertGeneration(g);
   const profiles=await request("/rest/v1/photo_profiles?select=active&id=eq."+owner,{},auth.access_token);
   let allowed=profiles[0]?.active===true;
-  if(allowed&&(expected==="admin"||expected==="manufacturer")){
+  assertGeneration(g);
+  if(allowed){
    const staff=await request("/rest/v1/photo_v2_staff?select=role,active&user_id=eq."+owner,{},auth.access_token);
-   allowed=staff[0]?.active===true&&staff[0]?.role===expected;
+   assertGeneration(g);
+   if(staff.length)allowed=staff[0].active===true&&staff[0].role===expected&&(expected==="admin"||expected==="manufacturer");
+   else if(expected==="admin"||expected==="manufacturer")allowed=false;
+   else{
+    const amb=await request("/rest/v1/photo_ambassadors?select=active&user_id=eq."+owner,{},auth.access_token);
+    assertGeneration(g);
+    allowed=expected==="ambassador"?amb[0]?.active===true:expected==="customer"&&amb.length===0;
+   }
   }
-  if(allowed&&expected==="ambassador"){
-   const amb=await request("/rest/v1/photo_ambassadors?select=active&user_id=eq."+owner,{},auth.access_token);
-   allowed=amb[0]?.active===true;
-  }
-  if(!allowed&&g===readGeneration&&read()?.user.id===owner){await backendSignOut(false);window.dispatchEvent(new Event("mp-account-access-revoked"));}
+  if(!allowed&&g===readGeneration&&sameSession(read(),auth)){await backendSignOut(false);window.dispatchEvent(new Event("mp-account-access-revoked"));}
  };
  const pending=run();statusCheck=pending;
- try{await pending;}finally{if(statusCheck===pending)statusCheck=null;}
+ try{await pending;}catch(error){if(error instanceof BackendRequestError&&[401,403].includes(error.status)&&g===readGeneration)await backendSignOut(false);throw error;}finally{if(statusCheck===pending)statusCheck=null;}
 }
 
 // The database owns identity; only explicitly granted profile columns may be patched.
