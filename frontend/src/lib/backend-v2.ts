@@ -258,7 +258,7 @@ export async function loadCustomerOrderPhotos(orderId:string):Promise<CustomerOr
 export function restoreBackend():Promise<Role|null>{
  if(activePortal===null)activePortal=routePortal();
  const g=readGeneration;
- return sharedRead("restore",loadBackendSession,0).catch(async error=>{
+ return sharedRead("restore",loadBackendSession,10000).catch(async error=>{
   if(g===readGeneration)await backendSignOut(false);
   throw error;
  });
@@ -266,42 +266,31 @@ export function restoreBackend():Promise<Role|null>{
 async function loadBackendSession():Promise<Role|null>{
  if(!read()){if(role||localStorage.getItem(storageKey()))await backendSignOut(false);return null;}
  const g=readGeneration,s=await session();sessionOwner=s.user.id;sessionIdentity=identity(s);
- const verified=await request("/auth/v1/user",{},s.access_token);
+ const result=await db("rpc/photo_verify_portal_v3",{method:"POST",body:JSON.stringify({p_portal:contextPortal()})});
  assertGeneration(g);
- if(verified?.id!==s.user.id)throw Error("Session identity could not be verified.");
- const staff=await db("photo_v2_staff?select=role,active&user_id=eq."+s.user.id);
- assertGeneration(g);
- if(staff.length&&!staff[0].active)throw Error("Staff account disabled.");
- if(staff.length&&!["admin","manufacturer"].includes(staff[0].role))throw Error("Invalid staff role.");
- let nextRole:Role=staff[0]?.role||"customer",nextRef="",nextExtras=emptyExtras();
- if(!staff.length){
-  const amb=await db("photo_ambassadors?select=referral_code,active,college,pincode,social_links,bio&user_id=eq."+s.user.id);
-  assertGeneration(g);
-  if(amb.length&&!amb[0].active)throw Error("Ambassador account disabled.");
-  if(amb[0]?.active){nextRole="ambassador";nextRef=amb[0].referral_code;nextExtras=readExtras(amb[0]);}
- }
- const rows=await db("photo_profiles?select=*&id=eq."+s.user.id);
- assertGeneration(g);
- const p=rows[0];
- if(!p?.active||p.id!==s.user.id)throw Error("Account disabled.");
- if(nextRole!==contextPortal())throw Error("This account does not have "+contextPortal()+" access.");
+ const p=result?.profile,nextRole=result?.role as Role;
+ if(!p?.active||p.id!==s.user.id||nextRole!==contextPortal())throw Error("Session identity or portal access could not be verified.");
+ const nextRef=result.ambassador?.referral_code||"",nextExtras=result.ambassador?readExtras(result.ambassador):emptyExtras();
  const previousAvatar=profile&&profile.id===p.id&&avatarPath===(p.avatar_path||null)?profile.avatarUrl:undefined;
  avatarPath=p.avatar_path||null;profileAddress=p.address||"";
  profile={id:p.id,email:p.email,name:p.name,phone:p.phone,city:p.city,status:"Active",registeredAt:p.created_at,avatarUrl:previousAvatar};
  role=nextRole;ambassadorRef=nextRef;ambassadorExtras=nextExtras;
- // Customer authentication completes after identity and authorization checks only.
- // The StoreProvider starts independent customer data hydration after sign-in.
- if(role==="customer"){sessionOwner=s.user.id;return role;}
- // Keep existing staff and ambassador initialization behavior in this phase.
- await refreshBackendAvatar().catch(()=>"");
- await refreshBackendApplications().catch(()=>{});
- await refreshBackendOrders();
- await refreshBackendInventory();
- await refreshBackendTickets();
- if(role==="admin")await refreshBackendManufacturers();
- if(role==="admin"||role==="manufacturer")await Promise.all([refreshBackendCustomers(),refreshBackendAmbassadorDirectory()]);
- assertGeneration(g);sessionOwner=s.user.id;return role;
+ sessionOwner=s.user.id;
+ return role;
 }
+// Nonessential data is loaded by the authenticated portal after navigation.
+export function hydratePartnerPortal():Promise<void>{
+ const g=readGeneration,expected=role;
+ if(!expected||expected==="customer")return Promise.resolve();
+ return sharedRead("partner-hydration",async()=>{
+  assertGeneration(g);
+  const jobs:Promise<unknown>[]=[refreshBackendAvatar(),refreshBackendApplications(),refreshBackendOrders(),refreshBackendInventory(),refreshBackendTickets()];
+  if(expected==="admin")jobs.push(refreshBackendManufacturers());
+  if(expected==="admin"||expected==="manufacturer")jobs.push(refreshBackendCustomers(),refreshBackendAmbassadorDirectory());
+  await Promise.allSettled(jobs);assertGeneration(g);notify();
+ },15000);
+}
+
 // Each resource has its own deduplicated read and freshness policy.
 export function refreshCustomerAvatar():Promise<void>{
  return sharedRead("customer-avatar",async()=>{
@@ -311,22 +300,22 @@ export function refreshCustomerAvatar():Promise<void>{
   if(g===readGeneration)notify();
  },300000);
 }
-export async function backendSignIn(email:string,password:string,expected:Role){selectBackendPortal(expected);await backendSignOut(false);const g=readGeneration;const s=await request("/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify({email,password})});assertGeneration(g);save({...s,client_session_id:crypto.randomUUID()});try{if(await restoreBackend()!==expected)throw Error("This account does not have "+expected+" access.");return profile!;}catch(e){if(g===readGeneration)await backendSignOut(false);throw e;}}
+export async function backendSignIn(email:string,password:string,expected:Role){selectBackendPortal(expected);await backendSignOut(false,"login");const g=readGeneration;const s=await request("/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify({email,password})});assertGeneration(g);save({...s,client_session_id:crypto.randomUUID()});try{if(await restoreBackend()!==expected)throw Error("This account does not have "+expected+" access.");return profile!;}catch(e){if(g===readGeneration)await backendSignOut(false,"login");throw e;}}
 export async function backendRegister(email:string,password:string,name:string,phone:string){
- selectBackendPortal("customer");await backendSignOut(false);const g=readGeneration;
+ selectBackendPortal("customer");await backendSignOut(false,"login");const g=readGeneration;
  try{
   const s=await request("/auth/v1/signup",{method:"POST",body:JSON.stringify({email,password,data:{name,phone}})});
   if(!s.access_token)throw Error("Check your email to verify registration before signing in.");
   assertGeneration(g);save({...s,client_session_id:crypto.randomUUID()});
   if(await restoreBackend()!=="customer")throw Error("Customer account required.");return profile!;
- }catch(error){if(g===readGeneration)await backendSignOut(false);throw error;}
+ }catch(error){if(g===readGeneration)await backendSignOut(false,"login");throw error;}
 }
-function clearSessionCache(){
+function clearSessionCache(reason:"logout"|"login"="logout"){
  readGeneration++;cartWrites=Promise.resolve();statusCheck=null;sessionOwner=null;sessionIdentity=null;refreshing=null;pendingReads.clear();lastReads.clear();cache=[];staffCache=[];movements=[];supportCache=[];cartPhotoPaths.clear();signed.clear();profile=null;avatarPath=null;profileAddress="";ambassadorExtras=emptyExtras();applicationCache=[];ambassadorDirectory=[];ambassadorDirectoryError="";ambassadorDirectoryRequest=null;customerDirectory=[];directoryError="";directoryRequest=null;role=null;ambassadorRef="";notify();
- if(typeof window!=="undefined")window.dispatchEvent(new Event("mp-session-ended"));
+ if(typeof window!=="undefined")window.dispatchEvent(new CustomEvent("mp-session-ended",{detail:{reason}}));
 }
-export async function backendSignOut(remote=true){
- const s=read();localStorage.removeItem(storageKey());clearSessionCache();
+export async function backendSignOut(remote=true,reason:"logout"|"login"="logout"){
+ const s=read();localStorage.removeItem(storageKey());clearSessionCache(reason);
  if(remote&&s){try{await request("/auth/v1/logout?scope=local",{method:"POST"},s.access_token);}catch{ /* Local access is cleared even when the server is unavailable. */ }}
 }
 export function installBackendSessionSync(){
@@ -426,24 +415,14 @@ export async function verifyBackendAccountStatus():Promise<void>{
  const g=readGeneration,expected=role;
  const run=async()=>{
   const auth=await session(),owner=auth.user.id;assertGeneration(g);
-  const profiles=await request("/rest/v1/photo_profiles?select=active&id=eq."+owner,{},auth.access_token);
-  let allowed=profiles[0]?.active===true;
+  const result=await request("/rest/v1/rpc/photo_verify_portal_v3",{method:"POST",body:JSON.stringify({p_portal:expected})},auth.access_token);
   assertGeneration(g);
-  if(allowed){
-   const staff=await request("/rest/v1/photo_v2_staff?select=role,active&user_id=eq."+owner,{},auth.access_token);
-   assertGeneration(g);
-   if(staff.length)allowed=staff[0].active===true&&staff[0].role===expected&&(expected==="admin"||expected==="manufacturer");
-   else if(expected==="admin"||expected==="manufacturer")allowed=false;
-   else{
-    const amb=await request("/rest/v1/photo_ambassadors?select=active&user_id=eq."+owner,{},auth.access_token);
-    assertGeneration(g);
-    allowed=expected==="ambassador"?amb[0]?.active===true:expected==="customer"&&amb.length===0;
-   }
+  if(result?.role!==expected||result?.profile?.id!==owner||result?.profile?.active!==true){
+   if(sameSession(read(),auth)){await backendSignOut(false);window.dispatchEvent(new Event("mp-account-access-revoked"));}
   }
-  if(!allowed&&g===readGeneration&&sameSession(read(),auth)){await backendSignOut(false);window.dispatchEvent(new Event("mp-account-access-revoked"));}
  };
  const pending=run();statusCheck=pending;
- try{await pending;}catch(error){if(error instanceof BackendRequestError&&[401,403].includes(error.status)&&g===readGeneration)await backendSignOut(false);throw error;}finally{if(statusCheck===pending)statusCheck=null;}
+ try{await pending;}catch(error){if(error instanceof BackendRequestError&&[401,403].includes(error.status)&&g===readGeneration){await backendSignOut(false);window.dispatchEvent(new Event("mp-account-access-revoked"));}throw error;}finally{if(statusCheck===pending)statusCheck=null;}
 }
 
 // The database owns identity; only explicitly granted profile columns may be patched.

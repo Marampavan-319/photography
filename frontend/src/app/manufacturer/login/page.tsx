@@ -23,10 +23,11 @@ export default function ManufacturerAuthPage() {
     };
     const restorePage = (event: PageTransitionEvent) => { if (event.persisted) clearRestoredForm(); };
     clearRestoredForm();
-    window.addEventListener("mp-session-ended", clearRestoredForm);
+    const onSessionEnded = (event: Event) => { if ((event as CustomEvent).detail?.reason !== "login") clearRestoredForm(); };
+    window.addEventListener("mp-session-ended", onSessionEnded);
     window.addEventListener("pageshow", restorePage);
     return () => {
-      window.removeEventListener("mp-session-ended", clearRestoredForm);
+      window.removeEventListener("mp-session-ended", onSessionEnded);
       window.removeEventListener("pageshow", restorePage);
     };
   }, []);
