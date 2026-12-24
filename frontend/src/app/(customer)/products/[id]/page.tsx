@@ -662,7 +662,7 @@ function ProductDetailsInner({
                 <span className="font-label text-[10px] sm:text-xs font-semibold text-primary">
                   {product.monogramLabel || "Custom Engraving / Monogram"}
                 </span>
-                <input
+                <input name="product-monogram"
                   type="text"
                   value={monogram}
                   onChange={(e) => setMonogram(e.target.value)}
@@ -708,7 +708,7 @@ function ProductDetailsInner({
               >
                 <Minus className="w-4 h-4" aria-hidden="true" />
               </button>
-              <input
+              <input name="product-quantity"
                 type="number"
                 min={1}
                 max={availableStock}

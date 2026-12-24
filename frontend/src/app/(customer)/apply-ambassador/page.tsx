@@ -399,7 +399,7 @@ function ApplyAmbassadorInner() {
                 <span className="font-label text-xs font-semibold text-primary">
                   Full Name <span className="text-error">*</span>
                 </span>
-                <input
+                <input name="application-full-name"
                   type="text"
                   required
                   value={fullName}
@@ -412,7 +412,7 @@ function ApplyAmbassadorInner() {
                 <span className="font-label text-xs font-semibold text-primary">
                   Email <span className="text-error">*</span>
                 </span>
-                <input
+                <input name="application-email"
                   type="email"
                   required
                   value={email}
@@ -425,7 +425,7 @@ function ApplyAmbassadorInner() {
                 <span className="font-label text-xs font-semibold text-primary">
                   Phone Number <span className="text-error">*</span>
                 </span>
-                <input
+                <input name="application-phone"
                   type="tel"
                   required
                   value={phone}
@@ -438,7 +438,7 @@ function ApplyAmbassadorInner() {
                 <span className="font-label text-xs font-semibold text-primary">
                   Social Media Links <span className="text-error">*</span>
                 </span>
-                <input
+                <input name="application-social-links"
                   type="text"
                   required
                   value={socialLinks}
@@ -452,7 +452,7 @@ function ApplyAmbassadorInner() {
                 <span className="font-label text-xs font-semibold text-primary">
                   College Name <span className="text-error">*</span>
                 </span>
-                <select
+                <select name="application-college"
                   required
                   value={selectedCollegeOption}
                   onChange={(e) => {
@@ -479,7 +479,7 @@ function ApplyAmbassadorInner() {
                   <span className="font-label text-xs font-semibold text-primary">
                     Enter Your College Name <span className="text-error">*</span>
                   </span>
-                  <input
+                  <input name="application-custom-college"
                     type="text"
                     required
                     value={customCollegeName}
@@ -497,7 +497,7 @@ function ApplyAmbassadorInner() {
                 <span className="font-label text-xs font-semibold text-primary">
                   Pincode <span className="text-error">*</span>
                 </span>
-                <input
+                <input name="application-postal-code"
                   type="text"
                   inputMode="numeric"
                   required
@@ -526,7 +526,7 @@ function ApplyAmbassadorInner() {
                 Reason for becoming an Ambassador{" "}
                 <span className="text-error">*</span>
               </span>
-              <textarea
+              <textarea name="application-reason"
                 rows={3}
                 required
                 value={reason}
@@ -540,7 +540,7 @@ function ApplyAmbassadorInner() {
               <span className="font-label text-xs font-semibold text-primary">
                 Previous Experience (Optional)
               </span>
-              <textarea
+              <textarea name="application-experience"
                 rows={2}
                 value={experience}
                 onChange={(e) => setExperience(e.target.value)}

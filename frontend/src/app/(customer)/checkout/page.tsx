@@ -346,21 +346,21 @@ function CheckoutInner() {
                   onSubmit={handleSaveNewAddress}
                   className="mb-6 p-4 rounded-xl border-2 border-tertiary bg-primary-container/25 grid grid-cols-1 sm:grid-cols-2 gap-3"
                 >
-                  <input
+                  <input name="checkout-address-label"
                     type="text"
                     placeholder="Label (e.g., Parents' Home)"
                     value={newLabel}
                     onChange={(e) => setNewLabel(e.target.value)}
                     className="rounded-md border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm"
                   />
-                  <input
+                  <input name="checkout-address-street"
                     type="text"
                     placeholder="Street & Apartment"
                     value={newStreet}
                     onChange={(e) => setNewStreet(e.target.value)}
                     className="rounded-md border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm"
                   />
-                  <input
+                  <input name="checkout-address-city"
                     type="text"
                     placeholder="City"
                     value={newCity}
@@ -368,14 +368,14 @@ function CheckoutInner() {
                     className="rounded-md border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm"
                   />
                   <div className="grid grid-cols-2 gap-2">
-                    <input
+                    <input name="checkout-address-state"
                       type="text"
                       placeholder="State"
                       value={newState}
                       onChange={(e) => setNewState(e.target.value)}
                       className="rounded-md border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm"
                     />
-                    <input
+                    <input name="checkout-address-postal-code"
                       type="text"
                       placeholder="PIN Code"
                       value={newPin}
@@ -625,7 +625,7 @@ function CheckoutInner() {
                     <label className="block text-xs font-label font-semibold text-primary mb-1">
                       UPI ID
                     </label>
-                    <input
+                    <input name="checkout-upi-id"
                       type="text"
                       value={upiId}
                       onChange={(e) => setUpiId(e.target.value)}
@@ -670,7 +670,7 @@ function CheckoutInner() {
                       <label className="block text-xs font-label font-semibold text-primary mb-1">
                         Last 4 Digits
                       </label>
-                      <input
+                      <input name="checkout-card-last-four"
                         type="text"
                         maxLength={4}
                         value={cardLast4}
@@ -682,7 +682,7 @@ function CheckoutInner() {
                       <label className="block text-xs font-label font-semibold text-primary mb-1">
                         Expiry
                       </label>
-                      <input
+                      <input name="checkout-card-expiry"
                         type="text"
                         placeholder="MM/YY"
                         className="w-full rounded-md border border-outline-variant bg-surface px-3 py-2 text-sm font-mono"
@@ -723,7 +723,7 @@ function CheckoutInner() {
 
                 {payMethod === "Net Banking" && (
                   <div className="px-4 pb-2">
-                    <select
+                    <select name="checkout-bank"
                       value={bankName}
                       onChange={(e) => setBankName(e.target.value)}
                       className="w-full sm:w-80 rounded-md border border-outline-variant bg-surface px-3 py-2 text-sm"

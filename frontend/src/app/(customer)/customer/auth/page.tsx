@@ -196,7 +196,7 @@ export default function CustomerAuthPage() {
                 )}
                 <label className="flex flex-col gap-1.5">
                   <span className="font-label text-xs font-semibold text-primary">Email Address</span>
-                  <input
+                  <input name="customer-login-email"
                     type="email"
                     required
                     value={loginEmail}
@@ -206,7 +206,7 @@ export default function CustomerAuthPage() {
                 </label>
                 <label className="flex flex-col gap-1.5">
                   <span className="font-label text-xs font-semibold text-primary">Password</span>
-                  <input
+                  <input name="customer-login-password"
                     type="password"
                     required
                     value={loginPass}
@@ -261,7 +261,7 @@ export default function CustomerAuthPage() {
                 ) : (
                   <label className="flex flex-col gap-1">
                     <span className="font-label text-xs font-semibold text-primary">Registered Email</span>
-                    <input
+                    <input name="customer-recovery-email"
                       type="email"
                       required
                       value={forgotEmail}
@@ -315,19 +315,19 @@ export default function CustomerAuthPage() {
               )}
               <label className="flex flex-col gap-1">
                 <span className="font-label text-xs font-semibold text-primary">Full Name</span>
-                <input type="text" required value={regName} onChange={(e) => setRegName(e.target.value)} placeholder="Aarav Sharma" className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+                <input name="customer-registration-name" type="text" required value={regName} onChange={(e) => setRegName(e.target.value)} placeholder="Aarav Sharma" className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
               </label>
               <label className="flex flex-col gap-1">
                 <span className="font-label text-xs font-semibold text-primary">Email Address</span>
-                <input type="email" required value={regEmail} onChange={(e) => setRegEmail(e.target.value)} placeholder="aarav@example.in" className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+                <input name="customer-registration-email" type="email" required value={regEmail} onChange={(e) => setRegEmail(e.target.value)} placeholder="aarav@example.in" className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
               </label>
               <label className="flex flex-col gap-1">
                 <span className="font-label text-xs font-semibold text-primary">Phone Number</span>
-                <input type="tel" required value={regPhone} onChange={(e) => setRegPhone(e.target.value)} placeholder="+91 98450 00000" className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+                <input name="customer-registration-phone" type="tel" required value={regPhone} onChange={(e) => setRegPhone(e.target.value)} placeholder="+91 98450 00000" className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
               </label>
               <label className="flex flex-col gap-1">
                 <span className="font-label text-xs font-semibold text-primary">Ambassador Referral Code <span className="font-normal text-on-surface-variant">(Optional)</span></span>
-                <input
+                <input name="customer-registration-referral-code"
                   type="text"
                   value={regReferralCode}
                   onChange={(e) => setRegReferralCode(e.target.value)}
@@ -340,11 +340,11 @@ export default function CustomerAuthPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="flex flex-col gap-1">
                   <span className="font-label text-xs font-semibold text-primary">Password</span>
-                  <input type="password" required minLength={6} value={regPass} onChange={(e) => setRegPass(e.target.value)} placeholder="Min. 6 characters" className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+                  <input name="customer-registration-password" type="password" required minLength={6} value={regPass} onChange={(e) => setRegPass(e.target.value)} placeholder="Min. 6 characters" className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
                 </label>
                 <label className="flex flex-col gap-1">
                   <span className="font-label text-xs font-semibold text-primary">Confirm Password</span>
-                  <input type="password" required value={regConfirm} onChange={(e) => setRegConfirm(e.target.value)} placeholder="Re-enter password" className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+                  <input name="customer-registration-confirm-password" type="password" required value={regConfirm} onChange={(e) => setRegConfirm(e.target.value)} placeholder="Re-enter password" className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
                 </label>
               </div>
               <button type="submit" disabled={isSubmittingReg} className="mt-2 py-3 px-6 rounded-full bg-primary text-on-primary font-label text-sm font-semibold hover:bg-secondary transition-colors cursor-pointer disabled:opacity-60">

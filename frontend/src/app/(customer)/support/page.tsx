@@ -157,7 +157,7 @@ export default function ReviewsAndSupportPage() {
               </span>
             </div>
 
-            <select
+            <select name="review-product-filter"
               value={filterProductId}
               onChange={(e) => setFilterProductId(e.target.value)}
               aria-label="Filter reviews by product"

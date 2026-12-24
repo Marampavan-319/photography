@@ -777,7 +777,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
                 <span className="font-label text-xs font-semibold text-primary">
                   Address Label
                 </span>
-                <input
+                <input name="profile-address-label"
                   type="text"
                   required
                   placeholder="e.g., Home · Indiranagar"
@@ -791,7 +791,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
                 <span className="font-label text-xs font-semibold text-primary">
                   Recipient Name
                 </span>
-                <input
+                <input name="profile-address-recipient"
                   type="text"
                   required
                   value={addrRecipient}
@@ -804,7 +804,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
                 <span className="font-label text-xs font-semibold text-primary">
                   Street Address
                 </span>
-                <input
+                <input name="profile-address-street"
                   type="text"
                   required
                   placeholder="House/Flat No., Street, Locality"
@@ -818,7 +818,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
                 <span className="font-label text-xs font-semibold text-primary">
                   City
                 </span>
-                <input
+                <input name="profile-address-city"
                   type="text"
                   required
                   value={addrCity}
@@ -832,7 +832,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
                   <span className="font-label text-xs font-semibold text-primary">
                     State
                   </span>
-                  <input
+                  <input name="profile-address-state"
                     type="text"
                     required
                     value={addrState}
@@ -844,7 +844,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
                   <span className="font-label text-xs font-semibold text-primary">
                     PIN Code
                   </span>
-                  <input
+                  <input name="profile-address-postal-code"
                     type="text"
                     required
                     value={addrPin}
@@ -858,7 +858,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
                 <span className="font-label text-xs font-semibold text-primary">
                   Contact Phone
                 </span>
-                <input
+                <input name="profile-address-phone"
                   type="tel"
                   required
                   value={addrPhone}
@@ -868,7 +868,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
               </label>
 
               <label className="flex items-center gap-2 pt-4 cursor-pointer">
-                <input
+                <input name="profile-address-default"
                   type="checkbox"
                   checked={addrDefault}
                   onChange={(e) => setAddrDefault(e.target.checked)}

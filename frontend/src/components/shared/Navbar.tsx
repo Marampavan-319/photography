@@ -203,7 +203,7 @@ export function Navbar() {
             className={`${searchOpen ? "flex" : "hidden"} md:flex flex-1 min-w-0 w-auto`}
           >
             <div className="relative w-full">
-              <input
+              <input name="product-search"
                 ref={searchInputRef}
                 type="search"
                 aria-label="Search products"

@@ -213,7 +213,7 @@ function PhotoUploadOrderModalInner({
               <span className="font-label text-xs font-semibold text-primary">
                 {group.label}
               </span>
-              <select
+              <select name={`order-modal-option-${group.label}`}
                 value={selectedOptions[group.label] || group.choices[0]}
                 onChange={(e) =>
                   setSelectedOptions((prev) => ({
@@ -237,7 +237,7 @@ function PhotoUploadOrderModalInner({
               <span className="font-label text-xs font-semibold text-primary">
                 {product.monogramLabel || "Custom Engraving / Monogram"}
               </span>
-              <input
+              <input name="order-modal-monogram"
                 type="text"
                 value={monogram}
                 onChange={(e) => setMonogram(e.target.value)}
