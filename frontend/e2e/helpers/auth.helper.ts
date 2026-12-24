@@ -1,17 +1,43 @@
 import { expect, type Page } from "@playwright/test";
 
+const EMAIL_FORMAT_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PLACEHOLDER_REGEX = /placeholder|changeme|your-|example\.com|replace_me/i;
+
 export function getCustomerTestCredentials(): { email: string; password: string } | null {
   const email = process.env.E2E_CUSTOMER_EMAIL?.trim() || "";
   const password = process.env.E2E_CUSTOMER_PASSWORD?.trim() || "";
-  if (!email || !password) return null;
+  if (
+    !email ||
+    !password ||
+    !EMAIL_FORMAT_REGEX.test(email) ||
+    PLACEHOLDER_REGEX.test(email) ||
+    PLACEHOLDER_REGEX.test(password)
+  ) {
+    return null;
+  }
   return { email, password };
 }
 
 export function getAmbassadorTestCredentials(): { email: string; password: string } | null {
   const email = process.env.E2E_AMBASSADOR_EMAIL?.trim() || "";
   const password = process.env.E2E_AMBASSADOR_PASSWORD?.trim() || "";
-  if (!email || !password) return null;
+  if (
+    !email ||
+    !password ||
+    !EMAIL_FORMAT_REGEX.test(email) ||
+    PLACEHOLDER_REGEX.test(email) ||
+    PLACEHOLDER_REGEX.test(password)
+  ) {
+    return null;
+  }
   return { email, password };
+}
+
+export function getLiveAmbassadorTestCredentials(): { email: string; password: string } | null {
+  if (process.env.E2E_LIVE_AMBASSADOR !== "true") {
+    return null;
+  }
+  return getAmbassadorTestCredentials();
 }
 
 export async function signInCustomer(page: Page, email: string, password: string): Promise<void> {

@@ -872,5 +872,51 @@ describe('Auth service', () => {
       expect(output).not.toContain('SecretNewPassword123!');
       expect(output).toContain('[REDACTED]');
     });
+
+    it('rejects self-service password updates for active Ambassadors (normal and recovery sessions)', async () => {
+      const user = createFakeUser();
+      const signInWithPassword = vi.fn();
+      const supabaseClient = { auth: { signInWithPassword } } as unknown as SupabaseClient;
+      const ambassadorClient = createAccessClient({
+        profile: { id: user.id, active: true },
+        ambassador: { user_id: user.id, active: true },
+      });
+      const fetchMock = vi.fn();
+      const recoveryJwt = createFakeJwt({
+        sub: user.id,
+        amr: [{ method: 'recovery', timestamp: 1700000000 }],
+      });
+
+      await expect(
+        updateUserPassword(
+          {
+            config: configuredEnv,
+            supabaseClient,
+            scopedClient: ambassadorClient,
+            user,
+            accessToken: 'ambassador.jwt.token',
+            input: { currentPassword: 'OldPassword123!', newPassword: 'NewStrongPassword123!' },
+          },
+          fetchMock as unknown as typeof fetch,
+        ),
+      ).rejects.toMatchObject({ statusCode: 403, code: 'FORBIDDEN' });
+
+      await expect(
+        updateUserPassword(
+          {
+            config: configuredEnv,
+            supabaseClient,
+            scopedClient: ambassadorClient,
+            user,
+            accessToken: recoveryJwt,
+            input: { newPassword: 'RecoveredPassword123!' },
+          },
+          fetchMock as unknown as typeof fetch,
+        ),
+      ).rejects.toMatchObject({ statusCode: 403, code: 'FORBIDDEN' });
+
+      expect(signInWithPassword).not.toHaveBeenCalled();
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
   });
 });

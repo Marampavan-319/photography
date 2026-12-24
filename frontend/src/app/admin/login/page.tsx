@@ -1,23 +1,14 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
 import { ShieldCheck } from "lucide-react";
-
-const ADMIN_EMAIL = "admin" + "@test.com";
-const ADMIN_PASSWORD_SHA256 = "8776f108e247ab1e2b323042c049c266407c81fbad41bde1e8dfc1bb66fd267e";
-const ADMIN_SESSION_KEY = "mindful_admin_authenticated";
-
-async function sha256(value: string): Promise<string> {
-  const bytes = new TextEncoder().encode(value);
-  const digest = await window.crypto.subtle.digest("SHA-256", bytes);
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
+import { AdminAuthError, loginAdminWithApi } from "@/lib/adminAuth";
 
 export default function AdminLoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("admin@test.com");
-  const [password, setPassword] = useState("Test@123");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -27,16 +18,15 @@ export default function AdminLoginPage() {
     setIsSubmitting(true);
 
     try {
-      const passwordDigest = await sha256(password);
-      if (email.trim().toLowerCase() !== ADMIN_EMAIL || passwordDigest !== ADMIN_PASSWORD_SHA256) {
-        setError("Invalid email address or password.");
-        return;
-      }
-
-      sessionStorage.setItem(ADMIN_SESSION_KEY, ADMIN_EMAIL);
+      await loginAdminWithApi(email, password);
       router.replace("/admin/dashboard");
-    } catch {
-      setError("Sign-in could not be completed in this browser. Please try again.");
+      router.refresh();
+    } catch (err) {
+      if (err instanceof AdminAuthError) {
+        setError(err.message);
+      } else {
+        setError("Unable to sign in. Please try again.");
+      }
     } finally {
       setIsSubmitting(false);
     }

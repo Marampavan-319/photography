@@ -1,6 +1,9 @@
 import type { Request, Response } from 'express';
 import { HTTP_STATUS } from '../constants/http';
-import type { CreateAmbassadorApplicationBody } from '../schemas/applications.schema';
+import type {
+  CreateAmbassadorApplicationBody,
+  ListNotificationsQuery,
+} from '../schemas/applications.schema';
 import {
   fetchCustomerNotifications,
   fetchMyAmbassadorApplications,
@@ -34,7 +37,8 @@ export function createApplicationsController() {
       if (!req.user || !req.supabase) {
         throw new UnauthorizedError('Authentication required');
       }
-      const result = await fetchCustomerNotifications(req.supabase, req.user.id);
+      const query = res.locals.validated?.query as ListNotificationsQuery | undefined;
+      const result = await fetchCustomerNotifications(req.supabase, req.user.id, query);
       sendSuccess(res, result, HTTP_STATUS.OK);
     },
   };

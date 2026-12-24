@@ -17,28 +17,47 @@ export interface AccessStaffRow {
   active: boolean;
 }
 
+export interface AccessStaffV2Row {
+  user_id: string;
+  role: 'admin' | 'manufacturer';
+  active: boolean;
+}
+
 export interface AccessContextRows {
+  staffV2: AccessStaffV2Row | null;
   staff: AccessStaffRow | null;
   profile: AccessProfileRow | null;
   ambassador: AccessAmbassadorRow | null;
 }
 
+function isV2StaffRole(value: unknown): value is 'admin' | 'manufacturer' {
+  return value === 'admin' || value === 'manufacturer';
+}
+
 /**
  * Fetches verified account & role rows strictly from existing Supabase tables
- * (`photo_staff`, `photo_profiles`, `photo_ambassadors`) using the caller's
- * request-scoped RLS client. Never guesses unmodeled staff portal roles.
+ * (`photo_v2_staff`, `photo_staff`, `photo_profiles`, `photo_ambassadors`) using
+ * the caller's request-scoped RLS client. Never trusts user_metadata or guesses roles.
  */
 export async function fetchAccessContextRows(
   client: SupabaseClient,
   userId: string,
 ): Promise<AccessContextRows> {
   try {
-    const [staffResult, profileResult, ambassadorResult] = await Promise.all([
+    const [staffV2Result, staffResult, profileResult, ambassadorResult] = await Promise.all([
+      client
+        .from('photo_v2_staff')
+        .select('user_id, role, active')
+        .eq('user_id', userId)
+        .maybeSingle(),
       client.from('photo_staff').select('user_id, active').eq('user_id', userId).maybeSingle(),
       client.from('photo_profiles').select('id, active').eq('id', userId).maybeSingle(),
       client.from('photo_ambassadors').select('user_id, active').eq('user_id', userId).maybeSingle(),
     ]);
 
+    if (staffV2Result.error) {
+      throw mapSupabaseDatabaseError(staffV2Result.error);
+    }
     if (staffResult.error) {
       throw mapSupabaseDatabaseError(staffResult.error);
     }
@@ -49,11 +68,19 @@ export async function fetchAccessContextRows(
       throw mapSupabaseDatabaseError(ambassadorResult.error);
     }
 
+    const staffV2Data = staffV2Result.data as Partial<AccessStaffV2Row> | null;
     const staffData = staffResult.data as Partial<AccessStaffRow> | null;
     const profileData = profileResult.data as Partial<AccessProfileRow> | null;
     const ambassadorData = ambassadorResult.data as Partial<AccessAmbassadorRow> | null;
 
     return {
+      staffV2:
+        staffV2Data &&
+        staffV2Data.user_id === userId &&
+        isV2StaffRole(staffV2Data.role) &&
+        typeof staffV2Data.active === 'boolean'
+          ? { user_id: staffV2Data.user_id, role: staffV2Data.role, active: staffV2Data.active }
+          : null,
       staff:
         staffData &&
         staffData.user_id === userId &&

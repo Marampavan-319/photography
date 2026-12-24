@@ -4,6 +4,8 @@ import type { EnvConfig } from '../config/env';
 import { createApplicationsController } from '../controllers/applications.controller';
 import { createAuthenticateMiddleware } from '../middleware/authenticate';
 import { createRoleGuard } from '../middleware/authorize';
+import { validateRequest } from '../middleware/validate';
+import { listNotificationsQuerySchema } from '../schemas/applications.schema';
 import { createAccessContextResolver } from '../services/access.service';
 import type { PortalRole } from '../types/auth';
 import { asyncHandler } from '../utils/asyncHandler';
@@ -27,6 +29,7 @@ export function createNotificationsRouter({
   router.get(
     '/',
     requireRole('customer', 'ambassador'),
+    validateRequest({ query: listNotificationsQuerySchema }),
     asyncHandler(controller.listNotifications),
   );
 

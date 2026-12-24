@@ -8,6 +8,17 @@ import {
 } from "lucide-react";
 import { PRODUCTS } from "@/data/catalogue";
 import { COMBO_COLLECTIONS } from "@/data/combos";
+import { useRouter } from "next/navigation";
+import {
+  backendAdminDashboard,
+  backendCustomersTotal,
+  backendManufacturers,
+  ExpressApiError,
+  refreshBackendAdminDashboard,
+  refreshBackendCustomers,
+  refreshBackendManufacturers,
+} from "@/lib/backend-v2";
+import { clearAdminAuthSession } from "@/lib/adminAuth";
 import {
   listManufacturerCustomers,
   listManufacturerOrders,
@@ -88,7 +99,9 @@ function StatCard({ label, value, hint, href, icon: Icon, accent }: {
 }
 
 export default function AdminDashboardPage() {
+  const router = useRouter();
   const [snapshot, setSnapshot] = useState<DashboardSnapshot>(emptySnapshot);
+  const [dashboardError, setDashboardError] = useState("");
 
   const refresh = useCallback(() => {
     // Exclude legacy demo identities before calculating any dependent totals.
@@ -97,7 +110,6 @@ export default function AdminDashboardPage() {
     const ambassadors = readApprovedAmbassadors();
     const ambassadorIds = new Set(ambassadors.map(account => account.id));
     const applications = readApplications();
-    // Ignore orphaned/demo payout rows that are not tied to a current approved Ambassador.
     const payouts = listAmbassadorPayouts().filter(item => ambassadorIds.has(item.ambassadorId));
     const stock = readProductStock();
     const movements = listStockMovements();
@@ -105,23 +117,51 @@ export default function AdminDashboardPage() {
       .filter(item => !isDemoRecord({ id: item.recordId }) && !item.details.toLowerCase().includes("@mindful.demo"))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
+    const apiDash = backendAdminDashboard();
+    const apiMfgs = backendManufacturers();
+    const apiCustomerTotal = backendCustomersTotal();
+
     setSnapshot({
-      customers: customers.length,
-      orders: orders.length,
+      customers: apiCustomerTotal,
+      orders: apiDash ? apiDash.orders.total : orders.length,
       ambassadors: ambassadors.length,
       pendingApplications: applications.filter(item => item.status === "Pending").length,
       products: PRODUCTS.length,
       combos: COMBO_COLLECTIONS.length,
-      manufacturers: readManufacturerAccounts().filter(account => account.active).length,
-      confirmedRevenue: orders.filter(order => order.paymentStatus === "Confirmed").reduce((sum, order) => sum + (Number(order.total) || 0), 0),
+      manufacturers: apiMfgs.filter(account => account.active).length,
+      confirmedRevenue: apiDash ? apiDash.orders.totalRevenue : 0,
       pendingCustomerPayments: orders.filter(order => !order.paymentStatus || order.paymentStatus === "Pending").length,
       pendingAmbassadorPayouts: payouts.filter(item => item.status === "Requested").length,
-      deliveredOrders: orders.filter(order => order.status === "Delivered").length,
-      stockUnits: Object.values(stock).reduce((sum, quantity) => sum + (Number(quantity) || 0), 0),
+      deliveredOrders: apiDash ? (apiDash.orders.byStage[8] ?? 0) : 0,
+      stockUnits: apiDash ? apiDash.inventory.activeSkus : 0,
       stockMovements: movements.length,
       recentActivity: activity.slice(0, 8),
     });
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    void Promise.allSettled([
+      refreshBackendAdminDashboard(),
+      refreshBackendCustomers(20, 0),
+      refreshBackendManufacturers(),
+    ]).then((results) => {
+      if (!active) return;
+      const firstRejected = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
+      if (firstRejected?.reason instanceof ExpressApiError && firstRejected.reason.status === 401) {
+        clearAdminAuthSession();
+        router.replace("/admin/login");
+        return;
+      }
+      if (results.every((r) => r.status === "rejected")) {
+        setDashboardError("Unable to load dashboard metrics from server.");
+      }
+      refresh();
+    });
+    return () => {
+      active = false;
+    };
+  }, [refresh, router]);
 
   useEffect(() => {
     refresh();

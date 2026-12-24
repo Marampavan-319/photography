@@ -6,14 +6,16 @@ import { ForbiddenError } from '../utils/AppError';
 
 /**
  * Resolves a verified `VerifiedAccessContext` from existing database tables
- * (`photo_staff`, `photo_profiles`, `photo_ambassadors`) under RLS:
+ * (`photo_v2_staff`, `photo_staff`, `photo_profiles`, `photo_ambassadors`) under RLS:
  *
- * - Inactive `photo_staff` rows raise `403 ACCOUNT_INACTIVE`.
- * - Active `photo_staff` rows return `null` rather than guessing `admin` vs `manufacturer`
- *   until the database adds an explicit staff role column, and never fall back to `customer`.
+ * - `photo_v2_staff` (explicit `role IN ('admin', 'manufacturer')`):
+ *   - Inactive rows raise `403 ACCOUNT_INACTIVE`.
+ *   - Active rows resolve strictly to `'admin'` or `'manufacturer'`.
+ * - Legacy `photo_staff` (no role column):
+ *   - Inactive rows raise `403 ACCOUNT_INACTIVE`.
+ *   - Active rows without a `photo_v2_staff` role return `null` (fail-closed).
  * - Missing `photo_profiles` rows return `null` (`403 FORBIDDEN`).
- * - Users present in `photo_ambassadors` resolve strictly as `'ambassador'` (never `'customer'`),
- *   so Customer-only routes do not grant Ambassadors unrestricted Customer API access.
+ * - Users present in `photo_ambassadors` resolve strictly as `'ambassador'` (never `'customer'`).
  * - Activation requires `photo_profiles.active` (and `photo_ambassadors.active` for ambassadors).
  */
 export async function resolveVerifiedAccessContext(params: {
@@ -21,6 +23,21 @@ export async function resolveVerifiedAccessContext(params: {
   supabase: SupabaseClient;
 }): Promise<VerifiedAccessContext | null> {
   const rows = await fetchAccessContextRows(params.supabase, params.userId);
+
+  if (rows.staffV2) {
+    if (!rows.staffV2.active) {
+      throw new ForbiddenError(
+        'This account has been deactivated. Please contact an administrator.',
+        ERROR_CODES.ACCOUNT_INACTIVE,
+      );
+    }
+    return {
+      userId: params.userId,
+      role: rows.staffV2.role,
+      active: true,
+      profileId: rows.profile?.id ?? params.userId,
+    };
+  }
 
   if (rows.staff) {
     if (!rows.staff.active) {

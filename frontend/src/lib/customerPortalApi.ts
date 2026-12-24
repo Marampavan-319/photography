@@ -65,60 +65,221 @@ function mapStageToIndex(stageLabel: string | null): number {
   return 0;
 }
 
+interface ServerV2OrderSummary {
+  id: string;
+  orderNumber: string;
+  requestId: string;
+  createdAt: string;
+  customerName: string;
+  customerEmail: string;
+  customerPhone: string;
+  deliveryAddress: string;
+  deliveryNotes: string;
+  stageIndex: number;
+  stage: string;
+  paymentStatus: "Pending" | "Confirmed" | "Failed" | "Refunded";
+  subtotal: number;
+  gst: number;
+  total: number;
+  items: Array<{
+    productId: string | null;
+    sku: string | null;
+    name: string | null;
+    qty: number;
+    price: number;
+    photos: string[];
+    googleDriveLink: string | null;
+    monogram: string | null;
+    raw: Record<string, unknown>;
+  }>;
+  stageHistory: Record<string, string>;
+}
+
+function mapServerV2OrderToCustomerOrder(
+  o: ServerV2OrderSummary,
+  customerEmail: string,
+  customerName: string,
+  customerId: string
+): CustomerOrder {
+  const stageIndex =
+    typeof o.stageIndex === "number" && Number.isFinite(o.stageIndex)
+      ? Math.max(0, Math.min(ORDER_STAGES.length - 1, o.stageIndex))
+      : mapStageToIndex(o.stage);
+  const createdDate = o.createdAt
+    ? new Date(o.createdAt).toLocaleDateString("en-GB", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      })
+    : "";
+
+  return {
+    id: o.id,
+    orderNumber: o.orderNumber || `MP-${o.id.slice(0, 8).toUpperCase()}`,
+    customerId,
+    customerEmail: o.customerEmail || customerEmail,
+    customerName: o.customerName || customerName,
+    date: createdDate,
+    status: ORDER_STAGES[stageIndex] ?? ORDER_STAGES[0],
+    stageIndex,
+    items: (o.items ?? []).map((item) => {
+      const raw = item.raw ?? {};
+      const cleanOptions: Record<string, string> = {};
+      if (item.monogram) cleanOptions.Monogram = item.monogram;
+      if (item.sku) cleanOptions.SKU = item.sku;
+      return {
+        productId: item.productId || item.sku || "",
+        name: item.name || (typeof raw.name === "string" ? raw.name : "Keepsake Item"),
+        category: normalizeOrderCategory(
+          typeof raw.category === "string" ? raw.category : null
+        ),
+        qty: Math.max(1, Number(item.qty) || 1),
+        price: Number(item.price) || 0,
+        meta: Object.values(cleanOptions).join(" · "),
+        options: cleanOptions,
+        img: typeof raw.img === "string" && raw.img ? raw.img : "/images/cat_photo_albums.jpg",
+        ...(item.photos?.[0] ? { photoPath: item.photos[0] } : {}),
+        uploadedPhoto: item.photos?.[0]
+          ? {
+              dataUrl: "",
+              fileName: item.photos[0].split("/").pop() || "photo",
+              fileSize: 0,
+              mimeType: "image/jpeg",
+              storagePath: item.photos[0],
+            }
+          : undefined,
+        googleDriveLink: item.googleDriveLink ?? undefined,
+      };
+    }),
+    subtotal: Number(o.subtotal) || 0,
+    gst: Number(o.gst) || 0,
+    total: Number(o.total) || 0,
+    paymentMethod: "Online",
+    paymentStatus: o.paymentStatus,
+    deliveryAddress: o.deliveryAddress || "",
+    deliveryNotes: o.deliveryNotes || "",
+    estimatedDispatch: "4-5 business days",
+  };
+}
+
+export async function checkoutV2OrderOnApi(params: {
+  requestId: string;
+  customerName: string;
+  customerEmail: string;
+  customerPhone: string;
+  deliveryAddress: string;
+  deliveryNotes?: string;
+  customerId: string;
+  lines: Array<{
+    sku: string;
+    qty: number;
+    photos: string[];
+    googleDriveLink?: string;
+    monogram?: string;
+  }>;
+}): Promise<CustomerOrder> {
+  const res = await apiClient.post<{ order: ServerV2OrderSummary }>("/orders/v2/checkout", {
+    requestId: params.requestId,
+    customerName: params.customerName.trim(),
+    customerPhone: params.customerPhone.trim(),
+    deliveryAddress: params.deliveryAddress.trim(),
+    deliveryNotes: (params.deliveryNotes ?? "").trim(),
+    lines: params.lines,
+  });
+
+  return mapServerV2OrderToCustomerOrder(
+    res.order,
+    params.customerEmail,
+    params.customerName,
+    params.customerId
+  );
+}
+
 export async function fetchCustomerOrdersFromApi(
   customerEmail: string,
   customerName: string,
   customerId: string
 ): Promise<CustomerOrder[]> {
-  const res = await apiClient.get<{ items: ServerOrderSummary[] }>("/orders", {
-    query: { page: 1, limit: 50 },
-  });
-  const rows = Array.isArray(res?.items) ? res.items : [];
-  return rows.map((row) => {
-    const stageIndex = mapStageToIndex(row.stage);
-    const createdDate = row.createdAt
-      ? new Date(row.createdAt).toLocaleDateString("en-GB", {
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-        })
-      : "";
-    return {
-      id: row.id,
-      orderNumber: row.requestId
-        ? `MP-${row.requestId.slice(0, 8).toUpperCase()}`
-        : row.id.slice(0, 8).toUpperCase(),
-      customerId,
-      customerEmail,
-      customerName,
-      date: createdDate,
-      status: ORDER_STAGES[stageIndex] ?? ORDER_STAGES[0],
-      stageIndex,
-      items: (row.items ?? []).map((item) => {
-        const cleanOptions: Record<string, string> = {};
-        for (const [k, v] of Object.entries(item.options ?? {})) {
-          if (typeof v === "string") cleanOptions[k] = v;
-        }
-        return {
-          productId: item.productId || "",
-          name: item.name || "Keepsake Item",
-          category: normalizeOrderCategory(item.category),
-          img: item.img || "/images/cat_photo_albums.jpg",
-          qty: item.qty,
-          price: item.price,
-          meta: Object.values(cleanOptions).join(" · "),
-          options: cleanOptions,
-          ...(item.photoPath ? { photoPath: item.photoPath } : {}),
-        };
-      }),
-      subtotal: row.subtotal,
-      gst: row.gst,
-      total: row.total,
-      paymentMethod: row.paymentMethod || "UPI",
-      deliveryAddress: "",
-      estimatedDispatch: "4–5 business days · Insured Courier",
-    };
-  });
+  const [v2Result, v1Result] = await Promise.allSettled([
+    apiClient.get<{ items: ServerV2OrderSummary[] }>("/orders/v2", {
+      query: { page: 1, limit: 50 },
+    }),
+    apiClient.get<{ items: ServerOrderSummary[] }>("/orders", {
+      query: { page: 1, limit: 50 },
+    }),
+  ]);
+
+  if (v2Result.status === "rejected" && v1Result.status === "rejected") {
+    throw v2Result.reason;
+  }
+
+  const combined: Array<{ sortTs: number; order: CustomerOrder }> = [];
+  const seenIds = new Set<string>();
+
+  if (v2Result.status === "fulfilled" && Array.isArray(v2Result.value?.items)) {
+    for (const row of v2Result.value.items) {
+      seenIds.add(row.id);
+      combined.push({
+        sortTs: row.createdAt ? Date.parse(row.createdAt) || 0 : 0,
+        order: mapServerV2OrderToCustomerOrder(row, customerEmail, customerName, customerId),
+      });
+    }
+  }
+
+  if (v1Result.status === "fulfilled" && Array.isArray(v1Result.value?.items)) {
+    for (const row of v1Result.value.items) {
+      if (seenIds.has(row.id)) continue;
+      seenIds.add(row.id);
+      const stageIndex = mapStageToIndex(row.stage);
+      const createdDate = row.createdAt
+        ? new Date(row.createdAt).toLocaleDateString("en-GB", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+          })
+        : "";
+      combined.push({
+        sortTs: row.createdAt ? Date.parse(row.createdAt) || 0 : 0,
+        order: {
+          id: row.id,
+          orderNumber: row.requestId
+            ? `MP-${row.requestId.slice(0, 8).toUpperCase()}`
+            : row.id.slice(0, 8).toUpperCase(),
+          customerId,
+          customerEmail,
+          customerName,
+          date: createdDate,
+          status: ORDER_STAGES[stageIndex] ?? ORDER_STAGES[0],
+          stageIndex,
+          items: (row.items ?? []).map((item) => {
+            const cleanOptions: Record<string, string> = {};
+            for (const [k, v] of Object.entries(item.options ?? {})) {
+              if (typeof v === "string") cleanOptions[k] = v;
+            }
+            return {
+              productId: item.productId || "",
+              name: item.name || "Keepsake Item",
+              category: normalizeOrderCategory(item.category),
+              img: item.img || "/images/cat_photo_albums.jpg",
+              qty: item.qty,
+              price: item.price,
+              meta: Object.values(cleanOptions).join(" · "),
+              options: cleanOptions,
+              ...(item.photoPath ? { photoPath: item.photoPath } : {}),
+            };
+          }),
+          subtotal: row.subtotal,
+          gst: row.gst,
+          total: row.total,
+          paymentMethod: row.paymentMethod || "UPI",
+          deliveryAddress: "",
+          estimatedDispatch: "4–5 business days · Insured Courier",
+        },
+      });
+    }
+  }
+
+  return combined.sort((a, b) => b.sortTs - a.sortTs).map((entry) => entry.order);
 }
 
 export async function fetchPublishedReviewsFromApi(): Promise<ProductReview[]> {
@@ -256,6 +417,8 @@ export async function submitAmbassadorApplicationOnApi(input: {
   socialLinks: string;
   reason: string;
   experience?: string;
+  college?: string;
+  pincode?: string;
 }) {
   return apiClient.post<{
     application: {
@@ -266,6 +429,8 @@ export async function submitAmbassadorApplicationOnApi(input: {
       social: string;
       reason: string;
       experience: string;
+      college: string | null;
+      pincode: string | null;
       status: "Pending" | "Approved" | "Rejected";
       createdAt: string;
     };
@@ -275,6 +440,8 @@ export async function submitAmbassadorApplicationOnApi(input: {
     social: input.socialLinks.trim(),
     reason: input.reason.trim(),
     ...(input.experience?.trim() ? { experience: input.experience.trim() } : {}),
+    ...(input.college?.trim() ? { college: input.college.trim() } : {}),
+    ...(input.pincode?.trim() ? { pincode: input.pincode.trim() } : {}),
   });
 }
 
@@ -477,6 +644,22 @@ export async function fetchPublishedCatalogueFromApi(
 ): Promise<ServerCatalogueRecord[]> {
   const res = await apiClient.get<{ items: ServerCatalogueRecord[] }>(
     `/catalogue?page=1&limit=${limit}`
+  );
+  return res.items ?? [];
+}
+
+export interface ServerPublicV2InventoryRecord {
+  sku: string;
+  productId: string;
+  stock: number;
+  active: boolean;
+}
+
+export async function fetchPublicV2InventoryFromApi(): Promise<
+  ServerPublicV2InventoryRecord[]
+> {
+  const res = await apiClient.get<{ items: ServerPublicV2InventoryRecord[] }>(
+    "/catalogue/inventory"
   );
   return res.items ?? [];
 }

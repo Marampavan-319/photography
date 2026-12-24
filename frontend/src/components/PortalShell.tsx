@@ -17,13 +17,6 @@ export function PortalShell({ children }: { children: ReactNode }) {
   const [isBackendUnavailable, setIsBackendUnavailable] = useState(false);
 
   useEffect(() => {
-    const referralCode = new URLSearchParams(window.location.search).get("ref")?.trim();
-    if (referralCode) {
-      window.localStorage.setItem("mp_pending_referral_v1", referralCode);
-    }
-  }, [pathname]);
-
-  useEffect(() => {
     const monitor = createBackendHealthMonitor({
       onStatusChange: setIsBackendUnavailable,
     });

@@ -85,6 +85,8 @@ describe('Ambassador Applications & Customer Notifications service', () => {
         createdAt: '2026-12-10T10:00:00.000Z',
         reviewedAt: '2026-12-11T10:00:00.000Z',
         reviewNotes: 'Welcome aboard',
+        college: null,
+        pincode: null,
       });
     });
   });
@@ -324,6 +326,107 @@ describe('Ambassador Applications & Customer Notifications service', () => {
       await expect(fetchCustomerNotifications(client, CUSTOMER_ID)).rejects.toBeInstanceOf(
         ServiceUnavailableError,
       );
+    });
+
+    it('rejects inserted application row if returned customer_id does not match authenticated user', async () => {
+      const foreignInsertedRow = {
+        id: 'app-foreign',
+        customer_id: OTHER_CUSTOMER_ID,
+        full_name: 'Meera Nair',
+        phone: '+91 98450 11111',
+        social: '@meeranair',
+        reason: 'Sharing archival prints with campus peers.',
+        experience: '',
+        status: 'Pending',
+        created_at: '2026-12-12T10:00:00.000Z',
+        reviewed_at: null,
+        review_notes: null,
+      };
+
+      const client = {
+        from: vi.fn().mockReturnValue({
+          insert: vi.fn().mockReturnValue({
+            select: vi.fn().mockReturnValue({
+              single: vi.fn().mockResolvedValue({ data: foreignInsertedRow, error: null }),
+            }),
+          }),
+        }),
+      } as unknown as SupabaseClient;
+
+      await expect(
+        submitAmbassadorApplication(client, CUSTOMER_ID, {
+          full_name: 'Meera Nair',
+          phone: '+91 98450 11111',
+          social: '@meeranair',
+          reason: 'Sharing archival prints with campus peers.',
+          experience: '',
+        }),
+      ).rejects.toBeInstanceOf(ServiceUnavailableError);
+    });
+
+    it('paginates synthesized notifications and returns zero totals when empty', async () => {
+      const rows = [
+        {
+          id: 'app-1',
+          customer_id: CUSTOMER_ID,
+          full_name: 'Meera Nair',
+          phone: '+91 98450 11111',
+          social: '@meera',
+          reason: 'Reason 1',
+          experience: '',
+          status: 'Approved',
+          created_at: '2026-12-10T10:00:00.000Z',
+          reviewed_at: '2026-12-11T10:00:00.000Z',
+          review_notes: null,
+        },
+        {
+          id: 'app-2',
+          customer_id: CUSTOMER_ID,
+          full_name: 'Meera Nair',
+          phone: '+91 98450 11111',
+          social: '@meera',
+          reason: 'Reason 2',
+          experience: '',
+          status: 'Rejected',
+          created_at: '2026-12-08T10:00:00.000Z',
+          reviewed_at: '2026-12-09T10:00:00.000Z',
+          review_notes: null,
+        },
+      ];
+
+      const client = {
+        from: vi.fn().mockReturnValue({
+          select: vi.fn().mockReturnValue({
+            eq: vi.fn().mockReturnValue({
+              order: vi.fn().mockReturnValue({
+                limit: vi
+                  .fn()
+                  .mockResolvedValueOnce({ data: rows, error: null })
+                  .mockResolvedValueOnce({ data: [], error: null }),
+              }),
+            }),
+          }),
+        }),
+      } as unknown as SupabaseClient;
+
+      const page2 = await fetchCustomerNotifications(client, CUSTOMER_ID, { page: 2, limit: 1 });
+      expect(page2.total).toBe(2);
+      expect(page2.page).toBe(2);
+      expect(page2.limit).toBe(1);
+      expect(page2.totalPages).toBe(2);
+      expect(page2.items).toHaveLength(1);
+      expect(page2.items[0]?.applicationId).toBe('app-2');
+
+      const empty = await fetchCustomerNotifications(client, CUSTOMER_ID, { page: 1, limit: 20 });
+      expect(empty).toEqual({
+        items: [],
+        total: 0,
+        page: 1,
+        limit: 20,
+        totalPages: 0,
+        synthesized: true,
+        persistentReadStateSupported: false,
+      });
     });
   });
 });

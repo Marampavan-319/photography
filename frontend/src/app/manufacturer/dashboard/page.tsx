@@ -12,11 +12,20 @@ import {
   Search,
 } from "lucide-react";
 import {
-  listManufacturerOrders,
-  getManufacturerSession,
   type ManufacturerAccount,
   type ManufacturerOrder,
 } from "@/lib/portal-data";
+import {
+  fetchManufacturerDashboardWithApi,
+  fetchManufacturerProfileWithApi,
+  ManufacturerAuthError,
+  type ServerManufacturerDashboard,
+} from "@/lib/manufacturerAuth";
+import {
+  backendOrders,
+  ExpressApiError,
+  refreshBackendOrders,
+} from "@/lib/backend-v2";
 import {
   countOrderUploadedPhotos,
   downloadOrderPhotosZip,
@@ -67,6 +76,8 @@ export default function ManufacturerPortalPage() {
   const [mfgOrders, setMfgOrders] = useState<ManufacturerOrder[]>([]);
   const [manufacturerProfile, setManufacturerProfile] =
     useState<ManufacturerAccount | null>(null);
+  const [dashboardStats, setDashboardStats] =
+    useState<ServerManufacturerDashboard | null>(null);
   const [downloadingOrderId, setDownloadingOrderId] = useState<string | null>(
     null
   );
@@ -76,11 +87,11 @@ export default function ManufacturerPortalPage() {
   const [selectedOrderIds, setSelectedOrderIds] = useState<string[]>([]);
 
   function refreshPortalData() {
-    setMfgOrders(listManufacturerOrders());
-    setManufacturerProfile(getManufacturerSession());
+    setMfgOrders(backendOrders() as ManufacturerOrder[]);
   }
 
   useEffect(() => {
+    let mounted = true;
     const onRefresh = () => refreshPortalData();
     const timer = window.setTimeout(() => {
       const urlTab = new URLSearchParams(window.location.search).get("tab");
@@ -100,10 +111,63 @@ export default function ManufacturerPortalPage() {
         setActiveTab(savedTab as MfgTab);
       }
       refreshPortalData();
+
+      void Promise.allSettled([
+        fetchManufacturerDashboardWithApi(),
+        fetchManufacturerProfileWithApi(),
+        refreshBackendOrders(),
+      ]).then(([dashRes, profileRes, ordersRes]) => {
+        if (!mounted) return;
+        if (
+          (dashRes.status === "rejected" &&
+            dashRes.reason instanceof ManufacturerAuthError &&
+            dashRes.reason.status === 401) ||
+          (profileRes.status === "rejected" &&
+            profileRes.reason instanceof ManufacturerAuthError &&
+            profileRes.reason.status === 401) ||
+          (ordersRes.status === "rejected" &&
+            ordersRes.reason instanceof ExpressApiError &&
+            ordersRes.reason.status === 401)
+        ) {
+          router.replace("/manufacturer/login");
+          return;
+        }
+        if (ordersRes.status === "fulfilled") {
+          setMfgOrders(ordersRes.value as ManufacturerOrder[]);
+        } else {
+          setMfgOrders([]);
+          setStatusNote(
+            ordersRes.reason instanceof Error && ordersRes.reason.message.trim().length > 0
+              ? ordersRes.reason.message
+              : "Unable to load assigned orders from the server."
+          );
+        }
+        if (dashRes.status === "fulfilled") {
+          setDashboardStats(dashRes.value);
+        }
+        if (profileRes.status === "fulfilled") {
+          const p = profileRes.value;
+          setManufacturerProfile({
+            id: p.userId,
+            name: p.name,
+            email: p.email ?? "",
+            phone: p.phone ?? "",
+            password: "",
+            active: p.active,
+            createdAt: "",
+          });
+        } else if (profileRes.reason instanceof ManufacturerAuthError) {
+          setManufacturerProfile(null);
+          setStatusNote(profileRes.reason.message);
+        } else if (dashRes.status === "rejected" && dashRes.reason instanceof ManufacturerAuthError) {
+          setStatusNote(dashRes.reason.message);
+        }
+      });
     }, 0);
     window.addEventListener("mp-portal-data-updated", onRefresh);
     window.addEventListener("storage", onRefresh);
     return () => {
+      mounted = false;
       window.clearTimeout(timer);
       window.removeEventListener("mp-portal-data-updated", onRefresh);
       window.removeEventListener("storage", onRefresh);
@@ -231,7 +295,7 @@ export default function ManufacturerPortalPage() {
                   Total Orders
                 </p>
                 <p className="mt-1.5 font-sans text-2xl font-semibold text-[#111827] tabular-nums">
-                  {mfgOrders.length}
+                  {dashboardStats ? dashboardStats.assignedOrders.total : mfgOrders.length}
                 </p>
                 <p className="mt-1 font-sans text-xs text-[#6B7280]">
                   Across customer accounts
@@ -249,7 +313,10 @@ export default function ManufacturerPortalPage() {
                   />
                 </div>
                 <p className="mt-1.5 font-sans text-2xl font-semibold text-[#111827] tabular-nums">
-                  {mfgOrders.filter((order) => order.stageIndex <= 1).length}
+                  {dashboardStats
+                    ? (dashboardStats.assignedOrders.byStage[0] ?? 0) +
+                      (dashboardStats.assignedOrders.byStage[1] ?? 0)
+                    : mfgOrders.filter((order) => order.stageIndex <= 1).length}
                 </p>
                 <p className="mt-1 font-sans text-xs text-[#6B7280]">
                   Awaiting acceptance
@@ -267,11 +334,12 @@ export default function ManufacturerPortalPage() {
                   />
                 </div>
                 <p className="mt-1.5 font-sans text-2xl font-semibold text-[#111827] tabular-nums">
-                  {
-                    mfgOrders.filter(
-                      (order) => order.stageIndex >= 2 && order.stageIndex <= 3
-                    ).length
-                  }
+                  {dashboardStats
+                    ? (dashboardStats.assignedOrders.byStage[2] ?? 0) +
+                      (dashboardStats.assignedOrders.byStage[3] ?? 0)
+                    : mfgOrders.filter(
+                        (order) => order.stageIndex >= 2 && order.stageIndex <= 3
+                      ).length}
                 </p>
                 <p className="mt-1 font-sans text-xs text-[#6B7280]">
                   In bindery &amp; print

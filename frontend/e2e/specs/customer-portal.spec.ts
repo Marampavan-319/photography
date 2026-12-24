@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { mockCatalogueAvailable, mockPhotoUploadSuccess } from "../fixtures/api-mocks";
 import { getCustomerTestCredentials, signInCustomer, signOutCustomer } from "../helpers/auth.helper";
 import { captureNonHealthApiCalls } from "../helpers/network.helper";
 
@@ -587,6 +588,227 @@ test.describe("Customer Portal Catalogue, Profile, Cart & Order History", () => 
       // Logout clears customer-specific profile data
       await signOutCustomer(freshPage);
       await expect(freshPage.locator("main")).toContainText("Guest mode");
+    } finally {
+      await freshCtx.close();
+    }
+  });
+
+  test("referral code persists across multiple links, registration, refresh, and checkout payload (mocked)", async () => {
+    const freshCtx = await page.context().browser()!.newContext();
+    const freshPage = await freshCtx.newPage();
+
+    try {
+      const mockPhotoPath = "11111111-1111-4111-8111-111111111111/referral-e2e-photo.png";
+      let savedCartItems: unknown[] = [];
+      const capturedCheckoutPayloads: Array<{ referralCode?: string }> = [];
+
+      await mockCatalogueAvailable(freshPage, "mp-pf-01", 10);
+      await mockPhotoUploadSuccess(freshPage, mockPhotoPath);
+
+      await freshPage.route("**/api/v1/auth/register", async (route) => {
+        await route.fulfill({
+          status: 201,
+          contentType: "application/json",
+          body: JSON.stringify({
+            success: true,
+            data: {
+              user: {
+                id: "11111111-1111-4111-8111-111111111111",
+                email: "referral-e2e@example.com",
+              },
+              session: {
+                accessToken: "mock-referral-access-token",
+                refreshToken: "mock-referral-refresh-token",
+                expiresAt: Math.floor(Date.now() / 1000) + 3600,
+                expiresIn: 3600,
+              },
+              requiresEmailConfirmation: false,
+            },
+          }),
+        });
+      });
+
+      await freshPage.route("**/api/v1/customers/me", async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            success: true,
+            data: {
+              profile: {
+                id: "11111111-1111-4111-8111-111111111111",
+                email: "referral-e2e@example.com",
+                name: "Referral Tester",
+                phone: "+91 9876543210",
+                city: "Bengaluru",
+                active: true,
+              },
+            },
+          }),
+        });
+      });
+
+      await freshPage.route("**/api/v1/customers/me/state", async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            success: true,
+            data: {
+              state: {
+                addresses: [],
+                wishlist: [],
+              },
+            },
+          }),
+        });
+      });
+
+      await freshPage.route("**/api/v1/orders", async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            success: true,
+            data: { items: [], total: 0, page: 1, limit: 20, totalPages: 1 },
+          }),
+        });
+      });
+
+      await freshPage.route("**/api/v1/cart", async (route) => {
+        if (route.request().method() === "PUT") {
+          const body = route.request().postDataJSON() as { items?: unknown[] };
+          savedCartItems = Array.isArray(body?.items) ? body.items : [];
+        }
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            success: true,
+            data: { items: savedCartItems, updatedAt: new Date().toISOString() },
+          }),
+        });
+      });
+
+      await freshPage.route("**/api/v1/orders/checkout", async (route) => {
+        const body = route.request().postDataJSON() as {
+          requestId: string;
+          referralCode?: string;
+        };
+        capturedCheckoutPayloads.push({ referralCode: body.referralCode });
+        savedCartItems = [];
+        await route.fulfill({
+          status: 201,
+          contentType: "application/json",
+          body: JSON.stringify({
+            success: true,
+            data: {
+              order: {
+                id: "99999999-9999-4999-8999-999999999998",
+                requestId: body.requestId,
+                stage: "Order Placed",
+                subtotal: 1499,
+                gst: 180,
+                total: 1679,
+                paymentMethod: "UPI",
+                deliveryAddress: "42 Studio Lane, Bengaluru",
+                createdAt: new Date().toISOString(),
+                items: [
+                  {
+                    id: "item-1",
+                    productId: "mp-pf-01",
+                    snapshot: {
+                      name: "Heritage Brass & Walnut Frame",
+                      category: "Photo Frames",
+                      img: "/images/cat_photo_frames.jpg",
+                    },
+                    qty: 1,
+                    price: 1499,
+                    options: {},
+                    photoPath: mockPhotoPath,
+                  },
+                ],
+              },
+            },
+          }),
+        });
+      });
+
+      // 1. Visiting multiple referral links while unauthenticated updates pending referral to the latest valid link
+      await freshPage.goto("/?ref=mp-first111", { waitUntil: "networkidle" });
+      await expect
+        .poll(() => freshPage.evaluate(() => localStorage.getItem("mp_pending_referral_v1")))
+        .toBe("MP-FIRST111");
+
+      await freshPage.goto("/?ref=mp-second22", { waitUntil: "networkidle" });
+      await expect
+        .poll(() => freshPage.evaluate(() => localStorage.getItem("mp_pending_referral_v1")))
+        .toBe("MP-SECOND22");
+
+      // Invalid referral link format is ignored and does not overwrite valid pending code
+      await freshPage.goto("/?ref=bad!!", { waitUntil: "networkidle" });
+      await expect
+        .poll(() => freshPage.evaluate(() => localStorage.getItem("mp_pending_referral_v1")))
+        .toBe("MP-SECOND22");
+
+      // 2. Registering transfers pending referral into profile.referredBy and clears mp_pending_referral_v1
+      await freshPage.goto("/customer/auth", { waitUntil: "networkidle" });
+      await freshPage.click('button:has-text("Create an Account")');
+      await freshPage.fill('input[placeholder="Aarav Sharma"]', "Referral Tester");
+      await freshPage.fill('input[placeholder="aarav@example.in"]', "referral-e2e@example.com");
+      await freshPage.fill('input[placeholder="+91 98450 00000"]', "+91 9876543210");
+      await freshPage.fill('input[placeholder="Min. 6 characters"]', "StrongPass123!");
+      await freshPage.fill('input[placeholder="Re-enter password"]', "StrongPass123!");
+      await freshPage.click('button[type="submit"]:has-text("Create Customer Account")');
+      await expect(freshPage.locator("main")).toContainText("Signed In as Referral Tester");
+
+      await expect
+        .poll(() => freshPage.evaluate(() => localStorage.getItem("mp_pending_referral_v1")))
+        .toBeNull();
+
+      // 3. Reloading and visiting another referral link while authenticated must NOT overwrite accepted referral
+      await freshPage.reload({ waitUntil: "networkidle" });
+      await freshPage.goto("/?ref=MP-THIRD333", { waitUntil: "networkidle" });
+      await expect
+        .poll(() => freshPage.evaluate(() => localStorage.getItem("mp_pending_referral_v1")))
+        .toBeNull();
+
+      // 4. Checkout sends the accepted referral code MP-SECOND22 in POST /api/v1/orders/checkout
+      await freshPage.goto("/products/mp-pf-01", { waitUntil: "networkidle" });
+      const pngBuffer = Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=",
+        "base64"
+      );
+      await freshPage.locator('input[type="file"]').first().setInputFiles({
+        name: "referral-test.png",
+        mimeType: "image/png",
+        buffer: pngBuffer,
+      });
+      await freshPage.waitForSelector("text=referral-test.png");
+      await freshPage.click('button:has-text("Add to Cart")');
+      await expect(freshPage.locator("main")).toContainText("Added to Cart");
+
+      await freshPage.goto("/checkout", { waitUntil: "networkidle" });
+      await freshPage.click('button:has-text("Continue to Delivery Address")');
+      const addNewBtn = freshPage.locator('button:has-text("Add New Address")');
+      if (await addNewBtn.isVisible().catch(() => false)) {
+        await addNewBtn.click();
+      }
+      const streetInput = freshPage.locator('input[placeholder="Street & Apartment"]');
+      if (await streetInput.isVisible().catch(() => false)) {
+        await freshPage.fill('input[placeholder*="Label"]', "Home");
+        await streetInput.fill("42 Studio Lane");
+        await freshPage.fill('input[placeholder="City"]', "Bengaluru");
+        await freshPage.fill('input[placeholder="State"]', "Karnataka");
+        await freshPage.fill('input[placeholder="PIN Code"]', "560038");
+        await freshPage.click('button:has-text("Save & Select Address")');
+      }
+      await freshPage.click('button:has-text("Continue to Order Review")');
+      await freshPage.click('button:has-text("Continue to Payment")');
+      await freshPage.click('button:has-text("Place Order")');
+
+      await expect(freshPage.locator("main")).toContainText(/Order Confirmed|MP-/i);
+      expect(capturedCheckoutPayloads).toEqual([{ referralCode: "MP-SECOND22" }]);
     } finally {
       await freshCtx.close();
     }

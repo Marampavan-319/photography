@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { sanitizeText } from '../utils/sanitize';
+import { paginationQuerySchema } from './common.schema';
 
 export const createAmbassadorApplicationBodySchema = z
   .object({
@@ -46,7 +47,27 @@ export const createAmbassadorApplicationBodySchema = z
       .pipe(z.string().max(1500, 'Experience must not exceed 1500 characters'))
       .optional()
       .default(''),
+    college: z
+      .string()
+      .transform((val) => sanitizeText(val))
+      .pipe(z.string().max(200, 'College must not exceed 200 characters'))
+      .optional(),
+    pincode: z
+      .string()
+      .transform((val) => sanitizeText(val))
+      .pipe(
+        z
+          .string()
+          .refine(
+            (val) => val === '' || /^[A-Za-z0-9\s-]{3,12}$/.test(val),
+            'Pincode format is invalid',
+          ),
+      )
+      .optional(),
   })
   .strict();
 
+export const listNotificationsQuerySchema = paginationQuerySchema.strict();
+
 export type CreateAmbassadorApplicationBody = z.infer<typeof createAmbassadorApplicationBodySchema>;
+export type ListNotificationsQuery = z.infer<typeof listNotificationsQuerySchema>;

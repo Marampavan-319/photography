@@ -1,10 +1,15 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ListSupportQuery } from '../schemas/support.schema';
-import { BadRequestError, ServiceUnavailableError } from '../utils/AppError';
+import {
+  BadRequestError,
+  ForbiddenError,
+  NotFoundError,
+  ServiceUnavailableError,
+} from '../utils/AppError';
 import { mapSupabaseDatabaseError } from '../utils/supabaseError';
 import type { PaginatedResult } from './index';
 
-const SUPPORT_COLUMNS = 'id, user_id, subject, message, status, created_at';
+const SUPPORT_V2_COLUMNS = 'id, user_id, subject, message, status, created_at';
 
 export interface SupportTicketRecord {
   id: string;
@@ -38,6 +43,13 @@ function normalizeSupportRow(row: RawSupportRow): SupportTicketRecord {
 }
 
 function mapSupportDatabaseError(error: { code?: string; message?: string }) {
+  const msg = (error.message ?? '').toLowerCase();
+  if (msg.includes('active customer account required')) {
+    return new ForbiddenError('Active customer account required');
+  }
+  if (msg.includes('order not found')) {
+    return new NotFoundError('Referenced order not found');
+  }
   if (error.code === '23514') {
     return new BadRequestError('Invalid support ticket data');
   }
@@ -45,8 +57,9 @@ function mapSupportDatabaseError(error: { code?: string; message?: string }) {
 }
 
 /**
- * Lists support tickets owned by the authenticated customer (`user_id` filter + RLS),
- * sorted newest-first with pagination.
+ * Lists support tickets owned by the authenticated customer from `photo_v2_support`
+ * (`user_id` filter + RLS), sorted newest-first with pagination.
+ * Keeps tickets aligned with Admin and Manufacturer v2 support APIs.
  */
 export async function listCustomerSupportTickets(
   client: SupabaseClient,
@@ -58,8 +71,8 @@ export async function listCustomerSupportTickets(
     const to = from + params.limit - 1;
 
     const { data, error, count } = await client
-      .from('photo_support')
-      .select(SUPPORT_COLUMNS, { count: 'exact' })
+      .from('photo_v2_support')
+      .select(SUPPORT_V2_COLUMNS, { count: 'exact' })
       .eq('user_id', userId)
       .order('created_at', { ascending: false })
       .range(from, to);
@@ -92,8 +105,9 @@ export async function listCustomerSupportTickets(
 }
 
 /**
- * Creates a support ticket in `photo_support` under RLS using only the authenticated
- * customer's verified `userId` and allowed columns (`user_id`, `subject`, `message`).
+ * Creates a support ticket via the `public.photo_support_create_v2` RPC under the
+ * authenticated customer's request-scoped RLS client and reads back the created row
+ * from `photo_v2_support` strictly scoped to `userId`.
  */
 export async function createCustomerSupportTicket(
   client: SupabaseClient,
@@ -101,14 +115,25 @@ export async function createCustomerSupportTicket(
   input: { subject: string; message: string },
 ): Promise<SupportTicketRecord> {
   try {
+    const { data: createdId, error: rpcError } = await client.rpc('photo_support_create_v2', {
+      p_subject: input.subject,
+      p_message: input.message,
+      p_order: null,
+    });
+
+    if (rpcError) {
+      throw mapSupportDatabaseError(rpcError);
+    }
+
+    if (typeof createdId !== 'string' || createdId.trim().length === 0) {
+      throw new ServiceUnavailableError('Support service returned an unexpected response');
+    }
+
     const { data, error } = await client
-      .from('photo_support')
-      .insert({
-        user_id: userId,
-        subject: input.subject,
-        message: input.message,
-      })
-      .select(SUPPORT_COLUMNS)
+      .from('photo_v2_support')
+      .select(SUPPORT_V2_COLUMNS)
+      .eq('id', createdId)
+      .eq('user_id', userId)
       .single();
 
     if (error) {

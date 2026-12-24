@@ -1,3 +1,4 @@
+import { backendProfile, currentBackendRole, backendAmbassadorCode } from "@/lib/backend-v2";
 import {
   listManufacturerCustomers,
   listManufacturerOrders,
@@ -70,14 +71,13 @@ export const AMBASSADOR_ACCOUNTS: AmbassadorAccount[] = [];
 
 export function getAmbassadorAccounts(): AmbassadorAccount[] {
   const approved = typeof window === "undefined" ? [] : readApprovedAmbassadors();
-  const merged: AmbassadorAccount[] = [];
+  const merged = [...AMBASSADOR_ACCOUNTS];
   approved.filter((account) => account.active !== false).forEach((account) => {
     if (!merged.some((item) => item.id === account.id || item.email.toLowerCase() === account.email.toLowerCase())) {
       merged.push({
         id: account.id,
         name: account.name,
         email: account.email,
-        username: account.username || account.email.split("@")[0],
         password: account.password,
         referralCode: account.referralCode,
         college: account.college,
@@ -91,10 +91,7 @@ export function getAmbassadorAccounts(): AmbassadorAccount[] {
 export function authenticateAmbassador(email: string, password: string): AmbassadorAccount | null {
   const normalizedEmail = email.trim().toLowerCase();
   return getAmbassadorAccounts().find(
-    (account) =>
-      (account.email.toLowerCase() === normalizedEmail ||
-        (account.username || account.email.split("@")[0]).toLowerCase() === normalizedEmail) &&
-      account.password === password
+    (account) => account.email.toLowerCase() === normalizedEmail && account.password === password
   ) ?? null;
 }
 
@@ -115,13 +112,37 @@ export function getAmbassadorSession(): AmbassadorSession | null {
 
   try {
     const session = JSON.parse(raw) as AmbassadorSession;
-    const rawAuth = window.localStorage.getItem("mp_ambassador_auth_v1");
-    if (rawAuth) {
-      const auth = JSON.parse(rawAuth) as { accessToken?: string; userId?: string };
-      if (auth?.accessToken && auth.userId === session.ambassadorId) {
+    if (
+      !session ||
+      typeof session.ambassadorId !== "string" ||
+      typeof session.email !== "string" ||
+      typeof session.referralCode !== "string"
+    ) {
+      return null;
+    }
+
+    const authRaw = window.localStorage.getItem("mp_ambassador_auth_v1");
+    if (authRaw) {
+      const auth = JSON.parse(authRaw) as {
+        accessToken?: unknown;
+        userId?: unknown;
+        expiresAt?: unknown;
+      };
+      if (
+        typeof auth?.accessToken === "string" &&
+        auth.accessToken.length > 0 &&
+        auth.userId === session.ambassadorId
+      ) {
+        if (typeof auth.expiresAt === "number" && Number.isFinite(auth.expiresAt)) {
+          const expiresAtMs = auth.expiresAt < 1e12 ? auth.expiresAt * 1000 : auth.expiresAt;
+          if (expiresAtMs <= Date.now()) {
+            return null;
+          }
+        }
         return session;
       }
     }
+
     const account = getAmbassadorAccounts().find(
       (item) => item.id === session.ambassadorId && item.email.toLowerCase() === session.email.toLowerCase()
     );

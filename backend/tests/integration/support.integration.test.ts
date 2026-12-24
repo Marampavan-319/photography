@@ -57,6 +57,15 @@ function withSupportAccessTables(
   } = {},
 ) {
   return vi.fn((table: string) => {
+    if (table === 'photo_v2_staff') {
+      return {
+        select: vi.fn().mockReturnValue({
+          eq: vi.fn().mockReturnValue({
+            maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+          }),
+        }),
+      };
+    }
     if (table === 'photo_staff') {
       return {
         select: vi.fn().mockReturnValue({
@@ -88,7 +97,7 @@ function withSupportAccessTables(
         }),
       };
     }
-    if (table === 'photo_support') {
+    if (table === 'photo_v2_support') {
       return supportTableHandler();
     }
     return {};
@@ -187,9 +196,10 @@ describe('Customer Support API (/api/v1/support)', () => {
       created_at: '2026-12-13T10:00:00.000Z',
     };
 
+    const rpc = vi.fn().mockResolvedValue({ data: 'sup-new-1', error: null });
     const single = vi.fn().mockResolvedValue({ data: createdTicketRow, error: null });
-    const selectInsert = vi.fn().mockReturnValue({ single });
-    const insert = vi.fn().mockReturnValue({ select: selectInsert });
+    const eqUser = vi.fn().mockReturnValue({ single });
+    const eqId = vi.fn().mockReturnValue({ eq: eqUser });
 
     const range = vi.fn().mockResolvedValue({
       data: [
@@ -207,14 +217,19 @@ describe('Customer Support API (/api/v1/support)', () => {
       count: 2,
     });
     const order = vi.fn().mockReturnValue({ range });
-    const eq = vi.fn().mockReturnValue({ order });
+    const eq = vi.fn((col: string, val: unknown) => {
+      if (col === 'id') {
+        eqId(col, val);
+        return { eq: eqUser };
+      }
+      return { order };
+    });
     const selectList = vi.fn().mockReturnValue({ eq });
 
     const scopedFrom = withSupportAccessTables(CUSTOMER_ID, () => ({
-      insert,
       select: selectList,
     }));
-    requestScopedClientRef.current = { from: scopedFrom } as unknown as SupabaseClient;
+    requestScopedClientRef.current = { rpc, from: scopedFrom } as unknown as SupabaseClient;
 
     const app = createApp({
       config,
@@ -230,10 +245,10 @@ describe('Customer Support API (/api/v1/support)', () => {
       });
 
     expect(postRes.status).toBe(201);
-    expect(insert).toHaveBeenCalledWith({
-      user_id: CUSTOMER_ID,
-      subject: 'Frame glass finish',
-      message: 'Does the 12x18 frame ship with museum acrylic?',
+    expect(rpc).toHaveBeenCalledWith('photo_support_create_v2', {
+      p_subject: 'Frame glass finish',
+      p_message: 'Does the 12x18 frame ship with museum acrylic?',
+      p_order: null,
     });
     expect(postRes.body.data).toEqual({
       ticket: {
@@ -321,7 +336,7 @@ describe('Customer Support API (/api/v1/support)', () => {
             order: vi.fn().mockReturnValue({
               range: vi.fn().mockResolvedValue({
                 data: null,
-                error: { code: '42501', message: 'permission denied for table photo_support' },
+                error: { code: '42501', message: 'permission denied for table photo_v2_support' },
                 count: null,
               }),
             }),

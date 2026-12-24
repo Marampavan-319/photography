@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Calendar,
@@ -24,7 +24,6 @@ import {
 import { formatINR, getProductById } from "@/data/catalogue";
 import { COMBO_COLLECTIONS } from "@/data/combos";
 import {
-  getManufacturerOrderById,
   MANUFACTURER_ORDER_STAGES,
   updateManufacturerOrderStage,
   type ManufacturerOrder,
@@ -35,6 +34,11 @@ import {
   extractOrderPhotoGroups,
   openOrderDriveLinks,
 } from "@/lib/orderPhotoZip";
+import {
+  backendOrders,
+  ExpressApiError,
+  refreshBackendOrders,
+} from "@/lib/backend-v2";
 import { ManufacturerShell } from "@/components/ManufacturerShell";
 
 function resolveComboComponentImage(itemName: string, size?: string): string {
@@ -66,6 +70,7 @@ function findComboOption(item: ManufacturerOrder["items"][number]) {
 }
 
 export default function ManufacturerOrderDetailPage() {
+  const router = useRouter();
   const params = useParams<{ id: string }>();
   const [order, setOrder] = useState<ManufacturerOrder | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -74,19 +79,42 @@ export default function ManufacturerOrderDetailPage() {
   const [statusNote, setStatusNote] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
+    const resolveOrder = () => {
+      const decoded = decodeURIComponent(params.id);
+      return (
+        (backendOrders().find(
+          (ord) => ord.id === decoded || ord.orderNumber === decoded
+        ) as ManufacturerOrder | undefined) ?? null
+      );
+    };
     const refresh = () => {
-      setOrder(getManufacturerOrderById(params.id));
+      setOrder(resolveOrder());
       setLoaded(true);
     };
     const timer = window.setTimeout(refresh, 0);
+    void refreshBackendOrders()
+      .then(() => {
+        if (active) refresh();
+      })
+      .catch((err) => {
+        if (!active) return;
+        if (err instanceof ExpressApiError && err.status === 401) {
+          router.replace("/manufacturer/login");
+          return;
+        }
+        setOrder(null);
+        setLoaded(true);
+      });
     window.addEventListener("mp-portal-data-updated", refresh);
     window.addEventListener("storage", refresh);
     return () => {
+      active = false;
       window.clearTimeout(timer);
       window.removeEventListener("mp-portal-data-updated", refresh);
       window.removeEventListener("storage", refresh);
     };
-  }, [params.id]);
+  }, [params.id, router]);
 
   const photoGroups = useMemo(
     () => (order ? extractOrderPhotoGroups(order) : []),
@@ -121,7 +149,7 @@ export default function ManufacturerOrderDetailPage() {
             Order Not Found
           </h1>
           <p className="mt-2 text-sm text-[#6B7280]">
-            This customer order record could not be located in browser storage.
+            This customer order record is not available in your assigned server orders.
           </p>
           <Link
             href="/manufacturer/dashboard?tab=orders"
@@ -140,7 +168,7 @@ export default function ManufacturerOrderDetailPage() {
   const isAtFinalStage =
     order.stageIndex >= MANUFACTURER_ORDER_STAGES.length - 1 || order.status === "Delivered";
 
-  function handleStageStep(direction: "advance" | "revert") {
+  async function handleStageStep(direction: "advance" | "revert") {
     if (!order) return;
     const currentIndex = MANUFACTURER_ORDER_STAGES.indexOf(order.status);
     const targetIndex = currentIndex + (direction === "advance" ? 1 : -1);
@@ -154,12 +182,26 @@ export default function ManufacturerOrderDetailPage() {
       setStatusNote("A reason is required. The order stage was not changed.");
       return;
     }
-    const result = updateManufacturerOrderStage(order.id, targetStage, reason?.trim(), "Manufacturer");
+    const result = await updateManufacturerOrderStage(order.id, targetStage, reason?.trim(), "Manufacturer");
     if (!result.ok) {
       setStatusNote(result.error || "Order stage could not be updated.");
       return;
     }
-    setOrder(getManufacturerOrderById(params.id));
+    try {
+      const refreshed = await refreshBackendOrders();
+      const decoded = decodeURIComponent(params.id);
+      setOrder(
+        (refreshed.find(
+          (ord) => ord.id === decoded || ord.orderNumber === decoded
+        ) as ManufacturerOrder | undefined) ?? null
+      );
+    } catch (err) {
+      if (err instanceof ExpressApiError && err.status === 401) {
+        router.replace("/manufacturer/login");
+        return;
+      }
+      setOrder(result.order ? (result.order as ManufacturerOrder) : null);
+    }
     setStatusNote(`Order #${order.orderNumber} ${direction === "advance" ? "advanced" : "reverted"} to ${targetStage}.`);
   }
 

@@ -13,9 +13,9 @@ import {
 const CUSTOMER_ID = '11111111-1111-4111-8111-111111111111';
 const OTHER_USER_ID = '99999999-9999-4999-8999-999999999999';
 
-describe('Support service', () => {
+describe('Support service (v2)', () => {
   describe('fetchCustomerSupportTickets', () => {
-    it('queries owned tickets sorted newest-first with pagination and enforces user_id isolation', async () => {
+    it('queries owned tickets from photo_v2_support sorted newest-first with pagination and enforces user_id isolation', async () => {
       const rows = [
         {
           id: 'sup-2',
@@ -47,7 +47,7 @@ describe('Support service', () => {
         limit: 10,
       });
 
-      expect(from).toHaveBeenCalledWith('photo_support');
+      expect(from).toHaveBeenCalledWith('photo_v2_support');
       expect(select).toHaveBeenCalledWith(
         'id, user_id, subject, message, status, created_at',
         { count: 'exact' },
@@ -75,7 +75,7 @@ describe('Support service', () => {
     it('masks PostgreSQL permission and unexpected errors safely', async () => {
       const range = vi.fn().mockResolvedValue({
         data: null,
-        error: { code: '42501', message: 'permission denied for table photo_support' },
+        error: { code: '42501', message: 'permission denied for table photo_v2_support' },
         count: null,
       });
       const order = vi.fn().mockReturnValue({ range });
@@ -91,7 +91,7 @@ describe('Support service', () => {
       }
 
       expect(permErr).toBeInstanceOf(ForbiddenError);
-      expect((permErr as Error).message).not.toContain('photo_support');
+      expect((permErr as Error).message).not.toContain('photo_v2_support');
 
       const networkClient = {
         from: vi.fn().mockReturnValue({
@@ -112,7 +112,7 @@ describe('Support service', () => {
   });
 
   describe('submitCustomerSupportTicket', () => {
-    it('inserts allowed columns with authenticated user_id and returns the created ticket', async () => {
+    it('calls photo_support_create_v2 RPC and reads back the ticket from photo_v2_support', async () => {
       const createdRow = {
         id: 'sup-1',
         user_id: CUSTOMER_ID,
@@ -122,23 +122,27 @@ describe('Support service', () => {
         created_at: '2026-12-12T14:00:00.000Z',
       };
 
+      const rpc = vi.fn().mockResolvedValue({ data: 'sup-1', error: null });
       const single = vi.fn().mockResolvedValue({ data: createdRow, error: null });
-      const select = vi.fn().mockReturnValue({ single });
-      const insert = vi.fn().mockReturnValue({ select });
-      const from = vi.fn().mockReturnValue({ insert });
-      const client = { from } as unknown as SupabaseClient;
+      const eqUser = vi.fn().mockReturnValue({ single });
+      const eqId = vi.fn().mockReturnValue({ eq: eqUser });
+      const select = vi.fn().mockReturnValue({ eq: eqId });
+      const from = vi.fn().mockReturnValue({ select });
+      const client = { rpc, from } as unknown as SupabaseClient;
 
       const result = await submitCustomerSupportTicket(client, CUSTOMER_ID, {
         subject: 'Print sizing guidance',
         message: 'Which paper finish suits portrait prints best?',
       });
 
-      expect(from).toHaveBeenCalledWith('photo_support');
-      expect(insert).toHaveBeenCalledWith({
-        user_id: CUSTOMER_ID,
-        subject: 'Print sizing guidance',
-        message: 'Which paper finish suits portrait prints best?',
+      expect(rpc).toHaveBeenCalledWith('photo_support_create_v2', {
+        p_subject: 'Print sizing guidance',
+        p_message: 'Which paper finish suits portrait prints best?',
+        p_order: null,
       });
+      expect(from).toHaveBeenCalledWith('photo_v2_support');
+      expect(eqId).toHaveBeenCalledWith('id', 'sup-1');
+      expect(eqUser).toHaveBeenCalledWith('user_id', CUSTOMER_ID);
       expect(result).toEqual({
         ticket: {
           id: 'sup-1',
@@ -150,16 +154,11 @@ describe('Support service', () => {
       });
     });
 
-    it('maps check-constraint, permission, and unexpected errors cleanly', async () => {
-      const constraintSingle = vi.fn().mockResolvedValue({
-        data: null,
-        error: { code: '23514', message: 'violates check constraint photo_support_subject_check' },
-      });
+    it('maps RPC check-constraint, permission, inactive, and unexpected errors cleanly', async () => {
       const constraintClient = {
-        from: vi.fn().mockReturnValue({
-          insert: vi.fn().mockReturnValue({
-            select: vi.fn().mockReturnValue({ single: constraintSingle }),
-          }),
+        rpc: vi.fn().mockResolvedValue({
+          data: null,
+          error: { code: '23514', message: 'violates check constraint photo_v2_support_subject_check' },
         }),
       } as unknown as SupabaseClient;
 
@@ -170,15 +169,24 @@ describe('Support service', () => {
         }),
       ).rejects.toBeInstanceOf(BadRequestError);
 
-      const permSingle = vi.fn().mockResolvedValue({
-        data: null,
-        error: { code: '42501', message: 'new row violates row-level security policy for table photo_support' },
-      });
+      const inactiveClient = {
+        rpc: vi.fn().mockResolvedValue({
+          data: null,
+          error: { code: 'P0001', message: 'Active customer account required' },
+        }),
+      } as unknown as SupabaseClient;
+
+      await expect(
+        submitCustomerSupportTicket(inactiveClient, CUSTOMER_ID, {
+          subject: 'Valid subject',
+          message: 'Valid support inquiry message.',
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenError);
+
       const permClient = {
-        from: vi.fn().mockReturnValue({
-          insert: vi.fn().mockReturnValue({
-            select: vi.fn().mockReturnValue({ single: permSingle }),
-          }),
+        rpc: vi.fn().mockResolvedValue({
+          data: null,
+          error: { code: '42501', message: 'permission denied for function photo_support_create_v2' },
         }),
       } as unknown as SupabaseClient;
 
@@ -193,7 +201,18 @@ describe('Support service', () => {
       }
 
       expect(permErr).toBeInstanceOf(ForbiddenError);
-      expect((permErr as Error).message).not.toContain('photo_support');
+      expect((permErr as Error).message).not.toContain('photo_support_create_v2');
+
+      const malformedClient = {
+        rpc: vi.fn().mockResolvedValue({ data: null, error: null }),
+      } as unknown as SupabaseClient;
+
+      await expect(
+        submitCustomerSupportTicket(malformedClient, CUSTOMER_ID, {
+          subject: 'Valid subject',
+          message: 'Valid support inquiry message.',
+        }),
+      ).rejects.toBeInstanceOf(ServiceUnavailableError);
     });
   });
 });

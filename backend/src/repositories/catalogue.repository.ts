@@ -133,3 +133,50 @@ export async function getPublishedCatalogueById(
     throw new ServiceUnavailableError('Catalogue service is temporarily unavailable');
   }
 }
+
+export interface PublicV2InventoryRecord {
+  sku: string;
+  productId: string;
+  stock: number;
+  active: boolean;
+}
+
+interface RawPublicV2InventoryRow {
+  sku: string;
+  product_id: string;
+  stock: number | string;
+  active: boolean;
+}
+
+/**
+ * Lists active SKUs from `photo_v2_inventory` using the public RLS policy (`using (active)`).
+ * Returns only public availability fields (`sku`, `productId`, `stock`, `active`).
+ */
+export async function listPublicV2Inventory(
+  client: SupabaseClient,
+): Promise<PublicV2InventoryRecord[]> {
+  try {
+    const { data, error } = await client
+      .from('photo_v2_inventory')
+      .select('sku, product_id, stock, active')
+      .eq('active', true)
+      .order('product_id', { ascending: true })
+      .order('sku', { ascending: true });
+
+    if (error) {
+      throw mapSupabaseDatabaseError(error);
+    }
+
+    return ((data ?? []) as RawPublicV2InventoryRow[]).map((row) => ({
+      sku: String(row.sku ?? ''),
+      productId: String(row.product_id ?? ''),
+      stock: Math.max(0, Math.floor(Number(row.stock) || 0)),
+      active: Boolean(row.active),
+    }));
+  } catch (err) {
+    if (err instanceof Error && 'statusCode' in err) {
+      throw err;
+    }
+    throw new ServiceUnavailableError('Catalogue inventory service is temporarily unavailable');
+  }
+}

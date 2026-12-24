@@ -50,6 +50,7 @@ const envSchema = z
     SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().min(500).max(120_000).default(10_000),
     SUPABASE_URL: optionalNonEmptyString,
     SUPABASE_PUBLISHABLE_KEY: optionalNonEmptyString,
+    SUPABASE_SERVICE_ROLE_KEY: optionalNonEmptyString,
   })
   .superRefine((data, ctx) => {
     const rawOrigins = data.CORS_ORIGINS?.trim();
@@ -162,7 +163,9 @@ export interface EnvConfig {
   supabase: {
     url?: string;
     publishableKey?: string;
+    serviceRoleKey?: string;
     isConfigured: boolean;
+    isProvisioningConfigured: boolean;
   };
 }
 
@@ -242,7 +245,10 @@ export function parseEnv(rawEnv: NodeJS.ProcessEnv): EnvConfig {
     supabase: {
       url: data.SUPABASE_URL,
       publishableKey: data.SUPABASE_PUBLISHABLE_KEY,
+      serviceRoleKey: data.SUPABASE_SERVICE_ROLE_KEY,
       isConfigured: supabaseConfigured,
+      isProvisioningConfigured:
+        supabaseConfigured && !isPlaceholder(data.SUPABASE_SERVICE_ROLE_KEY),
     },
   };
 }

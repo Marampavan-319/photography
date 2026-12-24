@@ -45,6 +45,10 @@ export async function modifyAmbassadorProfile(
     ...(input.name !== undefined ? { name: input.name } : {}),
     ...(input.phone !== undefined ? { phone: input.phone } : {}),
     ...(input.city !== undefined ? { city: input.city } : {}),
+    ...(input.socialLinks !== undefined ? { socialLinks: input.socialLinks } : {}),
+    ...(input.bio !== undefined ? { bio: input.bio } : {}),
+    ...(input.college !== undefined ? { college: input.college } : {}),
+    ...(input.pincode !== undefined ? { pincode: input.pincode } : {}),
   });
 
   if (!profile) {

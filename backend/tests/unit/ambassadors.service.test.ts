@@ -31,6 +31,8 @@ function buildAmbassadorClientMock(options: {
     applicationEqCalls: [] as Array<[string, string]>,
     referralSelect: vi.fn(),
     referralEq: vi.fn(),
+    referralGte: vi.fn(),
+    referralLte: vi.fn(),
     referralOrder: vi.fn(),
     referralRange: vi.fn(),
   };
@@ -115,9 +117,20 @@ function buildAmbassadorClientMock(options: {
         spies.referralOrder(col, opts);
         return { range };
       });
+      const queryBuilder = {
+        gte: vi.fn((col: string, val: string) => {
+          spies.referralGte(col, val);
+          return queryBuilder;
+        }),
+        lte: vi.fn((col: string, val: string) => {
+          spies.referralLte(col, val);
+          return queryBuilder;
+        }),
+        order,
+      };
       const eq = vi.fn((col: string, val: string) => {
         spies.referralEq(col, val);
-        return { order };
+        return queryBuilder;
       });
       return {
         select: vi.fn((cols: string, opts: { count: 'exact' }) => {
@@ -197,6 +210,10 @@ describe('Ambassadors service', () => {
           createdAt: '2026-12-10T10:00:00.000Z',
           social: '@ananyarao',
           experience: 'Campus photography lead',
+          socialLinks: null,
+          bio: null,
+          college: null,
+          pincode: null,
         },
       });
     });
@@ -491,6 +508,34 @@ describe('Ambassadors service', () => {
 
       expect(caught).toBeInstanceOf(ForbiddenError);
       expect((caught as Error).message).not.toContain('photo_referral_orders');
+    });
+
+    it('applies from and to date filters on created_at scoped to ambassador_id', async () => {
+      const { client, spies } = buildAmbassadorClientMock({
+        referralSelect: {
+          count: 1,
+          data: [
+            {
+              order_id: '11111111-1111-4111-8111-111111111111',
+              ambassador_id: AMBASSADOR_ID,
+              created_at: '2026-12-15T10:00:00.000Z',
+            },
+          ],
+        },
+      });
+
+      const result = await fetchAmbassadorReferrals(client, AMBASSADOR_ID, {
+        page: 1,
+        limit: 20,
+        from: '2026-12-01T00:00:00.000Z',
+        to: '2026-12-31T23:59:59.999Z',
+      });
+
+      expect(spies.referralEq).toHaveBeenCalledWith('ambassador_id', AMBASSADOR_ID);
+      expect(spies.referralGte).toHaveBeenCalledWith('created_at', '2026-12-01T00:00:00.000Z');
+      expect(spies.referralLte).toHaveBeenCalledWith('created_at', '2026-12-31T23:59:59.999Z');
+      expect(result.total).toBe(1);
+      expect(result.items).toHaveLength(1);
     });
   });
 });

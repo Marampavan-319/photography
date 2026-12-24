@@ -26,6 +26,10 @@ export interface ServerAmbassadorProfile {
   createdAt: string;
   social: string;
   experience: string;
+  socialLinks?: Record<string, string> | null;
+  bio?: string | null;
+  college?: string | null;
+  pincode?: string | null;
 }
 
 export interface ServerAmbassadorReferralItem {
@@ -39,6 +43,27 @@ export interface ServerAmbassadorReferralsPage {
   page: number;
   limit: number;
   totalPages: number;
+}
+
+export interface ServerAmbassadorNotificationItem {
+  id: string;
+  type: "approved" | "rejected";
+  title: string;
+  message: string;
+  applicationId: string;
+  status: "Approved" | "Rejected";
+  createdAt: string;
+  persisted: false;
+}
+
+export interface ServerAmbassadorNotificationsPage {
+  items: ServerAmbassadorNotificationItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  synthesized: boolean;
+  persistentReadStateSupported: boolean;
 }
 
 interface LoginApiResponse {
@@ -58,6 +83,16 @@ interface LoginApiResponse {
   };
 }
 
+export function isAmbassadorAuthSessionExpired(
+  session: Pick<StoredAmbassadorAuthSession, "expiresAt">
+): boolean {
+  if (typeof session.expiresAt !== "number" || !Number.isFinite(session.expiresAt)) {
+    return false;
+  }
+  const expiresAtMs = session.expiresAt < 1e12 ? session.expiresAt * 1000 : session.expiresAt;
+  return expiresAtMs <= Date.now();
+}
+
 export function readStoredAmbassadorAuthSession(): StoredAmbassadorAuthSession | null {
   if (typeof window === "undefined") return null;
   try {
@@ -67,7 +102,7 @@ export function readStoredAmbassadorAuthSession(): StoredAmbassadorAuthSession |
     if (!parsed || typeof parsed.accessToken !== "string" || !parsed.accessToken || typeof parsed.userId !== "string") {
       return null;
     }
-    return {
+    const session: StoredAmbassadorAuthSession = {
       accessToken: parsed.accessToken,
       refreshToken: typeof parsed.refreshToken === "string" ? parsed.refreshToken : null,
       expiresAt: typeof parsed.expiresAt === "number" ? parsed.expiresAt : null,
@@ -75,9 +110,29 @@ export function readStoredAmbassadorAuthSession(): StoredAmbassadorAuthSession |
       userId: parsed.userId,
       email: typeof parsed.email === "string" ? parsed.email : "",
     };
+    if (isAmbassadorAuthSessionExpired(session)) {
+      return null;
+    }
+    return session;
   } catch {
     return null;
   }
+}
+
+export function isMatchingAmbassadorSession(
+  storedAuth: StoredAmbassadorAuthSession | null,
+  uiSession: AmbassadorSession | null
+): uiSession is AmbassadorSession {
+  if (!storedAuth || !uiSession) return false;
+  if (uiSession.ambassadorId !== storedAuth.userId) return false;
+  if (
+    storedAuth.email &&
+    uiSession.email &&
+    storedAuth.email.toLowerCase() !== uiSession.email.toLowerCase()
+  ) {
+    return false;
+  }
+  return true;
 }
 
 export function writeStoredAmbassadorAuthSession(session: StoredAmbassadorAuthSession): void {
@@ -218,18 +273,43 @@ export async function updateAmbassadorProfileOnApi(input: {
   name?: string;
   phone?: string;
   city?: string;
+  socialLinks?: Record<string, string> | null;
+  bio?: string | null;
+  college?: string | null;
+  pincode?: string | null;
 }): Promise<ServerAmbassadorProfile> {
-  const validation = validateCustomerProfilePatch(input);
-  if (!validation.ok) {
+  const payload: Record<string, unknown> = {};
+  if (input.name !== undefined || input.phone !== undefined || input.city !== undefined) {
+    const validation = validateCustomerProfilePatch({
+      ...(input.name !== undefined ? { name: input.name } : {}),
+      ...(input.phone !== undefined ? { phone: input.phone } : {}),
+      ...(input.city !== undefined ? { city: input.city } : {}),
+    });
+    if (!validation.ok) {
+      throw new ApiClientError({
+        message: validation.error,
+        status: 422,
+        code: "VALIDATION_ERROR",
+      });
+    }
+    Object.assign(payload, validation.payload);
+  }
+  if (input.socialLinks !== undefined) payload.socialLinks = input.socialLinks;
+  if (input.bio !== undefined) payload.bio = input.bio;
+  if (input.college !== undefined) payload.college = input.college;
+  if (input.pincode !== undefined) payload.pincode = input.pincode;
+
+  if (Object.keys(payload).length === 0) {
     throw new ApiClientError({
-      message: validation.error,
+      message: "At least one profile field must be provided for update.",
       status: 422,
       code: "VALIDATION_ERROR",
     });
   }
+
   const res = await apiClient.patch<{ profile: ServerAmbassadorProfile }>(
     "/ambassadors/me",
-    validation.payload,
+    payload,
     { accessToken: requireAmbassadorToken() }
   );
   return res.profile;
@@ -237,10 +317,26 @@ export async function updateAmbassadorProfileOnApi(input: {
 
 export async function fetchAmbassadorReferralsFromApi(
   page = 1,
-  limit = 50
+  limit = 50,
+  filters?: { from?: string; to?: string }
 ): Promise<ServerAmbassadorReferralsPage> {
-  return apiClient.get<ServerAmbassadorReferralsPage>(
-    `/ambassadors/me/referrals?page=${page}&limit=${limit}`,
-    { accessToken: requireAmbassadorToken() }
-  );
+  return apiClient.get<ServerAmbassadorReferralsPage>("/ambassadors/me/referrals", {
+    accessToken: requireAmbassadorToken(),
+    query: {
+      page,
+      limit,
+      ...(filters?.from ? { from: filters.from } : {}),
+      ...(filters?.to ? { to: filters.to } : {}),
+    },
+  });
+}
+
+export async function fetchAmbassadorNotificationsFromApi(
+  page = 1,
+  limit = 20
+): Promise<ServerAmbassadorNotificationsPage> {
+  return apiClient.get<ServerAmbassadorNotificationsPage>("/notifications", {
+    accessToken: requireAmbassadorToken(),
+    query: { page, limit },
+  });
 }

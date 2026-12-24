@@ -1,9 +1,14 @@
+import { EventEmitter } from 'node:events';
 import type { Server } from 'node:http';
 import { describe, expect, it, vi } from 'vitest';
 import { parseEnv } from '../../src/config/env';
 import { createLogger } from '../../src/config/logger';
 import { JobRegistry } from '../../src/jobs';
-import { configureHttpServerTimeouts, createGracefulShutdownHandler } from '../../src/server';
+import {
+  attachServerErrorHandler,
+  configureHttpServerTimeouts,
+  createGracefulShutdownHandler,
+} from '../../src/server';
 
 describe('Graceful shutdown handler', () => {
   it('stops registered background jobs, closes server, and exits cleanly', async () => {
@@ -66,5 +71,22 @@ describe('Graceful shutdown handler', () => {
     expect(server.requestTimeout).toBe(30_000);
     expect(server.headersTimeout).toBe(15_000);
     expect(server.keepAliveTimeout).toBe(62_000);
+  });
+
+  it('logs fatal port-binding errors and exits with code 1', () => {
+    const config = parseEnv({ NODE_ENV: 'test' });
+    const logger = createLogger(config);
+    const fatalSpy = vi.spyOn(logger, 'fatal').mockImplementation(() => undefined);
+    const emitter = new EventEmitter() as unknown as Server;
+    const exitMock = vi.fn();
+
+    attachServerErrorHandler(emitter, logger, config, exitMock);
+    const err = Object.assign(new Error('listen EADDRINUSE: address already in use'), {
+      code: 'EADDRINUSE',
+    });
+    emitter.emit('error', err);
+
+    expect(fatalSpy).toHaveBeenCalledTimes(1);
+    expect(exitMock).toHaveBeenCalledWith(1);
   });
 });

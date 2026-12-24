@@ -57,6 +57,15 @@ function withApplicationsAccessTables(
   } = {},
 ) {
   return vi.fn((table: string) => {
+    if (table === 'photo_v2_staff') {
+      return {
+        select: vi.fn().mockReturnValue({
+          eq: vi.fn().mockReturnValue({
+            maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+          }),
+        }),
+      };
+    }
     if (table === 'photo_staff') {
       return {
         select: vi.fn().mockReturnValue({
@@ -286,14 +295,7 @@ describe('Ambassador Applications & Notifications API (/api/v1/ambassador-applic
         phone: '+91 98450 11111',
         social: '@m',
         reason: 'Valid reason',
-        college: 'IISc Bengaluru',
-      },
-      {
-        full_name: 'Meera',
-        phone: '+91 98450 11111',
-        social: '@m',
-        reason: 'Valid reason',
-        pincode: '560012',
+        pincode: 'bad!@#',
       },
       {
         full_name: 'Meera',
@@ -451,5 +453,81 @@ describe('Ambassador Applications & Notifications API (/api/v1/ambassador-applic
     expect(errRes.status).toBe(403);
     expect(errRes.body.error.code).toBe('FORBIDDEN');
     expect(JSON.stringify(errRes.body)).not.toContain('photo_applications');
+  });
+
+  it('supports pagination and rejects invalid query params on GET /api/v1/notifications with 422', async () => {
+    const config = createConfiguredEnv();
+    const user = createFakeUser();
+    const getUser = vi.fn().mockResolvedValue({ data: { user }, error: null });
+
+    const limit = vi.fn().mockResolvedValue({
+      data: [
+        {
+          id: 'app-1',
+          customer_id: CUSTOMER_ID,
+          full_name: 'Meera Nair',
+          phone: '+91 98450 11111',
+          social: '@meera',
+          reason: 'Reason 1',
+          experience: '',
+          status: 'Approved',
+          created_at: '2026-12-10T10:00:00.000Z',
+          reviewed_at: '2026-12-11T10:00:00.000Z',
+          review_notes: null,
+        },
+        {
+          id: 'app-2',
+          customer_id: CUSTOMER_ID,
+          full_name: 'Meera Nair',
+          phone: '+91 98450 11111',
+          social: '@meera',
+          reason: 'Reason 2',
+          experience: '',
+          status: 'Rejected',
+          created_at: '2026-12-08T10:00:00.000Z',
+          reviewed_at: '2026-12-09T10:00:00.000Z',
+          review_notes: null,
+        },
+      ],
+      error: null,
+    });
+
+    requestScopedClientRef.current = {
+      from: withApplicationsAccessTables(CUSTOMER_ID, () => ({
+        select: vi.fn().mockReturnValue({
+          eq: vi.fn().mockReturnValue({
+            order: vi.fn().mockReturnValue({ limit }),
+          }),
+        }),
+      })),
+    } as unknown as SupabaseClient;
+
+    const app = createApp({
+      config,
+      supabaseClient: { auth: { getUser } } as unknown as SupabaseClient,
+    });
+
+    const pageRes = await request(app)
+      .get('/api/v1/notifications?page=2&limit=1')
+      .set('Authorization', 'Bearer verified.ambassador.jwt');
+    expect(pageRes.status).toBe(200);
+    expect(pageRes.body.data).toMatchObject({
+      total: 2,
+      page: 2,
+      limit: 1,
+      totalPages: 2,
+      synthesized: true,
+      persistentReadStateSupported: false,
+    });
+    expect(pageRes.body.data.items).toHaveLength(1);
+    expect(pageRes.body.data.items[0].applicationId).toBe('app-2');
+
+    for (const badQuery of ['page=0', 'limit=101', 'userId=' + OTHER_CUSTOMER_ID]) {
+      const badRes = await request(app)
+        .get(`/api/v1/notifications?${badQuery}`)
+        .set('Authorization', 'Bearer verified.ambassador.jwt');
+      expect(badRes.status).toBe(422);
+      expect(badRes.body.error.code).toBe('VALIDATION_ERROR');
+    }
   });
 });

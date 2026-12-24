@@ -3,7 +3,7 @@ import { BadRequestError, ConflictError, ServiceUnavailableError } from '../util
 import { mapSupabaseDatabaseError } from '../utils/supabaseError';
 
 const APPLICATION_COLUMNS =
-  'id, customer_id, full_name, phone, social, reason, experience, status, created_at, reviewed_at, review_notes';
+  'id, customer_id, full_name, phone, social, reason, experience, status, created_at, reviewed_at, review_notes, college, pincode';
 
 export type AmbassadorApplicationStatus = 'Pending' | 'Approved' | 'Rejected';
 
@@ -18,6 +18,8 @@ export interface AmbassadorApplicationRecord {
   createdAt: string;
   reviewedAt: string | null;
   reviewNotes: string | null;
+  college: string | null;
+  pincode: string | null;
 }
 
 export interface CreateApplicationInput {
@@ -26,6 +28,8 @@ export interface CreateApplicationInput {
   social: string;
   reason: string;
   experience: string;
+  college?: string;
+  pincode?: string;
 }
 
 interface RawApplicationRow {
@@ -40,6 +44,8 @@ interface RawApplicationRow {
   created_at?: unknown;
   reviewed_at?: unknown;
   review_notes?: unknown;
+  college?: unknown;
+  pincode?: unknown;
 }
 
 function isOwnedApplicationRow(row: RawApplicationRow, customerId: string): boolean {
@@ -65,6 +71,8 @@ function normalizeApplicationRow(row: RawApplicationRow): AmbassadorApplicationR
     createdAt: typeof row.created_at === 'string' ? row.created_at : '',
     reviewedAt: typeof row.reviewed_at === 'string' ? row.reviewed_at : null,
     reviewNotes: typeof row.review_notes === 'string' ? row.review_notes : null,
+    college: typeof row.college === 'string' ? row.college : null,
+    pincode: typeof row.pincode === 'string' ? row.pincode : null,
   };
 }
 
@@ -130,6 +138,8 @@ export async function createAmbassadorApplication(
         social: input.social,
         reason: input.reason,
         experience: input.experience,
+        ...(input.college !== undefined ? { college: input.college || null } : {}),
+        ...(input.pincode !== undefined ? { pincode: input.pincode || null } : {}),
       })
       .select(APPLICATION_COLUMNS)
       .single();
@@ -142,7 +152,12 @@ export async function createAmbassadorApplication(
       throw new ServiceUnavailableError('Ambassador application service returned an unexpected response');
     }
 
-    return normalizeApplicationRow(data as RawApplicationRow);
+    const row = data as RawApplicationRow;
+    if (!isOwnedApplicationRow(row, customerId)) {
+      throw new ServiceUnavailableError('Ambassador application ownership verification failed');
+    }
+
+    return normalizeApplicationRow(row);
   } catch (err) {
     if (err instanceof Error && 'statusCode' in err) {
       throw err;

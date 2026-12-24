@@ -48,26 +48,26 @@ import {
 } from "@/lib/customerProfile";
 import {
   checkoutSinglePhotoOrderOnApi,
+  checkoutV2OrderOnApi,
   createSupportTicketOnApi,
   fetchCustomerNotificationsFromApi,
   fetchCustomerOrdersFromApi,
   fetchMyApplicationsFromApi,
+  fetchPublicV2InventoryFromApi,
   fetchPublishedCatalogueFromApi,
   fetchPublishedReviewsFromApi,
   fetchSupportTicketsFromApi,
   mapServerCatalogueRecordToProduct,
   submitAmbassadorApplicationOnApi,
   submitCustomerReviewOnApi,
+  type ServerPublicV2InventoryRecord,
 } from "@/lib/customerPortalApi";
+import { buildV2CheckoutLines, resolveV2InventorySku, selectCheckoutRoute } from "@/lib/v2Sku";
 import {
   APPROVED_AMBASSADORS_KEY,
-  adjustProductStock,
-  isProductPaused,
   listManufacturerCustomers,
   readApprovedAmbassadors,
   readManufacturerAccounts,
-  readProductStock,
-  comboOptionStockKey,
   productVariantStockKey,
   recordPortalActivity,
   removeDemoAccountsFromStorage,
@@ -126,6 +126,9 @@ const EMPTY_CUSTOMER_PROFILE: CustomerProfile = {
   registeredAt: "",
 };
 
+const PENDING_REFERRAL_KEY = "mp_pending_referral_v1";
+const REFERRAL_CODE_FORMAT = /^[A-Z0-9_-]{3,64}$/;
+
 function normalizeReferralCode(input: string): string {
   const value = input.trim();
   if (!value) return "";
@@ -133,7 +136,7 @@ function normalizeReferralCode(input: string): string {
   try {
     const parsed = new URL(value);
     const referralFromUrl = parsed.searchParams.get("ref");
-    if (referralFromUrl) return referralFromUrl.trim();
+    if (referralFromUrl) return referralFromUrl.trim().toUpperCase();
   } catch {
     // Also accept a query fragment such as ?ref=CODE without a full URL.
   }
@@ -141,13 +144,41 @@ function normalizeReferralCode(input: string): string {
   const queryMatch = value.match(/[?&]ref=([^&#]+)/i);
   if (queryMatch?.[1]) {
     try {
-      return decodeURIComponent(queryMatch[1].replace(/\+/g, " ")).trim();
+      return decodeURIComponent(queryMatch[1].replace(/\+/g, " ")).trim().toUpperCase();
     } catch {
-      return queryMatch[1].trim();
+      return queryMatch[1].trim().toUpperCase();
     }
   }
 
-  return value;
+  return value.toUpperCase();
+}
+
+function normalizeValidReferralCode(input: string | undefined | null): string | undefined {
+  if (!input) return undefined;
+  const normalized = normalizeReferralCode(input);
+  return REFERRAL_CODE_FORMAT.test(normalized) ? normalized : undefined;
+}
+
+function readPendingReferralCode(): string | undefined {
+  if (typeof window === "undefined") return undefined;
+  try {
+    return normalizeValidReferralCode(window.localStorage.getItem(PENDING_REFERRAL_KEY));
+  } catch {
+    return undefined;
+  }
+}
+
+function writePendingReferralCode(code: string | undefined): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (code) {
+      window.localStorage.setItem(PENDING_REFERRAL_KEY, code);
+    } else {
+      window.localStorage.removeItem(PENDING_REFERRAL_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
 }
 
 function accountStorageKey(key: string, email: string | null): string {
@@ -246,6 +277,9 @@ interface StoreContextValue {
   serverCatalogue: Record<string, ServerCatalogueEntry>;
   inventoryStatus: "loading" | "ready" | "error";
   getServerProductAvailability: (productId: string) => ServerProductAvailability;
+  v2Inventory: Record<string, ServerPublicV2InventoryRecord>;
+  v2InventoryStatus: "loading" | "ready" | "error";
+  getServerV2SkuAvailability: (sku: string | null) => ServerProductAvailability;
   wishlistIds: string[];
   cart: CartItem[];
   addresses: SavedAddress[];
@@ -423,6 +457,7 @@ const PUBLIC_HYDRATE_STAMP_KEY = "mp_public_hydrated_at_v1";
 const CUSTOMER_HYDRATE_STAMP_KEY = "mp_customer_hydrated_v1";
 const CHECKOUT_REQUEST_ID_KEY = "mp_checkout_request_id_v1";
 const CATALOGUE_CACHE_KEY = "mp_catalogue_cache_v1";
+const V2_INVENTORY_CACHE_KEY = "mp_v2_inventory_cache_v1";
 const REVIEWS_CACHE_KEY = "mp_reviews_cache_v1";
 const PUBLIC_HYDRATE_TTL_MS = 120_000;
 const CUSTOMER_HYDRATE_TTL_MS = 60_000;
@@ -472,6 +507,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [manufacturerEmail, setManufacturerEmail] = useState("");
   const [serverCatalogue, setServerCatalogue] = useState<Record<string, ServerCatalogueEntry>>({});
   const [inventoryStatus, setInventoryStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [v2Inventory, setV2Inventory] = useState<Record<string, ServerPublicV2InventoryRecord>>({});
+  const [v2InventoryStatus, setV2InventoryStatus] = useState<"loading" | "ready" | "error">("loading");
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
   const cartRef = useRef<CartItem[]>([]);
@@ -587,14 +624,25 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }
 
         const baseProfile = createProfileForEmail(sessionEmail);
+        const existingLocalProfile = readLS<CustomerProfile | null>(
+          accountStorageKey(STORAGE_KEYS.PROFILE, sessionEmail),
+          null
+        );
+        const preservedReferral =
+          normalizeValidReferralCode(existingLocalProfile?.referredBy) ??
+          readPendingReferralCode();
         const mappedProfile = mapServerCustomerProfile(serverProfile, {
           ...baseProfile,
           id: userId,
+          ...(preservedReferral ? { referredBy: preservedReferral } : {}),
         });
         if (profileMutationSeqRef.current === profileMutationSeqAtStart) {
           setProfile(mappedProfile);
           writeLS(accountStorageKey(STORAGE_KEYS.PROFILE, sessionEmail), mappedProfile);
           upsertCustomerRecord(mappedProfile);
+          if (mappedProfile.referredBy) {
+            writePendingReferralCode(undefined);
+          }
         }
 
         if (serverState) {
@@ -695,8 +743,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const id = window.setTimeout(() => {
       removeDemoAccountsFromStorage();
 
-      const referralFromUrl = new URLSearchParams(window.location.search).get("ref");
-      if (referralFromUrl) window.localStorage.setItem("mp_pending_referral_v1", referralFromUrl.trim());
+      const referralFromUrl = normalizeValidReferralCode(
+        new URLSearchParams(window.location.search).get("ref")
+      );
       const storedAuth = readStoredCustomerAuthSession();
       const savedEmail = storedAuth?.user.email ?? readLS<string | null>(STORAGE_KEYS.SESSION, null);
       const sessionEmail =
@@ -704,13 +753,46 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           ? savedEmail.trim().toLowerCase()
           : null;
 
+      if (referralFromUrl) {
+        const existingAccountProfile = sessionEmail
+          ? readLS<CustomerProfile | null>(
+              accountStorageKey(STORAGE_KEYS.PROFILE, sessionEmail),
+              null
+            )
+          : null;
+        if (!normalizeValidReferralCode(existingAccountProfile?.referredBy)) {
+          writePendingReferralCode(referralFromUrl);
+        }
+      }
+
       setAccountEmail(sessionEmail);
       setIsLoggedIn(Boolean(sessionEmail && storedAuth));
       loadCustomerData(sessionEmail);
 
+      if (sessionEmail && storedAuth) {
+        const existingAccountProfile = readLS<CustomerProfile>(
+          accountStorageKey(STORAGE_KEYS.PROFILE, sessionEmail),
+          createProfileForEmail(sessionEmail)
+        );
+        const alreadyAccepted = normalizeValidReferralCode(existingAccountProfile.referredBy);
+        const pendingReferral = readPendingReferralCode();
+        if (!alreadyAccepted && pendingReferral) {
+          const updatedProfile: CustomerProfile = {
+            ...existingAccountProfile,
+            referredBy: pendingReferral,
+          };
+          setProfile(updatedProfile);
+          writeLS(accountStorageKey(STORAGE_KEYS.PROFILE, sessionEmail), updatedProfile);
+          writePendingReferralCode(undefined);
+        } else if (alreadyAccepted && pendingReferral) {
+          writePendingReferralCode(undefined);
+        }
+      }
+
       const now = Date.now();
       const publicStamp = readSessionStamp(PUBLIC_HYDRATE_STAMP_KEY);
       const cachedCatalogue = readLS<Record<string, ServerCatalogueEntry> | null>(CATALOGUE_CACHE_KEY, null);
+      const cachedV2Inventory = readLS<Record<string, ServerPublicV2InventoryRecord> | null>(V2_INVENTORY_CACHE_KEY, null);
       const cachedReviews = readLS<ProductReview[] | null>(REVIEWS_CACHE_KEY, null);
       const hasFreshPublicCache =
         Boolean(publicStamp && now - publicStamp.at < PUBLIC_HYDRATE_TTL_MS && cachedCatalogue);
@@ -718,6 +800,24 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (hasFreshPublicCache && cachedCatalogue) {
         setServerCatalogue(cachedCatalogue);
         setInventoryStatus("ready");
+        if (cachedV2Inventory) {
+          setV2Inventory(cachedV2Inventory);
+          setV2InventoryStatus("ready");
+        } else {
+          void fetchPublicV2InventoryFromApi()
+            .then((items) => {
+              const map: Record<string, ServerPublicV2InventoryRecord> = {};
+              for (const item of items) {
+                map[item.sku] = item;
+              }
+              setV2Inventory(map);
+              setV2InventoryStatus("ready");
+              writeLS(V2_INVENTORY_CACHE_KEY, map);
+            })
+            .catch(() => {
+              setV2InventoryStatus("error");
+            });
+        }
         if (cachedReviews && cachedReviews.length > 0) {
           setReviews(cachedReviews);
         }
@@ -744,6 +844,24 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
                 setInventoryStatus("ready");
               } else {
                 setInventoryStatus("error");
+              }
+            }),
+          fetchPublicV2InventoryFromApi()
+            .then((items) => {
+              const map: Record<string, ServerPublicV2InventoryRecord> = {};
+              for (const item of items) {
+                map[item.sku] = item;
+              }
+              setV2Inventory(map);
+              setV2InventoryStatus("ready");
+              writeLS(V2_INVENTORY_CACHE_KEY, map);
+            })
+            .catch(() => {
+              if (cachedV2Inventory) {
+                setV2Inventory(cachedV2Inventory);
+                setV2InventoryStatus("ready");
+              } else {
+                setV2InventoryStatus("error");
               }
             }),
           fetchPublishedReviewsFromApi()
@@ -1100,7 +1218,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           phone,
         });
 
+        const explicitReferral = normalizeValidReferralCode(data.referralCode);
+        const pendingReferral = explicitReferral ?? readPendingReferralCode();
+
         if (result.requiresEmailConfirmation || !result.session) {
+          if (pendingReferral) {
+            writePendingReferralCode(pendingReferral);
+          }
           const infoMessage =
             result.message ||
             "Account created. Please verify your email address before signing in.";
@@ -1127,11 +1251,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           id: result.user.id,
           name,
           phone,
+          ...(pendingReferral ? { referredBy: pendingReferral } : {}),
         };
         setProfile(nextProfile);
         writeLS(accountStorageKey(STORAGE_KEYS.PROFILE, resolvedEmail), nextProfile);
         upsertCustomerRecord(nextProfile);
-        window.localStorage.removeItem("mp_pending_referral_v1");
+        if (pendingReferral) {
+          writePendingReferralCode(undefined);
+        }
         showToast(`Account created! Welcome, ${name}.`);
         return { ok: true };
       } catch (err) {
@@ -1203,6 +1330,58 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       };
     },
     [inventoryStatus, serverCatalogue]
+  );
+
+  const getServerV2SkuAvailability = useCallback(
+    (sku: string | null): ServerProductAvailability => {
+      if (v2InventoryStatus === "loading") {
+        return { loading: true, available: false, paused: false, stock: 0 };
+      }
+      if (v2InventoryStatus === "error") {
+        return {
+          loading: false,
+          available: false,
+          paused: false,
+          stock: 0,
+          unavailableReason: "Live inventory could not be verified from server.",
+        };
+      }
+      if (!sku) {
+        return {
+          loading: false,
+          available: false,
+          paused: false,
+          stock: 0,
+          unavailableReason: "This variant is not currently available in the server inventory.",
+        };
+      }
+      const entry = v2Inventory[sku];
+      if (!entry) {
+        return {
+          loading: false,
+          available: false,
+          paused: true,
+          stock: 0,
+          unavailableReason: "This combo variant is temporarily unavailable.",
+        };
+      }
+      if (!entry.active) {
+        return {
+          loading: false,
+          available: false,
+          paused: true,
+          stock: 0,
+          unavailableReason: "This combo variant is temporarily unavailable.",
+        };
+      }
+      return {
+        loading: false,
+        available: entry.stock > 0,
+        paused: false,
+        stock: entry.stock,
+      };
+    },
+    [v2Inventory, v2InventoryStatus]
   );
 
   const updateProfile = useCallback(
@@ -2019,7 +2198,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       );
       return { ok: true };
     },
-    [accountEmail, cart, showToast, syncCartWithServer]
+    [accountEmail, cart, getServerV2SkuAvailability, showToast, syncCartWithServer]
   );
 
   const addComboToCart = useCallback(
@@ -2036,18 +2215,33 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       uploadedPhotos: UploadedPhotoGroup[];
       qty?: number;
     }): { ok: boolean; error?: string } => {
-      const comboStockKey = comboOptionStockKey(combo.slug, option.id);
-      if (isProductPaused(comboStockKey)) {
-        const error = "This combo variant is temporarily unavailable. Please choose another option.";
+      const comboSku = resolveV2InventorySku({
+        productId: option.id,
+        options: upgradeSelected ? { Upgrade: "true" } : {},
+        isCombo: true,
+        comboSlug: combo.slug,
+      });
+      const skuAvailability = getServerV2SkuAvailability(comboSku);
+      if (skuAvailability.loading) {
+        const error = "Checking live server inventory. Please wait a moment and try again.";
+        showToast(error, "info");
+        return { ok: false, error };
+      }
+      if (skuAvailability.paused) {
+        const error =
+          skuAvailability.unavailableReason ||
+          "This combo variant is temporarily unavailable. Please choose another option.";
         showToast(error, "error");
         return { ok: false, error };
       }
-      const availableStock = readProductStock()[comboStockKey] ?? 0;
+      const availableStock = skuAvailability.stock;
       const alreadyInCart = cart.filter((item) => item.isCombo && item.comboSlug === combo.slug && item.comboOptionId === option.id).reduce((sum, item) => sum + item.qty, 0);
-      if (availableStock <= 0 || alreadyInCart + qty > availableStock) {
-        const error = availableStock <= 0
-          ? "This combo variant is currently out of stock."
-          : `Only ${Math.max(0, availableStock - alreadyInCart)} bundle(s) remain available for this variant.`;
+      if (!skuAvailability.available || availableStock <= 0 || alreadyInCart + qty > availableStock) {
+        const error =
+          skuAvailability.unavailableReason ||
+          (availableStock <= 0
+            ? "This combo variant is currently out of stock."
+            : `Only ${Math.max(0, availableStock - alreadyInCart)} bundle(s) remain available for this variant.`);
         showToast(error, "error");
         return { ok: false, error };
       }
@@ -2133,7 +2327,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       showToast(`Added ${displayTitle} with all required photos to Cart.`);
       return { ok: true };
     },
-    [accountEmail, cart, showToast, syncCartWithServer]
+    [accountEmail, cart, getServerV2SkuAvailability, showToast, syncCartWithServer]
   );
 
   const moveWishlistToCart = useCallback(
@@ -2333,6 +2527,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return null;
       }
 
+      const checkoutReferralCode = normalizeValidReferralCode(profile.referredBy);
+      const v2Lines = checkoutReferralCode ? null : buildV2CheckoutLines(cart);
+      const route = selectCheckoutRoute({
+        hasReferralCode: Boolean(checkoutReferralCode),
+        canBuildV2Lines: v2Lines !== null,
+      });
+
       const allSinglePhotoStorageItems = cart.every(
         (item) =>
           !item.isCombo &&
@@ -2341,7 +2542,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           item.uploadedPhoto.storagePath.length > 0
       );
 
-      if (!allSinglePhotoStorageItems) {
+      if (route === "v1" && !allSinglePhotoStorageItems) {
         showToast(
           "Multi-photo, combo, and Google Drive checkout are not yet supported on the server.",
           "error"
@@ -2351,6 +2552,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       const fingerprint = JSON.stringify({
         userId: storedSession.user.id,
+        route,
         items: cart.map((item) => ({
           productId: item.productId,
           qty: item.qty,
@@ -2385,22 +2587,34 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       inFlightCheckoutRef.current = true;
       try {
-        const serverOrder = await checkoutSinglePhotoOrderOnApi({
-          requestId,
-          customerName: params.customerName || profile.name,
-          customerEmail: params.customerEmail || profile.email,
-          customerPhone: params.customerPhone || profile.phone,
-          deliveryAddress: params.deliveryAddress,
-          deliveryNotes: params.deliveryNotes,
-          referralCode: profile.referredBy,
-          customerId: storedSession.user.id,
-          items: cart.map((item) => ({
-            productId: item.productId,
-            qty: item.qty,
-            photoPath: item.uploadedPhoto!.storagePath!,
-            options: item.options ?? {},
-          })),
-        });
+        const serverOrder =
+          route === "v2" && v2Lines
+            ? await checkoutV2OrderOnApi({
+                requestId,
+                customerName: params.customerName || profile.name,
+                customerEmail: params.customerEmail || profile.email,
+                customerPhone: params.customerPhone || profile.phone,
+                deliveryAddress: params.deliveryAddress,
+                deliveryNotes: params.deliveryNotes,
+                customerId: storedSession.user.id,
+                lines: v2Lines,
+              })
+            : await checkoutSinglePhotoOrderOnApi({
+                requestId,
+                customerName: params.customerName || profile.name,
+                customerEmail: params.customerEmail || profile.email,
+                customerPhone: params.customerPhone || profile.phone,
+                deliveryAddress: params.deliveryAddress,
+                deliveryNotes: params.deliveryNotes,
+                referralCode: checkoutReferralCode,
+                customerId: storedSession.user.id,
+                items: cart.map((item) => ({
+                  productId: item.productId,
+                  qty: item.qty,
+                  photoPath: item.uploadedPhoto!.storagePath!,
+                  options: item.options ?? {},
+                })),
+              });
         clearSessionStamp(CHECKOUT_REQUEST_ID_KEY);
         setOrders((prev) => {
           const next = [serverOrder, ...prev.filter((o) => o.id !== serverOrder.id)];
@@ -2605,6 +2819,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         serverCatalogue,
         inventoryStatus,
         getServerProductAvailability,
+        v2Inventory,
+        v2InventoryStatus,
+        getServerV2SkuAvailability,
         wishlistIds,
         cart,
         addresses,

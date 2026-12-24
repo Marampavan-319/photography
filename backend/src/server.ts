@@ -102,6 +102,25 @@ export function configureHttpServerTimeouts(server: Server): void {
   server.keepAliveTimeout = 62_000;
 }
 
+export function attachServerErrorHandler(
+  server: Server,
+  logger: Logger,
+  config: Pick<EnvConfig, 'host' | 'port'>,
+  exit: (code: number) => void = (code) => process.exit(code),
+): void {
+  server.on('error', (error: NodeJS.ErrnoException) => {
+    logger.fatal(
+      {
+        host: config.host,
+        port: config.port,
+        error: { name: error.name, message: error.message, code: error.code },
+      },
+      'HTTP server failed to bind or encountered a fatal listener error',
+    );
+    exit(1);
+  });
+}
+
 export function bootstrap(customConfig?: EnvConfig): Server {
   const config = customConfig ?? getEnv();
   const logger = createLogger(config);
@@ -123,6 +142,7 @@ export function bootstrap(customConfig?: EnvConfig): Server {
       process.stdout.write(`${formatStartupBanner(config)}\n`);
     }
   });
+  attachServerErrorHandler(server, logger, config);
   configureHttpServerTimeouts(server);
 
   const shutdown = createGracefulShutdownHandler({

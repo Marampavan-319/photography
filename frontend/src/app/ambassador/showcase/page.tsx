@@ -1,82 +1,149 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, ArrowUpDown, Layers, Package, Search, Share2 } from "lucide-react";
 import {
-  CATEGORIES,
-  PRODUCTS,
-  formatINR,
-  resolveProductPrice,
-} from "@/data/catalogue";
-import { COMBO_COLLECTIONS } from "@/data/combos";
+  ArrowRight,
+  ArrowUpDown,
+  Package,
+  RefreshCw,
+  Search,
+  Share2,
+} from "lucide-react";
+import { formatINR } from "@/data/catalogue";
 import {
-  AMBASSADOR_SESSION_KEY,
   type AmbassadorSession,
   getAmbassadorSession,
 } from "@/lib/ambassador-demo";
-import { comboOptionStockKey, PAUSED_PRODUCTS_KEY, readProductStock } from "@/lib/portal-data";
+import {
+  clearStoredAmbassadorAuthSession,
+  isMatchingAmbassadorSession,
+  readStoredAmbassadorAuthSession,
+} from "@/lib/ambassadorApi";
+import {
+  fetchPublicV2InventoryFromApi,
+  fetchPublishedCatalogueFromApi,
+  type ServerCatalogueRecord,
+  type ServerPublicV2InventoryRecord,
+} from "@/lib/customerPortalApi";
 import { AmbassadorShell } from "@/components/AmbassadorShell";
-import { useStore } from "@/context/StoreContext";
+
+interface ShowcaseProductView {
+  id: string;
+  name: string;
+  category: string;
+  description: string;
+  img: string;
+  price: number;
+  stock: number;
+  paused: boolean;
+}
+
+function mapServerCatalogueItem(
+  item: ServerCatalogueRecord
+): ShowcaseProductView {
+  const details =
+    item.details && typeof item.details === "object" ? item.details : {};
+  const name =
+    typeof details.name === "string" && details.name.trim()
+      ? details.name.trim()
+      : item.id;
+  const category =
+    typeof details.category === "string" && details.category.trim()
+      ? details.category.trim()
+      : "Catalogue";
+  const description =
+    typeof details.description === "string" ? details.description.trim() : "";
+  const img =
+    typeof details.img === "string" && details.img.trim()
+      ? details.img.trim()
+      : "/images/catalogue/catalogue_showcase.jpg";
+
+  return {
+    id: item.id,
+    name,
+    category,
+    description,
+    img,
+    price: Number(item.price) || 0,
+    stock: Number(item.stock) || 0,
+    paused: Boolean(item.paused),
+  };
+}
 
 export default function AmbassadorShowcasePage() {
   const router = useRouter();
-  const { getServerProductAvailability } = useStore();
   const [session, setSession] = useState<AmbassadorSession | null>(null);
   const [ready, setReady] = useState(false);
   const [category, setCategory] = useState("All");
   const [query, setQuery] = useState("");
   const [sortBy, setSortBy] = useState("featured");
-  const [selectedSizes, setSelectedSizes] = useState<Record<string, string>>(
-    {}
-  );
-  const [pausedProductIds, setPausedProductIds] = useState<string[]>([]);
-  const [productStock, setProductStock] = useState<Record<string, number>>({});
   const [shareNotice, setShareNotice] = useState("");
 
-  useEffect(() => {
-    const refreshPausedProducts = () => {
-      try {
-        const stored = window.localStorage.getItem(PAUSED_PRODUCTS_KEY);
-        const parsed: unknown = stored ? JSON.parse(stored) : [];
-        setPausedProductIds(
-          Array.isArray(parsed)
-            ? parsed.filter((id): id is string => typeof id === "string")
-            : []
-        );
-        setProductStock(readProductStock());
-      } catch {
-        setPausedProductIds([]);
-        setProductStock(readProductStock());
+  const [serverProducts, setServerProducts] = useState<ShowcaseProductView[]>(
+    []
+  );
+  const [catalogueLoading, setCatalogueLoading] = useState(true);
+  const [catalogueError, setCatalogueError] = useState<string | null>(null);
+
+  const loadCatalogue = useCallback(async () => {
+    setCatalogueLoading(true);
+    setCatalogueError(null);
+    try {
+      const [items, invItems] = await Promise.all([
+        fetchPublishedCatalogueFromApi(50),
+        fetchPublicV2InventoryFromApi().catch((): ServerPublicV2InventoryRecord[] => []),
+      ]);
+      const invByProduct = new Map<string, { stock: number; activeCount: number }>();
+      for (const row of invItems) {
+        const current = invByProduct.get(row.productId) ?? { stock: 0, activeCount: 0 };
+        invByProduct.set(row.productId, {
+          stock: current.stock + (row.active ? row.stock : 0),
+          activeCount: current.activeCount + (row.active ? 1 : 0),
+        });
       }
-    };
-    const timer = window.setTimeout(refreshPausedProducts, 0);
-    window.addEventListener("mp-portal-data-updated", refreshPausedProducts);
-    window.addEventListener("storage", refreshPausedProducts);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener(
-        "mp-portal-data-updated",
-        refreshPausedProducts
+      setServerProducts(
+        items.map((item) => {
+          const base = mapServerCatalogueItem(item);
+          const inv = invByProduct.get(item.id);
+          if (!inv) return base;
+          return {
+            ...base,
+            stock: inv.stock,
+            paused: inv.activeCount === 0,
+          };
+        })
       );
-      window.removeEventListener("storage", refreshPausedProducts);
-    };
+    } catch (err) {
+      setServerProducts([]);
+      setCatalogueError(
+        err instanceof Error && err.message.trim()
+          ? err.message
+          : "Unable to load catalogue from the server."
+      );
+    } finally {
+      setCatalogueLoading(false);
+    }
   }, []);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
+      const storedAuth = readStoredAmbassadorAuthSession();
       const currentSession = getAmbassadorSession();
-      if (!currentSession) {
-        window.localStorage.removeItem(AMBASSADOR_SESSION_KEY);
+      if (!isMatchingAmbassadorSession(storedAuth, currentSession)) {
+        clearStoredAmbassadorAuthSession();
+        setSession(null);
+        setReady(false);
         router.replace("/ambassador/auth");
         return;
       }
       setSession(currentSession);
       setReady(true);
+      void loadCatalogue();
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [router]);
+  }, [loadCatalogue, router]);
 
   async function handleShare(itemName: string, destinationPath: string) {
     if (!session) return;
@@ -108,19 +175,25 @@ export default function AmbassadorShowcasePage() {
     window.setTimeout(() => setShareNotice(""), 2500);
   }
 
+  const availableCategories = useMemo(() => {
+    const seen = new Set<string>();
+    for (const p of serverProducts) {
+      if (p.category) seen.add(p.category);
+    }
+    return Array.from(seen);
+  }, [serverProducts]);
+
   const products = useMemo(() => {
-    if (category === "Combos") return [];
     const term = query.trim().toLowerCase();
-    const filtered = PRODUCTS.filter((product) => {
-      const serverAvail = getServerProductAvailability(product.id);
-      const hasVisibleVariant = !serverAvail.loading && serverAvail.available;
-      return hasVisibleVariant &&
-        (category === "All" || product.category === category) &&
-        (!term ||
-          product.name.toLowerCase().includes(term) ||
-          product.description.toLowerCase().includes(term) ||
-          product.category.toLowerCase().includes(term) ||
-          product.sizeOptions.some((s) => s.label.toLowerCase().includes(term)));
+    const filtered = serverProducts.filter((product) => {
+      const matchesCategory =
+        category === "All" || product.category === category;
+      const matchesTerm =
+        !term ||
+        product.name.toLowerCase().includes(term) ||
+        product.description.toLowerCase().includes(term) ||
+        product.category.toLowerCase().includes(term);
+      return matchesCategory && matchesTerm;
     });
     if (sortBy === "price-low") {
       return [...filtered].sort((a, b) => a.price - b.price);
@@ -129,33 +202,7 @@ export default function AmbassadorShowcasePage() {
       return [...filtered].sort((a, b) => b.price - a.price);
     }
     return filtered;
-  }, [category, query, sortBy, getServerProductAvailability]);
-
-  const combos = useMemo(() => {
-    if (category !== "All" && category !== "Combos") return [];
-    const term = query.trim().toLowerCase();
-    return COMBO_COLLECTIONS.filter((combo) => {
-      const hasAvailableOption = combo.options.some((option) => {
-        const stockKey = comboOptionStockKey(combo.slug, option.id);
-        return !pausedProductIds.includes(stockKey) &&
-          (!Object.prototype.hasOwnProperty.call(productStock, stockKey) || productStock[stockKey] > 0);
-      });
-      if (!hasAvailableOption) return false;
-      if (!term) return true;
-      return (
-        combo.name.toLowerCase().includes(term) ||
-        combo.tagline.toLowerCase().includes(term) ||
-        combo.options.some(
-          (opt) =>
-            opt.tierLabel.toLowerCase().includes(term) ||
-            opt.comboTitle.toLowerCase().includes(term) ||
-            opt.includedItems.some((item) =>
-              item.name.toLowerCase().includes(term)
-            )
-        )
-      );
-    });
-  }, [category, query, productStock, pausedProductIds]);
+  }, [category, query, serverProducts, sortBy]);
 
   if (!ready || !session) {
     return (
@@ -165,31 +212,35 @@ export default function AmbassadorShowcasePage() {
     );
   }
 
-  const totalResults = products.length + combos.length;
-
   return (
     <AmbassadorShell
       session={session}
       activeNav="showcase"
       title="Our Product"
-      subtitle="Present official Mindful Photography studio keepsakes, sizes, combos, and catalogue pricing to clients from within your Ambassador workspace."
+      subtitle="Present published Mindful Photography catalogue items and pricing to clients from within your Ambassador workspace."
     >
       <div className="space-y-8">
-        {/* Highlight Banner */}
         <section className="admin-card p-5 sm:p-6">
           <span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#DB2777]">
             <Package className="h-4 w-4" aria-hidden="true" /> Our Product
           </span>
           <h2 className="mt-2 text-xl font-semibold text-[#111827] sm:text-2xl">
-            All {CATEGORIES.length} Individual Categories &amp; {COMBO_COLLECTIONS.length} Combo Collections
+            Published Studio Catalogue
           </h2>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#6B7280] sm:text-base">
-            This is the same live product catalogue customers browse, including the same product images, options, combo packages, availability, and INR pricing. Share items with clients through your Ambassador referral link.
+            Browse live published products, stock availability, and INR pricing
+            from the server catalogue. Share items with clients through your
+            Ambassador referral link.
           </p>
         </section>
 
         {shareNotice && (
-          <p role="status" className="rounded-lg border border-[#E6F7EE] bg-[#E6F7EE] px-4 py-2 text-sm font-semibold text-[#1E9E63]">{shareNotice}</p>
+          <p
+            role="status"
+            className="rounded-lg border border-[#E6F7EE] bg-[#E6F7EE] px-4 py-2 text-sm font-semibold text-[#1E9E63]"
+          >
+            {shareNotice}
+          </p>
         )}
 
         {/* Filter & Search Bar */}
@@ -204,33 +255,22 @@ export default function AmbassadorShowcasePage() {
                   : "border border-[#E5E7EB] bg-white text-[#111827] hover:bg-[#FFF4F0] hover:border-[#FF5C35]"
               }`}
             >
-              All Products &amp; Combos
+              All Products
             </button>
-            {CATEGORIES.map((item) => (
+            {availableCategories.map((catName) => (
               <button
-                key={item.name}
+                key={catName}
                 type="button"
-                onClick={() => setCategory(item.name)}
+                onClick={() => setCategory(catName)}
                 className={`rounded-full px-4 py-2 text-xs font-semibold transition-colors cursor-pointer sm:text-sm ${
-                  category === item.name
+                  category === catName
                     ? "bg-[#FF5C35] text-white"
                     : "border border-[#E5E7EB] bg-white text-[#111827] hover:bg-[#FFF4F0] hover:border-[#FF5C35]"
                 }`}
               >
-                {item.name}
+                {catName}
               </button>
             ))}
-            <button
-              type="button"
-              onClick={() => setCategory("Combos")}
-              className={`rounded-full px-4 py-2 text-xs font-semibold transition-colors cursor-pointer sm:text-sm ${
-                category === "Combos"
-                  ? "bg-[#FF5C35] text-white"
-                  : "border border-[#E5E7EB] bg-white text-[#111827] hover:bg-[#FFF4F0] hover:border-[#FF5C35]"
-              }`}
-            >
-              Combo Collections ({COMBO_COLLECTIONS.length})
-            </button>
           </div>
 
           <div className="flex flex-col gap-3 rounded-xl border border-[#E5E7EB] bg-white p-3 sm:flex-row">
@@ -242,7 +282,7 @@ export default function AmbassadorShowcasePage() {
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search individual products, sizes, or combo collections..."
+                placeholder="Search published products..."
                 aria-label="Search Our Product"
                 className="w-full rounded-full border border-[#E5E7EB] bg-[#F8F9FA] py-2.5 pl-10 pr-4 text-sm text-[#111827] outline-none focus:border-[#FF5C35]"
               />
@@ -265,322 +305,149 @@ export default function AmbassadorShowcasePage() {
             </label>
           </div>
 
-          <p className="text-sm font-medium text-[#6B7280]">
-            Showing {products.length} individual product
-            {products.length === 1 ? "" : "s"} and {combos.length} combo
-            collection{combos.length === 1 ? "" : "s"}
-          </p>
+          {!catalogueLoading && !catalogueError && (
+            <p className="text-sm font-medium text-[#6B7280]">
+              Showing {products.length} published product
+              {products.length === 1 ? "" : "s"}
+            </p>
+          )}
         </section>
 
-        {/* Empty State */}
-        {totalResults === 0 && (
+        {catalogueLoading ? (
+          <div className="rounded-2xl border border-[#E5E7EB] bg-white px-6 py-16 text-center text-sm text-[#6B7280]">
+            Loading published catalogue...
+          </div>
+        ) : catalogueError ? (
+          <div
+            role="alert"
+            className="rounded-2xl border border-[#FF5C35]/30 bg-[#FFF4F0] px-6 py-12 text-center space-y-4"
+          >
+            <h2 className="font-sans text-xl font-semibold text-[#111827]">
+              Unable to Load Catalogue
+            </h2>
+            <p className="text-sm text-[#FF5C35] font-semibold">
+              {catalogueError}
+            </p>
+            <button
+              type="button"
+              onClick={() => void loadCatalogue()}
+              className="inline-flex items-center gap-2 rounded-full bg-[#FF5C35] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#e84e29] cursor-pointer"
+            >
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              <span>Retry</span>
+            </button>
+          </div>
+        ) : products.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-[#E5E7EB] bg-white px-6 py-16 text-center">
             <h2 className="font-sans text-2xl font-semibold text-[#111827]">
               No matching items in Our Product
             </h2>
             <p className="mt-2 text-sm text-[#6B7280]">
-              Try another search term or reset your category filter.
+              {serverProducts.length === 0
+                ? "No published products are currently available in the catalogue."
+                : "Try another search term or reset your category filter."}
             </p>
-            <button
-              type="button"
-              onClick={() => {
-                setQuery("");
-                setCategory("All");
-                setSortBy("featured");
-              }}
-              className="mt-5 rounded-full bg-[#FF5C35] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#e84e29] cursor-pointer"
-            >
-              Clear Filters
-            </button>
+            {serverProducts.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery("");
+                  setCategory("All");
+                  setSortBy("featured");
+                }}
+                className="mt-5 rounded-full bg-[#FF5C35] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#e84e29] cursor-pointer"
+              >
+                Clear Filters
+              </button>
+            )}
           </div>
-        )}
-
-        {/* Individual Products Grid */}
-        {products.length > 0 && (
+        ) : (
           <section className="space-y-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-sans text-2xl font-semibold text-[#111827]">
-                Individual Products
+                Published Products
               </h2>
               <span className="rounded-full bg-[#FDF2F8] px-3 py-1 font-label text-xs font-semibold text-[#DB2777]">
                 {products.length} Products
               </span>
             </div>
 
-            <div className="flex items-stretch gap-3 overflow-x-auto overflow-y-hidden snap-x snap-mandatory overscroll-x-contain pb-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:grid lg:grid-cols-2 xl:grid-cols-4 lg:gap-4 lg:overflow-x-visible lg:overflow-y-visible lg:overscroll-x-auto lg:snap-none lg:pb-0">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
               {products.map((product) => {
-                const serverAvail = getServerProductAvailability(product.id);
-                const productStockLabel = serverAvail.loading
-                  ? "Checking..."
-                  : serverAvail.paused
-                    ? "Paused"
-                    : serverAvail.available
-                      ? "In Stock"
-                      : "Out of stock";
-                const activeSize =
-                  selectedSizes[product.id] ||
-                  product.sizeOptions[0]?.label ||
-                  "";
-                const activeSizeOption = product.sizeOptions.find(
-                  (opt) => opt.label === activeSize
-                );
-                const priceInfo = resolveProductPrice(product, activeSize);
+                const productStockLabel = product.paused
+                  ? "Paused"
+                  : product.stock > 0
+                    ? `In Stock (${product.stock})`
+                    : "Out of stock";
+                const isAvailable = !product.paused && product.stock > 0;
 
                 return (
                   <article
                     key={product.id}
-                    className="flex h-[340px] sm:h-[360px] lg:h-full min-w-0 flex-[0_0_calc(50%_-_6px)] snap-start flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white transition-colors hover:border-[#FF5C35]/50 lg:flex-none lg:snap-none"
+                    className="flex h-full flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white transition-colors hover:border-[#FF5C35]/50"
                   >
                     <Link
-                      href={`/ambassador/showcase/${product.id}?size=${encodeURIComponent(
-                        activeSize
-                      )}`}
+                      href={`/ambassador/showcase/${encodeURIComponent(product.id)}`}
                       className="block overflow-hidden bg-[#F8F9FA] border-b border-[#E5E7EB]"
                     >
                       <img
-                        src={activeSizeOption?.img ?? product.img}
-                        alt={activeSizeOption?.variantName ?? product.name}
-                        className="h-28 sm:h-32 xl:h-36 w-full object-contain transition-transform duration-300 hover:scale-[1.02]"
+                        src={product.img}
+                        alt={product.name}
+                        className="h-36 w-full object-contain transition-transform duration-300 hover:scale-[1.02]"
                       />
                     </Link>
 
-                    <div className="flex flex-1 flex-col p-3 sm:p-3.5">
+                    <div className="flex flex-1 flex-col p-4">
                       <div className="flex items-center justify-between gap-2">
                         <span className="rounded-full bg-[#FDF2F8] px-3 py-1 text-xs font-semibold text-[#DB2777]">
                           {product.category}
                         </span>
-                        <span className={`text-xs font-semibold ${serverAvail.available ? "text-[#1E9E63]" : "text-[#6B7280]"}`}>
+                        <span
+                          className={`text-xs font-semibold ${
+                            isAvailable ? "text-[#1E9E63]" : "text-[#6B7280]"
+                          }`}
+                        >
                           {productStockLabel}
                         </span>
                       </div>
 
                       <Link
-                        href={`/ambassador/showcase/${product.id}?size=${encodeURIComponent(
-                          activeSize
-                        )}`}
-                        className="mt-2 line-clamp-2 min-h-10 font-sans text-sm sm:text-base xl:text-lg font-semibold text-[#111827] hover:text-[#FF5C35]"
+                        href={`/ambassador/showcase/${encodeURIComponent(product.id)}`}
+                        className="mt-2 line-clamp-2 min-h-10 font-sans text-base font-semibold text-[#111827] hover:text-[#FF5C35]"
                       >
-                        {activeSizeOption?.variantName || product.name}
+                        {product.name}
                       </Link>
-                      <p className="mt-1 hidden text-xs leading-relaxed text-[#6B7280] lg:block">
-                        {activeSizeOption?.description || product.description}
-                      </p>
+                      {product.description && (
+                        <p className="mt-1 text-xs leading-relaxed text-[#6B7280]">
+                          {product.description}
+                        </p>
+                      )}
 
-                      <div className="mt-4 hidden lg:block">
-                        <span className="block font-label text-[11px] font-semibold uppercase tracking-wider text-[#6B7280] mb-1.5">
-                          {product.dimensionsLabel}
-                        </span>
-                        <div className="flex flex-wrap gap-1.5">
-                          {product.sizeOptions.map((opt) => {
-                            const isActive = activeSize === opt.label;
-                            return (
-                              <button
-                                key={opt.label}
-                                type="button"
-                                onClick={() =>
-                                  setSelectedSizes((prev) => ({
-                                    ...prev,
-                                    [product.id]: opt.label,
-                                  }))
-                                }
-                                className={`px-2.5 py-1 rounded-md font-label text-xs font-semibold border transition-colors cursor-pointer ${
-                                  isActive
-                                    ? "bg-[#FF5C35] text-white border-[#FF5C35]"
-                                    : "bg-[#F8F9FA] text-[#111827] border-[#E5E7EB] hover:border-[#FF5C35]"
-                                }`}
-                              >
-                                {opt.label}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      <div className="mt-auto flex items-center justify-between gap-2 border-t border-[#E5E7EB] pt-3 sm:pt-4">
+                      <div className="mt-auto flex items-center justify-between gap-2 border-t border-[#E5E7EB] pt-4">
                         <span className="font-sans text-xl font-semibold text-[#111827] tabular-nums">
-                          {priceInfo.display}
+                          {formatINR(product.price)}
                         </span>
                         <Link
-                          href={`/ambassador/showcase/${product.id}?size=${encodeURIComponent(
-                            activeSize
-                          )}`}
-                          className="hidden lg:inline-flex items-center gap-1.5 rounded-full bg-[#FF5C35] px-2.5 py-1.5 text-[10px] sm:text-xs font-semibold text-white hover:bg-[#e84e29]"
+                          href={`/ambassador/showcase/${encodeURIComponent(product.id)}`}
+                          className="inline-flex items-center gap-1.5 rounded-full bg-[#FF5C35] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#e84e29]"
                         >
                           <span>View Details</span>
                           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                         </Link>
-                        <button
-                          type="button"
-                          onClick={() => void handleShare(product.name, `/products/${product.id}`)}
-                          className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E5E7EB] bg-white text-[#111827] transition-colors hover:bg-[#FFF4F0] hover:border-[#FF5C35] lg:hidden"
-                          aria-label="Share Product"
-                        >
-                          <Share2 className="h-4 w-4" aria-hidden="true" />
-                        </button>
                       </div>
-                      <Link
-                        href={`/ambassador/showcase/${product.id}?size=${encodeURIComponent(
-                          activeSize
-                        )}`}
-                        className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#FF5C35] px-3 py-2 text-xs font-semibold text-white hover:bg-[#e84e29] lg:hidden"
-                      >
-                        <span>View Details</span>
-                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                      </Link>
                       <button
                         type="button"
-                        onClick={() => void handleShare(product.name, `/products/${product.id}`)}
-                        className="mt-3 hidden w-full items-center justify-center gap-2 rounded-full border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold text-[#111827] transition-colors hover:bg-[#FFF4F0] hover:border-[#FF5C35] lg:inline-flex"
+                        onClick={() =>
+                          void handleShare(
+                            product.name,
+                            `/products/${encodeURIComponent(product.id)}`
+                          )
+                        }
+                        className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold text-[#111827] transition-colors hover:bg-[#FFF4F0] hover:border-[#FF5C35]"
                         aria-label={`Share ${product.name} using your referral link`}
                       >
                         <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
                         Share Product
-                      </button>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          </section>
-        )}
-
-        {/* Combo Collections Grid */}
-        {combos.length > 0 && (
-          <section className="space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h2 className="font-sans text-2xl font-semibold text-[#111827] flex items-center gap-2">
-                  <Layers className="h-5 w-5 text-[#4F46E5]" aria-hidden="true" />
-                  Combo Collections
-                </h2>
-                <p className="text-sm text-[#6B7280] mt-0.5">
-                  Present curated studio combos, option tiers, included items, and exact catalogue pricing.
-                </p>
-              </div>
-              <span className="rounded-full bg-[#EEF2FF] px-3 py-1 font-label text-xs font-semibold text-[#4F46E5]">
-                {combos.length} Combos
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-2 xl:grid-cols-4 lg:gap-4">
-              {combos.map((combo) => {
-                const comboOptionStatuses = combo.options.map((option) => {
-                  const stockKey = comboOptionStockKey(combo.slug, option.id);
-                  const paused = pausedProductIds.includes(stockKey);
-                  const configured = Object.prototype.hasOwnProperty.call(productStock, stockKey);
-                  const quantity = productStock[stockKey] ?? 0;
-                  return { option, stockKey, paused, configured, quantity };
-                });
-                const availableVariantCount = comboOptionStatuses.filter((item) => !item.paused && item.quantity > 0).length;
-                const pendingStockCount = comboOptionStatuses.filter((item) => !item.paused && !item.configured).length;
-                const pricedOpts = combo.options.filter(
-                  (o) => !o.priceOnRequest
-                );
-                const lowestPrice = pricedOpts.length
-                  ? Math.min(...pricedOpts.map((o) => o.price))
-                  : null;
-
-                return (
-                  <article
-                    key={combo.slug}
-                    className="flex min-w-0 h-full flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white transition-colors hover:border-[#FF5C35]/50"
-                  >
-                    <Link
-                      href={`/ambassador/showcase/combos/${combo.slug}`}
-                      className="block overflow-hidden bg-[#F8F9FA] border-b border-[#E5E7EB]"
-                    >
-                      <img
-                        src={combo.coverImg}
-                        alt={combo.name}
-                        className="h-28 sm:h-32 xl:h-36 w-full object-contain transition-transform duration-300 hover:scale-[1.02]"
-                      />
-                    </Link>
-
-                    <div className="flex flex-1 flex-col p-3 sm:p-3.5 lg:p-5">
-                      <span className="hidden self-start rounded-full bg-[#EEF2FF] px-3 py-1 text-xs font-semibold text-[#4F46E5] lg:inline-flex">
-                        Combo Collection · {combo.options.length} Option
-                        {combo.options.length > 1 ? "s" : ""}
-                      </span>
-
-                      <Link
-                        href={`/ambassador/showcase/combos/${combo.slug}`}
-                        className="mt-2 font-sans text-sm sm:text-base xl:text-lg font-semibold text-[#111827] hover:text-[#FF5C35]"
-                      >
-                        {combo.name}
-                      </Link>
-                      <p className="mt-1.5 hidden text-sm leading-relaxed text-[#6B7280] lg:block">
-                        {combo.tagline}
-                      </p>
-
-                      <div className="mt-3 hidden flex-wrap gap-1.5 lg:flex">
-                        {comboOptionStatuses.map(({ option, paused, configured, quantity }) => {
-                          const statusLabel = paused
-                            ? "Paused"
-                            : !configured
-                              ? "Stock not configured"
-                              : quantity > 0
-                                ? `${quantity} available`
-                                : "Out of stock";
-                          const statusClass = paused || (configured && quantity === 0)
-                            ? "bg-[#FFF4F0] border-[#FF5C35]/30 text-[#FF5C35]"
-                            : configured && quantity > 0
-                              ? "bg-[#E6F7EE] border-[#E6F7EE] text-[#1E9E63]"
-                              : "bg-[#F8F9FA] border-[#E5E7EB] text-[#6B7280]";
-                          return (
-                            <span
-                              key={option.id}
-                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border font-label text-[11px] font-semibold ${statusClass}`}
-                              title={statusLabel}
-                            >
-                              {option.comboTitle && option.comboTitle !== option.tierLabel
-                                ? `${option.tierLabel} · ${option.comboTitle}`
-                                : option.tierLabel}
-                              <span className="font-normal opacity-80">· {statusLabel}</span>
-                            </span>
-                          );
-                        })}
-                      </div>
-                      <p className="mt-1.5 text-[10px] sm:text-xs font-semibold text-[#6B7280]">
-                        {availableVariantCount} in stock · {pendingStockCount} awaiting stock setup
-                      </p>
-
-                      <div className="mt-auto pt-3 flex items-center justify-between gap-2 border-t border-[#E5E7EB]">
-                        <span className="font-sans text-lg font-semibold text-[#111827] tabular-nums">
-                          {lowestPrice !== null
-                            ? `From ${formatINR(lowestPrice)}`
-                            : "Price on Request"}
-                        </span>
-                        <Link
-                          href={`/ambassador/showcase/combos/${combo.slug}`}
-                          className="hidden items-center gap-1.5 rounded-full bg-[#FF5C35] px-4 py-2 text-xs font-semibold text-white hover:bg-[#e84e29] lg:inline-flex"
-                        >
-                          <span>View Combo Details</span>
-                          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                        </Link>
-                        <button
-                          type="button"
-                          onClick={() => void handleShare(combo.name, `/combos/${combo.slug}`)}
-                          className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E5E7EB] bg-white text-[#111827] transition-colors hover:bg-[#FFF4F0] hover:border-[#FF5C35] lg:hidden"
-                          aria-label="Share Combo"
-                        >
-                          <Share2 className="h-4 w-4" aria-hidden="true" />
-                        </button>
-                      </div>
-                      <Link
-                        href={`/ambassador/showcase/combos/${combo.slug}`}
-                        className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#FF5C35] px-3 py-2 text-xs font-semibold text-white hover:bg-[#e84e29] lg:hidden"
-                      >
-                        <span>View Combo Details</span>
-                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={() => void handleShare(combo.name, `/combos/${combo.slug}`)}
-                        className="mt-3 hidden w-full items-center justify-center gap-2 rounded-full border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold text-[#111827] transition-colors hover:bg-[#FFF4F0] hover:border-[#FF5C35] lg:inline-flex"
-                        aria-label={`Share ${combo.name} using your referral link`}
-                      >
-                        <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        Share Combo
                       </button>
                     </div>
                   </article>

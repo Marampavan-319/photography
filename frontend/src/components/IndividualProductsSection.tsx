@@ -62,12 +62,8 @@ export function IndividualProductsSection() {
           </h2>
         </div>
 
-        <div
-          ref={carouselRef}
-          className={`flex gap-3 md:grid md:grid-cols-3 ${isPavanBranch ? "lg:grid-cols-6 lg:gap-3" : ""} md:gap-4 overflow-x-auto md:overflow-x-visible overflow-y-hidden md:overflow-y-visible pb-3 md:pb-0 snap-x snap-mandatory md:snap-none touch-pan-x md:touch-auto overscroll-x-contain md:overscroll-x-auto scroll-smooth md:scroll-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
-          aria-label="Browse product categories horizontally"
-          tabIndex={0}
-        >
+        {/* Single Horizontal Row Across All Viewports (Horizontally Scrollable on Narrow Screens) */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 md:gap-4">
           {CATEGORIES.map((cat) => {
             const href = `/products?category=${encodeURIComponent(cat.name)}`;
 

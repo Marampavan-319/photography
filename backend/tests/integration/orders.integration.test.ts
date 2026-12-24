@@ -58,6 +58,15 @@ function withCustomerAccessTables(
   } = {},
 ) {
   return vi.fn((table: string) => {
+    if (table === 'photo_v2_staff') {
+      return {
+        select: vi.fn().mockReturnValue({
+          eq: vi.fn().mockReturnValue({
+            maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+          }),
+        }),
+      };
+    }
     if (table === 'photo_staff') {
       return {
         select: vi.fn().mockReturnValue({
@@ -690,5 +699,267 @@ describe('Customer Orders Read APIs (/api/v1/orders)', () => {
     expect(validRes.status).toBe(201);
     expect(validRes.body.data.order.id).toBe(ORDER_ID);
     expect(validRes.body.data.order.total).toBe(1679);
+  });
+
+  it('POST /api/v1/orders/checkout rejects client ambassadorId, normalizes referralCode to p_ref, and forwards idempotent requestId', async () => {
+    const config = createConfiguredEnv();
+    const user = createFakeUser();
+    const getUser = vi.fn().mockResolvedValue({ data: { user }, error: null });
+
+    const rpc = vi.fn().mockResolvedValue({ data: ORDER_ID, error: null });
+    const maybeSingle = vi.fn().mockResolvedValue({
+      data: {
+        id: ORDER_ID,
+        customer_id: user.id,
+        request_id: '33333333-3333-4333-8333-333333333333',
+        created_at: '2026-12-22T09:00:00.000Z',
+        customer_name: 'Asha Menon',
+        customer_email: 'asha@example.com',
+        customer_phone: '+91 98450 11111',
+        delivery_address: '12 MG Road, Bengaluru',
+        delivery_notes: '',
+        stage: 0,
+        subtotal: 1499,
+        gst: 180,
+        payment_method: 'Demo (no payment collected)',
+      },
+      error: null,
+    });
+    const itemsOrder = vi.fn().mockResolvedValue({
+      data: [
+        {
+          id: '44444444-4444-4444-8444-444444444444',
+          order_id: ORDER_ID,
+          product_id: 'mp-pf-01',
+          snapshot: { name: 'Heritage Brass Frame' },
+          qty: 1,
+          price: 1499,
+          options: {},
+          photo_path: `${user.id}/photo-1.jpg`,
+        },
+      ],
+      error: null,
+    });
+
+    requestScopedClientRef.current = {
+      rpc,
+      from: withCustomerAccessTables(user.id, (table: string) => {
+        if (table === 'photo_orders') {
+          return {
+            select: vi.fn().mockReturnValue({
+              eq: vi.fn().mockReturnValue({
+                eq: vi.fn().mockReturnValue({ maybeSingle }),
+              }),
+            }),
+          };
+        }
+        if (table === 'photo_order_items') {
+          return {
+            select: vi.fn().mockReturnValue({
+              eq: vi.fn().mockReturnValue({ order: itemsOrder }),
+            }),
+          };
+        }
+        throw new Error(`Unexpected table: ${table}`);
+      }),
+    } as unknown as SupabaseClient;
+
+    const app = createApp({
+      config,
+      supabaseClient: { auth: { getUser } } as unknown as SupabaseClient,
+    });
+
+    // 1. Client-supplied ambassadorId must be rejected by .strict()
+    const spoofedRes = await request(app)
+      .post('/api/v1/orders/checkout')
+      .set('Authorization', 'Bearer verified.customer.jwt')
+      .send({
+        requestId: '33333333-3333-4333-8333-333333333333',
+        customerName: 'Asha Menon',
+        customerPhone: '+91 98450 11111',
+        deliveryAddress: '12 MG Road, Bengaluru',
+        ambassadorId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        items: [{ productId: 'mp-pf-01', qty: 1, photoPath: `${user.id}/photo-1.jpg`, options: {} }],
+      });
+    expect(spoofedRes.status).toBe(422);
+    expect(spoofedRes.body.error.code).toBe('VALIDATION_ERROR');
+
+    // 2. Invalid referralCode format rejected with 422
+    const badRefRes = await request(app)
+      .post('/api/v1/orders/checkout')
+      .set('Authorization', 'Bearer verified.customer.jwt')
+      .send({
+        requestId: '33333333-3333-4333-8333-333333333333',
+        customerName: 'Asha Menon',
+        customerPhone: '+91 98450 11111',
+        deliveryAddress: '12 MG Road, Bengaluru',
+        referralCode: 'x',
+        items: [{ productId: 'mp-pf-01', qty: 1, photoPath: `${user.id}/photo-1.jpg`, options: {} }],
+      });
+    expect(badRefRes.status).toBe(422);
+    expect(rpc).not.toHaveBeenCalled();
+
+    // 3. Lowercase referralCode is normalized to uppercase p_ref and retried with same requestId
+    const payload = {
+      requestId: '33333333-3333-4333-8333-333333333333',
+      customerName: 'Asha Menon',
+      customerPhone: '+91 98450 11111',
+      deliveryAddress: '12 MG Road, Bengaluru',
+      referralCode: 'mp-0123456789abcdef0123456789abcdef',
+      items: [{ productId: 'mp-pf-01', qty: 1, photoPath: `${user.id}/photo-1.jpg`, options: {} }],
+    };
+
+    const firstRes = await request(app)
+      .post('/api/v1/orders/checkout')
+      .set('Authorization', 'Bearer verified.customer.jwt')
+      .send(payload);
+    expect(firstRes.status).toBe(201);
+
+    const retryRes = await request(app)
+      .post('/api/v1/orders/checkout')
+      .set('Authorization', 'Bearer verified.customer.jwt')
+      .send(payload);
+    expect(retryRes.status).toBe(201);
+    expect(retryRes.body.data.order.id).toBe(ORDER_ID);
+
+    expect(rpc).toHaveBeenCalledTimes(2);
+    expect(rpc).toHaveBeenNthCalledWith(
+      1,
+      'photo_checkout',
+      expect.objectContaining({
+        p_request: '33333333-3333-4333-8333-333333333333',
+        p_ref: 'MP-0123456789ABCDEF0123456789ABCDEF',
+      }),
+    );
+    expect(rpc).toHaveBeenNthCalledWith(
+      2,
+      'photo_checkout',
+      expect.objectContaining({
+        p_request: '33333333-3333-4333-8333-333333333333',
+        p_ref: 'MP-0123456789ABCDEF0123456789ABCDEF',
+      }),
+    );
+  });
+
+  it('handles concurrent idempotent POST /api/v1/orders/checkout requests with identical requestId safely', async () => {
+    const config = createConfiguredEnv();
+    const user = createFakeUser();
+    const getUser = vi.fn().mockResolvedValue({ data: { user }, error: null });
+    const rpc = vi.fn().mockResolvedValue({ data: ORDER_ID, error: null });
+
+    requestScopedClientRef.current = {
+      rpc,
+      from: vi.fn((table: string) => {
+        if (table === 'photo_v2_staff') {
+          return {
+            select: vi.fn().mockReturnValue({
+              eq: vi.fn().mockReturnValue({
+                maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+              }),
+            }),
+          };
+        }
+        if (table === 'photo_v2_staff') {
+      return {
+        select: vi.fn().mockReturnValue({
+          eq: vi.fn().mockReturnValue({
+            maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+          }),
+        }),
+      };
+    }
+    if (table === 'photo_staff') {
+          return {
+            select: vi.fn().mockReturnValue({
+              eq: vi.fn().mockReturnValue({
+                maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+              }),
+            }),
+          };
+        }
+        if (table === 'photo_ambassadors') {
+          return {
+            select: vi.fn().mockReturnValue({
+              eq: vi.fn().mockReturnValue({
+                maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+              }),
+            }),
+          };
+        }
+        if (table === 'photo_profiles') {
+          return {
+            select: vi.fn().mockReturnValue({
+              eq: vi.fn().mockReturnValue({
+                maybeSingle: vi.fn().mockResolvedValue({ data: { id: user.id, active: true }, error: null }),
+              }),
+            }),
+          };
+        }
+        if (table === 'photo_orders') {
+          return {
+            select: vi.fn().mockReturnValue({
+              eq: vi.fn().mockReturnValue({
+                eq: vi.fn().mockReturnValue({
+                  maybeSingle: vi.fn().mockResolvedValue({
+                    data: {
+                      id: ORDER_ID,
+                      customer_id: user.id,
+                      request_id: '44444444-4444-4444-8444-444444444444',
+                      stage: 0,
+                      subtotal: 1499,
+                      gst: 180,
+                      payment_method: 'UPI',
+                      delivery_address: '12 MG Road, Bengaluru',
+                      delivery_notes: '',
+                      created_at: '2026-12-16T10:00:00.000Z',
+                    },
+                    error: null,
+                  }),
+                }),
+              }),
+            }),
+          };
+        }
+        if (table === 'photo_order_items') {
+          return {
+            select: vi.fn().mockReturnValue({
+              eq: vi.fn().mockReturnValue({
+                order: vi.fn().mockResolvedValue({ data: [], error: null }),
+              }),
+            }),
+          };
+        }
+        return {};
+      }),
+    } as unknown as SupabaseClient;
+
+    const app = createApp({
+      config,
+      supabaseClient: { auth: { getUser } } as unknown as SupabaseClient,
+    });
+
+    const payload = {
+      requestId: '44444444-4444-4444-8444-444444444444',
+      customerName: 'Asha Menon',
+      customerPhone: '+91 98450 11111',
+      deliveryAddress: '12 MG Road, Bengaluru',
+      items: [{ productId: 'mp-pf-01', qty: 1, photoPath: `${user.id}/photo-1.jpg`, options: {} }],
+    };
+
+    const [res1, res2] = await Promise.all([
+      request(app)
+        .post('/api/v1/orders/checkout')
+        .set('Authorization', 'Bearer verified.customer.jwt')
+        .send(payload),
+      request(app)
+        .post('/api/v1/orders/checkout')
+        .set('Authorization', 'Bearer verified.customer.jwt')
+        .send(payload),
+    ]);
+
+    expect(res1.status).toBe(201);
+    expect(res2.status).toBe(201);
+    expect(res1.body.data.order.id).toBe(ORDER_ID);
+    expect(res2.body.data.order.id).toBe(ORDER_ID);
   });
 });

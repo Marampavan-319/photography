@@ -901,6 +901,39 @@ describe('Phase 1 Authentication API (/api/v1/auth)', () => {
       expect(JSON.stringify(okRes.body)).not.toContain(newPassword);
     });
 
+    it('blocks PATCH /api/v1/auth/password for active Ambassadors with 403 FORBIDDEN', async () => {
+      const config = createConfiguredEnv('silent');
+      const user = createFakeUser();
+      const getUser = vi.fn().mockResolvedValue({ data: { user }, error: null });
+      const signInWithPassword = vi.fn();
+      const fetchMock = vi.fn();
+      vi.stubGlobal('fetch', fetchMock);
+
+      requestScopedClientRef.current = createScopedAccessMock({
+        userId: user.id,
+        profile: { id: user.id, active: true },
+        ambassador: { user_id: user.id, active: true },
+      });
+
+      const app = createApp({
+        config,
+        supabaseClient: { auth: { getUser, signInWithPassword } } as unknown as SupabaseClient,
+      });
+
+      const res = await request(app)
+        .patch('/api/v1/auth/password')
+        .set('Authorization', 'Bearer ambassador.jwt.token')
+        .send({
+          currentPassword: 'OldSecretPassword123!',
+          newPassword: 'BrandNewPassword123!',
+        });
+
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe('FORBIDDEN');
+      expect(signInWithPassword).not.toHaveBeenCalled();
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
     it('keeps shared singleton anonymous for public /catalogue and /health across simultaneous logins and signup', async () => {
       const config = parseEnv({
         NODE_ENV: 'test',

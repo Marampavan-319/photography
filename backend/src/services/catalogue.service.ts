@@ -1,9 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   getPublishedCatalogueById,
+  listPublicV2Inventory,
   listPublishedCatalogue,
   type CatalogueProductRecord,
   type PaginatedResult,
+  type PublicV2InventoryRecord,
 } from '../repositories';
 import type { CatalogueQuery } from '../schemas/catalogue.schema';
 import { NotFoundError, ServiceUnavailableError } from '../utils/AppError';
@@ -20,6 +22,19 @@ export async function getCatalogueProducts(
   }
 
   return listPublishedCatalogue(supabaseClient, query);
+}
+
+/**
+ * Lists active public v2 inventory SKUs from `photo_v2_inventory`.
+ */
+export async function getPublicV2Inventory(
+  supabaseClient: SupabaseClient | null,
+): Promise<PublicV2InventoryRecord[]> {
+  if (!supabaseClient) {
+    throw new ServiceUnavailableError('Catalogue inventory service is not configured');
+  }
+
+  return listPublicV2Inventory(supabaseClient);
 }
 
 /**

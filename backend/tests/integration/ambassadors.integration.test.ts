@@ -62,6 +62,15 @@ interface MockTableState {
 
 function createScopedAmbassadorClient(userId: string, state: MockTableState) {
   const from = vi.fn((table: string) => {
+    if (table === 'photo_v2_staff') {
+      return {
+        select: vi.fn().mockReturnValue({
+          eq: vi.fn().mockReturnValue({
+            maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+          }),
+        }),
+      };
+    }
     if (table === 'photo_staff') {
       return {
         select: vi.fn().mockReturnValue({
@@ -166,36 +175,46 @@ function createScopedAmbassadorClient(userId: string, state: MockTableState) {
     }
 
     if (table === 'photo_referral_orders') {
+      const orderFn = vi.fn((orderCol: string, orderOpts: unknown) => {
+        state.recordedQueries?.push({
+          table,
+          op: 'order',
+          col: orderCol,
+          extra: orderOpts,
+        });
+        return {
+          range: vi.fn((fromIdx: number, toIdx: number) => {
+            state.recordedQueries?.push({
+              table,
+              op: 'range',
+              extra: { from: fromIdx, to: toIdx },
+            });
+            return Promise.resolve({
+              data: state.referralsSelect?.data ?? [],
+              count: state.referralsSelect?.count ?? 0,
+              error: state.referralsSelect?.error ?? null,
+            });
+          }),
+        };
+      });
+      const referralChain = {
+        gte: vi.fn((col: string, val: unknown) => {
+          state.recordedQueries?.push({ table, op: 'gte', col, val });
+          return referralChain;
+        }),
+        lte: vi.fn((col: string, val: unknown) => {
+          state.recordedQueries?.push({ table, op: 'lte', col, val });
+          return referralChain;
+        }),
+        order: orderFn,
+      };
       return {
         select: vi.fn((cols: string, opts: unknown) => {
           state.recordedQueries?.push({ table, op: 'select', extra: { cols, opts } });
           return {
             eq: vi.fn((col: string, val: unknown) => {
               state.recordedQueries?.push({ table, op: 'eq', col, val });
-              return {
-                order: vi.fn((orderCol: string, orderOpts: unknown) => {
-                  state.recordedQueries?.push({
-                    table,
-                    op: 'order',
-                    col: orderCol,
-                    extra: orderOpts,
-                  });
-                  return {
-                    range: vi.fn((fromIdx: number, toIdx: number) => {
-                      state.recordedQueries?.push({
-                        table,
-                        op: 'range',
-                        extra: { from: fromIdx, to: toIdx },
-                      });
-                      return Promise.resolve({
-                        data: state.referralsSelect?.data ?? [],
-                        count: state.referralsSelect?.count ?? 0,
-                        error: state.referralsSelect?.error ?? null,
-                      });
-                    }),
-                  };
-                }),
-              };
+              return referralChain;
             }),
           };
         }),
@@ -296,6 +315,10 @@ describe('Ambassador Profile API (/api/v1/ambassadors/me)', () => {
       createdAt: '2026-12-10T10:00:00.000Z',
       social: '@ananyarao',
       experience: 'Organized 3 campus photo walks',
+      socialLinks: null,
+      bio: null,
+      college: null,
+      pincode: null,
     });
 
     expect(factoryCalls).toHaveBeenCalledWith('verified.ambassador.jwt');
@@ -388,6 +411,10 @@ describe('Ambassador Profile API (/api/v1/ambassadors/me)', () => {
       createdAt: '2026-12-10T10:00:00.000Z',
       social: '@ananyarao',
       experience: 'Organized 3 campus photo walks',
+      socialLinks: null,
+      bio: null,
+      college: null,
+      pincode: null,
     });
     expect(recordedQueries).toContainEqual({
       table: 'photo_profiles',
@@ -395,6 +422,50 @@ describe('Ambassador Profile API (/api/v1/ambassadors/me)', () => {
       col: 'id',
       val: AMBASSADOR_ID,
     });
+  });
+
+  it('normalizes whitespace-only optional city to empty string on PATCH /api/v1/ambassadors/me', async () => {
+    const config = createConfiguredEnv();
+    const user = createFakeUser();
+
+    const scoped = createScopedAmbassadorClient(user.id, {
+      profileUpdate: {
+        data: {
+          id: user.id,
+          email: user.email,
+          name: 'Ananya Rao',
+          phone: '+91 98450 12345',
+          city: '',
+          active: true,
+          created_at: '2026-12-01T10:00:00.000Z',
+        },
+      },
+      ambassadorDetail: {
+        data: {
+          user_id: user.id,
+          application_id: APPLICATION_ID,
+          referral_code: 'MP-0123456789ABCDEF0123456789ABCDEF',
+          active: true,
+          created_at: '2026-12-10T10:00:00.000Z',
+        },
+      },
+    });
+    requestScopedClientRef.current = scoped.client;
+
+    const app = createApp({
+      config,
+      supabaseClient: {
+        auth: { getUser: vi.fn().mockResolvedValue({ data: { user }, error: null }) },
+      } as unknown as SupabaseClient,
+    });
+
+    const res = await request(app)
+      .patch('/api/v1/ambassadors/me')
+      .set('Authorization', 'Bearer verified.ambassador.jwt')
+      .send({ city: '   ' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.profile.city).toBe('');
   });
 
   it('rejects customer, staff, and inactive ambassador accounts with 403', async () => {
@@ -480,11 +551,14 @@ describe('Ambassador Profile API (/api/v1/ambassadors/me)', () => {
       { referralCode: 'MP-HACKED', name: 'Ananya Rao' },
       { email: 'spoof@example.com', name: 'Ananya Rao' },
       { userId: OTHER_AMBASSADOR_ID, name: 'Ananya Rao' },
+      { id: OTHER_AMBASSADOR_ID, name: 'Ananya Rao' },
+      { role: 'admin', name: 'Ananya Rao' },
       { active: false, name: 'Ananya Rao' },
+      { profileActive: false, name: 'Ananya Rao' },
+      { ambassadorActive: false, name: 'Ananya Rao' },
       { applicationId: APPLICATION_ID, name: 'Ananya Rao' },
       { social: '@newhandle', name: 'Ananya Rao' },
-      { bio: 'Updated bio', name: 'Ananya Rao' },
-      { college: 'Some College', name: 'Ananya Rao' },
+      { pincode: 'bad!@#', name: 'Ananya Rao' },
     ];
 
     for (const payload of invalidPayloads) {
@@ -820,5 +894,63 @@ describe('Ambassador Referral Attribution API (/api/v1/ambassadors/me/referrals)
     expect(res.status).toBe(403);
     expect(res.body.error.code).toBe('FORBIDDEN');
     expect(JSON.stringify(res.body)).not.toContain('photo_referral_orders');
+  });
+
+  it('supports validated from/to date-range filtering and rejects invalid date bounds with 422', async () => {
+    const config = createConfiguredEnv();
+    const user = createFakeUser();
+    const recordedQueries: Array<{ table: string; op: string; col?: string; val?: unknown }> = [];
+
+    requestScopedClientRef.current = createScopedAmbassadorClient(user.id, {
+      recordedQueries,
+      referralsSelect: {
+        count: 1,
+        data: [
+          {
+            order_id: '33333333-3333-4333-8333-333333333333',
+            ambassador_id: AMBASSADOR_ID,
+            created_at: '2026-12-10T10:00:00.000Z',
+          },
+        ],
+      },
+    }).client;
+
+    const app = createApp({
+      config,
+      supabaseClient: {
+        auth: { getUser: vi.fn().mockResolvedValue({ data: { user }, error: null }) },
+      } as unknown as SupabaseClient,
+    });
+
+    const validRes = await request(app)
+      .get('/api/v1/ambassadors/me/referrals?from=2026-12-01&to=2026-12-31')
+      .set('Authorization', 'Bearer verified.ambassador.jwt');
+
+    expect(validRes.status).toBe(200);
+    expect(validRes.body.data.total).toBe(1);
+    expect(recordedQueries).toContainEqual({
+      table: 'photo_referral_orders',
+      op: 'gte',
+      col: 'created_at',
+      val: '2026-12-01T00:00:00.000Z',
+    });
+    expect(recordedQueries).toContainEqual({
+      table: 'photo_referral_orders',
+      op: 'lte',
+      col: 'created_at',
+      val: '2026-12-31T23:59:59.999Z',
+    });
+
+    for (const invalidQuery of [
+      'from=not-a-date',
+      'to=2026-02-31',
+      'from=2026-12-20&to=2026-12-10',
+    ]) {
+      const invalidRes = await request(app)
+        .get(`/api/v1/ambassadors/me/referrals?${invalidQuery}`)
+        .set('Authorization', 'Bearer verified.ambassador.jwt');
+      expect(invalidRes.status).toBe(422);
+      expect(invalidRes.body.error.code).toBe('VALIDATION_ERROR');
+    }
   });
 });

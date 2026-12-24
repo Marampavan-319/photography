@@ -7,7 +7,6 @@ import { AMBASSADOR_SESSION_KEY } from "@/lib/ambassador-demo";
 import {
   loginAmbassadorWithApi,
   mapServerAmbassadorToUiSession,
-  requestAmbassadorPasswordReset,
 } from "@/lib/ambassadorApi";
 import { formatAuthApiError } from "@/lib/customerAuth";
 
@@ -18,10 +17,6 @@ export default function AmbassadorAuthPage() {
   const [notice, setNotice] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showForgot, setShowForgot] = useState(false);
-  const [resetEmail, setResetEmail] = useState("");
-  const [resetMessage, setResetMessage] = useState("");
-  const [resetError, setResetError] = useState("");
-  const [isSendingReset, setIsSendingReset] = useState(false);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -43,24 +38,7 @@ export default function AmbassadorAuthPage() {
         )
       );
     } finally {
-      setIsSubmitting(false);
-    }
-  }
-
-  async function handleForgotSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setResetError("");
-    setResetMessage("");
-    setIsSendingReset(true);
-    try {
-      await requestAmbassadorPasswordReset(resetEmail);
-      setResetMessage("If an account matches this email, password reset instructions have been sent.");
-    } catch (err) {
-      setResetError(
-        formatAuthApiError(err, "Unable to send password reset email right now.")
-      );
-    } finally {
-      setIsSendingReset(false);
+      setIsSubmitting(false); 
     }
   }
 
@@ -153,51 +131,26 @@ export default function AmbassadorAuthPage() {
 
             </>
           ) : (
-            <form onSubmit={handleForgotSubmit} className="flex flex-col gap-4 bg-[#F8F9FA] p-4 rounded-xl border border-[#E5E7EB]">
+            <div className="flex flex-col gap-4 bg-[#F8F9FA] p-4 rounded-xl border border-[#E5E7EB]">
               <div className="flex items-center gap-2 text-[#111827]">
                 <KeyRound className="w-4 h-4 text-[#4F46E5]" aria-hidden="true" />
                 <h3 className="font-sans text-lg font-semibold">
-                  Reset Ambassador Password
+                  Password Reset Policy
                 </h3>
               </div>
-              <p className="text-xs leading-relaxed text-[#6B7280]">
-                Enter your registered Ambassador email address to receive password recovery instructions.
+              <p role="status" className="text-xs leading-relaxed text-[#6B7280]">
+                Self-service password reset is disabled for active Ambassador accounts. Please contact an administrator for password assistance.
               </p>
-              {resetError && (
-                <p role="alert" className="text-xs font-semibold text-[#FF5C35]">{resetError}</p>
-              )}
-              {resetMessage && (
-                <p role="status" className="text-xs font-semibold text-[#1E9E63]">{resetMessage}</p>
-              )}
-              <input
-                type="email"
-                required
-                value={resetEmail}
-                onChange={(e) => setResetEmail(e.target.value)}
-                placeholder="you@example.com"
-                className="rounded-md border border-[#E5E7EB] bg-white px-3.5 py-2.5 text-sm text-[#111827] focus:border-[#FF5C35] focus:outline-none focus:ring-1 focus:ring-[#FF5C35]"
-              />
               <div className="flex flex-wrap gap-2">
                 <button
-                  type="submit"
-                  disabled={isSendingReset}
-                  className="px-5 py-2.5 rounded-full bg-[#FF5C35] text-white font-sans text-xs font-semibold hover:bg-[#e84e29] cursor-pointer disabled:opacity-60"
-                >
-                  {isSendingReset ? "Sending..." : "Send Reset Link"}
-                </button>
-                <button
                   type="button"
-                  onClick={() => {
-                    setShowForgot(false);
-                    setResetError("");
-                    setResetMessage("");
-                  }}
+                  onClick={() => setShowForgot(false)}
                   className="px-4 py-2.5 rounded-full border border-[#E5E7EB] bg-white text-[#111827] font-sans text-xs font-semibold hover:bg-[#FFF4F0] hover:border-[#FF5C35] cursor-pointer"
                 >
                   Back to Sign In
                 </button>
               </div>
-            </form>
+            </div>
           )}
 
         </div>

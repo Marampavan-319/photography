@@ -1,0 +1,25 @@
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','4841d01f-ee99-4b3c-84ff-a1d6b25565d2',true);
+do $$ declare t uuid; n int; begin
+ t:=public.photo_support_create_v2('QA rollback','Automated validation only',null);
+ if not exists(select 1 from public.photo_v2_support where id=t and status='Received') then raise exception 'Support create failed';end if;
+ perform set_config('request.jwt.claim.sub','e1b3132e-ae3a-4466-a306-115e07528beb',true);
+ if not exists(select 1 from public.photo_v2_support where id=t) then raise exception 'Staff support read failed';end if;
+ perform public.photo_support_update_v2(t,'Resolved');
+ perform public.photo_stock_update_v2('product-mp-frames-01-Size=12%20%C3%97%2018',1,'QA rollback',null);
+ if not exists(select 1 from public.photo_v2_inventory where sku='product-mp-frames-01-Size=12%20%C3%97%2018' and stock=11) then raise exception 'Stock adjustment failed';end if;
+ perform public.photo_stock_update_v2('product-mp-frames-01-Size=12%20%C3%97%2018',null,'',false);
+ if not exists(select 1 from public.photo_v2_inventory where sku='product-mp-frames-01-Size=12%20%C3%97%2018' and not active) then raise exception 'Pause failed';end if;
+ perform set_config('request.jwt.claim.sub','4841d01f-ee99-4b3c-84ff-a1d6b25565d2',true);
+ if not exists(select 1 from public.photo_v2_support where id=t and status='Resolved') then raise exception 'Customer ticket status failed';end if;
+ begin perform public.photo_stock_update_v2('product-mp-frames-01-Size=12%20%C3%97%2018',1,'forbidden',null);raise exception 'CUSTOMER WRONG ACCESS';exception when others then if sqlerrm='CUSTOMER WRONG ACCESS' then raise;end if;end;
+ insert into public.photo_saved_cart(user_id,lines) values(auth.uid(),'[{"sku":"QA rollback","qty":1}]') on conflict(user_id) do update set lines=excluded.lines;
+ if not exists(select 1 from public.photo_saved_cart where user_id=auth.uid() and lines->0->>'sku'='QA rollback') then raise exception 'Cart error';end if;
+ perform set_config('request.jwt.claim.sub','67013e2b-04e6-4580-b0eb-252023c42955',true);
+ perform public.photo_staff_active_v2('e1b3132e-ae3a-4466-a306-115e07528beb',false);
+ perform set_config('request.jwt.claim.sub','e1b3132e-ae3a-4466-a306-115e07528beb',true);
+ begin perform public.photo_stock_update_v2('product-mp-frames-01-Size=12%20%C3%97%2018',1,'forbidden',null);raise exception 'DISABLED STAFF WRONG ACCESS';exception when others then if sqlerrm='DISABLED STAFF WRONG ACCESS' then raise;end if;end;
+end $$;
+reset role;
+rollback;

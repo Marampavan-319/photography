@@ -1,25 +1,28 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
   Award,
-  Camera,
   CheckCircle2,
   Clock,
+  RefreshCw,
   Send,
   ShieldAlert,
   UserCheck,
   XCircle,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
-import { UserAvatar } from "@/components/UserAvatar";
-import { processCustomerPhotoUpload } from "@/lib/photoUpload";
-import { DEFAULT_COLLEGES, listAvailableColleges } from "@/lib/portal-data";
-import type { ApplicationStatus } from "@/types/store";
+import { ApiClientError } from "@/lib/apiClient";
+import { readStoredCustomerAuthSession } from "@/lib/customerAuth";
+import {
+  fetchMyApplicationsFromApi,
+  submitAmbassadorApplicationOnApi,
+} from "@/lib/customerPortalApi";
+import type { AmbassadorApplication, ApplicationStatus } from "@/types/store";
 
-const OTHER_COLLEGE_VALUE = "__OTHER__";
+const PHONE_PATTERN = /^[+\d\s().-]+$/;
 
 function StatusBadge({ status }: { status: ApplicationStatus }) {
   if (status === "Approved") {
@@ -59,79 +62,170 @@ export default function ApplyAmbassadorPage() {
 }
 
 function ApplyAmbassadorInner() {
-  const {
-    hydrated,
-    isLoggedIn,
-    profile,
-    loginDemo,
-    submitAmbassadorApplication,
-    getCustomerApplicationStatus,
-  } = useStore();
-
-  const availableColleges = hydrated
-    ? listAvailableColleges()
-    : DEFAULT_COLLEGES;
+  const { hydrated, isLoggedIn, profile } = useStore();
 
   const [fullName, setFullName] = useState(profile.name);
-  const [email, setEmail] = useState(profile.email);
   const [phone, setPhone] = useState(profile.phone);
-  const [selectedCollegeOption, setSelectedCollegeOption] = useState(
-    DEFAULT_COLLEGES[0]
-  );
-  const [customCollegeName, setCustomCollegeName] = useState("");
-  const [pincode, setPincode] = useState("");
-  const [pincodeTouched, setPincodeTouched] = useState(false);
-  const [avatarUrl, setAvatarUrl] = useState<string | undefined>(
-    profile.avatarUrl
-  );
   const [socialLinks, setSocialLinks] = useState("");
   const [reason, setReason] = useState("");
   const [experience, setExperience] = useState("");
   const [formError, setFormError] = useState("");
-  const [submittedAppId, setSubmittedAppId] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const isOtherSelected = selectedCollegeOption === OTHER_COLLEGE_VALUE;
-  const resolvedCollege = isOtherSelected
-    ? customCollegeName.trim()
-    : selectedCollegeOption;
-  const isPincodeValid = /^\d{6}$/.test(pincode);
+  const [latestApplication, setLatestApplication] =
+    useState<AmbassadorApplication | null>(null);
+  const [isLoadingStatus, setIsLoadingStatus] = useState(false);
+  const [statusError, setStatusError] = useState<string | null>(null);
+  const [hasValidAuth, setHasValidAuth] = useState(false);
 
-  const appInfo = getCustomerApplicationStatus(
-    isLoggedIn ? profile.email : email
-  );
-  const currentStatus = appInfo.status;
+  const loadApplicationStatus = useCallback(async () => {
+    const storedAuth = readStoredCustomerAuthSession();
+    if (!hydrated || !isLoggedIn || !storedAuth?.session?.accessToken) {
+      setHasValidAuth(false);
+      setLatestApplication(null);
+      setStatusError(null);
+      return;
+    }
 
-  function handleSubmit(e: React.FormEvent) {
+    setHasValidAuth(true);
+    setIsLoadingStatus(true);
+    setStatusError(null);
+
+    try {
+      const history = await fetchMyApplicationsFromApi(profile.email);
+      setLatestApplication(history[0] ?? null);
+    } catch (err) {
+      if (
+        err instanceof ApiClientError &&
+        (err.status === 401 || err.code === "UNAUTHORIZED")
+      ) {
+        setHasValidAuth(false);
+        setStatusError("Your session has expired. Please sign in again.");
+      } else {
+        setStatusError(
+          err instanceof Error && err.message.trim()
+            ? err.message
+            : "Unable to retrieve your application status from the server."
+        );
+      }
+    } finally {
+      setIsLoadingStatus(false);
+    }
+  }, [hydrated, isLoggedIn, profile.email]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    setFullName((prev) => prev || profile.name);
+    setPhone((prev) => prev || profile.phone);
+  }, [hydrated, profile.name, profile.phone]);
+
+  useEffect(() => {
+    void loadApplicationStatus();
+  }, [loadApplicationStatus]);
+
+  const currentStatus: ApplicationStatus =
+    latestApplication?.status ?? "Not Applied";
+
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (isSubmitting) return;
     setFormError("");
-    setPincodeTouched(true);
 
-    if (isOtherSelected && customCollegeName.trim().length < 2) {
-      setFormError("Please enter your college name.");
-      return;
-    }
-    if (!isPincodeValid) {
-      setFormError("Please enter a valid 6-digit numeric pincode.");
+    const storedAuth = readStoredCustomerAuthSession();
+    if (!isLoggedIn || !storedAuth?.session?.accessToken) {
+      setHasValidAuth(false);
+      setFormError("Please sign in with your Customer account before submitting.");
       return;
     }
 
-    const res = submitAmbassadorApplication({
-      fullName,
-      email,
-      phone,
-      college: resolvedCollege,
-      pincode,
-      isCustomCollege: isOtherSelected,
-      avatarUrl,
-      socialLinks,
-      reason,
-      experience,
-    });
-    if (!res.ok) {
-      setFormError(res.error || "Unable to submit application.");
+    if (currentStatus === "Pending" || currentStatus === "Approved") {
+      setFormError(
+        "You already have a pending or approved ambassador application."
+      );
       return;
     }
-    setSubmittedAppId(res.application?.id || "submitted");
+
+    const trimmedName = fullName.trim();
+    const trimmedPhone = phone.trim();
+    const trimmedSocial = socialLinks.trim();
+    const trimmedReason = reason.trim();
+    const trimmedExperience = experience.trim();
+
+    if (trimmedName.length < 2 || trimmedName.length > 150) {
+      setFormError("Full name must be between 2 and 150 characters.");
+      return;
+    }
+    if (
+      trimmedPhone.length < 7 ||
+      trimmedPhone.length > 35 ||
+      !PHONE_PATTERN.test(trimmedPhone)
+    ) {
+      setFormError(
+        "Phone number must be 7–35 characters and contain only digits, spaces, +, -, (, ), or ."
+      );
+      return;
+    }
+    if (trimmedSocial.length < 1 || trimmedSocial.length > 500) {
+      setFormError(
+        "Social profile link or handle must be between 1 and 500 characters."
+      );
+      return;
+    }
+    if (trimmedReason.length < 3 || trimmedReason.length > 2000) {
+      setFormError("Reason must be between 3 and 2000 characters.");
+      return;
+    }
+    if (trimmedExperience.length > 1500) {
+      setFormError("Experience must not exceed 1500 characters.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const res = await submitAmbassadorApplicationOnApi({
+        fullName: trimmedName,
+        phone: trimmedPhone,
+        socialLinks: trimmedSocial,
+        reason: trimmedReason,
+        experience: trimmedExperience,
+      });
+
+      const created = res.application;
+      setLatestApplication({
+        id: created.id,
+        customerId: created.customerId,
+        fullName: created.fullName,
+        email: profile.email,
+        phone: created.phone,
+        socialLinks: created.social,
+        reason: created.reason,
+        experience: created.experience || undefined,
+        status: created.status,
+        submittedAt: created.createdAt,
+      });
+    } catch (err) {
+      if (err instanceof ApiClientError && err.status === 409) {
+        setFormError(
+          err.message ||
+            "You already have a pending or approved ambassador application."
+        );
+        void loadApplicationStatus();
+      } else if (
+        err instanceof ApiClientError &&
+        (err.status === 401 || err.code === "UNAUTHORIZED")
+      ) {
+        setHasValidAuth(false);
+        setFormError("Your session has expired. Please sign in again.");
+      } else {
+        setFormError(
+          err instanceof Error && err.message.trim()
+            ? err.message
+            : "Unable to submit application. Please try again."
+        );
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -148,11 +242,16 @@ function ApplyAmbassadorInner() {
             Applications are reviewed by the Admin Team.
           </p>
         </div>
-        {hydrated && <StatusBadge status={currentStatus} />}
+        {hydrated && hasValidAuth && !isLoadingStatus && !statusError && (
+          <StatusBadge status={currentStatus} />
+        )}
       </div>
 
-      {/* Require Customer Login before applying */}
-      {hydrated && !isLoggedIn ? (
+      {!hydrated ? (
+        <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-8 text-center text-sm text-on-surface-variant">
+          Loading application portal...
+        </div>
+      ) : !isLoggedIn || !hasValidAuth ? (
         <div className="bg-surface-container-lowest rounded-xl border-4 border-tertiary border-gold-frame p-8 shadow-sm text-center flex flex-col items-center gap-4">
           <span className="w-12 h-12 rounded-full bg-primary-container text-primary inline-flex items-center justify-center">
             <UserCheck className="w-6 h-6" aria-hidden="true" />
@@ -160,27 +259,51 @@ function ApplyAmbassadorInner() {
           <h2 className="font-headline text-2xl font-semibold text-primary">
             Sign In to Apply as an Ambassador
           </h2>
+          {statusError && (
+            <p
+              role="alert"
+              className="p-3 rounded-lg bg-error-container text-on-error-container text-xs font-semibold max-w-md"
+            >
+              {statusError}
+            </p>
+          )}
           <p className="text-sm text-on-surface-variant max-w-md">
             Please sign in with your registered Customer account so we can link
-            your Ambassador application to your profile and notify you when the Admin Team reviews it.
+            your Ambassador application to your profile and notify you when the
+            Admin Team reviews it.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
             <Link
-              href="/auth"
+              href="/customer/auth"
               className="px-6 py-2.5 rounded-full bg-primary text-on-primary font-label text-sm font-semibold hover:bg-secondary"
             >
               Customer Login / Register
             </Link>
-            <button
-              type="button"
-              onClick={loginDemo}
-              className="px-6 py-2.5 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold hover:opacity-95 cursor-pointer"
-            >
-              Demo Customer Login (Meera Nair)
-            </button>
           </div>
         </div>
-      ) : currentStatus === "Pending" || submittedAppId ? (
+      ) : isLoadingStatus ? (
+        <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-8 text-center text-sm text-on-surface-variant">
+          Checking your Ambassador application status...
+        </div>
+      ) : statusError ? (
+        <div className="bg-surface-container-lowest rounded-xl border border-error/40 p-8 shadow-sm text-center flex flex-col items-center gap-4">
+          <ShieldAlert className="w-10 h-10 text-error" aria-hidden="true" />
+          <h2 className="font-headline text-2xl font-semibold text-primary">
+            Unable to Load Application Status
+          </h2>
+          <p role="alert" className="text-sm text-on-error-container max-w-md">
+            {statusError}
+          </p>
+          <button
+            type="button"
+            onClick={() => void loadApplicationStatus()}
+            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-primary text-on-primary font-label text-sm font-semibold hover:bg-secondary cursor-pointer"
+          >
+            <RefreshCw className="w-4 h-4" aria-hidden="true" />
+            <span>Retry</span>
+          </button>
+        </div>
+      ) : currentStatus === "Pending" ? (
         <div className="bg-surface-container-lowest rounded-xl border-4 border-tertiary border-gold-frame p-8 shadow-sm flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
@@ -192,8 +315,13 @@ function ApplyAmbassadorInner() {
                   Application Submitted &amp; Pending Review
                 </h2>
                 <p className="text-xs text-on-surface-variant">
-                  Submitted on {appInfo.latest?.submittedAt || "Today"} ·
-                  Submitted to Admin Team for review
+                  Submitted on{" "}
+                  {latestApplication?.submittedAt
+                    ? new Date(latestApplication.submittedAt).toLocaleDateString(
+                        "en-IN"
+                      )
+                    : "Today"}{" "}
+                  · Submitted to Admin Team for review
                 </p>
               </div>
             </div>
@@ -206,14 +334,14 @@ function ApplyAmbassadorInner() {
             your profile and social portfolio.
           </p>
 
-          {appInfo.latest && (
+          {latestApplication && (
             <div className="p-4 rounded-xl bg-surface border border-outline-variant text-xs grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <span className="font-label font-semibold text-primary block">
                   Applicant
                 </span>
                 <span className="text-on-surface-variant">
-                  {appInfo.latest.fullName} ({appInfo.latest.email})
+                  {latestApplication.fullName} ({profile.email})
                 </span>
               </div>
               <div>
@@ -221,36 +349,15 @@ function ApplyAmbassadorInner() {
                   Social Media Links
                 </span>
                 <span className="text-on-surface-variant">
-                  {appInfo.latest.socialLinks}
+                  {latestApplication.socialLinks}
                 </span>
               </div>
-              {appInfo.latest.college && (
-                <div>
-                  <span className="font-label font-semibold text-primary block">
-                    College Name
-                  </span>
-                  <span className="text-on-surface-variant">
-                    {appInfo.latest.college}
-                    {appInfo.latest.isCustomCollege ? " (Newly entered)" : ""}
-                  </span>
-                </div>
-              )}
-              {appInfo.latest.pincode && (
-                <div>
-                  <span className="font-label font-semibold text-primary block">
-                    Pincode
-                  </span>
-                  <span className="text-on-surface-variant">
-                    {appInfo.latest.pincode}
-                  </span>
-                </div>
-              )}
               <div className="sm:col-span-2">
                 <span className="font-label font-semibold text-primary block">
                   Application Reason
                 </span>
                 <span className="text-on-surface-variant">
-                  {appInfo.latest.reason}
+                  {latestApplication.reason}
                 </span>
               </div>
             </div>
@@ -316,7 +423,7 @@ function ApplyAmbassadorInner() {
         </div>
       ) : (
         <div className="bg-surface-container-lowest rounded-xl border-4 border-tertiary border-gold-frame p-6 md:p-8 shadow-sm">
-          {currentStatus === "Rejected" && appInfo.latest && (
+          {currentStatus === "Rejected" && latestApplication && (
             <div className="mb-6 p-4 rounded-xl bg-error-container/50 border border-error/40 flex items-start gap-3">
               <ShieldAlert
                 className="w-5 h-5 text-error shrink-0 mt-0.5"
@@ -324,11 +431,19 @@ function ApplyAmbassadorInner() {
               />
               <div className="text-xs">
                 <p className="font-label font-semibold text-on-error-container">
-                  Previous Application Not Approved ({appInfo.latest.reviewedAt || appInfo.latest.submittedAt})
+                  Previous Application Not Approved (
+                  {latestApplication.reviewedAt
+                    ? new Date(latestApplication.reviewedAt).toLocaleDateString(
+                        "en-IN"
+                      )
+                    : new Date(
+                        latestApplication.submittedAt
+                      ).toLocaleDateString("en-IN")}
+                  )
                 </p>
-                {appInfo.latest.reviewNotes && (
+                {latestApplication.reviewNotes && (
                   <p className="text-on-error-container/90 mt-1">
-                    Admin note: {appInfo.latest.reviewNotes}
+                    Admin note: {latestApplication.reviewNotes}
                   </p>
                 )}
                 <p className="text-on-error-container/80 mt-1">
@@ -349,54 +464,12 @@ function ApplyAmbassadorInner() {
               </div>
             )}
 
-            {/* Profile Picture Upload */}
-            <div className="p-4 rounded-xl bg-primary-container/35 border border-outline-variant flex flex-wrap items-center gap-4">
-              <UserAvatar avatarUrl={avatarUrl} name={fullName} size="lg" />
-              <div className="flex-1 min-w-0">
-                <p className="font-label text-sm font-semibold text-primary">
-                  Applicant Profile Picture
-                </p>
-                <p className="text-xs text-on-surface-variant mt-0.5">
-                  Shown to the Admin Team during application review (JPG,
-                  PNG, WebP up to 5 MB).
-                </p>
-                <div className="flex flex-wrap items-center gap-3 mt-2.5">
-                  <label
-                    htmlFor="applyAmbPhoto"
-                    className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-primary text-on-primary font-label text-xs font-semibold hover:bg-secondary cursor-pointer"
-                  >
-                    <Camera className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>{avatarUrl ? "Replace Photo" : "Upload Photo"}</span>
-                  </label>
-                  <input
-                    id="applyAmbPhoto"
-                    type="file"
-                    accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-                    className="sr-only"
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      setFormError("");
-                      const res = await processCustomerPhotoUpload(file);
-                      if (!res.ok) {
-                        setFormError(res.error);
-                        return;
-                      }
-                      setAvatarUrl(res.photo.dataUrl);
-                    }}
-                  />
-                  {avatarUrl && (
-                    <button
-                      type="button"
-                      onClick={() => setAvatarUrl(undefined)}
-                      className="text-xs font-label font-semibold text-error hover:underline cursor-pointer"
-                    >
-                      Remove
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
+            <p className="text-xs text-on-surface-variant bg-surface p-3 rounded-lg border border-outline-variant">
+              Your application is linked to your signed-in account email (
+              <strong className="text-primary">{profile.email}</strong>). Full
+              name, phone number, social handle/link, reason, and experience are
+              submitted for review.
+            </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <label className="flex flex-col gap-1">
@@ -414,14 +487,14 @@ function ApplyAmbassadorInner() {
 
               <label className="flex flex-col gap-1">
                 <span className="font-label text-xs font-semibold text-primary">
-                  Email <span className="text-error">*</span>
+                  Account Email
                 </span>
                 <input
                   type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="rounded-md border border-outline-variant bg-surface px-3.5 py-2.5 text-sm"
+                  readOnly
+                  disabled
+                  value={profile.email}
+                  className="rounded-md border border-outline-variant bg-surface/60 px-3.5 py-2.5 text-sm text-on-surface-variant cursor-not-allowed"
                 />
               </label>
 
@@ -450,78 +523,6 @@ function ApplyAmbassadorInner() {
                   placeholder="https://instagram.com/yourhandle"
                   className="rounded-md border border-outline-variant bg-surface px-3.5 py-2.5 text-sm"
                 />
-              </label>
-
-              <label className="flex flex-col gap-1 sm:col-span-2">
-                <span className="font-label text-xs font-semibold text-primary">
-                  College Name <span className="text-error">*</span>
-                </span>
-                <select
-                  required
-                  value={selectedCollegeOption}
-                  onChange={(e) => {
-                    const nextVal = e.target.value;
-                    setSelectedCollegeOption(nextVal);
-                    if (nextVal !== OTHER_COLLEGE_VALUE) {
-                      setCustomCollegeName("");
-                    }
-                    setFormError("");
-                  }}
-                  className="rounded-md border border-outline-variant bg-surface px-3.5 py-2.5 text-sm"
-                >
-                  {availableColleges.map((col) => (
-                    <option key={col} value={col}>
-                      {col}
-                    </option>
-                  ))}
-                  <option value={OTHER_COLLEGE_VALUE}>Other</option>
-                </select>
-              </label>
-
-              {isOtherSelected && (
-                <label className="flex flex-col gap-1 sm:col-span-2">
-                  <span className="font-label text-xs font-semibold text-primary">
-                    Enter Your College Name <span className="text-error">*</span>
-                  </span>
-                  <input
-                    type="text"
-                    required
-                    value={customCollegeName}
-                    onChange={(e) => {
-                      setFormError("");
-                      setCustomCollegeName(e.target.value);
-                    }}
-                    placeholder="Type your college name"
-                    className="rounded-md border border-outline-variant bg-surface px-3.5 py-2.5 text-sm"
-                  />
-                </label>
-              )}
-
-              <label className="flex flex-col gap-1 sm:col-span-2">
-                <span className="font-label text-xs font-semibold text-primary">
-                  Pincode <span className="text-error">*</span>
-                </span>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  required
-                  maxLength={6}
-                  pattern="[0-9]{6}"
-                  value={pincode}
-                  onChange={(e) => {
-                    setFormError("");
-                    setPincode(e.target.value.replace(/\D/g, "").slice(0, 6));
-                  }}
-                  onBlur={() => setPincodeTouched(true)}
-                  placeholder="Enter your 6-digit pincode"
-                  aria-invalid={pincodeTouched && !isPincodeValid}
-                  className="rounded-md border border-outline-variant bg-surface px-3.5 py-2.5 text-sm"
-                />
-                {pincodeTouched && !isPincodeValid && (
-                  <span className="text-xs text-error">
-                    Please enter a valid 6-digit numeric pincode.
-                  </span>
-                )}
               </label>
             </div>
 
@@ -562,10 +563,15 @@ function ApplyAmbassadorInner() {
               </Link>
               <button
                 type="submit"
-                className="inline-flex items-center gap-2 px-7 py-3 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold shadow-sm hover:opacity-95 cursor-pointer"
+                disabled={isSubmitting}
+                className="inline-flex items-center gap-2 px-7 py-3 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold shadow-sm hover:opacity-95 cursor-pointer disabled:opacity-60"
               >
                 <Send className="w-4 h-4" aria-hidden="true" />
-                <span>Submit Application to Admin</span>
+                <span>
+                  {isSubmitting
+                    ? "Submitting..."
+                    : "Submit Application to Admin"}
+                </span>
               </button>
             </div>
           </form>

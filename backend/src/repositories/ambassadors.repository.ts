@@ -5,7 +5,8 @@ import { mapSupabaseDatabaseError } from '../utils/supabaseError';
 import type { PaginatedResult } from './index';
 
 const PROFILE_COLUMNS = 'id, email, name, phone, city, active, created_at';
-const AMBASSADOR_COLUMNS = 'user_id, application_id, referral_code, active, created_at';
+const AMBASSADOR_COLUMNS =
+  'user_id, application_id, referral_code, active, created_at, social_links, bio, college, pincode';
 const APPLICATION_COLUMNS = 'id, customer_id, social, experience';
 const REFERRAL_ORDER_COLUMNS = 'order_id, ambassador_id, created_at';
 
@@ -33,12 +34,20 @@ export interface AmbassadorProfileRecord {
   createdAt: string;
   social: string;
   experience: string;
+  socialLinks: Record<string, string> | null;
+  bio: string | null;
+  college: string | null;
+  pincode: string | null;
 }
 
 export interface AmbassadorProfileUpdateInput {
   name?: string;
   phone?: string;
   city?: string;
+  socialLinks?: Record<string, string> | null;
+  bio?: string | null;
+  college?: string | null;
+  pincode?: string | null;
 }
 
 interface RawProfileRow {
@@ -57,6 +66,10 @@ interface RawAmbassadorRow {
   referral_code?: unknown;
   active?: unknown;
   created_at?: unknown;
+  social_links?: unknown;
+  bio?: unknown;
+  college?: unknown;
+  pincode?: unknown;
 }
 
 interface RawApplicationRow {
@@ -142,6 +155,15 @@ function normalizeAmbassadorProfile(
     createdAt,
     social: application ? asString(application.social) : '',
     experience: application ? asString(application.experience) : '',
+    socialLinks:
+      ambassador.social_links &&
+      typeof ambassador.social_links === 'object' &&
+      !Array.isArray(ambassador.social_links)
+        ? (ambassador.social_links as Record<string, string>)
+        : null,
+    bio: typeof ambassador.bio === 'string' ? ambassador.bio : null,
+    college: typeof ambassador.college === 'string' ? ambassador.college : null,
+    pincode: typeof ambassador.pincode === 'string' ? ambassador.pincode : null,
   };
 }
 
@@ -240,31 +262,86 @@ export async function updateAmbassadorProfile(
   userId: string,
   patch: AmbassadorProfileUpdateInput,
 ): Promise<AmbassadorProfileRecord | null> {
-  const updatePayload: AmbassadorProfileUpdateInput = {};
+  const profilePayload: { name?: string; phone?: string; city?: string } = {};
   if (patch.name !== undefined) {
-    updatePayload.name = patch.name;
+    profilePayload.name = patch.name;
   }
   if (patch.phone !== undefined) {
-    updatePayload.phone = patch.phone;
+    profilePayload.phone = patch.phone;
   }
   if (patch.city !== undefined) {
-    updatePayload.city = patch.city;
+    profilePayload.city = patch.city;
+  }
+
+  const ambassadorPayload: {
+    social_links?: Record<string, string> | null;
+    bio?: string | null;
+    college?: string | null;
+    pincode?: string | null;
+  } = {};
+  if (patch.socialLinks !== undefined) {
+    ambassadorPayload.social_links = patch.socialLinks;
+  }
+  if (patch.bio !== undefined) {
+    ambassadorPayload.bio = patch.bio;
+  }
+  if (patch.college !== undefined) {
+    ambassadorPayload.college = patch.college;
+  }
+  if (patch.pincode !== undefined) {
+    ambassadorPayload.pincode = patch.pincode;
   }
 
   try {
-    const { data: updatedProfileData, error: updateError } = await client
-      .from('photo_profiles')
-      .update(updatePayload)
-      .eq('id', userId)
-      .select(PROFILE_COLUMNS)
-      .maybeSingle();
+    let profileRow: RawProfileRow | null = null;
+    if (Object.keys(profilePayload).length > 0) {
+      const { data: updatedProfileData, error: updateError } = await client
+        .from('photo_profiles')
+        .update(profilePayload)
+        .eq('id', userId)
+        .select(PROFILE_COLUMNS)
+        .maybeSingle();
 
-    if (updateError) {
-      throw mapSupabaseDatabaseError(updateError);
+      if (updateError) {
+        throw mapSupabaseDatabaseError(updateError);
+      }
+
+      if (!isOwnedProfileRow(updatedProfileData, userId)) {
+        return null;
+      }
+      profileRow = updatedProfileData;
+    } else {
+      const { data: existingProfile, error: profileError } = await client
+        .from('photo_profiles')
+        .select(PROFILE_COLUMNS)
+        .eq('id', userId)
+        .limit(1)
+        .maybeSingle();
+
+      if (profileError) {
+        throw mapSupabaseDatabaseError(profileError);
+      }
+      if (!isOwnedProfileRow(existingProfile, userId)) {
+        return null;
+      }
+      profileRow = existingProfile;
     }
 
-    if (!isOwnedProfileRow(updatedProfileData, userId)) {
-      return null;
+    if (Object.keys(ambassadorPayload).length > 0) {
+      const { data: updatedAmbassadorData, error: ambUpdateError } = await client
+        .from('photo_ambassadors')
+        .update(ambassadorPayload)
+        .eq('user_id', userId)
+        .select(AMBASSADOR_COLUMNS)
+        .maybeSingle();
+
+      if (ambUpdateError) {
+        throw mapSupabaseDatabaseError(ambUpdateError);
+      }
+
+      if (!isOwnedAmbassadorRow(updatedAmbassadorData, userId)) {
+        return null;
+      }
     }
 
     const ambassadorBundle = await fetchAmbassadorAndApplication(client, userId);
@@ -273,7 +350,7 @@ export async function updateAmbassadorProfile(
     }
 
     return normalizeAmbassadorProfile(
-      updatedProfileData,
+      profileRow,
       ambassadorBundle.ambassador,
       ambassadorBundle.application,
     );
@@ -298,10 +375,19 @@ export async function listAmbassadorReferrals(
     const from = (params.page - 1) * params.limit;
     const to = from + params.limit - 1;
 
-    const { data, error, count } = await client
+    let query = client
       .from('photo_referral_orders')
       .select(REFERRAL_ORDER_COLUMNS, { count: 'exact' })
-      .eq('ambassador_id', ambassadorId)
+      .eq('ambassador_id', ambassadorId);
+
+    if (params.from) {
+      query = query.gte('created_at', params.from);
+    }
+    if (params.to) {
+      query = query.lte('created_at', params.to);
+    }
+
+    const { data, error, count } = await query
       .order('created_at', { ascending: false })
       .range(from, to);
 

@@ -4,9 +4,9 @@ import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Factory, ShieldCheck } from "lucide-react";
 import {
-  MANUFACTURER_SESSION_KEY,
-  verifyManufacturerAccount,
-} from "@/lib/portal-data";
+  loginManufacturerWithApi,
+  ManufacturerAuthError,
+} from "@/lib/manufacturerAuth";
 
 export default function ManufacturerAuthPage() {
   const router = useRouter();
@@ -15,30 +15,20 @@ export default function ManufacturerAuthPage() {
   const [notice, setNotice] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setNotice("");
     setIsSubmitting(true);
     try {
-      const account = verifyManufacturerAccount(email, password);
-      if (!account) {
-        setNotice(
-          "Invalid email address or password, or this manufacturer account is inactive."
-        );
-        return;
-      }
-      window.localStorage.setItem(
-        MANUFACTURER_SESSION_KEY,
-        JSON.stringify({
-          manufacturerId: account.id,
-          signedInAt: new Date().toISOString(),
-        })
-      );
-      window.dispatchEvent(new Event("mp-portal-data-updated"));
+      await loginManufacturerWithApi(email, password);
       router.replace("/manufacturer/dashboard");
       router.refresh();
-    } catch {
-      setNotice("Unable to sign in. Please try again.");
+    } catch (err) {
+      if (err instanceof ManufacturerAuthError) {
+        setNotice(err.message);
+      } else {
+        setNotice("Unable to sign in. Please try again.");
+      }
     } finally {
       setIsSubmitting(false);
     }

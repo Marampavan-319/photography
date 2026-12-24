@@ -12,7 +12,9 @@ import { createCartRouter } from './cart.routes';
 import { createCatalogueRouter } from './catalogue.routes';
 import { createCustomerRouter } from './customer.routes';
 import { createHealthRouter } from './health.routes';
+import { createAdminV2Router } from './admin-v2.routes';
 import { createAmbassadorsRouter } from './ambassadors.routes';
+import { createManufacturerV2Router } from './manufacturer-v2.routes';
 import { createNotificationsRouter } from './notifications.routes';
 import { createOrdersRouter } from './orders.routes';
 import { createReviewsRouter } from './reviews.routes';
@@ -112,6 +114,14 @@ export function createApiV1Router({
   router.use(
     '/notifications',
     createNotificationsRouter({ config, supabaseClient: supabaseClient ?? null, requireRole }),
+  );
+  router.use(
+    '/admin',
+    createAdminV2Router({ config, supabaseClient: supabaseClient ?? null, requireRole }),
+  );
+  router.use(
+    '/manufacturer',
+    createManufacturerV2Router({ config, supabaseClient: supabaseClient ?? null, requireRole }),
   );
 
   return router;

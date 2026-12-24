@@ -155,4 +155,85 @@ describe('Public Catalogue API (/api/v1/catalogue)', () => {
     expect(res.status).toBe(200);
     expect(res.headers['cache-control']).toBe('public, max-age=30, stale-while-revalidate=60');
   });
+
+  it('returns 200 with active public v2 inventory rows from GET /api/v1/catalogue/inventory', async () => {
+    const config = createConfiguredEnv();
+    const rawRows = [
+      {
+        sku: 'combo-department-chronicles-dept-c1',
+        product_id: 'dept-c1',
+        stock: 9,
+        active: true,
+      },
+      {
+        sku: 'product-mp-frames-01-Size=12%20%C3%97%2018',
+        product_id: 'mp-frames-01',
+        stock: 10,
+        active: true,
+      },
+    ];
+    const orderSku = vi.fn().mockResolvedValue({ data: rawRows, error: null });
+    const orderProduct = vi.fn().mockReturnValue({ order: orderSku });
+    const eqActive = vi.fn().mockReturnValue({ order: orderProduct });
+    const select = vi.fn().mockReturnValue({ eq: eqActive });
+    const from = vi.fn().mockReturnValue({ select });
+    const app = createApp({
+      config,
+      supabaseClient: { from } as unknown as SupabaseClient,
+    });
+
+    const res = await request(app).get('/api/v1/catalogue/inventory');
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('public, max-age=30, stale-while-revalidate=60');
+    expect(res.body).toMatchObject({
+      success: true,
+      data: {
+        items: [
+          {
+            sku: 'combo-department-chronicles-dept-c1',
+            productId: 'dept-c1',
+            stock: 9,
+            active: true,
+          },
+          {
+            sku: 'product-mp-frames-01-Size=12%20%C3%97%2018',
+            productId: 'mp-frames-01',
+            stock: 10,
+            active: true,
+          },
+        ],
+      },
+    });
+    expect(from).toHaveBeenCalledWith('photo_v2_inventory');
+    expect(select).toHaveBeenCalledWith('sku, product_id, stock, active');
+    expect(eqActive).toHaveBeenCalledWith('active', true);
+  });
+
+  it('masks internal errors and returns 503 for GET /api/v1/catalogue/inventory when unconfigured or failing', async () => {
+    const unconfiguredApp = createApp({
+      config: parseEnv({ NODE_ENV: 'test', CORS_ORIGINS: 'http://localhost:3000' }),
+    });
+    const unconfRes = await request(unconfiguredApp).get('/api/v1/catalogue/inventory');
+    expect(unconfRes.status).toBe(503);
+    expect(unconfRes.body.error.code).toBe('SERVICE_UNAVAILABLE');
+
+    const config = createConfiguredEnv();
+    const orderSku = vi.fn().mockResolvedValue({
+      data: null,
+      error: { code: 'XX000', message: 'sensitive internal inventory error' },
+    });
+    const orderProduct = vi.fn().mockReturnValue({ order: orderSku });
+    const eqActive = vi.fn().mockReturnValue({ order: orderProduct });
+    const select = vi.fn().mockReturnValue({ eq: eqActive });
+    const from = vi.fn().mockReturnValue({ select });
+    const app = createApp({
+      config,
+      supabaseClient: { from } as unknown as SupabaseClient,
+    });
+
+    const errRes = await request(app).get('/api/v1/catalogue/inventory');
+    expect(errRes.status).toBe(503);
+    expect(errRes.headers['cache-control']).toBeUndefined();
+    expect(JSON.stringify(errRes.body)).not.toContain('sensitive internal inventory error');
+  });
 });

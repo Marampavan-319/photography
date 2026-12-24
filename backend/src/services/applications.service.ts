@@ -5,7 +5,10 @@ import {
   type AmbassadorApplicationRecord,
   type AmbassadorApplicationStatus,
 } from '../repositories';
-import type { CreateAmbassadorApplicationBody } from '../schemas/applications.schema';
+import type {
+  CreateAmbassadorApplicationBody,
+  ListNotificationsQuery,
+} from '../schemas/applications.schema';
 
 export interface MyAmbassadorApplicationsResult {
   status: 'Not Applied' | AmbassadorApplicationStatus;
@@ -26,6 +29,10 @@ export interface CustomerNotificationRecord {
 
 export interface CustomerNotificationsResult {
   items: CustomerNotificationRecord[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
   synthesized: true;
   persistentReadStateSupported: false;
 }
@@ -61,6 +68,8 @@ export async function submitAmbassadorApplication(
     social: input.social,
     reason: input.reason,
     experience: input.experience,
+    ...(input.college !== undefined ? { college: input.college } : {}),
+    ...(input.pincode !== undefined ? { pincode: input.pincode } : {}),
   });
 
   return { application };
@@ -74,17 +83,18 @@ export async function submitAmbassadorApplication(
 export async function fetchCustomerNotifications(
   client: SupabaseClient,
   customerId: string,
+  query?: Partial<ListNotificationsQuery>,
 ): Promise<CustomerNotificationsResult> {
   const applications = await listMyAmbassadorApplications(client, customerId);
 
-  const items: CustomerNotificationRecord[] = [];
+  const allItems: CustomerNotificationRecord[] = [];
   for (const app of applications) {
     if (app.status !== 'Approved' && app.status !== 'Rejected') {
       continue;
     }
 
     const isApproved = app.status === 'Approved';
-    items.push({
+    allItems.push({
       id: `application:${app.id}:${app.status.toLowerCase()}`,
       type: isApproved ? 'approved' : 'rejected',
       title: isApproved ? 'Ambassador Application Approved' : 'Ambassador Application Update',
@@ -98,8 +108,19 @@ export async function fetchCustomerNotifications(
     });
   }
 
+  const page = query?.page ?? 1;
+  const limit = query?.limit ?? 20;
+  const total = allItems.length;
+  const totalPages = total === 0 ? 0 : Math.ceil(total / limit);
+  const start = (page - 1) * limit;
+  const items = allItems.slice(start, start + limit);
+
   return {
     items,
+    total,
+    page,
+    limit,
+    totalPages,
     synthesized: true,
     persistentReadStateSupported: false,
   };

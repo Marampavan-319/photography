@@ -5,6 +5,7 @@ import type { CatalogueParams, CatalogueQuery } from '../schemas/catalogue.schem
 import {
   getCatalogueProductById,
   getCatalogueProducts,
+  getPublicV2Inventory,
 } from '../services/catalogue.service';
 import { sendSuccess } from '../utils/response';
 
@@ -15,6 +16,12 @@ export function createCatalogueController(supabaseClient: SupabaseClient | null)
       const result = await getCatalogueProducts(supabaseClient, query);
       res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
       sendSuccess(res, result, HTTP_STATUS.OK);
+    },
+
+    async inventory(_req: Request, res: Response): Promise<void> {
+      const items = await getPublicV2Inventory(supabaseClient);
+      res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
+      sendSuccess(res, { items }, HTTP_STATUS.OK);
     },
 
     async getById(_req: Request, res: Response): Promise<void> {

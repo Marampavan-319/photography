@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Search } from "lucide-react";
 import { PRODUCTS } from "@/data/catalogue";
 import { ProductCard } from "@/components/ProductCard";
+import { useStore } from "@/context/StoreContext";
 import { PAUSED_PRODUCTS_KEY } from "@/lib/portal-data";
 
 interface CatalogueBrowserProps {
@@ -23,6 +24,7 @@ export function CatalogueBrowser({
   title = "Individual Product Catalogue",
   subtitle = "Explore curated photography products by category, size, and price.",
 }: CatalogueBrowserProps) {
+  const { getServerProductAvailability } = useStore();
   const [pausedProductIds, setPausedProductIds] = useState<string[]>([]);
   const carouselRef = useRef<HTMLDivElement>(null);
   const [scrollThumb, setScrollThumb] = useState({ width: 100, left: 0, visible: false });
@@ -84,10 +86,11 @@ export function CatalogueBrowser({
       return (
         matchesCategory &&
         matchesQuery &&
-        !pausedProductIds.includes(product.id)
+        !pausedProductIds.includes(product.id) &&
+        !getServerProductAvailability(product.id).paused
       );
     });
-  }, [selectedCategory, normalizedQuery, pausedProductIds]);
+  }, [selectedCategory, normalizedQuery, pausedProductIds, getServerProductAvailability]);
 
   // Show every selectable product edition as its own catalogue card.
   const catalogueCards = useMemo(

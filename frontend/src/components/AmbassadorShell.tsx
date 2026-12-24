@@ -14,9 +14,8 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import { AMBASSADOR_SESSION_KEY, type AmbassadorSession } from "@/lib/ambassador-demo";
+import { type AmbassadorSession } from "@/lib/ambassador-demo";
 import { logoutAmbassadorWithApi } from "@/lib/ambassadorApi";
-import { listPostNotificationsForAmbassador } from "@/lib/portal-data";
 
 type NavId =
   | "dashboard"
@@ -64,15 +63,10 @@ export function AmbassadorShell({
   const router = useRouter();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
-  const computedUnread =
-    unreadNotifications !== undefined
-      ? unreadNotifications
-      : listPostNotificationsForAmbassador(session.ambassadorId).filter(
-          (n) => !n.read
-        ).length;
+  const computedUnread = unreadNotifications ?? 0;
 
-  function handleLogout() {
-    void logoutAmbassadorWithApi();
+  async function handleLogout() {
+    await logoutAmbassadorWithApi();
     router.replace("/ambassador/auth");
   }
 

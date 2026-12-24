@@ -67,6 +67,15 @@ function withCustomerAccessMock(
   } = {},
 ) {
   return vi.fn((table: string) => {
+    if (table === 'photo_v2_staff') {
+      return {
+        select: vi.fn().mockReturnValue({
+          eq: vi.fn().mockReturnValue({
+            maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+          }),
+        }),
+      };
+    }
     if (table === 'photo_staff') {
       return {
         select: vi.fn().mockReturnValue({

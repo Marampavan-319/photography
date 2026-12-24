@@ -1,12 +1,13 @@
 "use client";
 
+import { backendSignOut } from "@/lib/backend-v2";
+import { logoutAdminWithApi, verifyAdminSessionWithApi } from "@/lib/adminAuth";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { Boxes, CheckCircle2, ClipboardList, CreditCard, History, LayoutDashboard, LogOut, Menu, Package, Plus, Store, UserRound, UserRoundCog, Users, X } from "lucide-react";
 import { AdminPostComposerModal } from "@/components/admin/AdminPostComposerModal";
 
-const ADMIN_SESSION_KEY = "mindful_admin_authenticated";
 const ADMIN_PROFILE_KEY = "mindful_admin_profile";
 
 const navigation = [
@@ -33,11 +34,25 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
   const [adminName, setAdminName] = useState("Admin");
 
   useEffect(() => {
-    if (sessionStorage.getItem(ADMIN_SESSION_KEY) !== "admin@test.com") {
-      router.replace("/admin/login");
-      return;
-    }
-    setIsAuthenticated(true);
+    let active = true;
+    void verifyAdminSessionWithApi()
+      .then((verified) => {
+        if (!active) return;
+        if (!verified) {
+          setIsAuthenticated(false);
+          router.replace("/admin/login");
+          return;
+        }
+        setIsAuthenticated(true);
+      })
+      .catch(() => {
+        if (!active) return;
+        setIsAuthenticated(false);
+        router.replace("/admin/login");
+      });
+    return () => {
+      active = false;
+    };
   }, [router]);
 
   useEffect(() => {
@@ -59,8 +74,9 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
     setIsProfileOpen(false);
   }, [pathname]);
 
-  function handleLogout() {
-    sessionStorage.removeItem(ADMIN_SESSION_KEY);
+  async function handleLogout() {
+    await logoutAdminWithApi();
+    void backendSignOut(false);
     setIsAuthenticated(false);
     setIsSidebarOpen(false);
     setIsProfileOpen(false);

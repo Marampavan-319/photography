@@ -50,6 +50,7 @@ export interface Product {
 }
 
 export interface UploadedCustomerPhoto {
+  backendPath?: string;
   dataUrl: string;
   storagePath?: string;
   fileName: string;

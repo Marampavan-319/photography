@@ -26,13 +26,13 @@ import {
 } from "@/lib/driveLink";
 import { useStore } from "@/context/StoreContext";
 import type { UploadedCustomerPhoto, UploadedPhotoGroup } from "@/types/store";
-import { comboOptionStockKey, isProductPaused, readProductStock } from "@/lib/portal-data";
+import { resolveV2InventorySku } from "@/lib/v2Sku";
 
 export default function ComboDetailPage() {
   const params = useParams<{ slug: string }>();
   const router = useRouter();
   const combo = getComboBySlug(params.slug);
-  const { addComboToCart, toggleWishlist, isWishlisted, hydrated } = useStore();
+  const { addComboToCart, toggleWishlist, isWishlisted, hydrated, getServerV2SkuAvailability } = useStore();
 
   const [selectedOptionId, setSelectedOptionId] = useState<string>(
     combo?.options[0]?.id ?? ""
@@ -45,22 +45,11 @@ export default function ComboDetailPage() {
   const [driveLinkMap, setDriveLinkMap] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
   const [justAdded, setJustAdded] = useState(false);
-  const [stockMap, setStockMap] = useState<Record<string, number>>({});
-  const [, setPausedVersion] = useState(0);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [isImageViewerOpen, setIsImageViewerOpen] = useState(false);
   const [isProductDetailsOpen, setIsProductDetailsOpen] = useState(false);
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
-  const [isOrderFlowOpen, setIsOrderFlowOpen] = useState(false);
   const touchStartX = useRef<number | null>(null);
-
-  useEffect(() => {
-    const refresh = () => { setStockMap(readProductStock()); setPausedVersion((v) => v + 1); };
-    refresh();
-    window.addEventListener("mp-portal-data-updated", refresh);
-    window.addEventListener("storage", refresh);
-    return () => { window.removeEventListener("mp-portal-data-updated", refresh); window.removeEventListener("storage", refresh); };
-  }, []);
 
   const selectedOption = useMemo(() => {
     if (!combo) return undefined;
@@ -128,20 +117,6 @@ export default function ComboDetailPage() {
       document.body.style.overflow = previousOverflow;
     };
   }, [isImageViewerOpen]);
-
-  useEffect(() => {
-    if (!isOrderFlowOpen) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setIsOrderFlowOpen(false);
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [isOrderFlowOpen]);
 
   if (!combo || !selectedOption) {
     return (
@@ -218,10 +193,16 @@ export default function ComboDetailPage() {
   const allPhotosComplete =
     completedProductsCount === selectedOption.photoRequirements.length;
 
-  const selectedStockKey = comboOptionStockKey(combo.slug, selectedOption.id);
-  const selectedStock = stockMap[selectedStockKey] ?? 0;
-  const selectedPaused = isProductPaused(selectedStockKey);
-  const selectedAvailable = selectedStock > 0 && !selectedPaused;
+  const selectedComboSku = resolveV2InventorySku({
+    productId: selectedOption.id,
+    options: upgradeSelected ? { Upgrade: "true" } : {},
+    isCombo: true,
+    comboSlug: combo.slug,
+  });
+  const selectedAvailability = getServerV2SkuAvailability(selectedComboSku);
+  const selectedStock = selectedAvailability.stock;
+  const selectedPaused = selectedAvailability.paused;
+  const selectedAvailable = selectedAvailability.available && !selectedAvailability.loading;
 
   const unitPrice =
     selectedOption.price +
@@ -535,23 +516,6 @@ export default function ComboDetailPage() {
                 )}
               </div>
 
-              {!isOrderFlowOpen && !selectedOption.priceOnRequest && (
-                <div className="mt-5 w-full max-w-[560px]">
-                  <button type="button" onClick={() => setIsOrderFlowOpen(true)} className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-primary px-6 py-3.5 font-label text-sm font-semibold text-on-primary shadow-sm transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
-                    <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-                    Continue to Order
-                  </button>
-                </div>
-              )}
-              {!isOrderFlowOpen && selectedOption.priceOnRequest && (
-                <div className="mt-5 w-full max-w-[560px]">
-                  <Link href="/support" className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-secondary px-6 py-3.5 font-label text-sm font-semibold text-on-secondary shadow-sm hover:opacity-95">
-                    <PhoneCall className="h-4 w-4" aria-hidden="true" />
-                    Contact Studio for Price
-                  </Link>
-                </div>
-              )}
-
               {isProductDetailsOpen && (
                 <div
                   className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 p-4"
@@ -610,34 +574,10 @@ export default function ComboDetailPage() {
               )}
             </div>
 
-          {/* Combo photo submission opens in a product-style modal. */}
-          {isOrderFlowOpen && (
-            <div
-              className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4"
-              onClick={() => setIsOrderFlowOpen(false)}
-              role="presentation"
-            >
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="combo-upload-title"
-              onClick={(event) => event.stopPropagation()}
-              className="relative w-full max-w-2xl max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-2xl sm:rounded-2xl border border-outline-variant bg-surface-container-lowest p-4 sm:p-6 md:p-8 shadow-2xl"
-            >
-              <div className="mb-4 flex items-start justify-between gap-3 border-b border-outline-variant pb-4">
-                <div>
-                  <h2 id="combo-upload-title" className="font-headline text-xl sm:text-2xl font-semibold text-primary">Upload Your Photos</h2>
-                  <p className="mt-0.5 text-xs text-on-surface-variant">{combo.name} · {displayOptionTitle}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsOrderFlowOpen(false)}
-                  aria-label="Close photo upload"
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-outline-variant text-primary transition hover:bg-primary-container"
-                >
-                  <X className="h-5 w-5" aria-hidden="true" />
-                </button>
-              </div>
+          {/* RIGHT SIDE: Combo Details, Photo Uploads & Order */}
+          <div className="lg:col-span-5 lg:-translate-x-4 space-y-6">
+            {/* Separate Portrait / Frame vs Polaroid Photo Uploads */}
+            <div className="rounded-2xl border border-outline-variant bg-surface-container-lowest p-6 shadow-sm space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="font-headline text-lg font-semibold text-primary flex items-center gap-2">
@@ -759,7 +699,7 @@ export default function ComboDetailPage() {
                   <span>Contact Studio for Price</span>
                 </Link>
               ) : (
-                <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 lg:flex-col lg:items-stretch">
                   <div className="inline-flex items-center justify-between rounded-full border border-outline-variant bg-surface px-2 py-1 self-start">
                     <button
                       type="button"
@@ -819,9 +759,7 @@ export default function ComboDetailPage() {
                 </div>
               )}
             </div>
-
-            </div>
-          )}
+          </div>
         </div>
       </section>
 

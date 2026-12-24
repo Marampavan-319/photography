@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { formatINR } from "@/data/catalogue";
 import { useStore } from "@/context/StoreContext";
+import { resolveV2InventorySku } from "@/lib/v2Sku";
 import type { CustomerOrder } from "@/types/store";
 
 type StepNum = 1 | 2 | 3 | 4 | 5;
@@ -39,6 +40,7 @@ function CheckoutInner() {
     addAddress,
     placeOrder,
     getServerProductAvailability,
+    getServerV2SkuAvailability,
   } = useStore();
 
   const [step, setStep] = useState<StepNum>(1);
@@ -137,7 +139,9 @@ function CheckoutInner() {
       return;
     }
     for (const item of cart) {
-      const avail = getServerProductAvailability(item.productId);
+      const avail = item.isCombo
+        ? getServerV2SkuAvailability(resolveV2InventorySku(item))
+        : getServerProductAvailability(item.productId);
       if (avail.loading) {
         setStepError("Checking live server inventory. Please wait a moment and try again.");
         return;

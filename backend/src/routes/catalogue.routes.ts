@@ -14,6 +14,7 @@ export function createCatalogueRouter(supabaseClient: SupabaseClient | null): Ro
     validateRequest({ query: catalogueQuerySchema }),
     asyncHandler(controller.list),
   );
+  router.get('/inventory', asyncHandler(controller.inventory));
   router.get(
     '/:id',
     validateRequest({ params: catalogueParamsSchema }),

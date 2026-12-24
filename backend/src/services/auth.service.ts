@@ -518,10 +518,17 @@ export async function updateUserPassword(
     throw new UnauthorizedError('Authentication required');
   }
 
-  await assertAccountActiveAndResolveAccess({
+  const accessContext = await assertAccountActiveAndResolveAccess({
     userId: params.user.id,
     supabase: params.scopedClient,
   });
+
+  if (accessContext?.role === 'ambassador') {
+    throw new ForbiddenError(
+      'Ambassadors cannot change their own password while active Ambassador access is enabled. Contact an administrator for password assistance.',
+      ERROR_CODES.FORBIDDEN,
+    );
+  }
 
   const timeoutMs = params.timeoutMs ?? AUTH_HTTP_TIMEOUT_MS;
 

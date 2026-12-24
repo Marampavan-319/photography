@@ -41,6 +41,8 @@ export default function CustomerAuthPage() {
   const [forgotEmail, setForgotEmail] = useState("");
   const [forgotSent, setForgotSent] = useState(false);
   const [forgotError, setForgotError] = useState("");
+  const [forgotMessage, setForgotMessage] = useState("");
+  const [isSubmittingForgot, setIsSubmittingForgot] = useState(false);
 
   const [regName, setRegName] = useState("");
   const [regEmail, setRegEmail] = useState("");
@@ -53,6 +55,12 @@ export default function CustomerAuthPage() {
 
   const [confirmLogout, setConfirmLogout] = useState(false);
 
+  function switchAuthView(view: AuthView) {
+    setAuthView(view);
+    setShowForgot(false);
+    setLoginError("");
+    setRegError("");
+  }
 
   async function handleSignIn(e: React.FormEvent) {
     e.preventDefault();
@@ -72,18 +80,32 @@ export default function CustomerAuthPage() {
 
   async function handleForgotSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (isSubmittingForgot) return;
     setForgotError("");
-    const email = forgotEmail.trim();
+    setForgotMessage("");
+    const email = forgotEmail.trim().toLowerCase();
     if (!email || !email.includes("@")) {
       setForgotError("Please enter a valid registered email address.");
       return;
     }
+    setIsSubmittingForgot(true);
     try {
-      const res = await forgotCustomerPassword(email);
+      const redirectTo =
+        typeof window !== "undefined"
+          ? `${window.location.origin}/customer/auth`
+          : undefined;
+      const result = await forgotCustomerPassword(email, redirectTo);
+      setForgotMessage(result.message);
       setForgotSent(true);
-      showToast(res.message, "info");
+      showToast(result.message, "info");
     } catch (err) {
-      setForgotError(err instanceof Error ? err.message : "Unable to send recovery email.");
+      setForgotError(
+        err instanceof Error && err.message.trim().length > 0
+          ? err.message
+          : "Unable to send password reset link. Please try again."
+      );
+    } finally {
+      setIsSubmittingForgot(false);
     }
   }
 
@@ -257,7 +279,7 @@ export default function CustomerAuthPage() {
                   <h3 className="font-headline text-lg font-semibold">Reset Password</h3>
                 </div>
                 <p className="text-xs text-on-surface-variant">
-                  Password recovery will be available after account services are connected.
+                  Enter your registered email address and we will send you a password reset link if an account exists.
                 </p>
                 {forgotError && (
                   <div role="alert" className="p-2.5 rounded-lg bg-error-container text-on-error-container text-xs font-semibold">
@@ -267,7 +289,7 @@ export default function CustomerAuthPage() {
                 {forgotSent ? (
                   <div className="p-3 rounded-lg bg-surface-container-lowest border border-tertiary flex items-start gap-2 text-xs text-primary font-semibold">
                     <CheckCircle2 className="w-4 h-4 text-primary shrink-0 mt-0.5" aria-hidden="true" />
-                    <span>Password recovery will be available after account services are connected.</span>
+                    <span>{forgotMessage || "If an account exists for that email, a password reset link has been sent."}</span>
                   </div>
                 ) : (
                   <label className="flex flex-col gap-1">
@@ -284,8 +306,8 @@ export default function CustomerAuthPage() {
                 )}
                 <div className="flex items-center gap-2">
                   {!forgotSent && (
-                    <button type="submit" className="flex-1 py-2.5 px-4 rounded-full bg-primary text-on-primary font-label text-xs font-semibold hover:bg-secondary cursor-pointer">
-                      Send Reset Link
+                    <button type="submit" disabled={isSubmittingForgot} className="flex-1 py-2.5 px-4 rounded-full bg-primary text-on-primary font-label text-xs font-semibold hover:bg-secondary cursor-pointer disabled:opacity-60">
+                      {isSubmittingForgot ? "Sending..." : "Send Reset Link"}
                     </button>
                   )}
                   <button type="button" onClick={() => setShowForgot(false)} className="px-4 py-2.5 rounded-full border border-outline-variant text-primary font-label text-xs font-semibold hover:bg-surface-container-lowest cursor-pointer">

@@ -28,8 +28,10 @@ export {
 } from './access.repository';
 export {
   getPublishedCatalogueById,
+  listPublicV2Inventory,
   listPublishedCatalogue,
   type CatalogueProductRecord,
+  type PublicV2InventoryRecord,
 } from './catalogue.repository';
 export {
   AMBASSADOR_COMMISSION_RATE,
