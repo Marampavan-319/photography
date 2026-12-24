@@ -26,6 +26,7 @@ export function Navbar() {
   const router = useRouter();
   const {
     hydrated,
+    sessionReady,
     isLoggedIn,
     profile,
     cartCount,
@@ -119,12 +120,12 @@ export function Navbar() {
           <Link href="/wishlist" className={`inline-flex items-center gap-1.5 font-label text-sm font-semibold transition-colors px-3 py-1.5 rounded-full ${isWishlist ? "bg-primary text-on-primary" : "text-on-surface-variant hover:text-primary"}`}>
             <Heart className="w-4 h-4" aria-hidden="true" />
             <span>Wishlist</span>
-            {hydrated && wishlistCount > 0 && <span className={`inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full text-xs font-semibold tabular-nums ${isWishlist ? "bg-tertiary text-on-tertiary" : "bg-primary-container text-primary"}`}>{wishlistCount}</span>}
+            {sessionReady && hydrated && wishlistCount > 0 && <span className={`inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full text-xs font-semibold tabular-nums ${isWishlist ? "bg-tertiary text-on-tertiary" : "bg-primary-container text-primary"}`}>{wishlistCount}</span>}
           </Link>
           <Link href="/cart" className={`inline-flex items-center gap-1.5 font-label text-sm font-semibold transition-colors px-3 py-1.5 rounded-full ${isCart ? "bg-primary text-on-primary" : "text-on-surface-variant hover:text-primary"}`}>
             <ShoppingBag className="w-4 h-4" aria-hidden="true" />
             <span>Cart</span>
-            {hydrated && cartCount > 0 && <span className={`inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full text-xs font-semibold tabular-nums ${isCart ? "bg-tertiary text-on-tertiary" : "bg-primary text-on-primary"}`}>{cartCount}</span>}
+            {sessionReady && hydrated && cartCount > 0 && <span className={`inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full text-xs font-semibold tabular-nums ${isCart ? "bg-tertiary text-on-tertiary" : "bg-primary text-on-primary"}`}>{cartCount}</span>}
           </Link>
         </nav>
 
@@ -144,7 +145,15 @@ export function Navbar() {
           >
             <Search className="h-4 w-4" aria-hidden="true" />
           </button>
-          {hydrated && isLoggedIn ? (
+          {!sessionReady ? (
+            <span
+              role="status"
+              aria-label="Restoring account session"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-tertiary/70 bg-surface"
+            >
+              <span aria-hidden="true" className="h-5 w-5 rounded-full bg-primary/10 motion-safe:animate-pulse" />
+            </span>
+          ) : hydrated && isLoggedIn ? (
             <div className="relative" ref={profRef}>
               <button
                 type="button"
@@ -275,11 +284,11 @@ export function Navbar() {
           <span className="text-[11px] font-semibold">Products</span>
         </Link>
         <Link href="/cart" aria-current={isCart ? "page" : undefined} className={`relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-2 py-1.5 transition-colors ${isCart ? "text-primary" : "text-on-surface-variant"}`}>
-          <span className="relative"><ShoppingCart className="h-5 w-5" aria-hidden="true" />{hydrated && cartCount > 0 && <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-on-primary">{cartCount}</span>}</span>
+          <span className="relative"><ShoppingCart className="h-5 w-5" aria-hidden="true" />{sessionReady && hydrated && cartCount > 0 && <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-on-primary">{cartCount}</span>}</span>
           <span className="text-[11px] font-semibold">Cart</span>
         </Link>
         <Link href="/wishlist" aria-current={isWishlist ? "page" : undefined} className={`relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-2 py-1.5 transition-colors ${isWishlist ? "text-primary" : "text-on-surface-variant"}`}>
-          <span className="relative"><Heart className="h-5 w-5" aria-hidden="true" />{hydrated && wishlistCount > 0 && <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-on-primary">{wishlistCount}</span>}</span>
+          <span className="relative"><Heart className="h-5 w-5" aria-hidden="true" />{sessionReady && hydrated && wishlistCount > 0 && <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-on-primary">{wishlistCount}</span>}</span>
           <span className="text-[11px] font-semibold">Favorite</span>
         </Link>
       </nav>
