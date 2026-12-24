@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -53,6 +53,17 @@ export default function CustomerAuthPage() {
   const [confirmLogout, setConfirmLogout] = useState(false);
 
 
+  useEffect(() => {
+    const resetCredentials = () => { setLoginEmail("");setLoginPass("");setForgotEmail("");setRegEmail("");setRegPass("");setRegConfirm(""); };
+    const restorePage = (event: PageTransitionEvent) => { if (event.persisted) resetCredentials(); };
+    window.addEventListener("mp-session-ended", resetCredentials);
+    window.addEventListener("pageshow", restorePage);
+    return () => {
+      window.removeEventListener("mp-session-ended", resetCredentials);
+      window.removeEventListener("pageshow", restorePage);
+    };
+  }, []);
+
   async function handleSignIn(e: React.FormEvent) {
     e.preventDefault();
     if (isSubmittingLogin) return;
@@ -66,6 +77,7 @@ export default function CustomerAuthPage() {
         return;
       }
       // Keep the submitting view until navigation unmounts this page.
+      setLoginEmail("");setLoginPass("");
       router.replace("/");
     } catch {
       setLoginError("Unable to sign in. Please try again.");
@@ -105,6 +117,7 @@ export default function CustomerAuthPage() {
         setRegError(res.error || "Please review your registration details.");
         setIsSubmittingReg(false);
       } else {
+        setRegEmail("");setRegPass("");setRegConfirm("");
         router.replace("/");
       }
     }, 250);
@@ -193,7 +206,7 @@ export default function CustomerAuthPage() {
 
             {!showForgot ? (
               <>
-              <form onSubmit={handleSignIn} className="flex flex-col gap-4">
+              <form autoComplete="off" onSubmit={handleSignIn} className="flex flex-col gap-4">
                 {loginError && (
                   <div role="alert" className="p-3 rounded-lg bg-error-container text-on-error-container text-xs font-semibold">
                     {loginError}
@@ -205,7 +218,7 @@ export default function CustomerAuthPage() {
                     type="email"
                     required
                     value={loginEmail}
-                    onChange={(e) => setLoginEmail(e.target.value)}
+                    onChange={(e) = autoComplete="off"> setLoginEmail(e.target.value)}
                     className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                   />
                 </label>
@@ -215,7 +228,7 @@ export default function CustomerAuthPage() {
                     type="password"
                     required
                     value={loginPass}
-                    onChange={(e) => setLoginPass(e.target.value)}
+                    onChange={(e) = autoComplete="new-password"> setLoginPass(e.target.value)}
                     className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                   />
                 </label>
@@ -245,7 +258,7 @@ export default function CustomerAuthPage() {
 
               </>
             ) : (
-              <form onSubmit={handleForgotSubmit} className="flex flex-col gap-4 bg-primary-container/35 p-4 rounded-xl border border-outline-variant">
+              <form autoComplete="off" onSubmit={handleForgotSubmit} className="flex flex-col gap-4 bg-primary-container/35 p-4 rounded-xl border border-outline-variant">
                 <div className="flex items-center gap-2 text-primary">
                   <KeyRound className="w-4 h-4" aria-hidden="true" />
                   <h3 className="font-headline text-lg font-semibold">Reset Password</h3>
@@ -270,7 +283,7 @@ export default function CustomerAuthPage() {
                       type="email"
                       required
                       value={forgotEmail}
-                      onChange={(e) => setForgotEmail(e.target.value)}
+                      onChange={(e) = autoComplete="off"> setForgotEmail(e.target.value)}
                       placeholder="you@example.com"
                       className="rounded-md border border-outline-variant bg-surface-container-lowest px-3.5 py-3 text-sm text-on-surface"
                     />
@@ -312,7 +325,7 @@ export default function CustomerAuthPage() {
                 Register to preserve your keepsakes and manage your orders.
               </p>
             </div>
-            <form onSubmit={handleRegister} className="flex flex-col gap-3.5">
+            <form autoComplete="off" onSubmit={handleRegister} className="flex flex-col gap-3.5">
               {regError && (
                 <div role="alert" className="p-3 rounded-lg bg-error-container text-on-error-container text-xs font-semibold">
                   {regError}
@@ -324,7 +337,7 @@ export default function CustomerAuthPage() {
               </label>
               <label className="flex flex-col gap-1">
                 <span className="font-label text-xs font-semibold text-primary">Email Address</span>
-                <input name="customer-registration-email" type="email" required value={regEmail} onChange={(e) => setRegEmail(e.target.value)} placeholder="aarav@example.in" className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+                <input name="customer-registration-email" type="email" required value={regEmail} onChange={(e) = autoComplete="off"> setRegEmail(e.target.value)} placeholder="aarav@example.in" className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
               </label>
               <label className="flex flex-col gap-1">
                 <span className="font-label text-xs font-semibold text-primary">Phone Number</span>
@@ -345,11 +358,11 @@ export default function CustomerAuthPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="flex flex-col gap-1">
                   <span className="font-label text-xs font-semibold text-primary">Password</span>
-                  <input name="customer-registration-password" type="password" required minLength={6} value={regPass} onChange={(e) => setRegPass(e.target.value)} placeholder="Min. 6 characters" className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+                  <input name="customer-registration-password" type="password" required minLength={6} value={regPass} onChange={(e) = autoComplete="new-password"> setRegPass(e.target.value)} placeholder="Min. 6 characters" className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
                 </label>
                 <label className="flex flex-col gap-1">
                   <span className="font-label text-xs font-semibold text-primary">Confirm Password</span>
-                  <input name="customer-registration-confirm-password" type="password" required value={regConfirm} onChange={(e) => setRegConfirm(e.target.value)} placeholder="Re-enter password" className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+                  <input name="customer-registration-confirm-password" type="password" required value={regConfirm} onChange={(e) = autoComplete="new-password"> setRegConfirm(e.target.value)} placeholder="Re-enter password" className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
                 </label>
               </div>
               <button type="submit" disabled={isSubmittingReg} className="mt-2 py-3 px-6 rounded-full bg-primary text-on-primary font-label text-sm font-semibold hover:bg-secondary transition-colors cursor-pointer disabled:opacity-60">

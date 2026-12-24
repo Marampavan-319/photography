@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { KeyRound, ShieldCheck } from "lucide-react";
 import { backendSignIn } from "@/lib/backend-v2";
@@ -13,11 +13,23 @@ export default function AmbassadorAuthPage() {
   const [showForgot, setShowForgot] = useState(false);
 
 
+  useEffect(() => {
+    const resetCredentials = () => { setEmail("");setPassword(""); };
+    const restorePage = (event: PageTransitionEvent) => { if (event.persisted) resetCredentials(); };
+    window.addEventListener("mp-session-ended", resetCredentials);
+    window.addEventListener("pageshow", restorePage);
+    return () => {
+      window.removeEventListener("mp-session-ended", resetCredentials);
+      window.removeEventListener("pageshow", restorePage);
+    };
+  }, []);
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setNotice("");
 
     try { await backendSignIn(email,password,"ambassador"); } catch(e){setNotice((e as Error).message);return;}
+    setEmail("");setPassword("");
     router.push("/ambassador/dashboard");
   }
 
@@ -47,7 +59,7 @@ export default function AmbassadorAuthPage() {
 
           {!showForgot ? (
             <>
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+            <form autoComplete="off" onSubmit={handleSubmit} className="flex flex-col gap-4">
               {notice && (
                 <div
                   role="status"
@@ -64,7 +76,7 @@ export default function AmbassadorAuthPage() {
                 <input
                   type="text"
                   required
-                  autoComplete="username"
+                  autoComplete="off"
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                   placeholder="you@example.com or username"
@@ -79,7 +91,7 @@ export default function AmbassadorAuthPage() {
                 <input
                   type="password"
                   required
-                  autoComplete="current-password"
+                  autoComplete="new-password"
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   placeholder="Enter your password"

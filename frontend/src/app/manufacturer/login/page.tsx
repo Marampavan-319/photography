@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Factory, ShieldCheck } from "lucide-react";
 import { backendSignIn } from "@/lib/backend-v2";
@@ -12,12 +12,24 @@ export default function ManufacturerAuthPage() {
   const [notice, setNotice] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  useEffect(() => {
+    const resetCredentials = () => { setEmail("");setPassword(""); };
+    const restorePage = (event: PageTransitionEvent) => { if (event.persisted) resetCredentials(); };
+    window.addEventListener("mp-session-ended", resetCredentials);
+    window.addEventListener("pageshow", restorePage);
+    return () => {
+      window.removeEventListener("mp-session-ended", resetCredentials);
+      window.removeEventListener("pageshow", restorePage);
+    };
+  }, []);
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setNotice("");
     setIsSubmitting(true);
     try {
       await backendSignIn(email,password,"manufacturer");
+    setEmail("");setPassword("");
       router.replace("/manufacturer/dashboard");
       router.refresh();
     } catch {
@@ -53,7 +65,7 @@ export default function ManufacturerAuthPage() {
               </p>
             </div>
 
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+            <form autoComplete="off" onSubmit={handleSubmit} className="flex flex-col gap-4">
               {notice && (
                 <div
                   role="alert"
@@ -69,7 +81,7 @@ export default function ManufacturerAuthPage() {
                 <input
                   type="email"
                   required
-                  autoComplete="username"
+                  autoComplete="off"
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                   placeholder="you@example.com"
@@ -83,7 +95,7 @@ export default function ManufacturerAuthPage() {
                 <input
                   type="password"
                   required
-                  autoComplete="current-password"
+                  autoComplete="new-password"
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   placeholder="Enter your password"

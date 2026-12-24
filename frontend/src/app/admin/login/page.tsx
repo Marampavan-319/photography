@@ -1,7 +1,7 @@
 "use client";
 
 import { backendSignIn } from "@/lib/backend-v2";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ShieldCheck } from "lucide-react";
 
@@ -12,6 +12,17 @@ export default function AdminLoginPage() {
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  useEffect(() => {
+    const resetCredentials = () => { setEmail("");setPassword(""); };
+    const restorePage = (event: PageTransitionEvent) => { if (event.persisted) resetCredentials(); };
+    window.addEventListener("mp-session-ended", resetCredentials);
+    window.addEventListener("pageshow", restorePage);
+    return () => {
+      window.removeEventListener("mp-session-ended", resetCredentials);
+      window.removeEventListener("pageshow", restorePage);
+    };
+  }, []);
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
@@ -19,6 +30,7 @@ export default function AdminLoginPage() {
 
     try {
       await backendSignIn(email,password,"admin");
+    setEmail("");setPassword("");
       router.replace("/admin/dashboard");
     } catch(e) {
       setError((e as Error).message);
