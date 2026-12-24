@@ -24,6 +24,8 @@ export default function AmbassadorShowcasePage() {
   const router = useRouter();
   const [session, setSession] = useState<AmbassadorSession | null>(null);
   const [ready, setReady] = useState(false);
+  const [sessionError, setSessionError] = useState(false);
+  const [retrySession, setRetrySession] = useState(0);
   const [category, setCategory] = useState("All");
   const [query, setQuery] = useState("");
   const [sortBy, setSortBy] = useState("featured");
@@ -64,8 +66,17 @@ export default function AmbassadorShowcasePage() {
   }, []);
 
   useEffect(() => {
+    let active = true;
+    setSessionError(false);
     const timer = window.setTimeout(async () => {
-      await restoreBackend().catch(()=>null);
+      try {
+        if (!getAmbassadorSession()) await restoreBackend();
+      } catch {
+        if (!active) return;
+        setSessionError(true);
+        return;
+      }
+      if (!active) return;
       const currentSession = getAmbassadorSession();
       if (!currentSession) {
         router.replace("/ambassador/auth");
@@ -73,9 +84,10 @@ export default function AmbassadorShowcasePage() {
       }
       setSession(currentSession);
       setReady(true);
+      window.dispatchEvent(new Event("mp-ambassador-session-ready"));
     }, 0);
-    return () => window.clearTimeout(timer);
-  }, [router]);
+    return () => { active=false; window.clearTimeout(timer); };
+  }, [router,retrySession]);
 
   async function handleShare(itemName: string, destinationPath: string) {
     if (!session) return;
@@ -160,10 +172,17 @@ export default function AmbassadorShowcasePage() {
     });
   }, [category, query, productStock, pausedProductIds]);
 
+  useEffect(() => {
+    const ended=()=>{setSession(null);setReady(false);router.replace("/ambassador/auth");};
+    window.addEventListener("mp-session-ended",ended);
+    window.addEventListener("mp-account-access-revoked",ended);
+    return()=>{window.removeEventListener("mp-session-ended",ended);window.removeEventListener("mp-account-access-revoked",ended);};
+  },[router]);
+
   if (!ready || !session) {
     return (
       <main className="min-h-screen grid place-items-center text-[#6B7280]">
-        Opening Our Product...
+        {sessionError ? <div role="alert" className="text-center"><p>Unable to verify your session. Check your connection and retry.</p><button className="mt-3 underline" onClick={()=>setRetrySession(n=>n+1)}>Retry</button><button className="ml-4 underline" onClick={()=>router.replace("/ambassador/auth")}>Sign in</button></div> : "Opening Our Product..."}
       </main>
     );
   }

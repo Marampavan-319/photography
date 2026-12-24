@@ -57,6 +57,8 @@ export default function AmbassadorDashboardPage() {
   const [session, setSession] = useState<AmbassadorSession | null>(null);
   const [workspace, setWorkspace] = useState<AmbassadorWorkspace | null>(null);
   const [ready, setReady] = useState(false);
+  const [sessionError, setSessionError] = useState(false);
+  const [retrySession, setRetrySession] = useState(0);
   const [activeSection, setActiveSection] = useState<Section>("dashboard");
   const [copied, setCopied] = useState(false);
   const [copyNotice, setCopyNotice] = useState("");
@@ -67,8 +69,17 @@ export default function AmbassadorDashboardPage() {
   const [commissionNotice, setCommissionNotice] = useState("");
 
   useEffect(() => {
+    let active = true;
+    setSessionError(false);
     const id = window.setTimeout(async () => {
-      await restoreBackend().catch(()=>null);
+      try {
+        if (!getAmbassadorSession()) await restoreBackend();
+      } catch {
+        if (!active) return;
+        setSessionError(true);
+        return;
+      }
+      if (!active) return;
       const parsed = getAmbassadorSession();
       if (!parsed) {
         router.replace("/ambassador/auth");
@@ -98,9 +109,10 @@ export default function AmbassadorDashboardPage() {
         setActiveSection(urlSection);
       }
       setReady(true);
+      window.dispatchEvent(new Event("mp-ambassador-session-ready"));
     }, 0);
-    return () => window.clearTimeout(id);
-  }, [router]);
+    return () => { active=false; window.clearTimeout(id); };
+  }, [router,retrySession]);
 
   useEffect(() => {
     if (!session) return;
@@ -196,10 +208,17 @@ export default function AmbassadorDashboardPage() {
     }
   }
 
+  useEffect(() => {
+    const ended=()=>{setSession(null);setReady(false);router.replace("/ambassador/auth");};
+    window.addEventListener("mp-session-ended",ended);
+    window.addEventListener("mp-account-access-revoked",ended);
+    return()=>{window.removeEventListener("mp-session-ended",ended);window.removeEventListener("mp-account-access-revoked",ended);};
+  },[router]);
+
   if (!ready || !session) {
     return (
       <main className="min-h-[60vh] flex items-center justify-center px-4">
-        <p className="text-base text-[#6B7280]">Opening your Ambassador workspace...</p>
+        {sessionError ? <div role="alert" className="text-center text-[#6B7280]"><p>Unable to verify your session. Check your connection and retry.</p><button className="mt-3 underline" onClick={()=>setRetrySession(n=>n+1)}>Retry</button><button className="ml-4 underline" onClick={()=>router.replace("/ambassador/auth")}>Sign in</button></div> : <p className="text-base text-[#6B7280]">Opening your Ambassador workspace...</p>}
       </main>
     );
   }

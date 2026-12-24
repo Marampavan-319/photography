@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { KeyRound, ShieldCheck } from "lucide-react";
 import { backendSignIn } from "@/lib/backend-v2";
@@ -10,6 +10,8 @@ export default function AmbassadorAuthPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [notice, setNotice] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitting = useRef(false);
   const [showForgot, setShowForgot] = useState(false);
 
 
@@ -35,11 +37,18 @@ export default function AmbassadorAuthPage() {
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting.current) return;
+    submitting.current = true;
+    setIsSubmitting(true);
     setNotice("");
-
-    try { await backendSignIn(email,password,"ambassador"); } catch(e){setNotice((e as Error).message);return;}
-    setEmail("");setPassword("");
-    router.push("/ambassador/dashboard");
+    try {
+      await backendSignIn(email, password, "ambassador");
+      router.replace("/ambassador/dashboard");
+    } catch (e) {
+      setNotice((e as Error).message);
+      submitting.current = false;
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -122,9 +131,11 @@ export default function AmbassadorAuthPage() {
 
               <button
                 type="submit"
-                className="mt-1 py-3 px-6 rounded-full bg-[#FF5C35] text-white font-sans text-sm font-semibold hover:bg-[#e84e29] transition-colors cursor-pointer"
+                disabled={isSubmitting}
+                aria-busy={isSubmitting}
+                className="disabled:opacity-70 disabled:cursor-not-allowed mt-1 py-3 px-6 rounded-full bg-[#FF5C35] text-white font-sans text-sm font-semibold hover:bg-[#e84e29] transition-colors cursor-pointer"
               >
-                Sign In
+                {isSubmitting ? "Signing In..." : "Sign In"}
               </button>
             </form>
 
