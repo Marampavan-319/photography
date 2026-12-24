@@ -171,6 +171,7 @@ function validSession(value:any):value is Session{
 }
 function identity(s:Session){return s.client_session_id||s.user.id;}
 function save(s:Session){if(!validSession(s))throw Error("Invalid authentication response.");localStorage.setItem(storageKey(),JSON.stringify(s));sessionOwner=s.user.id;sessionIdentity=identity(s);}
+class PortalAccessError extends Error {}
 class BackendRequestError extends Error{constructor(message:string,readonly status:number){super(message);}}
 async function request(path:string,init:RequestInit={},auth?:string){
  const {url,token}=env();
@@ -259,7 +260,7 @@ export function restoreBackend():Promise<Role|null>{
  if(activePortal===null)activePortal=routePortal();
  const g=readGeneration;
  return sharedRead("restore",loadBackendSession,10000).catch(async error=>{
-  if(g===readGeneration)await backendSignOut(false);
+  if(g===readGeneration && (contextPortal()!=="ambassador" || error instanceof PortalAccessError || (error instanceof BackendRequestError && [401,403].includes(error.status))))await backendSignOut(false);
   throw error;
  });
 }
@@ -269,7 +270,7 @@ async function loadBackendSession():Promise<Role|null>{
  const result=await db("rpc/photo_verify_portal_v3",{method:"POST",body:JSON.stringify({p_portal:contextPortal()})});
  assertGeneration(g);
  const p=result?.profile,nextRole=result?.role as Role;
- if(!p?.active||p.id!==s.user.id||nextRole!==contextPortal())throw Error("Session identity or portal access could not be verified.");
+ if(!p?.active||p.id!==s.user.id||nextRole!==contextPortal())throw new PortalAccessError("Session identity or portal access could not be verified.");
  const nextRef=result.ambassador?.referral_code||"",nextExtras=result.ambassador?readExtras(result.ambassador):emptyExtras();
  const previousAvatar=profile&&profile.id===p.id&&avatarPath===(p.avatar_path||null)?profile.avatarUrl:undefined;
  avatarPath=p.avatar_path||null;profileAddress=p.address||"";
@@ -278,10 +279,26 @@ async function loadBackendSession():Promise<Role|null>{
  sessionOwner=s.user.id;
  return role;
 }
+// Ambassador routes only fetch data that their current UI can actually use.
+export function refreshAmbassadorPage(pathname:string):Promise<void>{
+ if(role!=="ambassador")return Promise.resolve();
+ const g=readGeneration;
+ const showcase=pathname==="/ambassador/showcase"||pathname.startsWith("/ambassador/showcase/");
+ if(!showcase&&!pathname.startsWith("/ambassador/dashboard"))return Promise.resolve();
+ return sharedRead("ambassador-page:"+(showcase?"showcase":"dashboard"),async()=>{
+  assertGeneration(g);
+  if(showcase)await refreshBackendInventory();
+  else await refreshCustomerAvatarForAmbassador();
+  assertGeneration(g);notify();
+ },showcase?60000:300000);
+}
+function refreshCustomerAvatarForAmbassador(){
+ return sharedRead("ambassador-avatar",refreshBackendAvatar,300000);
+}
 // Nonessential data is loaded by the authenticated portal after navigation.
 export function hydratePartnerPortal():Promise<void>{
  const g=readGeneration,expected=role;
- if(!expected||expected==="customer")return Promise.resolve();
+ if(!expected||expected==="customer"||expected==="ambassador")return Promise.resolve();
  return sharedRead("partner-hydration",async()=>{
   assertGeneration(g);
   const jobs:Promise<unknown>[]=[refreshBackendAvatar(),refreshBackendApplications(),refreshBackendOrders(),refreshBackendInventory(),refreshBackendTickets()];

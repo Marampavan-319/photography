@@ -2,7 +2,7 @@
 
 
 
-import { installBackendSessionSync, hydratePartnerPortal, backendSetAccountActive, verifyBackendAccountStatus, backendAmbassadorDirectory, backendTickets, backendCreateSupport, refreshBackendTickets, refreshCustomerAvatar, refreshBackendApplications, backendLoadCartCount, backendLoadCart, backendSaveCart, flushBackendCart, backendCartPhotoPath, refreshBackendInventory, backendAmbassadorCode, backendSignIn, backendRegister, backendSignOut, backendProfile, backendUpdateProfile, backendAmbassadorExtras, backendUpdateAmbassadorExtras, backendApplications, backendSubmitApplication, backendSaveAvatar, backendOrders, restoreBackend, refreshBackendOrders, uploadBackendPhoto, backendCheckout, currentBackendRole } from "@/lib/backend-v2";
+import { installBackendSessionSync, refreshAmbassadorPage, hydratePartnerPortal, backendSetAccountActive, verifyBackendAccountStatus, backendAmbassadorDirectory, backendTickets, backendCreateSupport, refreshBackendTickets, refreshCustomerAvatar, refreshBackendApplications, backendLoadCartCount, backendLoadCart, backendSaveCart, flushBackendCart, backendCartPhotoPath, refreshBackendInventory, backendAmbassadorCode, backendSignIn, backendRegister, backendSignOut, backendProfile, backendUpdateProfile, backendAmbassadorExtras, backendUpdateAmbassadorExtras, backendApplications, backendSubmitApplication, backendSaveAvatar, backendOrders, restoreBackend, refreshBackendOrders, uploadBackendPhoto, backendCheckout, currentBackendRole } from "@/lib/backend-v2";
 
 import { usePathname } from "next/navigation";
 import { customerPageResources, isPartnerRoute, CUSTOMER_POLL_MS, customerPollingDue, type CustomerDataResource } from "@/lib/customer-page-data";
@@ -2189,6 +2189,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const authPage=/^\/(admin|manufacturer)\/login\/?$|^\/ambassador\/auth\/?$/.test(pathname);
     if(isPartnerRoute(pathname)&&!authPage&&currentBackendRole()&&currentBackendRole()!=="customer")void hydratePartnerPortal().catch(()=>{});
     if(authPage)return;
+    if(pathname==="/ambassador"||pathname.startsWith("/ambassador/")){
+      let busy=false, disposed=false;
+      const refresh=async()=>{
+        if(busy||disposed||document.visibilityState==="hidden"||currentBackendRole()!=="ambassador")return;
+        busy=true;
+        try{await refreshAmbassadorPage(pathname);}
+        catch{if(!disposed)showToast("Ambassador data could not be loaded. Please retry or refresh the page.","error");}
+        finally{busy=false;}
+      };
+      void refresh();
+      const id=window.setInterval(()=>void refresh(),pathname.startsWith("/ambassador/showcase")?60000:300000);
+      const focus=()=>void refresh();
+      window.addEventListener("focus",focus);
+      document.addEventListener("visibilitychange",focus);
+      window.addEventListener("mp-ambassador-session-ready",focus);
+      return()=>{disposed=true;window.clearInterval(id);window.removeEventListener("focus",focus);document.removeEventListener("visibilitychange",focus);window.removeEventListener("mp-ambassador-session-ready",focus);};
+    }
     const partner=isPartnerRoute(pathname)&&currentBackendRole()!=="customer";
     let busy=false,lastSupport=0;
     const last=new Map<CustomerDataResource,number>();
@@ -2220,7 +2237,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     window.addEventListener("focus",focus);
     document.addEventListener("visibilitychange",focus);
     return ()=>{window.clearInterval(id);window.removeEventListener("focus",focus);document.removeEventListener("visibilitychange",focus);};
-  },[pathname,isLoggedIn,sessionReady,loadCustomerResource]);
+  },[pathname,isLoggedIn,sessionReady,loadCustomerResource,showToast]);
 
   const advanceOrderStage=useCallback((_orderId:string)=>showToast("Only authorized staff may advance orders.","info"),[showToast]);
 
