@@ -4,12 +4,7 @@ const nextConfig: NextConfig = {
   // Hide the Next.js development indicator and its route/bundler menu.
   devIndicators: false,
   images: {
-    unoptimized: false,
-    localPatterns: [{ pathname: "/api/catalogue-images/**" }],
-    remotePatterns: [],
-    formats: ["image/webp"],
-    minimumCacheTTL: 300,
-    maximumRedirects: 1,
+    unoptimized: true,
   },
   // Legacy /images URLs in the catalogue, stored orders and CSS use the same resolver.
   async rewrites() {

@@ -28,8 +28,6 @@ export function PortalShell({ children }: { children: ReactNode }) {
     link.rel = "preload";
     link.as = "image";
     link.href = props.src;
-    link.imageSrcset = props.srcSet;
-    link.imageSizes = props.sizes;
     link.fetchPriority = "low";
     document.head.appendChild(link);
     return () => link.remove();
