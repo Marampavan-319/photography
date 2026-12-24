@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
+import { portalForPath, selectBackendPortal } from "@/lib/backend-v2";
 import { StoreProvider } from "@/context/StoreContext";
 import { Navbar } from "@/components/shared/Navbar";
 import { Footer } from "@/components/shared/Footer";
@@ -18,8 +19,12 @@ export function PortalShell({ children }: { children: ReactNode }) {
     }
   }, [pathname]);
 
+  const portal=portalForPath(pathname||"/");
+  const [selected,setSelected]=useState<string|null>(null);
+  useLayoutEffect(()=>{selectBackendPortal(portal);setSelected(portal);},[portal]);
+  if(selected!==portal)return null;
   return (
-    <StoreProvider>
+    <StoreProvider key={portal}>
       {!isAdminRoute && <Navbar />}
       <div className="flex-1 flex flex-col">{children}</div>
       {!isAdminRoute && <Footer />}

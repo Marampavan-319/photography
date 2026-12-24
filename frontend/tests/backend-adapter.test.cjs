@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('fs'),ts=require('typescript'),Module=require('module'),path=require('path');
 const backing=new Map();global.localStorage={getItem:k=>backing.get(k)||null,setItem:(k,v)=>backing.set(k,v),removeItem:k=>backing.delete(k)};const listeners=new Map();global.window={dispatchEvent:()=>{},addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:name=>listeners.delete(name)};
 process.env.NEXT_PUBLIC_SUPABASE_URL='https://staging.invalid';process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY='test-only';
-let savedCart=[{qty:2,uploadedPhoto:{backendPath:"customer/photo.png"}}];let orders=[];const roles={customer:'customer',admin:'admin',manufacturer:'manufacturer',other:'customer'};let requestCount=0;let requests=[];let failData=false;let disabledProfile=false;let refreshMode="ok",refreshCount=0;
+let savedCart=[{qty:2,uploadedPhoto:{backendPath:"customer/photo.png"}}];let orders=[];const roles={customer:'customer',admin:'admin',manufacturer:'manufacturer',ambassador:'ambassador',other:'customer'};let requestCount=0;let requests=[];let failData=false;let disabledProfile=false;let refreshMode="ok",refreshCount=0;
 global.fetch=async(url,init={})=>{const p=new URL(url,"https://app.invalid").pathname;requests.push(p);const headers=init.headers||{};const token=(headers.Authorization||'').replace('Bearer ','');const role=roles[token];const body=JSON.parse(init.body||'{}');const response=(x,status=200)=>new Response(JSON.stringify(x),{status});
  if(p.endsWith('/token')&&new URL(url).searchParams.get('grant_type')==='refresh_token'){
   refreshCount++;
@@ -17,7 +17,8 @@ global.fetch=async(url,init={})=>{const p=new URL(url,"https://app.invalid").pat
  if(p.endsWith('/photo_applications'))return response([]);
  if(p.endsWith('/photo_saved_cart')){if(init.method==='POST'){savedCart=body.lines;return response(null);}return response([{lines:savedCart}]);}
  if(p.includes('/object/sign/'))return response({signedURL:'/signed/test'});
- if(p.endsWith('/photo_v2_staff'))return response(role==='customer'?[]:[{role,active:true}]);
+ if(p.endsWith('/photo_v2_staff'))return response(role==='customer'||role==='ambassador'?[]:[{role,active:true}]);
+ if(p.endsWith('/photo_ambassadors'))return response(role==='ambassador'?[{active:true,referral_code:'REF'}]:[]);
  if(['/photo_ambassadors','/photo_v2_inventory','/photo_v2_stock_history','/photo_v2_support'].some(endpoint=>p.endsWith(endpoint)))return response([]);
  if(p.endsWith('/photo_profiles'))return response([{id:token,name:token,email:token,phone:'1234567890',city:'Test',active:!disabledProfile}]);
  if(p.endsWith('/photo_v2_orders'))return response(role==='customer'?orders.filter(o=>o.customer_id===token):orders);
@@ -119,7 +120,7 @@ function load(){const f=path.resolve(__dirname,'../src/lib/backend-v2.ts');const
  await b.refreshBackendOrders();
  await assert.rejects(b.backendUpdateOrder(orders[0].id,1,2));
  assert.equal(b.backendOrders()[0].stageIndex,1);
- const sessionKey='mp_backend_session_v2';
+ const sessionKey='mp_backend_customer_session_v3';
  const expire=()=>{const value=JSON.parse(backing.get(sessionKey));value.expires_at=1;backing.set(sessionKey,JSON.stringify(value));};
  expire();refreshCount=0;
  await Promise.all([b.refreshBackendOrders(true),b.verifyBackendAccountStatus()]);
@@ -148,6 +149,39 @@ function load(){const f=path.resolve(__dirname,'../src/lib/backend-v2.ts');const
  unsub();await b.restoreBackend();assert.equal(b.currentBackendRole(),'customer');
  disabledProfile=true;await assert.rejects(b.backendRegister('customer','password','Name','123'),/Account disabled/);
  assert.equal(backing.has(sessionKey),false);assert.equal(b.currentBackendRole(),null);disabledProfile=false;
+ // Four portal tabs retain independent storage, authentication and caches.
+ const customer=load(),admin=load(),manufacturer=load(),ambassador=load();
+ await customer.backendSignIn('customer','password','customer');
+ await admin.backendSignIn('admin','password','admin');
+ await manufacturer.backendSignIn('manufacturer','password','manufacturer');
+ await ambassador.backendSignIn('ambassador','password','ambassador');
+ for(const role of ['customer','admin','manufacturer','ambassador'])assert.ok(backing.has('mp_backend_'+role+'_session_v3'));
+ assert.equal(customer.currentBackendRole(),'customer');
+ assert.equal(admin.currentBackendRole(),'admin');
+ assert.equal(manufacturer.currentBackendRole(),'manufacturer');
+ assert.equal(ambassador.currentBackendRole(),'ambassador');
+ const stop=customer.installBackendSessionSync();
+ listeners.get('storage')({key:'mp_backend_admin_session_v3'});
+ assert.equal(customer.currentBackendRole(),'customer');
+ await admin.backendSignOut();
+ listeners.get('storage')({key:'mp_backend_admin_session_v3'});
+ assert.equal(customer.currentBackendRole(),'customer');
+ assert.ok(backing.has(sessionKey));
+ assert.ok(backing.has('mp_backend_manufacturer_session_v3'));
+ assert.ok(backing.has('mp_backend_ambassador_session_v3'));
+ assert.equal(backing.has('mp_backend_admin_session_v3'),false);
+ stop();
+ const navigation=load();navigation.selectBackendPortal('customer');await navigation.restoreBackend();
+ assert.equal(navigation.currentBackendRole(),'customer');
+ navigation.selectBackendPortal('manufacturer');assert.equal(navigation.backendProfile(),null);await navigation.restoreBackend();
+ assert.equal(navigation.currentBackendRole(),'manufacturer');
+ navigation.selectBackendPortal('customer');await navigation.restoreBackend();
+ assert.equal(navigation.currentBackendRole(),'customer');
+ assert.equal(navigation.backendProfile().id,'customer');
+ await assert.rejects(navigation.backendSignIn('customer','password','admin'),/does not have admin access/);
+ assert.ok(backing.has(sessionKey));
+ assert.equal(customer.currentBackendRole(),'customer');
+ console.log('PASS: independent four-portal sessions, isolated logout and storage events, navigation cache reset, wrong-role rejection');
  console.log('PASS: expiry, concurrent refresh, network failure, invalid refresh, identity mismatch, role change, disabled account, same-user tab session replacement, registration cleanup');
  console.log('PASS: customer login and restore make only identity/role/profile requests; optional data failures do not reject sign-in; idempotency, owner isolation, disabled account and role rejection, staff workflow regression. Database enforcement NOT tested by this mock.');
 })().catch(e=>{console.error(e);process.exitCode=1});

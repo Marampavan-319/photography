@@ -319,7 +319,7 @@ export function cleanupLegacyAuthenticationStorage(): void {
   // carts, orders, photos, application submissions, or other customer data.
   const storage = window.localStorage;
   const retiredKeys = [
-    "mp_customer_credentials_v1", "mp_customer_session_v2",
+    "mp_customer_credentials_v1", "mp_customer_session_v2", "mp_backend_session_v2",
     "mp_manufacturer_accounts_v1", "mp_manufacturer_session_v1",
     "mp_manufacturer_auth_digest_v1", "mp_ambassador_session_v1",
     "mp_approved_ambassadors_v1", "mindful_admin_authenticated"

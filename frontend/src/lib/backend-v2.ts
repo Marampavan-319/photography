@@ -4,7 +4,25 @@ import { ORDER_STAGES } from "@/data/catalogue";
 type Role = "customer" | "admin" | "manufacturer" | "ambassador";
 let ambassadorRef="";export function backendAmbassadorCode(){return ambassadorRef;}
 type Session = { client_session_id?:string; access_token:string; refresh_token:string; expires_at?:number; user:{id:string;email:string} };
-const key="mp_backend_session_v2";
+// A tab owns one active portal context. Persisted sessions are independent.
+export function portalForPath(path:string):Role{
+ for(const portal of ["admin","manufacturer","ambassador"] as const){
+  if(path===("/"+portal)||path.startsWith("/"+portal+"/"))return portal;
+ }
+ return "customer";
+}
+function routePortal():Role{return typeof window!=="undefined"?portalForPath(window.location?.pathname||"/"):"customer";}
+let activePortal:Role|null=null;
+function portalKey(portal:Role){return "mp_backend_"+portal+"_session_v3";}
+function contextPortal():Role{return activePortal??routePortal();}
+function storageKey(){return portalKey(contextPortal());}
+// Called only at the portal boundary; switching context clears memory, not credentials.
+export function selectBackendPortal(portal:Role){
+ if(activePortal===portal)return;
+ if(activePortal!==null)clearSessionCache();
+ activePortal=portal;
+}
+
 let cache: (CustomerOrder & {customerEmail:string;customerName:string;customerPhone:string})[]=[];
 let profile:CustomerProfile|null=null;
 let avatarPath:string|null=null;
@@ -144,7 +162,7 @@ async function limitedFetch(url:string,init:RequestInit={},group:string){
 function env(){const url=process.env.NEXT_PUBLIC_SUPABASE_URL, token=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;if(!url||!token) throw Error("Supabase backend is not configured.");return {url,token};}
 function read():Session|null {
  try{
-  const value=JSON.parse(localStorage.getItem(key)||"null");
+  const value=JSON.parse(localStorage.getItem(storageKey())||"null");
   return validSession(value)?value:null;
  }catch{return null;}
 }
@@ -152,7 +170,7 @@ function validSession(value:any):value is Session{
  return !!value&&typeof value.access_token==="string"&&!!value.access_token&&typeof value.refresh_token==="string"&&!!value.refresh_token&&typeof value.user?.id==="string"&&!!value.user.id&&typeof value.user.email==="string"&&(value.expires_at===undefined||Number.isFinite(value.expires_at));
 }
 function identity(s:Session){return s.client_session_id||s.user.id;}
-function save(s:Session){if(!validSession(s))throw Error("Invalid authentication response.");localStorage.setItem(key,JSON.stringify(s));sessionOwner=s.user.id;sessionIdentity=identity(s);}
+function save(s:Session){if(!validSession(s))throw Error("Invalid authentication response.");localStorage.setItem(storageKey(),JSON.stringify(s));sessionOwner=s.user.id;sessionIdentity=identity(s);}
 class BackendRequestError extends Error{constructor(message:string,readonly status:number){super(message);}}
 async function request(path:string,init:RequestInit={},auth?:string){
  const {url,token}=env();
@@ -198,7 +216,7 @@ async function session():Promise<Session>{
   };
   // Browser-wide lock prevents rotating the same refresh token in two tabs.
   const locks=typeof navigator!=="undefined"?navigator.locks:undefined;
-  const work:Promise<Session>=locks?Promise.resolve(locks.request("mp-backend-refresh-v2",refresh)).then(value=>value):refresh();
+  const work:Promise<Session>=locks?Promise.resolve(locks.request("mp-backend-refresh-"+contextPortal(),refresh)).then(value=>value):refresh();
   refreshing=work;void work.finally(()=>{if(refreshing===work)refreshing=null;}).catch(()=>{});
  }
  return refreshing;
@@ -238,6 +256,7 @@ export async function loadCustomerOrderPhotos(orderId:string):Promise<CustomerOr
  return items;
 }
 export function restoreBackend():Promise<Role|null>{
+ if(activePortal===null)activePortal=routePortal();
  const g=readGeneration;
  return sharedRead("restore",loadBackendSession,0).catch(async error=>{
   if(g===readGeneration)await backendSignOut(false);
@@ -245,7 +264,7 @@ export function restoreBackend():Promise<Role|null>{
  });
 }
 async function loadBackendSession():Promise<Role|null>{
- if(!read()){if(role||localStorage.getItem(key))await backendSignOut(false);return null;}
+ if(!read()){if(role||localStorage.getItem(storageKey()))await backendSignOut(false);return null;}
  const g=readGeneration,s=await session();sessionOwner=s.user.id;sessionIdentity=identity(s);
  const verified=await request("/auth/v1/user",{},s.access_token);
  assertGeneration(g);
@@ -265,6 +284,7 @@ async function loadBackendSession():Promise<Role|null>{
  assertGeneration(g);
  const p=rows[0];
  if(!p?.active||p.id!==s.user.id)throw Error("Account disabled.");
+ if(nextRole!==contextPortal())throw Error("This account does not have "+contextPortal()+" access.");
  const previousAvatar=profile&&profile.id===p.id&&avatarPath===(p.avatar_path||null)?profile.avatarUrl:undefined;
  avatarPath=p.avatar_path||null;profileAddress=p.address||"";
  profile={id:p.id,email:p.email,name:p.name,phone:p.phone,city:p.city,status:"Active",registeredAt:p.created_at,avatarUrl:previousAvatar};
@@ -291,9 +311,9 @@ export function refreshCustomerAvatar():Promise<void>{
   if(g===readGeneration)notify();
  },300000);
 }
-export async function backendSignIn(email:string,password:string,expected:Role){await backendSignOut(false);const g=readGeneration;const s=await request("/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify({email,password})});assertGeneration(g);save({...s,client_session_id:crypto.randomUUID()});try{if(await restoreBackend()!==expected)throw Error("This account does not have "+expected+" access.");return profile!;}catch(e){if(g===readGeneration)await backendSignOut(false);throw e;}}
+export async function backendSignIn(email:string,password:string,expected:Role){selectBackendPortal(expected);await backendSignOut(false);const g=readGeneration;const s=await request("/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify({email,password})});assertGeneration(g);save({...s,client_session_id:crypto.randomUUID()});try{if(await restoreBackend()!==expected)throw Error("This account does not have "+expected+" access.");return profile!;}catch(e){if(g===readGeneration)await backendSignOut(false);throw e;}}
 export async function backendRegister(email:string,password:string,name:string,phone:string){
- await backendSignOut(false);const g=readGeneration;
+ selectBackendPortal("customer");await backendSignOut(false);const g=readGeneration;
  try{
   const s=await request("/auth/v1/signup",{method:"POST",body:JSON.stringify({email,password,data:{name,phone}})});
   if(!s.access_token)throw Error("Check your email to verify registration before signing in.");
@@ -306,12 +326,12 @@ function clearSessionCache(){
  if(typeof window!=="undefined")window.dispatchEvent(new Event("mp-session-ended"));
 }
 export async function backendSignOut(remote=true){
- const s=read();localStorage.removeItem(key);clearSessionCache();
+ const s=read();localStorage.removeItem(storageKey());clearSessionCache();
  if(remote&&s){try{await request("/auth/v1/logout?scope=local",{method:"POST"},s.access_token);}catch{ /* Local access is cleared even when the server is unavailable. */ }}
 }
 export function installBackendSessionSync(){
  const sync=(event:StorageEvent)=>{
-  if(event.key!==key&&event.key!==null)return;
+  if(event.key!==storageKey()&&event.key!==null)return;
   const stored=read(),next=stored?.user.id||null;
   if(next===sessionOwner&&stored&&identity(stored)===sessionIdentity)return;
   clearSessionCache();
