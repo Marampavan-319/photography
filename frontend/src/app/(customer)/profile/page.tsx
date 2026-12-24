@@ -28,6 +28,7 @@ import { useStore } from "@/context/StoreContext";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import type { SavedAddress, CustomerOrder } from "@/types/store";
 import { loadCustomerOrderPhotos } from "@/lib/backend-v2";
+import { CUSTOMER_POLL_MS, customerPollingDue } from "@/lib/customer-page-data";
 
 type ProfileTab = "orders" | "details" | "addresses" | "ambassador";
 
@@ -76,11 +77,18 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
   const activeResource=activeTab==="orders"?"orders":activeTab==="ambassador"?"applications":null;
   useEffect(()=>{
     if(!sessionReady||!isLoggedIn||!activeResource)return;
-    const refresh=()=>{if(document.visibilityState!=="hidden")void loadCustomerResource(activeResource).catch(()=>{});};
+    let last:number|undefined;
+    const interval=CUSTOMER_POLL_MS[activeResource]!;
+    const refresh=()=>{
+      const now=Date.now();
+      if(!customerPollingDue(last,now,interval,document.visibilityState!=="hidden"))return;
+      last=now;void loadCustomerResource(activeResource).catch(()=>{});
+    };
     refresh();
-    const id=window.setInterval(refresh,30000);
+    const id=window.setInterval(refresh,interval);
     window.addEventListener("focus",refresh);
-    return ()=>{window.clearInterval(id);window.removeEventListener("focus",refresh);};
+    document.addEventListener("visibilitychange",refresh);
+    return ()=>{window.clearInterval(id);window.removeEventListener("focus",refresh);document.removeEventListener("visibilitychange",refresh);};
   },[activeResource,sessionReady,isLoggedIn,profile.id,loadCustomerResource]);
 
   // Personal Details state

@@ -5,7 +5,7 @@
 import { installBackendSessionSync, backendSetAccountActive, verifyBackendAccountStatus, backendAmbassadorDirectory, backendTickets, backendCreateSupport, refreshBackendTickets, refreshCustomerAvatar, refreshBackendApplications, backendLoadCartCount, backendLoadCart, backendSaveCart, refreshBackendInventory, backendAmbassadorCode, backendSignIn, backendRegister, backendSignOut, backendProfile, backendUpdateProfile, backendAmbassadorExtras, backendUpdateAmbassadorExtras, backendApplications, backendSubmitApplication, backendSaveAvatar, backendOrders, restoreBackend, refreshBackendOrders, uploadBackendPhoto, backendCheckout, currentBackendRole } from "@/lib/backend-v2";
 
 import { usePathname } from "next/navigation";
-import { customerPageResources, isPartnerRoute, type CustomerDataResource } from "@/lib/customer-page-data";
+import { customerPageResources, isPartnerRoute, CUSTOMER_POLL_MS, customerPollingDue, type CustomerDataResource } from "@/lib/customer-page-data";
 
 import React, {
 
@@ -864,7 +864,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if(existing)return existing;
     const owner=backendProfile()?.id,epoch=resourceEpoch.current;
     if(resource!=="inventory"&&(currentBackendRole()!=="customer"||!owner))return Promise.resolve();
-    setCustomerDataStatus(old=>({...old,[resource]:"loading"}));
+    setCustomerDataStatus(old=>old[resource]==="ready"?old:({...old,[resource]:"loading"}));
     const work=(async()=>{
       try{
         switch(resource){
@@ -877,7 +877,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }
         if(resourceEpoch.current===epoch)setCustomerDataStatus(old=>({...old,[resource]:"ready"}));
       }catch(error){
-        if(resourceEpoch.current===epoch)setCustomerDataStatus(old=>({...old,[resource]:"error"}));
+        if(resourceEpoch.current===epoch)setCustomerDataStatus(old=>old[resource]==="ready"?old:({...old,[resource]:"error"}));
         throw error;
       }
     })();
@@ -2144,12 +2144,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(()=>{
     if(!sessionReady)return;
+    const partner=isPartnerRoute(pathname)&&currentBackendRole()!=="customer";
     let busy=false,lastSupport=0;
+    const last=new Map<CustomerDataResource,number>();
+    const resources=customerPageResources(pathname,isLoggedIn).filter(resource=>resource==="inventory"||resource==="tickets"||resource==="applications");
     const refresh=async()=>{
       if(busy||document.visibilityState==="hidden")return;
       busy=true;
       try{
-        if(isPartnerRoute(pathname)&&currentBackendRole()!=="customer"){
+        if(partner){
           const jobs:Promise<unknown>[]=[refreshBackendInventory()];
           if(currentBackendRole()){
             jobs.push(refreshBackendOrders());
@@ -2157,13 +2160,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           }
           await Promise.allSettled(jobs);
         }else{
-          const resources=customerPageResources(pathname,isLoggedIn).filter(r=>r==="inventory"||r==="tickets");
-          await Promise.allSettled(resources.map(loadCustomerResource));
+          const now=Date.now();
+          const due=resources.filter(resource=>customerPollingDue(last.get(resource),now,CUSTOMER_POLL_MS[resource]!,true));
+          for(const resource of due)last.set(resource,now);
+          await Promise.allSettled(due.map(loadCustomerResource));
         }
       }finally{busy=false;}
     };
-    if(isPartnerRoute(pathname)&&currentBackendRole()!=="customer")void refresh();
-    const id=window.setInterval(()=>{void refresh();},30000);
+    if(partner)void refresh();
+    else for(const resource of resources)last.set(resource,Date.now());
+    if(!partner&&!resources.length)return;
+    const id=window.setInterval(()=>{void refresh();},partner?30000:60000);
     const focus=()=>{void refresh();};
     window.addEventListener("focus",focus);
     document.addEventListener("visibilitychange",focus);

@@ -1,13 +1,13 @@
 const assert=require('node:assert/strict'),fs=require('fs'),ts=require('typescript'),Module=require('module'),path=require('path');
 const backing=new Map();global.localStorage={getItem:k=>backing.get(k)||null,setItem:(k,v)=>backing.set(k,v),removeItem:k=>backing.delete(k)};global.window={dispatchEvent:()=>{}};
 process.env.NEXT_PUBLIC_SUPABASE_URL='https://staging.invalid';process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY='test-only';
-let orders=[];const roles={customer:'customer',admin:'admin',manufacturer:'manufacturer',other:'customer'};let requestCount=0;let requests=[];let failData=false;let disabledProfile=false;
+let savedCart=[{qty:2,uploadedPhoto:{backendPath:"customer/photo.png"}}];let orders=[];const roles={customer:'customer',admin:'admin',manufacturer:'manufacturer',other:'customer'};let requestCount=0;let requests=[];let failData=false;let disabledProfile=false;
 global.fetch=async(url,init={})=>{const p=new URL(url,"https://app.invalid").pathname;requests.push(p);const headers=init.headers||{};const token=(headers.Authorization||'').replace('Bearer ','');const role=roles[token];const body=JSON.parse(init.body||'{}');const response=(x,status=200)=>new Response(JSON.stringify(x),{status});
  if(p.endsWith('/token'))return response({access_token:body.email,refresh_token:'refresh',expires_at:Math.floor(Date.now()/1000)+3600,user:{id:body.email,email:body.email}});
  if(p.endsWith('/user'))return response({id:token});
  if(failData&&/photo_(v2_orders|v2_inventory|v2_support|applications)$/.test(p))return response({message:'Unavailable'},503);
  if(p.endsWith('/photo_applications'))return response([]);
- if(p.endsWith('/photo_saved_cart'))return response([{lines:[{qty:2,uploadedPhoto:{backendPath:'customer/photo.png'}}]}]);
+ if(p.endsWith('/photo_saved_cart')){if(init.method==='POST'){savedCart=body.lines;return response(null);}return response([{lines:savedCart}]);}
  if(p.includes('/object/sign/'))return response({signedURL:'/signed/test'});
  if(p.endsWith('/photo_v2_staff'))return response(role==='customer'?[]:[{role,active:true}]);
  if(['/photo_ambassadors','/photo_v2_inventory','/photo_v2_stock_history','/photo_v2_support'].some(endpoint=>p.endsWith(endpoint)))return response([]);
@@ -18,7 +18,8 @@ global.fetch=async(url,init={})=>{const p=new URL(url,"https://app.invalid").pat
  if(p.endsWith('/api/admin/manufacturers'))return response({accounts:[]}); if(p.endsWith('/logout'))return response(null);
  return response({message:'Unknown mocked path'},404);
 };
-function load(){const f=path.resolve(__dirname,'../src/lib/backend-v2.ts');const code=ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;const m=new Module(f,module);m.filename=f;m.paths=module.paths;const req=m.require.bind(m);m.require=x=>x==='@/data/catalogue'?{ORDER_STAGES:['Order Placed','Order Confirmed','Manufacturer Processing','Production','Quality Check','Packaging','Dispatch','Delivery','Delivered']}:req(x);m._compile(code,f);return m.exports;}
+function loadPolicy(){const f=path.resolve(__dirname,"../src/lib/customer-page-data.ts");const m=new Module(f,module);m._compile(ts.transpileModule(fs.readFileSync(f,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,f);return m.exports;}
+function load(){const f=path.resolve(__dirname,'../src/lib/backend-v2.ts');const code=ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;const m=new Module(f,module);m.filename=f;m.paths=module.paths;const req=m.require.bind(m);m.require=x=>x==='@/lib/customer-page-data'?loadPolicy():x==='@/data/catalogue'?{ORDER_STAGES:['Order Placed','Order Confirmed','Manufacturer Processing','Production','Quality Check','Packaging','Dispatch','Delivery','Delivered']}:req(x);m._compile(code,f);return m.exports;}
 (async()=>{
  let b=load();
  const authPaths=['/auth/v1/token','/auth/v1/user','/rest/v1/photo_v2_staff','/rest/v1/photo_ambassadors','/rest/v1/photo_profiles'];
@@ -30,7 +31,8 @@ function load(){const f=path.resolve(__dirname,'../src/lib/backend-v2.ts');const
  assert.deepEqual(requests,['/rest/v1/photo_saved_cart']);
  requests=[];
  await b.backendLoadCart();
- assert.deepEqual(requests,['/rest/v1/photo_saved_cart','/storage/v1/object/sign/photo-order-images/customer/photo.png']);
+ assert.deepEqual(requests,['/storage/v1/object/sign/photo-order-images/customer/photo.png']);
+ requests=[];await b.backendSaveCart([]);assert.equal(await b.backendLoadCartCount(),0);assert.deepEqual(requests,['/rest/v1/photo_saved_cart','/rest/v1/photo_saved_cart']);
 
  assert.equal(b.currentBackendRole(),'customer');
  await Promise.allSettled([b.refreshBackendOrders(),b.refreshBackendInventory(),b.refreshBackendTickets(),b.refreshBackendApplications(),b.refreshCustomerAvatar()]);
@@ -46,6 +48,22 @@ function load(){const f=path.resolve(__dirname,'../src/lib/backend-v2.ts');const
  assert.equal(b.backendOrders().length,0);
  await b.refreshBackendOrders();
  assert.equal(b.backendOrders().length,1);
+ requests=[];
+ await Promise.all([b.refreshBackendOrders(),b.refreshBackendOrders()]);
+ assert.deepEqual(requests,[]);
+ const clock=Date.now;
+ let now=clock();Date.now=()=>now;
+ try{
+  now+=61000;requests=[];
+  await Promise.all([b.refreshBackendOrders(),b.refreshBackendOrders()]);
+  assert.deepEqual(requests,['/rest/v1/photo_v2_orders']);
+  requests=[];
+  await b.refreshBackendInventory();
+  await b.refreshBackendInventory();
+  assert.deepEqual(requests,['/rest/v1/photo_v2_inventory']);
+  await b.refreshBackendInventory(true);
+  assert.deepEqual(requests,['/rest/v1/photo_v2_inventory','/rest/v1/photo_v2_inventory']);
+ }finally{Date.now=clock;}
  // Two customer orders with distinct private photo paths.
  orders[0].items=[{productId:'p1',photos:['customer/order-one.jpg']}];
  orders.push({...orders[0],id:'order-two',items:[{productId:'p2',photos:['customer/order-two.jpg']}]});

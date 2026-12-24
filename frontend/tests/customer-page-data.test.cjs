@@ -17,3 +17,15 @@ assert.deepEqual(r("/admin/dashboard",true),[]);
 assert.deepEqual(r("/manufacturer/dashboard",true),[]);
 assert.deepEqual(r("/ambassador/dashboard",true),[]);
 console.log("PASS: customer route resource policy");
+
+const {CUSTOMER_CACHE_MS:C,CUSTOMER_POLL_MS:P,customerPollingDue:due}=m.exports;
+assert.equal(C.inventory,30000);
+assert.equal(C.orders,60000);
+assert.equal(C.cart,30000);
+assert.equal(P.inventory,60000);
+assert.equal(P.tickets,120000);
+assert.equal(P.applications,120000);
+assert.equal(due(undefined,1000,60000,false),false);
+assert.equal(due(1000,60999,60000,true),false);
+assert.equal(due(1000,61000,60000,true),true);
+console.log("PASS: polling intervals and hidden-tab gating");
