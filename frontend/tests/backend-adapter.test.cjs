@@ -46,9 +46,28 @@ function load(){const f=path.resolve(__dirname,'../src/lib/backend-v2.ts');const
  assert.equal(b.backendOrders().length,0);
  await b.refreshBackendOrders();
  assert.equal(b.backendOrders().length,1);
+ // Two customer orders with distinct private photo paths.
+ orders[0].items=[{productId:'p1',photos:['customer/order-one.jpg']}];
+ orders.push({...orders[0],id:'order-two',items:[{productId:'p2',photos:['customer/order-two.jpg']}]});
+ requests=[];
+ await b.refreshBackendOrders(true);
+ assert.deepEqual(requests,['/rest/v1/photo_v2_orders']);
+ assert.equal(b.backendOrders()[0].items[0].uploadedPhotos[0].photos[0].dataUrl,'');
+ requests=[];
+ const selected=await b.loadCustomerOrderPhotos(orders[0].id);
+ assert.deepEqual(requests,['/storage/v1/object/sign/photo-order-images/customer/order-one.jpg']);
+ assert.ok(selected[0].uploadedPhotos[0].photos[0].dataUrl);
+ requests=[];
+ await b.loadCustomerOrderPhotos(orders[0].id);
+ assert.deepEqual(requests,[]);
+ await b.loadCustomerOrderPhotos('order-two');
+ assert.deepEqual(requests,['/storage/v1/object/sign/photo-order-images/customer/order-two.jpg']);
+ await assert.rejects(b.loadCustomerOrderPhotos('not-my-order'));
  await b.backendSignIn('other','password','customer');
  await b.refreshBackendOrders();
  assert.equal(b.backendOrders().length,0);
+ await assert.rejects(b.loadCustomerOrderPhotos(orders[0].id));
+ orders.pop();
  await assert.rejects(b.backendSignIn('customer','password','admin'));
  assert.equal(b.currentBackendRole(),null);
  disabledProfile=true;
@@ -56,6 +75,7 @@ function load(){const f=path.resolve(__dirname,'../src/lib/backend-v2.ts');const
  assert.equal(b.currentBackendRole(),null);disabledProfile=false;
  await b.backendSignIn('admin','password','admin');
  assert.equal(b.backendOrders().length,1);
+ assert.ok(b.backendOrders()[0].items[0].uploadedPhotos[0].photos[0].dataUrl);
  await b.backendUpdateOrder(orders[0].id,0,1);
  await b.backendSignIn('manufacturer','password','manufacturer');
  assert.equal(b.backendOrders()[0].stageIndex,1);

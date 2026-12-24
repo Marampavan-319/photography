@@ -26,7 +26,8 @@ import {
 import { ORDER_STAGES, formatINR } from "@/data/catalogue";
 import { useStore } from "@/context/StoreContext";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
-import type { SavedAddress } from "@/types/store";
+import type { SavedAddress, CustomerOrder } from "@/types/store";
+import { loadCustomerOrderPhotos } from "@/lib/backend-v2";
 
 type ProfileTab = "orders" | "details" | "addresses" | "ambassador";
 
@@ -91,9 +92,31 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
   const [profError, setProfError] = useState("");
 
   // Expanded order details
-  const [expandedOrderId, setExpandedOrderId] = useState<string>(
-    orders[0]?.id || ""
-  );
+  const [expandedOrderId, setExpandedOrderId] = useState("");
+  const [photoResult,setPhotoResult]=useState<{orderId:string;owner:string;items:CustomerOrder["items"];error?:string}|null>(null);
+  const [photoRetry,setPhotoRetry]=useState(0);
+  const selectedOrder=orders.find(order=>order.id===expandedOrderId);
+  const selectedPhotoKey=JSON.stringify(selectedOrder?.items.map(item=>[
+    item.uploadedPhoto?.backendPath,
+    item.uploadedPhotos?.map(group=>group.photos.map(photo=>photo.backendPath))
+  ])??[]);
+  useEffect(()=>{
+    if(activeTab!=="orders"||!sessionReady||!isLoggedIn||!expandedOrderId)return;
+    let cancelled=false;
+    const refresh=()=>{
+      if(document.visibilityState==="hidden")return;
+      void loadCustomerOrderPhotos(expandedOrderId).then(items=>{
+        if(!cancelled)setPhotoResult({orderId:expandedOrderId,owner:profile.id,items});
+      }).catch(()=>{
+        if(!cancelled)setPhotoResult({orderId:expandedOrderId,owner:profile.id,items:[],error:"Could not load order photos."});
+      });
+    };
+    refresh();
+    // Signed URLs last 10 minutes; revalidate only while the selected order is open.
+    const timer=window.setInterval(refresh,300000);
+    window.addEventListener("focus",refresh);
+    return ()=>{cancelled=true;window.clearInterval(timer);window.removeEventListener("focus",refresh);};
+  },[activeTab,expandedOrderId,sessionReady,isLoggedIn,profile.id,selectedPhotoKey,photoRetry]);
 
   // Address Form state (Add or Edit)
   const [addrFormOpen, setAddrFormOpen] = useState(false);
@@ -419,7 +442,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
                       <button
                         type="button"
                         onClick={() =>
-                          setExpandedOrderId(isExpanded ? "" : order.id)
+                          {setPhotoResult(null);setExpandedOrderId(isExpanded ? "" : order.id);}
                         }
                         className="inline-flex items-center gap-1 px-4 py-1.5 rounded-full border border-outline-variant text-primary font-label text-xs font-semibold hover:bg-primary-container cursor-pointer"
                       >
@@ -557,11 +580,11 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
                           ) : (
                             item.uploadedPhoto && (
                               <div className="mt-1.5 inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-primary-container/50 border border-outline-variant">
-                                <img
+                                {isExpanded && item.uploadedPhoto.dataUrl && <img
                                   src={item.uploadedPhoto.dataUrl}
                                   alt={`Customer photo: ${item.uploadedPhoto.fileName}`}
                                   className="w-6 h-6 rounded object-cover border border-tertiary shrink-0"
-                                />
+                                />}
                                 <span className="text-[11px] font-label font-semibold text-primary">
                                   Photo: {item.uploadedPhoto.fileName}
                                 </span>
@@ -582,6 +605,26 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
                     ))}
                   </div>
 
+                  {/* Private photo previews are requested only for the expanded order. */}
+                  {isExpanded && isLoggedIn && order.items.some(item=>item.uploadedPhoto||item.uploadedPhotos?.some(group=>group.photos.length>0)) && (
+                    <div className="mt-4 pt-4 border-t border-outline-variant">
+                      <p className="font-label text-xs font-semibold text-primary mb-2">Uploaded Photos</p>
+                      {photoResult?.orderId!==order.id||photoResult.owner!==profile.id ? (
+                        <p role="status" className="text-xs text-on-surface-variant">Loading order photos...</p>
+                      ) : photoResult.error ? (
+                        <p role="alert" className="text-xs text-on-surface-variant">{photoResult.error} <button type="button" className="underline" onClick={()=>{setPhotoResult(null);setPhotoRetry(n=>n+1);}}>Retry</button></p>
+                      ) : (
+                        <div className="flex flex-wrap gap-2">
+                          {photoResult.items.flatMap(item=>[...(item.uploadedPhoto?[item.uploadedPhoto]:[]),...(item.uploadedPhotos||[]).flatMap(group=>group.photos)]).map((photo,index)=>photo.dataUrl?(
+                            <a key={index} href={photo.dataUrl} target="_blank" rel="noopener noreferrer" className="inline-flex flex-col gap-1 text-xs text-primary max-w-24">
+                              <img src={photo.dataUrl} alt={photo.fileName} loading="lazy" className="w-16 h-16 rounded-md object-cover border border-outline-variant"/>
+                              <span className="truncate">{photo.fileName}</span>
+                            </a>
+                          ):null)}
+                        </div>
+                      )}
+                    </div>
+                  )}
                   {/* Expanded Order Details */}
                   {isExpanded && (
                     <div className="mt-5 pt-4 border-t border-outline-variant grid grid-cols-1 md:grid-cols-3 gap-4 text-xs bg-surface rounded-xl p-4">

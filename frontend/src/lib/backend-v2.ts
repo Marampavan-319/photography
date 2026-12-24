@@ -144,7 +144,30 @@ export function backendProfile(){return profile;}
 export function backendOrders(){return cache;}
 function notify(){window.dispatchEvent(new Event("mp-portal-data-updated"));}
 export function refreshBackendOrders(force=false){return sharedRead("orders",loadBackendOrders,15000,force);}
-async function loadBackendOrders(){const g=readGeneration;const owner=(await session()).user.id;assertGeneration(g);const rows=await db("photo_v2_orders?select=*&order=created_at.desc");assertGeneration(g);const next=await Promise.all(rows.map(async(r:any)=>({id:r.id,orderNumber:"MP-"+r.id.slice(0,8).toUpperCase(),customerId:r.customer_id,customerName:r.customer_name,customerEmail:r.customer_email,customerPhone:r.customer_phone,date:new Date(r.created_at).toLocaleDateString("en-GB"),status:ORDER_STAGES[r.stage],stageIndex:r.stage,stageHistory:r.stage_history,items:await Promise.all(r.items.map(async(item:any)=>({...item,uploadedPhotos:item.photos?.length?[{groupId:"stored",groupLabel:"Order photos",requiredCount:item.photos.length,photos:await Promise.all(item.photos.map(async(path:string)=>({dataUrl:await photoURL(path).catch(()=>""),fileName:path.split("/").pop()||"photo",fileSize:0,mimeType:"image/jpeg"})))}]:[]}))),subtotal:r.subtotal,gst:r.gst,total:r.subtotal+r.gst,paymentMethod:"Payment not collected online",paymentStatus:r.payment_status,deliveryAddress:r.delivery_address,deliveryNotes:r.delivery_notes,estimatedDispatch:"4-5 business days"})));if(g===readGeneration&&read()?.user.id===owner){cache=next;notify();}return cache;}
+async function loadBackendOrders(){const g=readGeneration;const owner=(await session()).user.id;assertGeneration(g);const rows=await db("photo_v2_orders?select=*&order=created_at.desc");assertGeneration(g);const eager=role!=="customer";const next=await Promise.all(rows.map(async(r:any)=>({id:r.id,orderNumber:"MP-"+r.id.slice(0,8).toUpperCase(),customerId:r.customer_id,customerName:r.customer_name,customerEmail:r.customer_email,customerPhone:r.customer_phone,date:new Date(r.created_at).toLocaleDateString("en-GB"),status:ORDER_STAGES[r.stage],stageIndex:r.stage,stageHistory:r.stage_history,items:await Promise.all(r.items.map(async(item:any)=>({...item,uploadedPhotos:item.photos?.length?[{groupId:"stored",groupLabel:"Order photos",requiredCount:item.photos.length,photos:await Promise.all(item.photos.map(async(path:string)=>({backendPath:path,dataUrl:eager?await photoURL(path).catch(()=>""):"",fileName:path.split("/").pop()||"photo",fileSize:0,mimeType:"image/jpeg"})))}]:[]}))),subtotal:r.subtotal,gst:r.gst,total:r.subtotal+r.gst,paymentMethod:"Payment not collected online",paymentStatus:r.payment_status,deliveryAddress:r.delivery_address,deliveryNotes:r.delivery_notes,estimatedDispatch:"4-5 business days"})));if(g===readGeneration&&read()?.user.id===owner){cache=next;notify();}return cache;}
+// Customer order history keeps photo metadata, but does not sign any URLs.
+export async function loadCustomerOrderPhotos(orderId:string):Promise<CustomerOrder["items"]>{
+ const g=readGeneration;
+ const owner=profile?.id;
+ if(role!=="customer"||!owner||read()?.user.id!==owner)throw Error("Customer sign-in required.");
+ const order=cache.find(o=>o.id===orderId&&o.customerId===owner);
+ if(!order)throw Error("Order not available.");
+ const restore=async(photo:UploadedCustomerPhoto):Promise<UploadedCustomerPhoto>=>{
+  assertGeneration(g);
+  if(!photo.backendPath)return photo;
+  const dataUrl=await photoURL(photo.backendPath);
+  assertGeneration(g);
+  return {...photo,dataUrl};
+ };
+ const items=await Promise.all(order.items.map(async item=>({
+  ...item,
+  uploadedPhoto:item.uploadedPhoto?await restore(item.uploadedPhoto):undefined,
+  uploadedPhotos:item.uploadedPhotos?await Promise.all(item.uploadedPhotos.map(async group=>({...group,photos:await Promise.all(group.photos.map(restore))}))):undefined,
+ })));
+ assertGeneration(g);
+ if(role!=="customer"||read()?.user.id!==owner)throw Error("Session changed.");
+ return items;
+}
 export function restoreBackend():Promise<Role|null>{return sharedRead("restore",loadBackendSession,10000);}
 async function loadBackendSession():Promise<Role|null>{
  if(!read())return null;
