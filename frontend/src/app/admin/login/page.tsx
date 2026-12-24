@@ -14,11 +14,19 @@ export default function AdminLoginPage() {
 
   useEffect(() => {
     const resetCredentials = () => { setEmail("");setPassword(""); };
-    const restorePage = (event: PageTransitionEvent) => { if (event.persisted) resetCredentials(); };
-    window.addEventListener("mp-session-ended", resetCredentials);
+    // Reset both React state and browser-restored DOM values.
+    const clearRestoredForm = () => {
+      resetCredentials();
+      const form = document.querySelector<HTMLFormElement>('form[data-portal-login]');
+      form?.reset();
+      form?.querySelectorAll<HTMLInputElement>('input[autocomplete="username"], input[type="password"]').forEach(input => { input.value = ""; });
+    };
+    const restorePage = (event: PageTransitionEvent) => { if (event.persisted) clearRestoredForm(); };
+    clearRestoredForm();
+    window.addEventListener("mp-session-ended", clearRestoredForm);
     window.addEventListener("pageshow", restorePage);
     return () => {
-      window.removeEventListener("mp-session-ended", resetCredentials);
+      window.removeEventListener("mp-session-ended", clearRestoredForm);
       window.removeEventListener("pageshow", restorePage);
     };
   }, []);
@@ -57,14 +65,14 @@ export default function AdminLoginPage() {
           Enter your Admin Portal credentials to continue.
         </p>
 
-        <form onSubmit={handleSubmit} className="mt-7 space-y-4" autoComplete="off">
+        <form data-portal-login onSubmit={handleSubmit} className="mt-7 space-y-4" autoComplete="off">
           <label className="block text-sm font-medium">
             Email address
             <input
               className="admin-input mt-2"
               type="email"
               name="admin-login-email"
-              autoComplete="off"
+              autoComplete="username"
               placeholder="Enter your email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}

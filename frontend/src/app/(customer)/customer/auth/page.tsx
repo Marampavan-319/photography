@@ -55,11 +55,19 @@ export default function CustomerAuthPage() {
 
   useEffect(() => {
     const resetCredentials = () => { setLoginEmail("");setLoginPass("");setForgotEmail("");setRegEmail("");setRegPass("");setRegConfirm(""); };
-    const restorePage = (event: PageTransitionEvent) => { if (event.persisted) resetCredentials(); };
-    window.addEventListener("mp-session-ended", resetCredentials);
+    // Reset both React state and browser-restored DOM values.
+    const clearRestoredForm = () => {
+      resetCredentials();
+      const form = document.querySelector<HTMLFormElement>('form[data-portal-login]');
+      form?.reset();
+      form?.querySelectorAll<HTMLInputElement>('input[autocomplete="username"], input[type="password"]').forEach(input => { input.value = ""; });
+    };
+    const restorePage = (event: PageTransitionEvent) => { if (event.persisted) clearRestoredForm(); };
+    clearRestoredForm();
+    window.addEventListener("mp-session-ended", clearRestoredForm);
     window.addEventListener("pageshow", restorePage);
     return () => {
-      window.removeEventListener("mp-session-ended", resetCredentials);
+      window.removeEventListener("mp-session-ended", clearRestoredForm);
       window.removeEventListener("pageshow", restorePage);
     };
   }, []);
@@ -206,7 +214,7 @@ export default function CustomerAuthPage() {
 
             {!showForgot ? (
               <>
-              <form autoComplete="off" onSubmit={handleSignIn} className="flex flex-col gap-4">
+              <form data-portal-login autoComplete="off" onSubmit={handleSignIn} className="flex flex-col gap-4">
                 {loginError && (
                   <div role="alert" className="p-3 rounded-lg bg-error-container text-on-error-container text-xs font-semibold">
                     {loginError}
@@ -218,7 +226,7 @@ export default function CustomerAuthPage() {
                     type="email"
                     required
                     value={loginEmail}
-                    autoComplete="off" onChange={(e) => setLoginEmail(e.target.value)}
+                    autoComplete="username" onChange={(e) => setLoginEmail(e.target.value)}
                     className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                   />
                 </label>

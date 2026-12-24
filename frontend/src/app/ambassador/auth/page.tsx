@@ -15,11 +15,19 @@ export default function AmbassadorAuthPage() {
 
   useEffect(() => {
     const resetCredentials = () => { setEmail("");setPassword(""); };
-    const restorePage = (event: PageTransitionEvent) => { if (event.persisted) resetCredentials(); };
-    window.addEventListener("mp-session-ended", resetCredentials);
+    // Reset both React state and browser-restored DOM values.
+    const clearRestoredForm = () => {
+      resetCredentials();
+      const form = document.querySelector<HTMLFormElement>('form[data-portal-login]');
+      form?.reset();
+      form?.querySelectorAll<HTMLInputElement>('input[autocomplete="username"], input[type="password"]').forEach(input => { input.value = ""; });
+    };
+    const restorePage = (event: PageTransitionEvent) => { if (event.persisted) clearRestoredForm(); };
+    clearRestoredForm();
+    window.addEventListener("mp-session-ended", clearRestoredForm);
     window.addEventListener("pageshow", restorePage);
     return () => {
-      window.removeEventListener("mp-session-ended", resetCredentials);
+      window.removeEventListener("mp-session-ended", clearRestoredForm);
       window.removeEventListener("pageshow", restorePage);
     };
   }, []);
@@ -59,7 +67,7 @@ export default function AmbassadorAuthPage() {
 
           {!showForgot ? (
             <>
-            <form autoComplete="off" onSubmit={handleSubmit} className="flex flex-col gap-4">
+            <form data-portal-login autoComplete="off" onSubmit={handleSubmit} className="flex flex-col gap-4">
               {notice && (
                 <div
                   role="status"
@@ -76,7 +84,7 @@ export default function AmbassadorAuthPage() {
                 <input
                   type="text"
                   required
-                  autoComplete="off"
+                  autoComplete="username"
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                   placeholder="you@example.com or username"
