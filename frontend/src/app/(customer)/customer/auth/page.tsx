@@ -53,19 +53,20 @@ export default function CustomerAuthPage() {
   const [confirmLogout, setConfirmLogout] = useState(false);
 
 
-  function handleSignIn(e: React.FormEvent) {
+  async function handleSignIn(e: React.FormEvent) {
     e.preventDefault();
     setLoginError("");
     setIsSubmittingLogin(true);
-    window.setTimeout(async () => {
+    try {
       const res = await login(loginEmail, loginPass);
-      setIsSubmittingLogin(false);
       if (!res.ok) {
         setLoginError(res.error || "Unable to sign in.");
       } else {
         router.replace("/");
       }
-    }, 250);
+    } finally {
+      setIsSubmittingLogin(false);
+    }
   }
 
   function handleForgotSubmit(e: React.FormEvent) {
