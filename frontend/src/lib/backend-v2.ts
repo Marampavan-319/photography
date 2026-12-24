@@ -77,10 +77,10 @@ async function avatarURL(path:string, owner:string):Promise<string>{
  return env().url+"/storage/v1"+data.signedURL;
 }
 export async function refreshBackendAvatar():Promise<string>{
- const owner=profile?.id,path=avatarPath;
+ const owner=profile?.id,path=avatarPath,g=readGeneration;
  if(!owner||!path)return "";
  const url=await avatarURL(path,owner);
- if(profile?.id!==owner||avatarPath!==path||read()?.user.id!==owner)return "";
+ if(g!==readGeneration||profile?.id!==owner||avatarPath!==path||read()?.user.id!==owner)return "";
  profile={...profile,avatarUrl:url};return url;
 }
 
@@ -94,8 +94,9 @@ async function photoURL(path:string){const found=signed.get(path);if(found&&foun
 let photoSlots=0;
 const photoQueue:Array<()=>void>=[];
 async function signOrderPhoto(path:string){
+ const g=readGeneration;
  if(photoSlots>=4)await new Promise<void>(resolve=>photoQueue.push(resolve));else photoSlots++;
- try{ const s=await session();const data=await request("/storage/v1/object/sign/photo-order-images/"+path,{method:"POST",body:JSON.stringify({expiresIn:600})},s.access_token); const {url}=env();const src=url+"/storage/v1"+data.signedURL;signed.set(path,{url:src,expires:Date.now()+540000});return src;}finally{const next=photoQueue.shift();if(next)next();else photoSlots--;}}
+ try{assertGeneration(g);const s=await session();assertGeneration(g);const data=await request("/storage/v1/object/sign/photo-order-images/"+path,{method:"POST",body:JSON.stringify({expiresIn:600})},s.access_token);assertGeneration(g);const {url}=env();const src=url+"/storage/v1"+data.signedURL;signed.set(path,{url:src,expires:Date.now()+540000});return src;}finally{const next=photoQueue.shift();if(next)next();else photoSlots--;}}
 let refreshing:Promise<Session>|null=null;
 // Coalesce concurrent reads within this browser session. Mutations are never automatically retried.
 const pendingReads=new Map<string,Promise<unknown>>();
@@ -111,7 +112,7 @@ function sharedRead<T>(name:string,run:()=>Promise<T>,ttl=0,force=false):Promise
  if(pending)return force?pending.catch(()=>{}).then(()=>{assertGeneration(generation);return sharedRead(name,run,ttl,true);}):pending;
  const cached=lastReads.get(key);
  if(!force&&cached&&Date.now()-cached.at<ttl)return Promise.resolve(cached.value as T);
- const work=Promise.resolve().then(run).then(value=>{if(generation===readGeneration)lastReads.set(key,{at:Date.now(),value});return value;});
+ const work=Promise.resolve().then(()=>{assertGeneration(generation);return run();}).then(value=>{if(generation===readGeneration)lastReads.set(key,{at:Date.now(),value});return value;});
  pendingReads.set(key,work);
  void work.finally(()=>{if(pendingReads.get(key)===work)pendingReads.delete(key);}).catch(()=>{});
  return work;
@@ -143,9 +144,56 @@ export function backendProfile(){return profile;}
 export function backendOrders(){return cache;}
 function notify(){window.dispatchEvent(new Event("mp-portal-data-updated"));}
 export function refreshBackendOrders(force=false){return sharedRead("orders",loadBackendOrders,15000,force);}
-async function loadBackendOrders(){const g=readGeneration;const owner=(await session()).user.id;const rows=await db("photo_v2_orders?select=*&order=created_at.desc");assertGeneration(g);const next=await Promise.all(rows.map(async(r:any)=>({id:r.id,orderNumber:"MP-"+r.id.slice(0,8).toUpperCase(),customerId:r.customer_id,customerName:r.customer_name,customerEmail:r.customer_email,customerPhone:r.customer_phone,date:new Date(r.created_at).toLocaleDateString("en-GB"),status:ORDER_STAGES[r.stage],stageIndex:r.stage,stageHistory:r.stage_history,items:await Promise.all(r.items.map(async(item:any)=>({...item,uploadedPhotos:item.photos?.length?[{groupId:"stored",groupLabel:"Order photos",requiredCount:item.photos.length,photos:await Promise.all(item.photos.map(async(path:string)=>({dataUrl:await photoURL(path).catch(()=>""),fileName:path.split("/").pop()||"photo",fileSize:0,mimeType:"image/jpeg"})))}]:[]}))),subtotal:r.subtotal,gst:r.gst,total:r.subtotal+r.gst,paymentMethod:"Payment not collected online",paymentStatus:r.payment_status,deliveryAddress:r.delivery_address,deliveryNotes:r.delivery_notes,estimatedDispatch:"4-5 business days"})));if(g===readGeneration&&read()?.user.id===owner){cache=next;notify();}return cache;}
+async function loadBackendOrders(){const g=readGeneration;const owner=(await session()).user.id;assertGeneration(g);const rows=await db("photo_v2_orders?select=*&order=created_at.desc");assertGeneration(g);const next=await Promise.all(rows.map(async(r:any)=>({id:r.id,orderNumber:"MP-"+r.id.slice(0,8).toUpperCase(),customerId:r.customer_id,customerName:r.customer_name,customerEmail:r.customer_email,customerPhone:r.customer_phone,date:new Date(r.created_at).toLocaleDateString("en-GB"),status:ORDER_STAGES[r.stage],stageIndex:r.stage,stageHistory:r.stage_history,items:await Promise.all(r.items.map(async(item:any)=>({...item,uploadedPhotos:item.photos?.length?[{groupId:"stored",groupLabel:"Order photos",requiredCount:item.photos.length,photos:await Promise.all(item.photos.map(async(path:string)=>({dataUrl:await photoURL(path).catch(()=>""),fileName:path.split("/").pop()||"photo",fileSize:0,mimeType:"image/jpeg"})))}]:[]}))),subtotal:r.subtotal,gst:r.gst,total:r.subtotal+r.gst,paymentMethod:"Payment not collected online",paymentStatus:r.payment_status,deliveryAddress:r.delivery_address,deliveryNotes:r.delivery_notes,estimatedDispatch:"4-5 business days"})));if(g===readGeneration&&read()?.user.id===owner){cache=next;notify();}return cache;}
 export function restoreBackend():Promise<Role|null>{return sharedRead("restore",loadBackendSession,10000);}
-async function loadBackendSession():Promise<Role|null>{if(!read())return null;const g=readGeneration;const s=await session();await request("/auth/v1/user",{},s.access_token);const staff=await db("photo_v2_staff?select=role,active&user_id=eq."+s.user.id);assertGeneration(g);if(staff.length&&!staff[0].active)throw Error("Staff account disabled.");role=staff[0]?.role||"customer";ambassadorRef="";ambassadorExtras=emptyExtras();if(!staff.length){const amb=await db("photo_ambassadors?select=referral_code,active,college,pincode,social_links,bio&user_id=eq."+s.user.id);assertGeneration(g);if(amb[0]?.active){role="ambassador";ambassadorRef=amb[0].referral_code;ambassadorExtras=readExtras(amb[0]);}}const rows=await db("photo_profiles?select=*&id=eq."+s.user.id);assertGeneration(g);const p=rows[0];if(!p?.active)throw Error("Account disabled.");avatarPath=p.avatar_path||null;profileAddress=p.address||"";profile={id:p.id,email:p.email,name:p.name,phone:p.phone,city:p.city,status:"Active",registeredAt:p.created_at};await refreshBackendAvatar().catch(()=> "");await refreshBackendApplications().catch(()=>{});await refreshBackendOrders();await refreshBackendInventory();await refreshBackendTickets();if(role==="admin")await refreshBackendManufacturers();if(role==="admin"||role==="manufacturer")await Promise.all([refreshBackendCustomers(),refreshBackendAmbassadorDirectory()]);assertGeneration(g);sessionOwner=s.user.id;return role;}
+async function loadBackendSession():Promise<Role|null>{
+ if(!read())return null;
+ const g=readGeneration,s=await session();
+ const verified=await request("/auth/v1/user",{},s.access_token);
+ assertGeneration(g);
+ if(verified?.id!==s.user.id)throw Error("Session identity could not be verified.");
+ const staff=await db("photo_v2_staff?select=role,active&user_id=eq."+s.user.id);
+ assertGeneration(g);
+ if(staff.length&&!staff[0].active)throw Error("Staff account disabled.");
+ let nextRole:Role=staff[0]?.role||"customer",nextRef="",nextExtras=emptyExtras();
+ if(!staff.length){
+  const amb=await db("photo_ambassadors?select=referral_code,active,college,pincode,social_links,bio&user_id=eq."+s.user.id);
+  assertGeneration(g);
+  if(amb[0]?.active){nextRole="ambassador";nextRef=amb[0].referral_code;nextExtras=readExtras(amb[0]);}
+ }
+ const rows=await db("photo_profiles?select=*&id=eq."+s.user.id);
+ assertGeneration(g);
+ const p=rows[0];
+ if(!p?.active||p.id!==s.user.id)throw Error("Account disabled.");
+ const previousAvatar=profile&&profile.id===p.id&&avatarPath===(p.avatar_path||null)?profile.avatarUrl:undefined;
+ avatarPath=p.avatar_path||null;profileAddress=p.address||"";
+ profile={id:p.id,email:p.email,name:p.name,phone:p.phone,city:p.city,status:"Active",registeredAt:p.created_at,avatarUrl:previousAvatar};
+ role=nextRole;ambassadorRef=nextRef;ambassadorExtras=nextExtras;
+ // Customer authentication completes after identity and authorization checks only.
+ // The StoreProvider starts independent customer data hydration after sign-in.
+ if(role==="customer"){sessionOwner=s.user.id;return role;}
+ // Keep existing staff and ambassador initialization behavior in this phase.
+ await refreshBackendAvatar().catch(()=>"");
+ await refreshBackendApplications().catch(()=>{});
+ await refreshBackendOrders();
+ await refreshBackendInventory();
+ await refreshBackendTickets();
+ if(role==="admin")await refreshBackendManufacturers();
+ if(role==="admin"||role==="manufacturer")await Promise.all([refreshBackendCustomers(),refreshBackendAmbassadorDirectory()]);
+ assertGeneration(g);sessionOwner=s.user.id;return role;
+}
+export function refreshBackendCustomerData():Promise<void>{
+ return sharedRead("customer-data",async()=>{
+  if(role!=="customer"||!profile||read()?.user.id!==profile.id)return;
+  const g=readGeneration;
+  // Nonessential data failures must never invalidate a verified customer session.
+  const jobs=[
+   refreshBackendAvatar().then(()=>{if(g===readGeneration)notify();}),
+   refreshBackendApplications(),refreshBackendOrders(),refreshBackendInventory(),refreshBackendTickets(),
+  ];
+  await Promise.allSettled(jobs);
+ },15000);
+}
 export async function backendSignIn(email:string,password:string,expected:Role){await backendSignOut(false);const g=readGeneration;const s=await request("/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify({email,password})});assertGeneration(g);save(s);try{if(await restoreBackend()!==expected)throw Error("This account does not have "+expected+" access.");return profile!;}catch(e){if(g===readGeneration)await backendSignOut(false);throw e;}}
 export async function backendRegister(email:string,password:string,name:string,phone:string){await backendSignOut(false);const g=readGeneration;const s=await request("/auth/v1/signup",{method:"POST",body:JSON.stringify({email,password,data:{name,phone}})});if(!s.access_token)throw Error("Check your email to verify registration before signing in.");assertGeneration(g);save(s);if(await restoreBackend()!=="customer")throw Error("Customer account required.");return profile!;}
 function clearSessionCache(){
@@ -188,7 +236,7 @@ const cartPhotoPaths=new Map<string,string>();let cartWrites:Promise<void>=Promi
 async function persistCartPhoto(p:UploadedCustomerPhoto):Promise<UploadedCustomerPhoto>{let path=p.backendPath||cartPhotoPaths.get(p.dataUrl);if(!path){path=await uploadBackendPhoto(p.dataUrl);cartPhotoPaths.set(p.dataUrl,path);}return {...p,dataUrl:"",backendPath:path};}
 async function restoreCartPhoto(p:UploadedCustomerPhoto):Promise<UploadedCustomerPhoto>{return p.backendPath?{...p,dataUrl:await photoURL(p.backendPath).catch(()=>""),backendPath:p.backendPath}:p;}
 async function mapCartPhotos(lines:CartItem[],fn:(p:UploadedCustomerPhoto)=>Promise<UploadedCustomerPhoto>):Promise<CartItem[]>{return Promise.all(lines.map(async item=>({...item,uploadedPhoto:item.uploadedPhoto?await fn(item.uploadedPhoto):undefined,uploadedPhotos:item.uploadedPhotos?await Promise.all(item.uploadedPhotos.map(async g=>({...g,photos:await Promise.all(g.photos.map(fn))}))):undefined})));}
-export async function backendLoadCart():Promise<CartItem[]>{const s=await session();const rows=await db("photo_saved_cart?select=lines&user_id=eq."+s.user.id);return mapCartPhotos(rows[0]?.lines||[],restoreCartPhoto);}
+export async function backendLoadCart():Promise<CartItem[]>{const g=readGeneration,s=await session();assertGeneration(g);const rows=await db("photo_saved_cart?select=lines&user_id=eq."+s.user.id);assertGeneration(g);const lines=await mapCartPhotos(rows[0]?.lines||[],restoreCartPhoto);assertGeneration(g);return lines;}
 export function backendSaveCart(lines:CartItem[]):Promise<void>{const owner=read()?.user.id;if(!owner||role!=="customer")return Promise.resolve();const run=async()=>{if(read()?.user.id!==owner)return;const clean=await mapCartPhotos(lines,persistCartPhoto);if(read()?.user.id!==owner)return;await db("photo_saved_cart?on_conflict=user_id",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({user_id:owner,lines:clean})});};const p=cartWrites.catch(()=>{}).then(run);cartWrites=p;return p;}
 
 let supportCache:(SupportTicket&{customerEmail:string;customerName:string})[]=[];
@@ -286,13 +334,15 @@ function mapApplication(row:any,email:string):AmbassadorApplication{
 }
 export function refreshBackendApplications(force=false){return sharedRead("applications",loadBackendApplications,15000,force);}
 async function loadBackendApplications(){
- const auth=await session(), owner=auth.user.id;
+ const g=readGeneration,auth=await session(), owner=auth.user.id;
+ assertGeneration(g);
  // RLS restricts these reads to owners or existing authorized staff.
  const rows=await request("/rest/v1/photo_applications?select=*&order=created_at.desc",{},auth.access_token);
+ assertGeneration(g);
  const ids=[...new Set<string>(rows.map((r:any)=>r.customer_id))];
  const profiles=ids.length?await request("/rest/v1/photo_profiles?select=id,email&id=in.("+ids.join(",")+")",{},auth.access_token):[];
  const emails=new Map<string,string>(profiles.map((p:any)=>[p.id,p.email]));
- if(read()?.user.id!==owner)return [];
+ if(g!==readGeneration||read()?.user.id!==owner)return [];
  applicationCache=rows.map((r:any)=>mapApplication(r,emails.get(r.customer_id)||""));notify();return applicationCache;
 }
 export async function backendSubmitApplication(input:{fullName:string;phone:string;college:string;pincode:string;socialLinks:string;reason:string;experience?:string}):Promise<AmbassadorApplication>{
