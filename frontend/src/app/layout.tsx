@@ -39,6 +39,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      data-scroll-behavior="smooth"
       className={`${bodoniModa.variable} ${raleway.variable} ${sourceCodePro.variable} h-full antialiased`}
     >
       <body className="min-h-screen flex flex-col bg-surface text-on-surface font-body">
