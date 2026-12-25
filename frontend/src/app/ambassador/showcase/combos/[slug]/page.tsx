@@ -125,7 +125,7 @@ export default function AmbassadorShowcaseComboPage() {
           {/* LEFT: Combo Image + Below-Image Combo Option Selector & Upgrade Toggle */}
           <div className="space-y-5 lg:col-span-6">
             <div className="overflow-hidden rounded-2xl border border-[#E5E7EB] bg-[#F8F9FA]">
-              <Image unoptimized width={768} height={400}
+              <Image unoptimized width={768} height={400} loading="eager" fetchPriority="high"
                 src={catalogueImageSrc(selectedOption.img, selectedOption.id, undefined, selectedStockKey)}
                 alt={`${combo.name} — ${displayOptionTitle}`}
                 className="h-[320px] w-full object-contain sm:h-[400px]"

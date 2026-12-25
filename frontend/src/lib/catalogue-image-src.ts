@@ -1,7 +1,15 @@
 import { CATALOGUE_IMAGE_SLOTS } from "./catalogue-image-slots";
 
+export const CATALOGUE_IMAGE_PLACEHOLDER = "/api/catalogue-images/cat_photo_frames.jpg?local=1";
+
 // Stable aliases resolve through the server; private uploads and unknown media stay untouched.
 export function catalogueImageSrc(src: string, entity?: string, size?: string, sku?: string): string {
+  if (typeof src !== "string" || !src.trim()) {
+    // Older saved carts or incomplete metadata must not render an empty image URL.
+    const entries = Object.entries(CATALOGUE_IMAGE_SLOTS);
+    const fallback = entity && (entries.find(([, slots]) => slots.some(slot => slot[0] === entity && slot[3] && (sku ? slot[1] === sku : slot[1] === null))) ?? entries.find(([, slots]) => slots.some(slot => slot[0] === entity && slot[3])));
+    return fallback ? catalogueImageSrc("/images/" + fallback[0], entity, size, sku) : CATALOGUE_IMAGE_PLACEHOLDER;
+  }
   const legacy = "/images/";
   const api = "/api/catalogue-images/";
   const prefix = src.startsWith(legacy) ? legacy : src.startsWith(api) ? api : null;

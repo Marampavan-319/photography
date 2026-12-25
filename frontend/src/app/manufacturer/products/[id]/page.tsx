@@ -171,7 +171,7 @@ export default function ManufacturerProductDetailPage() {
         {/* LEFT: Large Product Image + Gallery + Size Options Below */}
         <section className="space-y-4 lg:col-span-6">
           <div className="overflow-hidden rounded-xl border border-[#E5E7EB] bg-[#F8F9FA]">
-            <Image unoptimized width={768} height={420}
+            <Image unoptimized width={768} height={420} loading="eager" fetchPriority="high"
               src={catalogueImageSrc(activeImage, product.id, undefined, selectedVariantKey)}
               alt={product.name}
               className="h-[320px] w-full object-contain sm:h-[420px]"

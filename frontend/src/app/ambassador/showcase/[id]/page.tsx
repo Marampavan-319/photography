@@ -187,7 +187,7 @@ function AmbassadorShowcaseProductInner() {
           {/* LEFT: Large Product Image + Gallery + Size Buttons */}
           <section className="space-y-4 lg:col-span-6">
             <div className="overflow-hidden rounded-2xl border border-[#E5E7EB] bg-[#F8F9FA]">
-              <Image unoptimized width={768} height={420}
+              <Image unoptimized width={768} height={420} loading="eager" fetchPriority="high"
                 src={catalogueImageSrc(activeImage, product.id, undefined, selectedStockKey)}
                 alt={product.name}
                 className="h-[320px] w-full object-contain sm:h-[420px]"

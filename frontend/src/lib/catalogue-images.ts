@@ -36,14 +36,13 @@ function validRow(row: unknown): row is CatalogueImage {
 
 async function readIndex(): Promise<ImageIndex> {
   const base = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/+$/, "");
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (!base || !key) throw new Error("Public Supabase configuration is missing.");
+  const backend = process.env.BACKEND_API_URL?.replace(/\/+$/, ""), gateway = process.env.PORTAL_GATEWAY_KEY;
+  if (!base || !backend || !gateway) throw new Error("Catalogue backend configuration is missing.");
   const origin = new URL(base);
   if (origin.protocol !== "https:" && !(origin.protocol === "http:" && ["localhost", "127.0.0.1"].includes(origin.hostname))) {
     throw new Error("Invalid Supabase origin.");
   }
-  const headers: Record<string, string> = { apikey: key, Accept: "application/json" };
-  if (key.startsWith("eyJ")) headers.Authorization = "Bearer " + key;
+  const headers: Record<string, string> = { "X-MP-Gateway-Key": gateway, Accept: "application/json" };
   const rows: CatalogueImage[] = [];
   const pageSize = 500;
   // Current catalogue fits in one read. Pagination prevents silently losing future rows.
@@ -55,7 +54,7 @@ async function readIndex(): Promise<ImageIndex> {
       limit: String(pageSize),
       offset: String(offset),
     });
-    const response = await fetch(base + "/rest/v1/photo_images?" + query.toString(), {
+    const response = await fetch(backend + "/portal-data?path=" + encodeURIComponent("/rest/v1/photo_images?" + query.toString()), {
       headers, next: { revalidate: 300 }, signal: AbortSignal.timeout(5000),
     });
     if (!response.ok) throw new Error("Catalogue image metadata unavailable (" + response.status + ").");

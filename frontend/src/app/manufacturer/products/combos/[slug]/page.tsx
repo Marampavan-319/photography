@@ -173,7 +173,7 @@ export default function ManufacturerComboDetailPage() {
         {/* LEFT: Combo Image + Option Selector & Upgrades */}
         <div className="space-y-5 lg:col-span-6">
           <div className="overflow-hidden rounded-xl border border-[#E5E7EB] bg-[#F8F9FA]">
-            <Image unoptimized width={768} height={400}
+            <Image unoptimized width={768} height={400} loading="eager" fetchPriority="high"
               src={catalogueImageSrc(selectedOption.img, selectedOption.id, undefined, comboKey)}
               alt={`${combo.name} — ${displayOptionTitle}`}
               className="h-[320px] w-full object-contain sm:h-[400px]"

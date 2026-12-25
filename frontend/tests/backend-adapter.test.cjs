@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),fs=require('fs'),ts=require('typescri
 const backing=new Map();global.localStorage={getItem:k=>backing.get(k)||null,setItem:(k,v)=>backing.set(k,v),removeItem:k=>backing.delete(k)};const listeners=new Map();global.CustomEvent=global.CustomEvent||class CustomEvent extends Event{constructor(type,options){super(type);this.detail=options?.detail;}};global.window={dispatchEvent:()=>{},addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:name=>listeners.delete(name)};
 process.env.NEXT_PUBLIC_SUPABASE_URL='https://staging.invalid';process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY='test-only';
 const cookieJar=new Map();let sessionSerial=0;let savedCart=[{qty:2,uploadedPhoto:{backendPath:"customer/photo.png"}}];let orders=[];const roles={customer:'customer',admin:'admin',manufacturer:'manufacturer',ambassador:'ambassador',other:'customer'};let requestCount=0;let requests=[];let signupBody=null;let mockPayouts=[];let failData=false;let disabledProfile=false;let refreshMode="ok",refreshCount=0;
-global.fetch=async(url,init={})=>{const p=new URL(url,"https://app.invalid").pathname;requests.push(p);const headers=init.headers||{};const token=(headers.Authorization||'').replace('Bearer ','');const role=roles[token];const body=JSON.parse(init.body||'{}');const response=(x,status=200)=>new Response(JSON.stringify(x),{status});
+global.fetch=async(url,init={})=>{const route=new URL(url,"https://app.invalid");if(route.pathname==="/api/portal-session/data"){const portal=route.searchParams.get("portal"),auth=route.searchParams.get("auth")==="1",session=cookieJar.get(portal);url="https://staging.invalid"+route.searchParams.get("path");init={...init,headers:{...init.headers,...(auth&&session?{Authorization:"Bearer "+session.access_token}:{})}};}if(route.pathname==="/api/portal-session/staff"){const map={ambassadors:"/api/staff/ambassadors",customers:"/api/staff/customers",manufacturers:"/api/admin/manufacturers","account-status":"/api/staff/accounts/status"};url=map[route.searchParams.get("resource")];const session=cookieJar.get("admin");init={...init,headers:{...init.headers,...(session?{Authorization:"Bearer "+session.access_token}:{})}};}const p=new URL(url,"https://app.invalid").pathname;requests.push(p);const headers=init.headers||{};const token=(headers.Authorization||'').replace('Bearer ','');const role=roles[token];const body=JSON.parse(init.body||'{}');const response=(x,status=200)=>new Response(JSON.stringify(x),{status});
  if(p==='/api/portal-session'){
   const portal=body.portal,action=body.action;
   if(action==='logout'){cookieJar.delete(portal);return response({ok:true});}
@@ -17,13 +17,13 @@ global.fetch=async(url,init={})=>{const p=new URL(url,"https://app.invalid").pat
     cookieJar.set(portal,current);
    }
    if(disabledProfile||roles[current.user.id]!==portal)return response({error:'Account disabled.'},403);
-   return response(current);
+   return response({session_handle:current.access_token,expires_at:current.expires_at,client_session_id:current.client_session_id,user:current.user});
   }
   if(disabledProfile)return response({error:'Account disabled.'},403);
   if(roles[body.identifier]!==portal)return response({error:'This account does not have '+portal+' access.'},403);
   if(action==='register'){signupBody={data:{...(body.referralCode?{referral_code:body.referralCode}:{})}};if(body.referralCode&&body.referralCode!=='REF')return response({error:'Invalid or inactive referral code'},400);}
   const id=body.identifier,current={access_token:id,expires_at:Math.floor(Date.now()/1000)+3600,client_session_id:'cookie-'+(++sessionSerial),user:{id,email:id}};
-  cookieJar.set(portal,current);return response(current);
+  cookieJar.set(portal,current);return response({session_handle:current.access_token,expires_at:current.expires_at,client_session_id:current.client_session_id,user:current.user});
  }
  if(p.endsWith('/token')&&new URL(url).searchParams.get('grant_type')==='refresh_token'){
   refreshCount++;

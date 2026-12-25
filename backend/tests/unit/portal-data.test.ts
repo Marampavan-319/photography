@@ -1,0 +1,8 @@
+import {describe,it,expect} from 'vitest';
+import {classifyPortalResource as classify} from '../../src/routes/portal-data.routes';
+describe('Pavan V2 backend compatibility routes',()=>{
+ it('whitelists only expected public catalogue resources',()=>{expect(classify('/rest/v1/photo_v2_inventory?select=sku,price','GET')).toBe('public');expect(classify('/rest/v1/photo_v2_inventory','PATCH')).toBeUndefined();expect(classify('/rest/v1/photo_profiles','GET')).not.toBe('public');});
+ it('enforces domain roles and test-only checkout',()=>{expect(classify('/rest/v1/rpc/photo_checkout_preview_v2','POST')).toEqual(['customer']);expect(classify('/rest/v1/rpc/photo_checkout','POST')).toBeUndefined();expect(classify('/rest/v1/rpc/photo_admin_dashboard_stats_v2','POST')).toEqual(['admin']);expect(classify('/rest/v1/rpc/photo_order_update_v2','POST')).toEqual(['admin','manufacturer']);});
+ it('denies arbitrary upstream paths, traversal, and private storage reads',()=>{for(const path of ['https://example.com','//example.com','/auth/v1/admin/users','/rest/v1/%2e%2e/photo_profiles','/rest/v1/rpc/__proto__','/storage/v1/object/public/photo-order-images/example'])expect(classify(path,'POST')).toBeUndefined();});
+ it('requires authorized roles for signed private photos and upload paths',()=>{const name='12345678-1234-4234-8234-123456789abc/test.png';expect(classify('/storage/v1/object/sign/photo-order-images/'+name,'POST')).toEqual(['customer','manufacturer','admin']);expect(classify('/storage/v1/object/photo-order-images/'+name,'POST')).toEqual(['customer']);expect(classify('/storage/v1/object/photo-order-images/../bad.png','POST')).toBeUndefined();});
+});
