@@ -77,10 +77,10 @@ interface LoginApiResponse {
     expiresAt: number | null;
     expiresIn: number | null;
   } | null;
-  accessContext?: {
+  access?: {
     role: string | null;
     active: boolean;
-  };
+  } | null;
 }
 
 export function isAmbassadorAuthSessionExpired(
@@ -198,10 +198,14 @@ export async function loginAmbassadorWithApi(
 
   const accessToken = loginRes.session.accessToken;
 
-  if (loginRes.accessContext && loginRes.accessContext.role !== "ambassador") {
+  if (
+    !loginRes.access ||
+    loginRes.access.role !== "ambassador" ||
+    loginRes.access.active !== true
+  ) {
     void apiClient
       .post("/auth/logout", undefined, { accessToken })
-      .catch(() => {});
+      .catch(() => { });
     throw new ApiClientError({
       message: "This account does not have active Ambassador portal access.",
       status: 403,
@@ -228,7 +232,7 @@ export async function loginAmbassadorWithApi(
   } catch (err) {
     void apiClient
       .post("/auth/logout", undefined, { accessToken })
-      .catch(() => {});
+      .catch(() => { });
     throw err;
   }
 }

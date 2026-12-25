@@ -108,6 +108,83 @@ test.describe("Ambassador Authentication & Portal Authorization", () => {
     expect(storedAmbAuth).toBeNull();
   });
 
+  test("fails closed for missing, null, inactive, and wrong-role access on Ambassador login (mocked)", async ({
+    page,
+  }) => {
+    const cases: Array<{ label: string; accessProp: Record<string, unknown> }> = [
+      { label: "missing access", accessProp: {} },
+      { label: "null access", accessProp: { access: null } },
+      {
+        label: "inactive ambassador",
+        accessProp: { access: { role: "ambassador", active: false } },
+      },
+      {
+        label: "wrong role",
+        accessProp: { access: { role: "manufacturer", active: true } },
+      },
+    ];
+
+    for (const tc of cases) {
+      let logoutCalled = false;
+      let meCalled = false;
+
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+      await page.route("**/api/v1/auth/login", async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            success: true,
+            data: {
+              user: {
+                id: "fail-closed-user",
+                email: "amb-check@example.test",
+                emailConfirmedAt: "2026-01-01T00:00:00.000Z",
+                createdAt: "2026-01-01T00:00:00.000Z",
+                lastSignInAt: "2026-12-25T00:00:00.000Z",
+              },
+              session: {
+                accessToken: "jwt-fail-closed",
+                tokenType: "bearer",
+                expiresIn: 3600,
+                expiresAt: Math.floor(Date.now() / 1000) + 3600,
+              },
+              ...tc.accessProp,
+            },
+          }),
+        });
+      });
+      await page.route("**/api/v1/ambassadors/me", async (route) => {
+        meCalled = true;
+        await route.fulfill({ status: 500, body: "should not be called" });
+      });
+      await page.route("**/api/v1/auth/logout", async (route) => {
+        logoutCalled = true;
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ success: true, data: { revoked: true } }),
+        });
+      });
+
+      await page.goto("/ambassador/auth", { waitUntil: "networkidle" });
+      await page.fill('input[type="text"]', "amb-check@example.test");
+      await page.fill('input[type="password"]', "ValidPass!123");
+      await page.click('button[type="submit"]:has-text("Sign In")');
+
+      await expect(page.locator('[role="status"]'), tc.label).toContainText(
+        "This account does not have active Ambassador portal access."
+      );
+      await expect(page, tc.label).toHaveURL(/\/ambassador\/auth/);
+      expect(meCalled, `${tc.label}: /ambassadors/me must not be called`).toBe(false);
+      expect(logoutCalled, `${tc.label}: /auth/logout must be called`).toBe(true);
+      const storedAmbAuth = await page.evaluate(() =>
+        window.localStorage.getItem("mp_ambassador_auth_v1")
+      );
+      expect(storedAmbAuth, `${tc.label}: session must not be stored`).toBeNull();
+    }
+  });
+
   test("authenticates active Ambassador account and loads dashboard (live, opt-in)", async ({
     page,
   }) => {
@@ -153,7 +230,7 @@ test.describe("Ambassador Authentication & Portal Authorization", () => {
               expiresAt: Math.floor(Date.now() / 1000) + 3600,
               expiresIn: 3600,
             },
-            accessContext: { role: "ambassador", active: true },
+            access: { role: "ambassador", active: true },
           },
         }),
       });
@@ -280,7 +357,7 @@ test.describe("Ambassador Authentication & Portal Authorization", () => {
               expiresAt: Date.now() + 3600_000,
               expiresIn: 3600,
             },
-            accessContext: { role: "ambassador", active: true },
+            access: { role: "ambassador", active: true },
           },
         }),
       });
