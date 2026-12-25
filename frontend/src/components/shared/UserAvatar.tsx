@@ -1,4 +1,6 @@
 "use client";
+import { NativeMediaImage } from "@/components/shared/NativeMediaImage";
+
 
 import React from "react";
 import { User } from "lucide-react";
@@ -36,7 +38,7 @@ export function UserAvatar({
       <span
         className={`${sizeClass} rounded-full overflow-hidden border-2 border-tertiary inline-flex items-center justify-center shrink-0 bg-primary-container shadow-sm`}
       >
-        <img
+        <NativeMediaImage
           src={avatarUrl}
           alt={name ? `${name} profile picture` : "User profile picture"}
           className="w-full h-full object-cover"

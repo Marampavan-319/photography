@@ -1,4 +1,7 @@
 "use client";
+import Image from "next/image";
+import { NativeMediaImage } from "@/components/shared/NativeMediaImage";
+
 
 import { catalogueImageSrc } from "@/lib/catalogue-image-src";
 import React, { Suspense, use, useEffect, useMemo, useRef, useState } from "react";
@@ -188,8 +191,8 @@ function ProductDetailsInner({
     if (!isImageViewerOpen) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setIsImageViewerOpen(false);
-      if (event.key === "ArrowLeft") showPreviousImage();
-      if (event.key === "ArrowRight") showNextImage();
+      if (event.key === "ArrowLeft") setSelectedImageIdx(current => (current - 1 + galleryImages.length) % galleryImages.length);
+      if (event.key === "ArrowRight") setSelectedImageIdx(current => (current + 1) % galleryImages.length);
     };
     window.addEventListener("keydown", handleKeyDown);
     document.body.style.overflow = "hidden";
@@ -206,7 +209,6 @@ function ProductDetailsInner({
   const [photoError, setPhotoError] = useState("");
   const [addedJustNow, setAddedJustNow] = useState(false);
 
-  const usesDriveLink = requiresGoogleDriveLink(product.category);
 
   const initialOptions = useMemo(() => {
     const map: Record<string, string> = {};
@@ -223,6 +225,7 @@ function ProductDetailsInner({
   const [selectedOptions, setSelectedOptions] =
     useState<Record<string, string>>(initialOptions);
 
+  const usesDriveLink = requiresGoogleDriveLink(product,selectedOptions);
   const selectedStockKey = productVariantStockKey(product.id, selectedOptions);
   const availableStock = stockMap[selectedStockKey] ?? 0;
 
@@ -419,7 +422,7 @@ function ProductDetailsInner({
                       className="w-full h-full cursor-zoom-in"
                       aria-label={`Open product image ${idx + 1} in full-screen viewer`}
                     >
-                      <img
+                      <Image unoptimized width={800} height={800} loading="eager"
                         src={catalogueImageSrc(imgUrl, product.id, undefined, selectedStockKey)}
                         alt={`${product.name} image ${idx + 1}`}                        className="w-full h-full object-contain"
                       />
@@ -581,7 +584,7 @@ function ProductDetailsInner({
                   <ChevronLeft className="w-6 h-6" aria-hidden="true" />
                 </button>
               )}
-              <img
+              <NativeMediaImage
                 src={catalogueImageSrc(galleryImages[selectedImageIdx], product.id, undefined, selectedStockKey)}
                 alt={`${product.name} image ${selectedImageIdx + 1}`}
                 onClick={(event) => event.stopPropagation()}

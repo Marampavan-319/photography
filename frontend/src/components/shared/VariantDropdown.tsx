@@ -19,7 +19,7 @@ export function VariantDropdown({
   buttonClassName = "",
 }: VariantDropdownProps) {
   const [open, setOpen] = useState(false);
-  const [activeIndex, setActiveIndex] = useState(Math.max(0, choices.indexOf(value)));
+
   const rootRef = useRef<HTMLDivElement>(null);
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -45,14 +45,14 @@ export function VariantDropdown({
     if (!open) return;
     const selectedIndex = choices.indexOf(value);
     const nextIndex = selectedIndex >= 0 ? selectedIndex : 0;
-    setActiveIndex(nextIndex);
+
     optionRefs.current[nextIndex]?.focus();
   }, [open, value, choices]);
 
   function choose(index: number) {
     const nextValue = choices[index];
     if (nextValue !== undefined) onChange(nextValue);
-    setActiveIndex(index);
+
     setOpen(false);
   }
 
@@ -77,7 +77,7 @@ export function VariantDropdown({
       return;
     }
     event.preventDefault();
-    setActiveIndex(nextIndex);
+
     optionRefs.current[nextIndex]?.focus();
   }
 

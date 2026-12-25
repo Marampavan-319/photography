@@ -2,10 +2,11 @@
 import NextImage from "next/image";
 
 import { catalogueThumbnailProps, catalogueImageSrc } from "@/lib/catalogue-image-src";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft, Search } from "lucide-react";
-import { COMBO_COLLECTIONS, updateComboCatalogue } from "@/data/combos";
-import { CATEGORIES, PRODUCTS, formatINR, updateProductCatalogue } from "@/data/catalogue";
+import { COMBO_COLLECTIONS } from "@/data/combos";
+import { CATEGORIES, PRODUCTS, formatINR } from "@/data/catalogue";
+import { backendSaveCatalogueMetadata } from "@/lib/backend-v2";
 import type { Product } from "@/types/store";
 
 type CatalogueTab = "All" | "Products" | "Combos";
@@ -50,28 +51,29 @@ export function AdminCataloguePage() {
   const [editorError, setEditorError] = useState("");
   const [, setCatalogueVersion] = useState(0);
 
+  useEffect(()=>{const refresh=()=>setCatalogueVersion(v=>v+1);window.addEventListener("mp-portal-data-updated",refresh);return()=>window.removeEventListener("mp-portal-data-updated",refresh);},[]);
+
   function beginEditing(item: Product | (typeof COMBO_COLLECTIONS)[number]) {
     setDraftJson(JSON.stringify(item, null, 2));
     setEditorError("");
     setEditing(true);
   }
 
-  function saveEditedItem() {
+  async function saveEditedItem() {
     try {
       const parsed: unknown = JSON.parse(draftJson);
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
         setEditorError("Enter a valid catalogue object.");
         return;
       }
-      const result = selected?.type === "product"
-        ? updateProductCatalogue(parsed as Product)
-        : selected?.type === "combo"
-          ? updateComboCatalogue(parsed as (typeof COMBO_COLLECTIONS)[number])
-          : { ok: false as const, error: "Select a catalogue item first." };
-      if (!result.ok) {
-        setEditorError(result.error);
-        return;
-      }
+      if(!selected)throw Error("Select a catalogue item first.");
+      const original=selected.type==="product"?PRODUCTS.find(p=>p.id===selected.id):COMBO_COLLECTIONS.find(c=>c.slug===selected.id);
+      if(!original)throw Error("Catalogue record not found.");
+      const editable=selected.type==="product"?["name","description","catalogueNote","img","gallery"]:["name","tagline","coverImg"];
+      const candidate=parsed as Record<string,unknown>,before=JSON.parse(JSON.stringify(original)) as Record<string,unknown>;
+      for(const key of new Set([...Object.keys(candidate),...Object.keys(before)]))if(!editable.includes(key)&&JSON.stringify(candidate[key])!==JSON.stringify(before[key]))throw Error("Only catalogue presentation fields may be edited. Pricing and variants are database managed.");
+      const changes=Object.fromEntries(editable.filter(key=>candidate[key]!==undefined&&JSON.stringify(candidate[key])!==JSON.stringify(before[key])).map(key=>[key,candidate[key]]));
+      await backendSaveCatalogueMetadata(selected.type==="product"?selected.id:"collection:"+selected.id,changes);
       setEditing(false);
       setEditorError("");
       setCatalogueVersion((version) => version + 1);
@@ -117,10 +119,10 @@ export function AdminCataloguePage() {
         </div>
         {editing && (
           <section className="admin-card space-y-3 p-4">
-            <div><h2 className="font-semibold text-[#111827]">Edit complete product record</h2><p className="mt-1 text-xs leading-5 text-[#6B7280]">You can update all product fields, including images, gallery, prices, size variants, photo-capacity pricing, descriptions and availability. Keep the existing product ID unchanged.</p></div>
+            <div><h2 className="font-semibold text-[#111827]">Edit complete product record</h2><p className="mt-1 text-xs leading-5 text-[#6B7280]">You can update all product fields, including images, gallery and descriptions. Pricing and sellable variants are database-managed. Keep the existing product ID unchanged.</p></div>
             <textarea value={draftJson} onChange={(event) => setDraftJson(event.target.value)} rows={22} spellCheck={false} className="w-full rounded-lg border border-[#E5E7EB] bg-[#F8F9FA] p-3 font-mono text-xs leading-5 text-[#111827] outline-none focus:bg-[#FFFFFF] focus:border-[#FF5C35]" />
             {editorError && <p role="alert" className="text-sm text-red-700">{editorError}</p>}
-            <div className="flex flex-wrap justify-end gap-2"><button type="button" onClick={() => { setEditing(false); setEditorError(""); }} className="rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] px-4 py-2 text-sm text-[#6B7280] hover:bg-[#F8F9FA]">Cancel</button><button type="button" onClick={saveEditedItem} className="rounded-lg bg-[#FF5C35] px-4 py-2 text-sm font-semibold text-[#FFFFFF] hover:bg-[#E04A26]">Preview product changes</button></div>
+            <div className="flex flex-wrap justify-end gap-2"><button type="button" onClick={() => { setEditing(false); setEditorError(""); }} className="rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] px-4 py-2 text-sm text-[#6B7280] hover:bg-[#F8F9FA]">Cancel</button><button type="button" onClick={saveEditedItem} className="rounded-lg bg-[#FF5C35] px-4 py-2 text-sm font-semibold text-[#FFFFFF] hover:bg-[#E04A26]">Save product changes</button></div>
           </section>
         )}
 
@@ -195,7 +197,7 @@ export function AdminCataloguePage() {
             </ul>
           </section>
         )}
-        <p className="text-xs leading-5 text-[#6B7280]">Shared catalogue record. Saved edits are reflected in the other portal views during this running application session.</p>
+        <p className="text-xs leading-5 text-[#6B7280]">Shared catalogue record. Saved edits are reflected in the other portal views after the database saves the change.</p>
       </div>
     );
   }
@@ -211,10 +213,10 @@ export function AdminCataloguePage() {
         </div>
         {editing && (
           <section className="admin-card space-y-3 p-4">
-            <div><h2 className="font-semibold text-[#111827]">Edit complete combo record</h2><p className="mt-1 text-xs leading-5 text-[#6B7280]">You can update all combo fields, including cover and option images, tier prices, included items, upgrades, photo requirements and descriptions. Keep the existing combo slug unchanged.</p></div>
+            <div><h2 className="font-semibold text-[#111827]">Edit complete combo record</h2><p className="mt-1 text-xs leading-5 text-[#6B7280]">You can update all combo fields, including cover and option images, included items, photo requirements and descriptions. Pricing is database-managed. Keep the existing combo slug unchanged.</p></div>
             <textarea value={draftJson} onChange={(event) => setDraftJson(event.target.value)} rows={22} spellCheck={false} className="w-full rounded-lg border border-[#E5E7EB] bg-[#F8F9FA] p-3 font-mono text-xs leading-5 text-[#111827] outline-none focus:bg-[#FFFFFF] focus:border-[#FF5C35]" />
             {editorError && <p role="alert" className="text-sm text-red-700">{editorError}</p>}
-            <div className="flex flex-wrap justify-end gap-2"><button type="button" onClick={() => { setEditing(false); setEditorError(""); }} className="rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] px-4 py-2 text-sm text-[#6B7280] hover:bg-[#F8F9FA]">Cancel</button><button type="button" onClick={saveEditedItem} className="rounded-lg bg-[#FF5C35] px-4 py-2 text-sm font-semibold text-[#FFFFFF] hover:bg-[#E04A26]">Preview combo changes</button></div>
+            <div className="flex flex-wrap justify-end gap-2"><button type="button" onClick={() => { setEditing(false); setEditorError(""); }} className="rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] px-4 py-2 text-sm text-[#6B7280] hover:bg-[#F8F9FA]">Cancel</button><button type="button" onClick={saveEditedItem} className="rounded-lg bg-[#FF5C35] px-4 py-2 text-sm font-semibold text-[#FFFFFF] hover:bg-[#E04A26]">Save combo changes</button></div>
           </section>
         )}
 
@@ -268,7 +270,7 @@ export function AdminCataloguePage() {
             ))}
           </div>
         </section>
-        <p className="text-xs leading-5 text-[#6B7280]">Shared catalogue record. Saved edits are reflected in the other portal views during this running application session.</p>
+        <p className="text-xs leading-5 text-[#6B7280]">Shared catalogue record. Saved edits are reflected in the other portal views after the database saves the change.</p>
       </div>
     );
   }
@@ -349,7 +351,7 @@ export function AdminCataloguePage() {
       )}
 
       {((showProducts && productRows.length === 0) || (showCombos && comboRows.length === 0 && !showProducts)) && <div className="admin-card p-8 text-center text-sm text-[#6B7280]">No catalogue items match your search.</div>}
-      <p className="text-xs leading-5 text-[#6B7280]">Changes saved here update the shared catalogue used by Customer, Ambassador, Manufacturer and Admin views in this running application session.</p>
+      <p className="text-xs leading-5 text-[#6B7280]">Changes saved here update the shared catalogue used by Customer, Ambassador, Manufacturer and Admin views after the database saves the change.</p>
     </div>
   );
 }

@@ -1,4 +1,7 @@
 "use client";
+import Image from "next/image";
+import { NativeMediaImage } from "@/components/shared/NativeMediaImage";
+
 
 import { catalogueImageSrc } from "@/lib/catalogue-image-src";
 import React, { useEffect, useState } from "react";
@@ -28,6 +31,7 @@ export default function ShoppingCartPage() {
     cartCount,
     cartSubtotal,
     cartGst,
+    gstRate,
     cartTotal,
     updateCartQty,
     removeFromCart,
@@ -121,7 +125,7 @@ export default function ShoppingCartPage() {
                     onClick={(event) => event.stopPropagation()}
                     className="w-24 h-24 sm:w-28 sm:h-28 shrink-0 overflow-hidden rounded-lg border border-outline-variant"
                   >
-                    <img
+                    <Image unoptimized width={800} height={800} loading="eager"
                       src={catalogueImageSrc(item.img, item.productId)}
                       alt={item.name}
                       className="w-full h-full object-cover"
@@ -188,7 +192,7 @@ export default function ShoppingCartPage() {
                             ) : (
                               <div className="flex flex-wrap gap-1.5">
                                 {grp.photos.slice(0, 6).map((photo, idx) => (
-                                  <img
+                                  <NativeMediaImage
                                     key={`${grp.groupId}-${idx}`}
                                     src={photo.dataUrl}
                                     alt={`${grp.groupLabel} #${idx + 1}`}
@@ -227,7 +231,7 @@ export default function ShoppingCartPage() {
                     ) : (
                       item.uploadedPhoto && (
                         <div className="mt-2.5 inline-flex items-center gap-2.5 px-3 py-1.5 rounded-lg bg-primary-container/50 border border-outline-variant">
-                          <img
+                          <NativeMediaImage
                             src={item.uploadedPhoto.dataUrl}
                             alt={`Customer upload: ${item.uploadedPhoto.fileName}`}
                             className="w-9 h-9 rounded object-cover border border-tertiary shrink-0"
@@ -346,7 +350,7 @@ export default function ShoppingCartPage() {
                     <dd className="font-label text-xs font-semibold text-primary">Complimentary</dd>
                   </div>
                   <div className="flex items-center justify-between gap-4">
-                    <dt className="text-on-surface-variant">Estimated GST (12%)</dt>
+                    <dt className="text-on-surface-variant">Estimated GST {Number.isFinite(gstRate)?`(${Math.round(gstRate*100)}%)`:""}</dt>
                     <dd className="font-title font-semibold text-on-surface tabular-nums">{formatINR(cartGst)}</dd>
                   </div>
                 </dl>
@@ -396,7 +400,7 @@ export default function ShoppingCartPage() {
               </div>
               <div className="flex items-center justify-between">
                 <dt className="text-on-surface-variant">
-                  Estimated GST (12%)
+                  Estimated GST {Number.isFinite(gstRate)?`(${Math.round(gstRate*100)}%)`:""}
                 </dt>
                 <dd className="font-title font-semibold text-on-surface tabular-nums">
                   {formatINR(cartGst)}

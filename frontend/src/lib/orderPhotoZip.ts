@@ -117,7 +117,7 @@ export function extractOrderDriveLinks(
   const entries: OrderDriveLinkEntry[] = [];
   order.items.forEach((item) => {
     const raw = item.googleDriveLink?.trim();
-    if (raw && /^https?:\/\//i.test(raw)) {
+    if (raw && /^https?:\/\//i.test(raw) && !(item.uploadedPhotos??[]).some(group=>group.googleDriveLink?.trim()===raw)) {
       entries.push({
         productLabel: item.name,
         url: raw,

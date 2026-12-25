@@ -1,4 +1,6 @@
 "use client";
+import { NativeMediaImage } from "@/components/shared/NativeMediaImage";
+
 
 import React, { useRef, useState } from "react";
 import {
@@ -153,7 +155,7 @@ export function CustomerPhotoUpload({
 
       {safeRequiredCount === 1 && photos.length === 1 ? (
         <div className="rounded-xl border-2 border-tertiary bg-surface p-3 flex items-center gap-3">
-          <img
+          <NativeMediaImage
             src={photos[0].dataUrl}
             alt={`Uploaded photo preview: ${photos[0].fileName}`}
             className="w-16 h-16 rounded-lg object-cover border border-outline-variant shrink-0"
@@ -193,7 +195,7 @@ export function CustomerPhotoUpload({
                   key={`${photo.fileName}-${idx}`}
                   className="relative rounded-lg overflow-hidden border border-outline-variant bg-surface-container-low aspect-square"
                 >
-                  <img
+                  <NativeMediaImage
                     src={photo.dataUrl}
                     alt={`Uploaded photo ${idx + 1}: ${photo.fileName}`}
                     className="w-full h-full object-cover"

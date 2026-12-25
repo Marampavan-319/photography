@@ -55,7 +55,7 @@ export const PRODUCTS: Product[] = [
     id: "mp-albums-01",
     name: "Studio Photo Album",
     category: "Albums",
-    price: 2199,
+    price: NaN,
     img: catalogueAsset("album_premium", "mp-albums-01"),
     gallery: [
       catalogueAsset("album_premium", "mp-albums-01"),
@@ -71,8 +71,6 @@ export const PRODUCTS: Product[] = [
       "Available Add-Ons: 6-Page Calendar, Mixing Sheets, Suitcase-Type Album",
     ],
     availability: "In Stock",
-    rating: 5.0,
-    reviewCount: 42,
     bestseller: true,
     featured: true,
     dimensionsLabel: "Available Size",
@@ -82,39 +80,39 @@ export const PRODUCTS: Product[] = [
         label: "A3",
         variantName: "Studio Photo Album — A3 Premium",
         img: catalogueAsset("album_premium", "mp-albums-01", "A3"),
-        price: 2799,
+        price: NaN,
       },
       {
         label: "A4",
         variantName: "Studio Photo Album — A4",
         img: catalogueAsset("album_hardcover", "mp-albums-01", "A4"),
-        price: 2199,
+        price: NaN,
       },
       {
         label: "Signature",
         variantName: "Studio Photo Album — Signature",
         img: catalogueAsset("album_signature", "mp-albums-01", "Signature"),
-        price: 3299,
+        price: NaN,
       },
     ],
     photoCountPrices: {
       A4: {
-        "80 Photos": 2199,
-        "100 Photos": 2399,
-        "150 Photos": 2999,
-        "200 Photos": 3799,
+        "80 Photos": NaN,
+        "100 Photos": NaN,
+        "150 Photos": NaN,
+        "200 Photos": NaN,
       },
       A3: {
-        "80 Photos": 2799,
-        "100 Photos": 2999,
-        "150 Photos": 3699,
-        "200 Photos": 4399,
+        "80 Photos": NaN,
+        "100 Photos": NaN,
+        "150 Photos": NaN,
+        "200 Photos": NaN,
       },
       Signature: {
-        "80 Photos": 3299,
-        "100 Photos": 3499,
-        "150 Photos": 4099,
-        "200 Photos": 4799,
+        "80 Photos": NaN,
+        "100 Photos": NaN,
+        "150 Photos": NaN,
+        "200 Photos": NaN,
       },
     },
     optionGroups: [
@@ -135,7 +133,7 @@ export const PRODUCTS: Product[] = [
     id: "mp-frames-01",
     name: "Studio Photo Frame",
     category: "Frames",
-    price: 399,
+    price: NaN,
     img: catalogueAsset("frame_12x8", "mp-frames-01"),
     gallery: [
       catalogueAsset("frame_12x8", "mp-frames-01"),
@@ -144,18 +142,16 @@ export const PRODUCTS: Product[] = [
     description:
       "Your Beautiful Memories Deserve a Special Place. Ready-to-hang wall photo frame available in 12 × 8 Frame and 12 × 18 Frame sizes.",
     includedItems: [
-      "12 × 8 Frame — ₹399",
-      "12 × 18 Frame — ₹599",
+      "12 × 8 Frame",
+      "12 × 18 Frame",
     ],
     availability: "In Stock",
-    rating: 4.9,
-    reviewCount: 31,
     featured: true,
     dimensionsLabel: "Available Size",
     materialLabel: "Finish",
     sizeOptions: [
-      { label: "12 × 8", price: 399 },
-      { label: "12 × 18", price: 599 },
+      { label: "12 × 8", price: NaN },
+      { label: "12 × 18", price: NaN },
     ],
     optionGroups: [
       {
@@ -169,7 +165,7 @@ export const PRODUCTS: Product[] = [
     id: "mp-calendars-01",
     name: "Wall Calendar",
     category: "Calendars",
-    price: 349,
+    price: NaN,
     img: catalogueAsset("calendar_3p", "mp-calendars-01"),
     gallery: [
       catalogueAsset("calendar_3p", "mp-calendars-01"),
@@ -178,18 +174,16 @@ export const PRODUCTS: Product[] = [
     description:
       "Your Beautiful Memories Deserve a Special Place. Wall Calendar available in 3-Page Wall Calendar and 6-Page Wall Calendar formats.",
     includedItems: [
-      "3-Page Wall Calendar — ₹349",
-      "6-Page Wall Calendar — ₹649",
+      "3-Page Wall Calendar",
+      "6-Page Wall Calendar",
     ],
     availability: "In Stock",
-    rating: 4.8,
-    reviewCount: 19,
     featured: true,
     dimensionsLabel: "Available Size",
     materialLabel: "Format",
     sizeOptions: [
-      { label: "3 Pages", price: 349 },
-      { label: "6 Pages", price: 649 },
+      { label: "3 Pages", price: NaN },
+      { label: "6 Pages", price: NaN },
     ],
     optionGroups: [
       {
@@ -203,20 +197,18 @@ export const PRODUCTS: Product[] = [
     id: "mp-polaroids-01",
     name: "Polaroid Photos",
     category: "Polaroids",
-    price: 99,
+    price: NaN,
     img: catalogueAsset("polaroid_10", "mp-polaroids-01"),
     gallery: [catalogueAsset("polaroid_10", "mp-polaroids-01")],
     description:
       "10 Polaroid Photos printed with classic crisp white borders.",
     includedItems: [
-      "10 Polaroid Photos — ₹99",
+      "10 Polaroid Photos",
     ],
     availability: "In Stock",
-    rating: 4.9,
-    reviewCount: 54,
     dimensionsLabel: "Available Size",
     materialLabel: "Package",
-    sizeOptions: [{ label: "10 Photos Package", price: 99 }],
+    sizeOptions: [{ label: "10 Photos Package", price: NaN }],
     optionGroups: [
       {
         label: "Size",
@@ -229,7 +221,7 @@ export const PRODUCTS: Product[] = [
     id: "mp-mini-01",
     name: "Family Mini – Budget Combo",
     category: "Mini Albums",
-    price: 749,
+    price: NaN,
     img: catalogueAsset("family_mini_budget", "mp-mini-01"),
     gallery: [catalogueAsset("family_mini_budget", "mp-mini-01")],
     description: "Every Family Has a Story Worth Keeping Forever.",
@@ -239,8 +231,6 @@ export const PRODUCTS: Product[] = [
       "5 Polaroid Photos",
     ],
     availability: "In Stock",
-    rating: 4.9,
-    reviewCount: 28,
     dimensionsLabel: "Available Combo",
     materialLabel: "Edition",
     sizeOptions: [
@@ -248,7 +238,7 @@ export const PRODUCTS: Product[] = [
         label: "Budget Combo",
         variantName: "Family Mini – Budget Combo",
         img: catalogueAsset("family_mini_budget", "mp-mini-01", "Budget Combo"),
-        price: 749,
+        price: NaN,
         description: "Every Family Has a Story Worth Keeping Forever.",
         specs: [
           "1 × 12×8 Framed Family Portrait",
@@ -269,7 +259,7 @@ export const PRODUCTS: Product[] = [
     id: "mp-mini-02",
     name: "Family Memories – Premium Combo",
     category: "Mini Albums",
-    price: 3599,
+    price: NaN,
     img: catalogueAsset("family_memories_mini_premium", "mp-mini-02"),
     gallery: [catalogueAsset("family_memories_mini_premium", "mp-mini-02")],
     description: "Every Family Has a Story Worth Keeping Forever.",
@@ -280,8 +270,6 @@ export const PRODUCTS: Product[] = [
       "10 Polaroid Photos",
     ],
     availability: "In Stock",
-    rating: 4.9,
-    reviewCount: 28,
     dimensionsLabel: "Available Combo",
     materialLabel: "Edition",
     sizeOptions: [
@@ -289,7 +277,7 @@ export const PRODUCTS: Product[] = [
         label: "Premium Combo",
         variantName: "Family Memories – Premium Combo",
         img: catalogueAsset("family_memories_mini_premium", "mp-mini-02", "Premium Combo"),
-        price: 3599,
+        price: NaN,
         description: "Every Family Has a Story Worth Keeping Forever.",
         specs: [
           "1 (One) 12×18 Framed Family Portrait",
@@ -311,7 +299,7 @@ export const PRODUCTS: Product[] = [
     id: "mp-journal-01",
     name: "Journey Book",
     category: "Journal Books",
-    price: 799,
+    price: NaN,
     img: catalogueAsset("journey_book_normal", "mp-journal-01"),
     gallery: [
       catalogueAsset("journey_book_normal", "mp-journal-01"),
@@ -320,12 +308,10 @@ export const PRODUCTS: Product[] = [
     description:
       "Our Most Loved New Arrival! Your Memories. Your Journey. Your Story – Beautifully Preserved.",
     includedItems: [
-      "Normal Journey Book: Size: 5 × 7 inches · Pages: 9 Pages · Photos: 36 Photos · Layout: 2 Photos per Side — ₹799",
-      "Max Journey Book: Size: 8 × 10 inches · Pages: 9 Pages · Photos: 54 / 72 Photos · Layout: 3 / 4 Photos per Side — ₹999",
+      "Normal Journey Book: Size: 5 × 7 inches · Pages: 9 Pages · Photos: 36 Photos · Layout: 2 Photos per Side",
+      "Max Journey Book: Size: 8 × 10 inches · Pages: 9 Pages · Photos: 54 / 72 Photos · Layout: 3 / 4 Photos per Side",
     ],
     availability: "Made to Order",
-    rating: 5.0,
-    reviewCount: 15,
     dimensionsLabel: "Available Type",
     materialLabel: "Edition",
     sizeOptions: [
@@ -333,7 +319,7 @@ export const PRODUCTS: Product[] = [
         label: "Normal",
         variantName: "Normal Journey Book",
         img: catalogueAsset("journey_book_normal", "mp-journal-01", "Normal"),
-        price: 799,
+        price: NaN,
         description:
           "Your Memories. Your Journey. Your Story – Beautifully Preserved.",
         specs: [
@@ -347,7 +333,7 @@ export const PRODUCTS: Product[] = [
         label: "Max",
         variantName: "Max Journey Book",
         img: catalogueAsset("journey_book_max", "mp-journal-01", "Max"),
-        price: 999,
+        price: NaN,
         description:
           "Your Memories. Your Journey. Your Story – Beautifully Preserved.",
         specs: [
@@ -399,7 +385,7 @@ export const DEFAULT_ORDERS: CustomerOrder[] = [];
 export const DEFAULT_REVIEWS: ProductReview[] = [];
 
 export function formatINR(amount: number): string {
-  return "₹" + Math.round(amount).toLocaleString("en-IN");
+  return Number.isFinite(amount) ? "₹" + Math.round(amount).toLocaleString("en-IN") : "Price unavailable";
 }
 
 export function resolveProductPrice(
@@ -413,11 +399,11 @@ export function resolveProductPrice(
       ? product.photoCountPrices?.[chosenSize]?.[selectedCapacity]
       : undefined;
 
-  if (typeof capacityPrice === "number") {
+  if (chosenSize && selectedCapacity && product.photoCountPrices) {
     return {
-      price: capacityPrice,
+      price: capacityPrice ?? NaN,
       priceOnRequest: false,
-      display: formatINR(capacityPrice),
+      display: formatINR(capacityPrice ?? NaN),
     };
   }
 
@@ -426,7 +412,7 @@ export function resolveProductPrice(
     product.sizeOptions[0];
 
   const isOnRequest = Boolean(sizeOpt?.priceOnRequest ?? product.priceOnRequest);
-  const resolvedPrice = sizeOpt?.price ?? product.price;
+  const resolvedPrice = sizeOpt?.price ?? NaN;
   const display = isOnRequest
     ? sizeOpt?.priceLabel ?? product.priceLabel ?? "Contact for Price"
     : formatINR(resolvedPrice);
@@ -452,7 +438,9 @@ export function updateProductCatalogue(updated: Product): { ok: true } | { ok: f
   if (!Number.isFinite(updated.price) || updated.price < 0 || updated.sizeOptions.some((option) => !Number.isFinite(option.price) || option.price < 0)) {
     return { ok: false, error: "Product prices must be valid non-negative numbers." };
   }
-  PRODUCTS[index] = { ...updated };
+  const previous = PRODUCTS[index];
+  if (updated.price !== previous.price || JSON.stringify(updated.sizeOptions.map(o => [o.label,o.price])) !== JSON.stringify(previous.sizeOptions.map(o => [o.label,o.price])) || JSON.stringify(updated.photoCountPrices) !== JSON.stringify(previous.photoCountPrices)) return {ok:false,error:"Pricing and sellable variants are managed by the database."};
+  Object.assign(previous, updated);
   if (typeof window !== "undefined") window.dispatchEvent(new Event("mp-catalogue-updated"));
   window.dispatchEvent(new Event("mp-portal-data-updated"));
   return { ok: true };

@@ -1,4 +1,6 @@
 "use client";
+import Image from "next/image";
+
 
 import { catalogueImageSrc } from "@/lib/catalogue-image-src";
 import React, { useState } from "react";
@@ -85,7 +87,7 @@ export default function WishlistPage() {
                   className="flex min-w-0 items-center gap-3 rounded-xl border border-outline-variant bg-surface-container-lowest p-3 shadow-sm cursor-pointer"
                 >
                   <Link href={href} tabIndex={-1} aria-label={`View ${combo.name}`} className="shrink-0">
-                    <img src={catalogueImageSrc(combo.coverImg, "collection:" + combo.slug)} alt={combo.name} className="h-24 w-24 aspect-square rounded-lg object-cover bg-[#FAF6EE]" />
+                    <Image unoptimized width={96} height={96} loading="eager" src={catalogueImageSrc(combo.coverImg, "collection:" + combo.slug)} alt={combo.name} className="h-24 w-24 aspect-square rounded-lg object-cover bg-[#FAF6EE]" />
                   </Link>
                   <div className="min-w-0 flex-1 self-stretch flex flex-col items-start justify-center">
                     <span className="wishlist-mobile-category font-label text-[10px] max-md:text-[9px] font-semibold uppercase tracking-wide text-secondary">Combo Collection</span>
@@ -128,7 +130,7 @@ export default function WishlistPage() {
                 className="flex min-w-0 items-center gap-3 rounded-xl border border-outline-variant bg-surface-container-lowest p-3 shadow-sm cursor-pointer"
               >
                 <Link href={`/products/${product.id}`} tabIndex={-1} aria-label={`View ${product.name}`} className="shrink-0">
-                  <img src={catalogueImageSrc(product.img, product.id)} alt={product.name} className="h-24 w-24 aspect-square rounded-lg object-cover bg-[#FAF6EE]" />
+                  <Image unoptimized width={96} height={96} loading="eager" src={catalogueImageSrc(product.img, product.id)} alt={product.name} className="h-24 w-24 aspect-square rounded-lg object-cover bg-[#FAF6EE]" />
                 </Link>
                 <div className="min-w-0 flex-1 self-stretch flex flex-col items-start justify-center">
                   {product.category && <span className="wishlist-mobile-category font-label text-[10px] max-md:text-[9px] font-semibold uppercase tracking-wide text-secondary">{product.category}</span>}
@@ -163,7 +165,7 @@ export default function WishlistPage() {
                 <article key={combo.slug} className="bg-surface-container-lowest rounded-xl border border-outline-variant overflow-hidden shadow-sm flex flex-col justify-between">
                   <div>
                     <Link href={`/combos/${combo.slug}`} className="block overflow-hidden">
-                      <img src={catalogueImageSrc(combo.coverImg, "collection:" + combo.slug)} alt={combo.name} className="w-full h-52 object-contain bg-[#FAF6EE] hover:scale-[1.02] transition-transform duration-300" />
+                      <Image unoptimized width={800} height={800} loading="eager" src={catalogueImageSrc(combo.coverImg, "collection:" + combo.slug)} alt={combo.name} className="w-full h-52 object-contain bg-[#FAF6EE] hover:scale-[1.02] transition-transform duration-300" />
                     </Link>
                     <div className="p-6">
                       <span className="font-label text-xs font-semibold text-secondary">Combo Collection</span>
@@ -187,7 +189,7 @@ export default function WishlistPage() {
               <article key={product.id} className="bg-surface-container-lowest rounded-xl border border-outline-variant overflow-hidden shadow-sm flex flex-col justify-between">
                 <div>
                   <Link href={`/products/${product.id}`} className="block overflow-hidden">
-                    <img src={catalogueImageSrc(product.img, product.id)} alt={product.name} className="w-full h-52 object-contain bg-[#FAF6EE] hover:scale-[1.02] transition-transform duration-300" />
+                    <Image unoptimized width={800} height={800} loading="eager" src={catalogueImageSrc(product.img, product.id)} alt={product.name} className="w-full h-52 object-contain bg-[#FAF6EE] hover:scale-[1.02] transition-transform duration-300" />
                   </Link>
                   <div className="p-6">
                     <span className="font-label text-xs font-semibold text-secondary">{product.category}</span>

@@ -1,4 +1,6 @@
 "use client";
+import Image from "next/image";
+
 
 import { catalogueImageSrc } from "@/lib/catalogue-image-src";
 import React, { useMemo, useState } from "react";
@@ -82,7 +84,7 @@ function PhotoUploadOrderModalInner({
   const [googleDriveLink, setGoogleDriveLink] = useState("");
   const [validationError, setValidationError] = useState("");
 
-  const usesDriveLink = requiresGoogleDriveLink(product.category);
+  const usesDriveLink = requiresGoogleDriveLink(product,selectedOptions);
   const requiredPhotoCount = resolveProductRequiredPhotoCount(
     product,
     selectedOptions
@@ -182,7 +184,7 @@ function PhotoUploadOrderModalInner({
       <div className="w-full max-w-lg bg-surface-container-lowest rounded-2xl border-4 border-tertiary border-gold-frame p-6 shadow-xl my-auto">
         <div className="flex items-start justify-between gap-3 pb-4 border-b border-outline-variant">
           <div className="flex items-center gap-3">
-            <img
+            <Image unoptimized width={56} height={56} loading="eager"
               src={catalogueImageSrc(product.img, product.id)}
               alt={product.name}
               className="w-14 h-14 rounded-lg object-cover border border-outline-variant shrink-0"

@@ -1,4 +1,6 @@
 "use client";
+import Image from "next/image";
+
 
 import { catalogueThumbnailProps, catalogueImageSrc } from "@/lib/catalogue-image-src";
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -76,7 +78,7 @@ export function IndividualProductsSection() {
                 className="group min-w-0 flex-[0_0_calc((100%-0.75rem)/2)] md:w-auto md:flex-none snap-start md:snap-none bg-surface-container-lowest rounded-xl border border-outline-variant overflow-hidden flex flex-col shadow-sm hover:shadow-md hover:border-tertiary transition-all lg:rounded-lg"
               >
                 <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#FAF6EE] border-b border-outline-variant shrink-0 lg:aspect-[5/4]">
-                  <img
+                  <Image unoptimized width={800} height={800}
                     {...catalogueThumbnailProps(catalogueImageSrc(cat.img, "category:" + cat.name.toLowerCase().replace(/\s+/g, "-")))}
                     alt={cat.name}
                     className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"

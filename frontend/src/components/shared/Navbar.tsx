@@ -98,7 +98,6 @@ export function Navbar() {
   const isWishlist = pathname.startsWith("/wishlist");
   const isCart =
     pathname.startsWith("/cart") || pathname.startsWith("/checkout");
-  const isSupport = pathname.startsWith("/support");
 
   return (
     <header className="sticky top-0 z-40 w-full min-w-0 bg-surface-container-lowest border-b-4 border-tertiary border-gold-frame">

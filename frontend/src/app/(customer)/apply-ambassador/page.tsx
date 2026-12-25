@@ -92,10 +92,11 @@ function ApplyAmbassadorInner() {
   const [submitting,setSubmitting]=useState(false);
   const [submittedAppId, setSubmittedAppId] = useState<string | null>(null);
 
-  const isOtherSelected = selectedCollegeOption === OTHER_COLLEGE_VALUE;
+  const effectiveCollege = selectedCollegeOption || availableColleges[0] || "";
+  const isOtherSelected = effectiveCollege === OTHER_COLLEGE_VALUE;
   const resolvedCollege = isOtherSelected
     ? customCollegeName.trim()
-    : selectedCollegeOption;
+    : effectiveCollege;
   const isPincodeValid = isIndianPin(pincode);
 
   const appInfo = getCustomerApplicationStatus(
@@ -459,7 +460,7 @@ function ApplyAmbassadorInner() {
                 </span>
                 <select name="application-college"
                   required
-                  value={selectedCollegeOption}
+                  value={effectiveCollege}
                   onChange={(e) => {
                     const nextVal = e.target.value;
                     setSelectedCollegeOption(nextVal);

@@ -21,7 +21,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "1 (One)", name: "Wall-Mounted 3-Page Calendar", size: "3 Pages" },
           { qty: "5 (Five)", name: "Polaroid Photos", size: "5 Photos" },
         ],
-        price: 749,
+        price: NaN,
         priceSubtitle: "Budget Combo Price",
         photoRequirements: [
           {
@@ -58,7 +58,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "1 (One)", name: "Wall-Mounted 6-Page Calendar", size: "6 Pages" },
           { qty: "10 (Ten)", name: "Polaroid Photos", size: "10 Photos" },
         ],
-        price: 3599,
+        price: NaN,
         priceSubtitle: "Premium Combo Price",
         photoRequirements: [
           {
@@ -109,7 +109,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "1 ×", name: "Framed Father-Daughter Portrait", size: "12 × 8" },
           { qty: "5 ×", name: "Polaroid Photos", size: "5 Photos" },
         ],
-        price: 649,
+        price: NaN,
         priceSubtitle: "Budget Combo Price",
         photoRequirements: [
           {
@@ -138,7 +138,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "6 ×", name: "Polaroid Photos", size: "6 Photos" },
           { qty: "1 ×", name: "5 × 7 – 36 Photo Journey Book", size: "5 × 7 · 36 Photos" },
         ],
-        price: 1399,
+        price: NaN,
         priceSubtitle: "Premium Combo Price",
         photoRequirements: [
           {
@@ -182,7 +182,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "One", name: "Framed Mother-Son Portrait", size: "12 × 8" },
           { qty: "5", name: "Polaroid Photos", size: "5 Photos" },
         ],
-        price: 449,
+        price: NaN,
         priceSubtitle: "Suggested Selling Price",
         photoRequirements: [
           {
@@ -211,7 +211,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "6", name: "Polaroid Photos", size: "6 Photos" },
           { qty: "1 ×", name: "80-Photo A4 Album", size: "A4 · 80 Photos" },
         ],
-        price: 2749,
+        price: NaN,
         priceSubtitle: "Premium Combo Price",
         photoRequirements: [
           {
@@ -255,7 +255,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "1 ×", name: "12 × 8 Frame", size: "12 × 8" },
           { qty: "1 ×", name: "3-Page Calendar", size: "3 Pages" },
         ],
-        price: 699,
+        price: NaN,
         photoRequirements: [
           {
             id: "frame-portrait",
@@ -283,7 +283,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "1 ×", name: "3-Page Calendar", size: "3 Pages" },
           { qty: "10 ×", name: "Polaroid Photos", size: "10 Photos" },
         ],
-        price: 799,
+        price: NaN,
         photoRequirements: [
           {
             id: "frame-portrait",
@@ -326,7 +326,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "1 ×", name: "3-Page Calendar", size: "3 Pages" },
           { qty: "10 ×", name: "Polaroid Photos", size: "10 Photos" },
         ],
-        price: 799,
+        price: NaN,
         photoRequirements: [
           {
             id: "frame-portrait",
@@ -361,7 +361,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "1 ×", name: "6-Page Calendar", size: "6 Pages" },
           { qty: "20 ×", name: "Polaroid Photos", size: "20 Photos" },
         ],
-        price: 1399,
+        price: NaN,
         photoRequirements: [
           {
             id: "frame-portrait",
@@ -404,7 +404,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "1 ×", name: "3-Page Calendar", size: "3 Pages" },
           { qty: "15 ×", name: "Polaroid Photos", size: "15 Photos" },
         ],
-        price: 799,
+        price: NaN,
         photoRequirements: [
           {
             id: "frame-portrait",
@@ -438,7 +438,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "1 ×", name: "12 × 18 Frame", size: "12 × 18" },
           { qty: "1 ×", name: "6-Page Calendar", size: "6 Pages" },
         ],
-        price: 1199,
+        price: NaN,
         photoRequirements: [
           {
             id: "frame-portrait",
@@ -466,10 +466,10 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "1 ×", name: "12 × 8 Frame", size: "12 × 8" },
           { qty: "1 ×", name: "3-Page Calendar", size: "3 Pages" },
         ],
-        price: 2799,
+        price: NaN,
         upgradeOption: {
-          label: "Pay ₹599 extra to upgrade to Premium Album",
-          extraPrice: 599,
+          label: "Upgrade to Premium Album",
+          extraPrice: NaN,
         },
         photoRequirements: [
           {
@@ -514,10 +514,10 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "1 ×", name: "12 × 8 Frame", size: "12 × 8" },
           { qty: "1 ×", name: "6-Page Calendar", size: "6 Pages" },
         ],
-        price: 3299,
+        price: NaN,
         upgradeOption: {
-          label: "Pay ₹599 extra to upgrade to Premium Album",
-          extraPrice: 599,
+          label: "Upgrade to Premium Album",
+          extraPrice: NaN,
         },
         photoRequirements: [
           {
@@ -554,10 +554,10 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "1 ×", name: "12 × 18 Frame", size: "12 × 18" },
           { qty: "1 ×", name: "3-Page Calendar", size: "3 Pages" },
         ],
-        price: 3199,
+        price: NaN,
         upgradeOption: {
-          label: "Pay ₹599 extra to upgrade to Premium Album",
-          extraPrice: 599,
+          label: "Upgrade to Premium Album",
+          extraPrice: NaN,
         },
         photoRequirements: [
           {
@@ -601,10 +601,10 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "1 ×", name: "12 × 18 Frame", size: "12 × 18" },
           { qty: "1 ×", name: "80 Photos Album", size: "80 Photos" },
         ],
-        price: 2699,
+        price: NaN,
         upgradeOption: {
-          label: "Pay ₹600 extra to upgrade to Premium Album",
-          extraPrice: 600,
+          label: "Upgrade to Premium Album",
+          extraPrice: NaN,
         },
         photoRequirements: [
           {
@@ -633,10 +633,10 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "1 ×", name: "150 Photos Album", size: "150 Photos" },
           { qty: "1 ×", name: "12 × 8 Frame", size: "12 × 8" },
         ],
-        price: 3299,
+        price: NaN,
         upgradeOption: {
-          label: "Pay ₹700 extra to upgrade to Premium Album",
-          extraPrice: 700,
+          label: "Upgrade to Premium Album",
+          extraPrice: NaN,
         },
         photoRequirements: [
           {
@@ -665,10 +665,10 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "1 ×", name: "100 Photos Album", size: "100 Photos" },
           { qty: "1 ×", name: "6-Page Calendar", size: "6 Pages" },
         ],
-        price: 2999,
+        price: NaN,
         upgradeOption: {
-          label: "Pay ₹600 extra to upgrade to Premium Album",
-          extraPrice: 600,
+          label: "Upgrade to Premium Album",
+          extraPrice: NaN,
         },
         photoRequirements: [
           {
@@ -697,10 +697,10 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "1 ×", name: "6-Page Calendar", size: "6 Pages" },
           { qty: "1 ×", name: "80 Photos Album", size: "80 Photos" },
         ],
-        price: 2749,
+        price: NaN,
         upgradeOption: {
-          label: "Pay ₹600 extra to upgrade to Premium Album",
-          extraPrice: 600,
+          label: "Upgrade to Premium Album",
+          extraPrice: NaN,
         },
         photoRequirements: [
           {
@@ -737,10 +737,10 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "1 ×", name: "80 Photos A3 Premium Album", size: "A3 · 80 Photos" },
           { qty: "1 ×", name: "6-Page Calendar", size: "6 Pages" },
         ],
-        price: 3349,
+        price: NaN,
         upgradeOption: {
-          label: "Pay ₹499 extra to upgrade to Signature Album (Pad with Bag)",
-          extraPrice: 499,
+          label: "Upgrade to Signature Album (Pad with Bag)",
+          extraPrice: NaN,
         },
         photoRequirements: [
           {
@@ -769,7 +769,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "1 ×", name: "80 Photos Signature (Pad with Bag) Album", size: "Signature · 80 Photos" },
           { qty: "1 ×", name: "12 × 8 Frame", size: "12 × 8" },
         ],
-        price: 3599,
+        price: NaN,
         photoRequirements: [
           {
             id: "photo-album",
@@ -797,10 +797,10 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "1 ×", name: "100 Photos A3 Premium Album", size: "A3 · 100 Photos" },
           { qty: "1 ×", name: "12 × 18 Frame", size: "12 × 18" },
         ],
-        price: 3499,
+        price: NaN,
         upgradeOption: {
-          label: "Pay ₹499 extra to upgrade to Signature Album (Pad with Bag)",
-          extraPrice: 499,
+          label: "Upgrade to Signature Album (Pad with Bag)",
+          extraPrice: NaN,
         },
         photoRequirements: [
           {
@@ -829,7 +829,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "1 ×", name: "150 Photos Signature (Pad with Bag) Album", size: "Signature · 150 Photos" },
           { qty: "1 ×", name: "12 × 8 Frame", size: "12 × 8" },
         ],
-        price: 4399,
+        price: NaN,
         photoRequirements: [
           {
             id: "photo-album",
@@ -857,10 +857,10 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "1 ×", name: "200 Photos A3 Premium Album", size: "A3 · 200 Photos" },
           { qty: "1 ×", name: "6-Page Calendar", size: "6 Pages" },
         ],
-        price: 4999,
+        price: NaN,
         upgradeOption: {
-          label: "Pay ₹399 extra to upgrade to Signature Album (Pad with Bag)",
-          extraPrice: 399,
+          label: "Upgrade to Signature Album (Pad with Bag)",
+          extraPrice: NaN,
         },
         photoRequirements: [
           {
@@ -889,7 +889,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "1 ×", name: "200 Photos Signature (Pad with Bag) Album", size: "Signature · 200 Photos" },
           { qty: "1 ×", name: "12 × 18 Frame", size: "12 × 18" },
         ],
-        price: 5199,
+        price: NaN,
         photoRequirements: [
           {
             id: "photo-album",
@@ -924,7 +924,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
         includedItems: [
           { qty: "2 Pieces", name: "12 × 8 Frame × 2 Pieces", size: "12 × 8" },
         ],
-        price: 749,
+        price: NaN,
         photoRequirements: [
           {
             id: "frame-portrait",
@@ -944,7 +944,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "3 ×", name: "3 × (12 × 8 Frame)", size: "12 × 8" },
           { qty: "3 ×", name: "3-Page Calendar × 3", size: "3 Pages" },
         ],
-        price: 2099,
+        price: NaN,
         photoRequirements: [
           {
             id: "frame-portrait",
@@ -971,7 +971,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "2 Pieces", name: "12 × 8 Frame (2 Pieces)", size: "12 × 8" },
           { qty: "10 ×", name: "10 Polaroid Photos", size: "10 Photos" },
         ],
-        price: 849,
+        price: NaN,
         photoRequirements: [
           {
             id: "frame-portrait",
@@ -998,7 +998,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "1 ×", name: "12 × 18 Frame", size: "12 × 18" },
           { qty: "20 ×", name: "20 Polaroid Photos", size: "20 Photos" },
         ],
-        price: 749,
+        price: NaN,
         photoRequirements: [
           {
             id: "frame-portrait",
@@ -1025,7 +1025,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "1 ×", name: "5 × 7 Journey Book", size: "5 × 7" },
           { qty: "1 ×", name: "12 × 8 Frame", size: "12 × 8" },
         ],
-        price: 1199,
+        price: NaN,
         priceSubtitle: "Total Combo Price",
         photoRequirements: [
           {
@@ -1054,7 +1054,7 @@ export const COMBO_COLLECTIONS: ComboCollection[] = [
           { qty: "1 ×", name: "12 × 18 Frame", size: "12 × 18" },
           { qty: "1 ×", name: "8 × 10 Journey Book", size: "8 × 10" },
         ],
-        price: 1499,
+        price: NaN,
         priceSubtitle: "Total Combo Price",
         photoRequirements: [
           {
@@ -1092,7 +1092,10 @@ export function updateComboCatalogue(updated: ComboCollection): { ok: true } | {
   if (updated.options.some((option) => !option.id || !option.img?.trim() || !Number.isFinite(option.price) || option.price < 0 || !Array.isArray(option.includedItems) || !Array.isArray(option.photoRequirements))) {
     return { ok: false, error: "Every combo option needs an ID, image, valid price, included items and photo requirements." };
   }
-  COMBO_COLLECTIONS[index] = { ...updated };
+  const previous = COMBO_COLLECTIONS[index];
+  const prices = (c: ComboCollection) => c.options.map(o => [o.id,o.price,o.upgradeOption?.extraPrice]);
+  if (JSON.stringify(prices(updated)) !== JSON.stringify(prices(previous))) return {ok:false,error:"Combo pricing and sellable variants are managed by the database."};
+  Object.assign(previous, updated);
   if (typeof window !== "undefined") window.dispatchEvent(new Event("mp-catalogue-updated"));
   window.dispatchEvent(new Event("mp-portal-data-updated"));
   return { ok: true };

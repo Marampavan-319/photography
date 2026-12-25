@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { CreditCard, RefreshCw, Wallet, Clock3 } from "lucide-react";
-import {backendAdminPayoutInfo,refreshBackendAdminPayouts,resolveBackendAdminPayout,refreshBackendOrders} from "@/lib/backend-v2";
+import {backendAdminDashboardStats,refreshBackendAdminDashboardStats,backendAdminPayoutInfo,refreshBackendAdminPayouts,resolveBackendAdminPayout,refreshBackendOrders} from "@/lib/backend-v2";
 import { formatINR } from "@/data/catalogue";
 import {
   listManufacturerOrders,
@@ -20,14 +20,15 @@ export function AdminPaymentsPage() {
   const [notice, setNotice] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [payoutInfo,setPayoutInfo]=useState(backendAdminPayoutInfo);
+  const [stats,setStats]=useState(backendAdminDashboardStats);
 
   function refresh() {
     setOrders(listManufacturerOrders());
-    setPayouts(listAmbassadorPayouts());setPayoutInfo(backendAdminPayoutInfo());
+    setPayouts(listAmbassadorPayouts());setPayoutInfo(backendAdminPayoutInfo());setStats(backendAdminDashboardStats());
   }
 
   useEffect(() => {
-    const timer=window.setTimeout(()=>{refresh();void refreshBackendAdminPayouts().catch(()=>{});},0);
+    const timer=window.setTimeout(()=>{refresh();void refreshBackendAdminPayouts().catch(()=>{});void refreshBackendAdminDashboardStats().catch(()=>{});},0);
     const onRefresh = () => refresh();
     window.addEventListener("mp-portal-data-updated", onRefresh);
     window.addEventListener("storage", onRefresh);
@@ -43,6 +44,7 @@ export function AdminPaymentsPage() {
     if (!window.confirm(`Confirm that ${formatINR(order.total)} has actually been received for ${order.orderNumber} through ${order.paymentMethod}?`)) return;
     const result = await updateManufacturerOrderPaymentStatus(order.id, "Confirmed", "Admin");
     setNotice(result.ok ? `Incoming payment recorded for ${order.orderNumber}.` : result.error || "Payment could not be updated.");
+    void refreshBackendAdminDashboardStats(true).catch(()=>{});
     refresh();
   }
 
@@ -51,6 +53,7 @@ export function AdminPaymentsPage() {
     if (!window.confirm(`Record ${order.orderNumber} as refunded? Only do this after the refund is actually completed.`)) return;
     const result = await updateManufacturerOrderPaymentStatus(order.id, "Refunded", "Admin");
     setNotice(result.ok ? `Refund recorded for ${order.orderNumber}.` : result.error || "Refund could not be recorded.");
+    void refreshBackendAdminDashboardStats(true).catch(()=>{});
     refresh();
   }
 
@@ -62,32 +65,33 @@ export function AdminPaymentsPage() {
     const result = await markAmbassadorPayoutPaid(payout.id, reference, "Admin");
     setBusyId(null);
     setNotice(result.ok ? `Payout ${payout.id} recorded as paid.` : result.error || "Payout could not be processed.");
+    void refreshBackendAdminDashboardStats(true).catch(()=>{});
     refresh();
   }
 
-  const incomingTotal = orders.filter(order => order.paymentStatus === "Confirmed").reduce((sum, order) => sum + order.total, 0);
-  const pendingIncoming = orders.filter(order => !order.paymentStatus || order.paymentStatus === "Pending").length;
-  const pendingPayouts = payouts.filter(payout => payout.status === "Requested"||payout.status === "Processing");
+  const incomingTotal = stats?.confirmedRevenue;
+  const pendingIncoming = stats?.pendingCustomerPayments;
+  const pendingPayoutCount=stats?.pendingAmbassadorPayouts;
 
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
-        <div><p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#6B7280]">Finance &amp; settlement</p><h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#111827]">Payments Management</h1><p className="mt-1 max-w-3xl text-sm leading-6 text-[#6B7280]">Review incoming customer payments and settle 2% Ambassador commissions from one shared record.</p></div>
-        <button type="button" onClick={()=>{void Promise.allSettled([refreshBackendOrders(true),refreshBackendAdminPayouts(true)]).then(refresh);}} className="inline-flex items-center gap-2 rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] px-3 py-2 text-xs font-semibold text-[#111827] hover:bg-[#F8F9FA]"><RefreshCw size={14}/> Refresh</button>
+        <div><p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#6B7280]">Finance &amp; settlement</p><h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#111827]">Payments Management</h1><p className="mt-1 max-w-3xl text-sm leading-6 text-[#6B7280]">Review incoming customer payments and settle Ambassador commissions from one shared record.</p></div>
+        <button type="button" onClick={()=>{void Promise.allSettled([refreshBackendOrders(true),refreshBackendAdminPayouts(true),refreshBackendAdminDashboardStats(true)]).then(refresh);}} className="inline-flex items-center gap-2 rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] px-3 py-2 text-xs font-semibold text-[#111827] hover:bg-[#F8F9FA]"><RefreshCw size={14}/> Refresh</button>
       </header>
       <div className="rounded-xl border border-[#FF5C35]/25 bg-[#FFF4F0] p-3 text-xs leading-5 text-[#111827]">Manual payment recording only: verify the bank, UPI or payment-provider transaction before confirming receipt or marking an Ambassador payout as paid. This screen does not initiate real charges or bank transfers.</div>
       {notice && <div role="status" className="rounded-xl border border-[#1E9E63]/25 bg-[#E6F7EE] p-3 text-xs font-medium text-[#1E9E63]">{notice}</div>}
       <section className="grid gap-3 sm:grid-cols-3">
-        <article className="rounded-xl border border-[#E5E7EB] bg-[#FFFFFF] p-4"><p className="text-xs text-[#6B7280]">Customer payments recorded</p><p className="mt-2 text-2xl font-semibold text-[#111827]">{formatINR(incomingTotal)}</p></article>
-        <article className="rounded-xl border border-[#E5E7EB] bg-[#FFFFFF] p-4"><p className="text-xs text-[#6B7280]">Awaiting customer verification</p><p className="mt-2 text-2xl font-semibold text-[#111827]">{pendingIncoming}</p></article>
-        <article className="rounded-xl border border-[#E5E7EB] bg-[#FFFFFF] p-4"><p className="text-xs text-[#6B7280]">Ambassador payouts awaiting action</p><p className="mt-2 text-2xl font-semibold text-[#111827]">{payoutInfo.state==="ready"?pendingPayouts.length:"—"}</p></article>
+        <article className="rounded-xl border border-[#E5E7EB] bg-[#FFFFFF] p-4"><p className="text-xs text-[#6B7280]">Customer payments recorded</p><p className="mt-2 text-2xl font-semibold text-[#111827]">{incomingTotal===undefined?"-":formatINR(incomingTotal)}</p></article>
+        <article className="rounded-xl border border-[#E5E7EB] bg-[#FFFFFF] p-4"><p className="text-xs text-[#6B7280]">Awaiting customer verification</p><p className="mt-2 text-2xl font-semibold text-[#111827]">{pendingIncoming??"-"}</p></article>
+        <article className="rounded-xl border border-[#E5E7EB] bg-[#FFFFFF] p-4"><p className="text-xs text-[#6B7280]">Ambassador payouts awaiting action</p><p className="mt-2 text-2xl font-semibold text-[#111827]">{payoutInfo.state==="ready"?(pendingPayoutCount??0):"—"}</p></article>
       </section>
       <section className="space-y-3">
         <div className="flex items-center gap-2"><CreditCard size={18} className="text-[#4F46E5]"/><h2 className="text-lg font-semibold text-[#111827]">Incoming customer payments</h2></div>
         {orders.length === 0 ? <p className="rounded-xl border border-dashed border-[#E5E7EB] p-8 text-center text-sm text-[#6B7280]">No customer orders found.</p> : orders.map(order => (
           <article key={order.id} className="rounded-xl border border-[#E5E7EB] bg-[#FFFFFF] p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div><p className="font-semibold text-[#111827]">{order.orderNumber} · {order.customerName}</p><p className="mt-1 text-xs text-[#6B7280]">{order.customerEmail} · {order.paymentMethod}</p>{order.referralCode && <p className="mt-1 text-xs text-[#4F46E5]">Referral: {order.referralCode} · Commission at 2%: {formatINR(Math.round(order.total * 0.02))}</p>}</div>
+              <div><p className="font-semibold text-[#111827]">{order.orderNumber} · {order.customerName}</p><p className="mt-1 text-xs text-[#6B7280]">{order.customerEmail} · {order.paymentMethod}</p>{order.referralCode && <p className="mt-1 text-xs text-[#4F46E5]">Referral: {order.referralCode}</p>}</div>
               <div className="text-right"><p className="text-lg font-semibold text-[#111827]">{formatINR(order.total)}</p><span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${order.paymentStatus === "Confirmed" ? "bg-[#E6F7EE] text-[#1E9E63]" : "bg-[#F8F9FA] text-[#6B7280]"}`}>Payment: {order.paymentStatus || "Pending"}</span></div>
             </div>
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#E5E7EB] pt-3"><span className="text-xs text-[#6B7280]">Order status: {order.status}</span><div className="flex gap-2">{order.paymentStatus !== "Confirmed" && order.paymentStatus !== "Refunded" && <button type="button" onClick={() => confirmIncoming(order)} className="rounded-lg bg-[#FF5C35] px-3 py-2 text-xs font-semibold text-[#FFFFFF] hover:bg-[#E04A26]">Confirm received</button>}{order.paymentStatus === "Confirmed" && <button type="button" onClick={() => refundOrder(order)} className="rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] px-3 py-2 text-xs font-semibold text-[#111827] hover:bg-[#F8F9FA]">Record refund</button>}</div></div>

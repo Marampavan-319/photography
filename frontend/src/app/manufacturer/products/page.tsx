@@ -123,7 +123,7 @@ export default function ManufacturerProductsPage() {
     return () => window.removeEventListener("click", handleOutside);
   }, [openMenuId]);
 
-  const allItems: CatalogueUnifiedItem[] = useMemo(() => {
+  const allItems: CatalogueUnifiedItem[] = (() => {
     const individual: CatalogueUnifiedItem[] = PRODUCTS.map((p) => ({
       kind: "product",
       id: p.id,
@@ -176,7 +176,7 @@ export default function ManufacturerProductsPage() {
     });
 
     return [...individual, ...combos];
-  }, []);
+  })();
 
   const filteredItems = useMemo(() => {
     const q = query.trim().toLowerCase();

@@ -296,7 +296,7 @@ export default function AmbassadorDashboardPage() {
                 {[
                   { label: "Referred Customers", value: dataReady?String(remote?.summary?.referredCustomersCount??"?"):"?", note: "Only your referred customers", icon: Users, accent: "bg-[#EEF2FF] text-[#4F46E5]" },
                   { label: "Customer Orders", value: dataReady?String(remote?.summary?.referredOrdersCount??"?"):"?", note: "Only your attributed orders", icon: ClipboardList, accent: "bg-[#FDF2F8] text-[#DB2777]" },
-                  { label: "Pending Commission", value: commission?commission.pending.toLocaleString("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}):"?", note: "2% on referred orders awaiting delivery or payment confirmation", icon: CircleDollarSign, accent: "bg-[#FFF4F0] text-[#FF5C35]" },
+                  { label: "Pending Commission", value: commission?commission.pending.toLocaleString("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}):"?", note: commission? `${commission.commissionRate*100}% on referred orders awaiting delivery or payment confirmation`:"Commission rate loading", icon: CircleDollarSign, accent: "bg-[#FFF4F0] text-[#FF5C35]" },
                   { label: "Paid Commission", value: commission?commission.paid.toLocaleString("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}):"?", note: "Payouts marked paid by Admin", icon: Wallet, accent: "bg-[#E6F7EE] text-[#1E9E63]" },
                 ].map((metric) => {
                   const Icon = metric.icon;
@@ -428,7 +428,7 @@ export default function AmbassadorDashboardPage() {
               </section>
               <section className="admin-card p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div><h2 className="font-sans text-xl font-semibold text-[#111827]">Commission Rules</h2><p className="mt-1 text-sm text-[#6B7280]">2% of referred order value. Commission is earned only after customer payment is confirmed and the order reaches Delivered.</p></div>
+                  <div><h2 className="font-sans text-xl font-semibold text-[#111827]">Commission Rules</h2><p className="mt-1 text-sm text-[#6B7280]">{commission?`${commission.commissionRate*100}% of referred order value.`:"Commission rate unavailable."} Commission is earned only after customer payment is confirmed and the order reaches Delivered.</p></div>
                   <button type="button" disabled={!dataReady||!commission||commission.availableBalance<1||payoutBusy} onClick={handlePayout} className="rounded-full bg-[#FF5C35] px-5 py-3 text-sm font-semibold text-white hover:bg-[#e84e29] disabled:opacity-40">Request Payout</button>
                 </div>
                 {commissionNotice && <p role="status" className="mt-3 rounded-lg bg-[#E6F7EE] p-3 text-sm text-[#1E9E63]">{commissionNotice}</p>}

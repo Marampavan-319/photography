@@ -8,4 +8,6 @@ export default defineConfig([
   { files: ['**/*.{js,mjs,cjs,jsx,ts,tsx}'], languageOptions: { globals: {...globals.browser, ...globals.node}, parserOptions: {ecmaFeatures:{jsx:true}} } },
   next.configs.recommended, next.configs['core-web-vitals'], hooks.configs.flat.recommended,
   ...tseslint.configs.recommended,
+  { files: ["**/*.cjs"], rules: { "@typescript-eslint/no-require-imports": "off" } },
+  { files: ["**/*.{ts,tsx}"], rules: { "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }] } },
 ]);

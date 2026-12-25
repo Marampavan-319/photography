@@ -1,4 +1,7 @@
 "use client";
+import Image from "next/image";
+import { NativeMediaImage } from "@/components/shared/NativeMediaImage";
+
 
 import { catalogueImageSrc } from "@/lib/catalogue-image-src";
 import { cartItemStockKey } from "@/lib/portal-data";
@@ -542,7 +545,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
                         key={`${order.id}-${item.productId}-${idx}`}
                         className="flex flex-wrap items-center gap-4"
                       >
-                        <img
+                        <Image unoptimized width={64} height={64} loading="eager"
                           src={catalogueImageSrc(item.img, item.comboOptionId || item.productId, undefined, cartItemStockKey(item))}
                           alt={item.name}
                           className="w-16 h-16 rounded-md object-cover border border-outline-variant shrink-0"
@@ -594,7 +597,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
                           ) : (
                             item.uploadedPhoto && (
                               <div className="mt-1.5 inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-primary-container/50 border border-outline-variant">
-                                {isExpanded && item.uploadedPhoto.dataUrl && <img
+                                {isExpanded && item.uploadedPhoto.dataUrl && <NativeMediaImage
                                   src={item.uploadedPhoto.dataUrl}
                                   alt={`Customer photo: ${item.uploadedPhoto.fileName}`}
                                   className="w-6 h-6 rounded object-cover border border-tertiary shrink-0"
@@ -631,7 +634,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
                         <div className="flex flex-wrap gap-2">
                           {photoResult.items.flatMap(item=>[...(item.uploadedPhoto?[item.uploadedPhoto]:[]),...(item.uploadedPhotos||[]).flatMap(group=>group.photos)]).map((photo,index)=>photo.dataUrl?(
                             <a key={index} href={photo.dataUrl} target="_blank" rel="noopener noreferrer" className="inline-flex flex-col gap-1 text-xs text-primary max-w-24">
-                              <img src={photo.dataUrl} alt={photo.fileName} loading="lazy" className="w-16 h-16 rounded-md object-cover border border-outline-variant"/>
+                              <NativeMediaImage src={photo.dataUrl} alt={photo.fileName} loading="lazy" className="w-16 h-16 rounded-md object-cover border border-outline-variant"/>
                               <span className="truncate">{photo.fileName}</span>
                             </a>
                           ):null)}

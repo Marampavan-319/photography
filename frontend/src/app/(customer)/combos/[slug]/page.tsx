@@ -1,4 +1,8 @@
 "use client";
+import { resolveComboSubmissionRequirements } from "@/lib/catalogue-pricing";
+import Image from "next/image";
+import { NativeMediaImage } from "@/components/shared/NativeMediaImage";
+
 
 import { catalogueImageSrc } from "@/lib/catalogue-image-src";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -212,7 +216,8 @@ function ComboDetailInner({ slug }: { slug: string }) {
     }));
   };
 
-  const uploadRequirements = selectedOption.photoRequirements.filter(
+  const submissionRequirements=resolveComboSubmissionRequirements(combo,selectedOption,Boolean(upgradeSelected&&selectedOption.upgradeOption));
+  const uploadRequirements = submissionRequirements.filter(
     (r) => !comboRequirementUsesDriveLink(r)
   );
   const totalMinRequiredPhotos = uploadRequirements.reduce(
@@ -223,7 +228,7 @@ function ComboDetailInner({ slug }: { slug: string }) {
     (sum, r) => sum + (photoMap[r.id]?.length ?? 0),
     0
   );
-  const completedProductsCount = selectedOption.photoRequirements.filter((r) => {
+  const completedProductsCount = submissionRequirements.filter((r) => {
     if (comboRequirementUsesDriveLink(r)) {
       return validateGoogleDriveLink(driveLinkMap[r.id] || "").ok;
     }
@@ -232,12 +237,12 @@ function ComboDetailInner({ slug }: { slug: string }) {
     return count >= minReq && count <= r.requiredCount;
   }).length;
   const allPhotosComplete =
-    completedProductsCount === selectedOption.photoRequirements.length;
+    submissionRequirements.length>0&&completedProductsCount === submissionRequirements.length;
 
   const selectedStockKey = comboOptionStockKey(combo.slug, selectedOption.id, Boolean(upgradeSelected && selectedOption.upgradeOption));
   const selectedStock = stockMap[selectedStockKey] ?? 0;
   const selectedPaused = isProductPaused(selectedStockKey);
-  const selectedAvailable = customerDataStatus.inventory === "ready" && selectedStock > 0 && !selectedPaused;
+  const selectedAvailable = customerDataStatus.inventory === "ready" && selectedStock > 0 && !selectedPaused && submissionRequirements.length>0;
 
   const unitPrice =
     selectedOption.price +
@@ -256,7 +261,7 @@ function ComboDetailInner({ slug }: { slug: string }) {
     }
 
     const uploadedGroups: UploadedPhotoGroup[] = [];
-    for (const req of selectedOption.photoRequirements) {
+    for (const req of submissionRequirements) {
       if (comboRequirementUsesDriveLink(req)) {
         const validation = validateGoogleDriveLink(driveLinkMap[req.id] || "");
         if (!validation.ok) {
@@ -388,7 +393,7 @@ function ComboDetailInner({ slug }: { slug: string }) {
                   aria-label="Open combo image in full screen"
                   className="group relative block w-full h-full cursor-zoom-in"
                 >
-                  <img
+                  <Image unoptimized width={800} height={800} loading="eager"
                     src={catalogueImageSrc(galleryImages[currentImageIndex] ?? selectedOption.img, selectedOption.id, undefined, selectedStockKey)}
                     alt={`${combo.name} — ${displayOptionTitle}, image ${currentImageIndex + 1}`}
                     className="w-full h-full object-contain bg-[#FAF6EE]"
@@ -673,12 +678,12 @@ function ComboDetailInner({ slug }: { slug: string }) {
                       : "bg-primary-container text-primary border border-outline-variant"
                   }`}
                 >
-                  {completedProductsCount} / {selectedOption.photoRequirements.length} Products Ready ({totalUploadedPhotos} Photos)
+                  {completedProductsCount} / {submissionRequirements.length} Products Ready ({totalUploadedPhotos} Photos)
                 </span>
               </div>
 
               <div className="space-y-3.5">
-                {selectedOption.photoRequirements.map((req) => {
+                {submissionRequirements.map((req) => {
                   const usesDrive = comboRequirementUsesDriveLink(req);
                   if (usesDrive) {
                     const driveValue = driveLinkMap[req.id] || "";
@@ -818,10 +823,10 @@ function ComboDetailInner({ slug }: { slug: string }) {
                       {purchaseReadiness !== "ready" ? customerPurchaseLabel(purchaseReadiness) : !selectedAvailable ? (selectedPaused ? "Variant Paused" : "Out of Stock") : allPhotosComplete
                         ? `Add Combo to Cart · ${formatINR(unitPrice * qty)}`
                         : `Complete ${
-                            selectedOption.photoRequirements.length -
+                            submissionRequirements.length -
                             completedProductsCount
                           } Remaining Product Submission${
-                            selectedOption.photoRequirements.length -
+                            submissionRequirements.length -
                               completedProductsCount ===
                             1
                               ? ""
@@ -907,7 +912,7 @@ function ComboDetailInner({ slug }: { slug: string }) {
                 touchStartX.current = null;
               }}
             >
-              <img
+              <NativeMediaImage
                 src={catalogueImageSrc(galleryImages[currentImageIndex] ?? selectedOption.img, selectedOption.id, undefined, selectedStockKey)}
                 alt={`${combo.name} — ${displayOptionTitle}, image ${currentImageIndex + 1}`}
                 className="max-h-full max-w-full select-none object-contain"

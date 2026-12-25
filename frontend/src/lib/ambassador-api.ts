@@ -38,13 +38,15 @@ const inFlightPayoutRequests = new Set<string>();
 export async function submitAmbassadorPayoutRequest(ambassadorId:string,amount:number):Promise<{ok:true;payout:AmbassadorPayoutRecord}|{ok:false;error:string}>{
  if(currentBackendRole()!=="ambassador"||backendProfile()?.id!==ambassadorId)return {ok:false,error:"Ambassador sign-in required."};
  if(!Number.isSafeInteger(amount)||amount<=0)return {ok:false,error:"No available commission to request."};
- const key=`mp-ambassador-payout-request:${ambassadorId}:${amount}`;
+ const key=`mp-ambassador-payout-request:${ambassadorId}`;
+ for(let i=sessionStorage.length-1;i>=0;i--){const old=sessionStorage.key(i);if(old?.startsWith(key+":")){if(!sessionStorage.getItem(key)&&old===key+":"+amount){const existing=sessionStorage.getItem(old);if(existing)sessionStorage.setItem(key,existing);}sessionStorage.removeItem(old);}}
  if(inFlightPayoutRequests.has(key))return {ok:false,error:"A payout request is already being submitted. Please wait."};
  inFlightPayoutRequests.add(key);
  try{
   const requestId=sessionStorage.getItem(key)||crypto.randomUUID();sessionStorage.setItem(key,requestId);
   const result=await backendAmbassadorRequestPayout(requestId,amount);
   if(!payout(result))throw Error("Payout response could not be verified. Retry the same request.");
+  if(result.amount!==amount){sessionStorage.removeItem(key);throw Error("A previous payout was recorded. Refresh your balance before requesting another payout.");}
   sessionStorage.removeItem(key);
   return {ok:true,payout:result};
  }catch(error){return {ok:false,error:error instanceof Error?error.message:"Payout request failed."};}

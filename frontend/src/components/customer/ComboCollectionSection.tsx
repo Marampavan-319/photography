@@ -1,4 +1,6 @@
 "use client";
+import Image from "next/image";
+
 
 import { catalogueThumbnailProps, catalogueImageSrc } from "@/lib/catalogue-image-src";
 import React from "react";
@@ -37,7 +39,7 @@ export function ComboCollectionSection() {
                   href={`/combos/${combo.slug}`}
                   className="block h-full w-full"
                 >
-                  <img
+                  <Image unoptimized width={800} height={800}
                     {...catalogueThumbnailProps(catalogueImageSrc(combo.coverImg, "collection:" + combo.slug))}
                     alt={combo.name}
                     className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"

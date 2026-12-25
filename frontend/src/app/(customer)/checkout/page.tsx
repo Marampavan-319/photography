@@ -1,4 +1,7 @@
 "use client";
+import Image from "next/image";
+import { NativeMediaImage } from "@/components/shared/NativeMediaImage";
+
 
 import { catalogueImageSrc } from "@/lib/catalogue-image-src";
 import React, { useState } from "react";
@@ -36,6 +39,7 @@ function CheckoutInner() {
     cartCount,
     cartSubtotal,
     cartGst,
+    gstRate,
     cartTotal,
     addresses,
     addAddress,
@@ -499,7 +503,7 @@ function CheckoutInner() {
                     className="flex flex-col sm:flex-row sm:items-center gap-4 p-3.5 rounded-xl border border-outline-variant bg-surface"
                   >
                     <div className="flex items-center gap-3 flex-1 min-w-0">
-                      <img
+                      <Image unoptimized width={64} height={64} loading="eager"
                         src={catalogueImageSrc(item.img, item.productId)}
                         alt={item.name}
                         className="w-16 h-16 rounded-md object-cover border border-outline-variant shrink-0"
@@ -544,7 +548,7 @@ function CheckoutInner() {
                         ) : (
                           item.uploadedPhoto && (
                             <div className="mt-1.5 inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-primary-container/60 border border-outline-variant">
-                              <img
+                              <NativeMediaImage
                                 src={item.uploadedPhoto.dataUrl}
                                 alt={`Uploaded photo for ${item.name}`}
                                 className="w-7 h-7 rounded object-cover border border-tertiary shrink-0"
@@ -744,7 +748,7 @@ function CheckoutInner() {
                     className="flex items-center justify-between gap-3 p-3 rounded-xl bg-surface border border-outline-variant"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <img
+                      <NativeMediaImage
                         src={item.uploadedPhoto?.dataUrl || catalogueImageSrc(item.img, item.productId)}
                         alt={item.uploadedPhoto?.fileName || item.name}
                         className="w-12 h-12 rounded-md object-cover border border-tertiary shrink-0"
@@ -801,7 +805,7 @@ function CheckoutInner() {
                 key={`${item.productId}-${idx}`}
                 className="flex items-center gap-2.5 text-xs"
               >
-                <img
+                <NativeMediaImage
                   src={item.uploadedPhoto?.dataUrl || catalogueImageSrc(item.img, item.productId)}
                   alt={item.uploadedPhoto?.fileName || item.name}
                   className="w-10 h-10 rounded object-cover border border-tertiary shrink-0"
@@ -838,7 +842,7 @@ function CheckoutInner() {
               </dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-on-surface-variant">GST (12%)</dt>
+              <dt className="text-on-surface-variant">GST {Number.isFinite(gstRate)?`(${Math.round(gstRate*100)}%)`:""}</dt>
               <dd className="tabular-nums font-semibold">
                 {formatINR(displayGst)}
               </dd>

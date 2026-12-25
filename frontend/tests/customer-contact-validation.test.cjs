@@ -1,4 +1,3 @@
-// eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS test harness intentionally transpiles and loads TypeScript modules.
 const assert=require("node:assert/strict"),fs=require("fs"),ts=require("typescript"),path=require("path"),Module=require("module");
 const file=path.resolve(__dirname,"../src/lib/customer-contact-validation.ts");const m=new Module(file,module);m._compile(ts.transpileModule(fs.readFileSync(file,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,file);
 const {isIndianMobile:phone,isIndianPin:pin}=m.exports;assert.equal(phone("0000000000"),false);assert.equal(phone("1234567890"),false);assert.equal(phone("+91 98765 43210"),true);assert.equal(phone("9876543210"),true);assert.equal(phone("98765"),false);assert.equal(pin("000000"),false);assert.equal(pin("560001"),true);assert.equal(pin("12345"),false);assert.equal(pin("ABCDE1"),false);console.log("PASS: checkout contact validation");

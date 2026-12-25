@@ -63,7 +63,7 @@ function generateStrongPassword() {
     window.crypto.getRandomValues(bytes);
     return Array.from(bytes, (value) => chars[value % chars.length]).join("") + "9A!";
   }
-  return "Mp!" + Math.random().toString(36).slice(2, 13) + "9A";
+  throw new Error("Secure password generation is unavailable. Enter a strong password manually.");
 }
 
 export function CreateAmbassadorAccountModal({
@@ -82,6 +82,7 @@ export function CreateAmbassadorAccountModal({
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [createdPreview, setCreatedPreview] = useState<CreatedAccountPreview | null>(null);
+  useEffect(()=>{if(!createdPreview?.password)return;const timer=window.setTimeout(()=>setCreatedPreview(current=>current?{...current,password:""}:null),120000);return()=>window.clearTimeout(timer);},[createdPreview?.password]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -273,7 +274,7 @@ export function CreateAmbassadorAccountModal({
                 <div className="rounded-lg bg-[#F8F9FA] p-3">
                   <p>Username: <strong className="text-[#111827]">{createdPreview.username}</strong></p>
                   <p>Email: <strong className="text-[#111827]">{createdPreview.email}</strong></p>
-                  <p>Password: <strong className="font-mono text-[#111827]">{createdPreview.password}</strong></p>
+                  <p>Password: <strong className="font-mono text-[#111827]">{createdPreview.password || "Expired; use secure account recovery"}</strong></p>
                   <p>Referral code: <strong className="text-[#111827]">{createdPreview.referralCode}</strong></p>
                 </div>
                 <Link href="/ambassador/auth" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-lg bg-[#FF5C35] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#E04A26]">

@@ -1,4 +1,6 @@
 "use client";
+import { NativeMediaImage } from "@/components/shared/NativeMediaImage";
+
 
 import React, { useId, useRef, useState } from "react";
 import { CheckCircle2, ImagePlus, Trash2, UploadCloud } from "lucide-react";
@@ -156,7 +158,7 @@ export function MultiPhotoUploadField({
               key={`${requirement.id}-${idx}-${photo.fileName}`}
               className="relative group rounded-lg overflow-hidden border border-outline-variant bg-surface-container-low aspect-square"
             >
-              <img
+              <NativeMediaImage
                 src={photo.dataUrl}
                 alt={`${label} #${idx + 1}`}
                 className="w-full h-full object-cover"

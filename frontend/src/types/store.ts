@@ -35,8 +35,6 @@ export interface Product {
   includedItems?: string[];
   catalogueNote?: string;
   availability: "In Stock" | "Made to Order" | "Limited Stock";
-  rating: number;
-  reviewCount: number;
   bestseller?: boolean;
   featured?: boolean;
   dimensionsLabel: string;

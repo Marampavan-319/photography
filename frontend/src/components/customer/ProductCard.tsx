@@ -1,4 +1,6 @@
 "use client";
+import Image from "next/image";
+
 
 import { catalogueThumbnailProps, catalogueImageSrc } from "@/lib/catalogue-image-src";
 import React, { useEffect, useState } from "react";
@@ -70,7 +72,7 @@ export function ProductCard({
               className="block group aspect-[4/3] w-full"
               aria-label={`View ${cardTitle ?? product.name} details`}
             >
-              <img
+              <Image unoptimized width={800} height={800}
                 {...catalogueThumbnailProps(catalogueImageSrc(cardImage, product.id, activeSizeOption?.label))}
                 alt={cardTitle ?? product.name}
                 className="w-full h-full object-contain group-hover:scale-[1.02] transition-transform duration-300"

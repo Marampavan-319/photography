@@ -1,4 +1,3 @@
-// eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS test harness intentionally transpiles and loads TypeScript modules.
 const assert=require("node:assert/strict"),fs=require("fs"),ts=require("typescript"),path=require("path"),Module=require("module");
 const file=path.resolve(__dirname,"../src/lib/customer-page-data.ts");
 const m=new Module(file,module);m._compile(ts.transpileModule(fs.readFileSync(file,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,file);

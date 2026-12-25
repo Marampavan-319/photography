@@ -1,24 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import {backendCustomerDirectoryError,backendCustomerDirectoryReady,backendAmbassadorDirectoryError,backendAmbassadorDirectoryReady,backendManufacturerDirectoryInfo,backendAdminPayoutInfo} from "@/lib/backend-v2";
+import {backendAdminDashboardStats,refreshBackendAdminDashboardStats,backendCustomerDirectoryError,backendCustomerDirectoryReady,backendAmbassadorDirectoryError,backendAmbassadorDirectoryReady,backendManufacturerDirectoryInfo,backendAdminPayoutInfo} from "@/lib/backend-v2";
 import { useCallback, useEffect, useState } from "react";
 import {
   Package, Users, ShoppingBag, CreditCard, UserRoundCheck, Store,
   ArrowUpRight, Activity, Boxes, Clock3, Wallet,
 } from "lucide-react";
-import { PRODUCTS } from "@/data/catalogue";
-import { COMBO_COLLECTIONS } from "@/data/combos";
 import {
-  listManufacturerCustomers,
-  listManufacturerOrders,
-  readApprovedAmbassadors,
-  readManufacturerAccounts,
-  readApplications,
-  listAmbassadorPayouts,
   listPortalActivity,
-  readProductStock,
-  listStockMovements,
 } from "@/lib/portal-data";
 
 type DashboardSnapshot = {
@@ -93,45 +83,23 @@ export default function AdminDashboardPage() {
   const [directories,setDirectories]=useState({customer:"",ambassador:"",manufacturer:"",payout:"",customerReady:false,ambassadorReady:false,manufacturerReady:false});
 
   const refresh = useCallback(() => {
-    // Exclude legacy demo identities before calculating any dependent totals.
-    const customers = listManufacturerCustomers().filter(customer => !isDemoRecord(customer));
-    const orders = listManufacturerOrders().filter(order => !isDemoRecord({ id: order.id, email: order.customerEmail }));
-    const ambassadors = readApprovedAmbassadors();
-    const applications = readApplications();
-    // Ignore orphaned/demo payout rows that are not tied to a current approved Ambassador.
-    const payouts = listAmbassadorPayouts();
-    const stock = readProductStock();
-    const movements = listStockMovements();
+    const stats=backendAdminDashboardStats();
     const activity = listPortalActivity()
       .filter(item => !isDemoRecord({ id: item.recordId }) && !item.details.toLowerCase().includes("@mindful.demo"))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
     setDirectories({customer:backendCustomerDirectoryError(),ambassador:backendAmbassadorDirectoryError(),manufacturer:backendManufacturerDirectoryInfo().error,payout:backendAdminPayoutInfo().error,customerReady:backendCustomerDirectoryReady(),ambassadorReady:backendAmbassadorDirectoryReady(),manufacturerReady:backendManufacturerDirectoryInfo().ready});
-    setSnapshot({
-      customers: customers.length,
-      orders: orders.length,
-      ambassadors: ambassadors.length,
-      pendingApplications: applications.filter(item => item.status === "Pending").length,
-      products: PRODUCTS.length,
-      combos: COMBO_COLLECTIONS.length,
-      manufacturers: readManufacturerAccounts().filter(account => account.active).length,
-      confirmedRevenue: orders.filter(order => order.paymentStatus === "Confirmed").reduce((sum, order) => sum + (Number(order.total) || 0), 0),
-      pendingCustomerPayments: orders.filter(order => !order.paymentStatus || order.paymentStatus === "Pending").length,
-      pendingAmbassadorPayouts: payouts.filter(item => item.status === "Requested"||item.status==="Processing").length,
-      deliveredOrders: orders.filter(order => order.status === "Delivered").length,
-      stockUnits: Object.values(stock).reduce((sum, quantity) => sum + (Number(quantity) || 0), 0),
-      stockMovements: movements.length,
-      recentActivity: activity.slice(0, 8),
-    });
+    setSnapshot({...emptySnapshot,...(stats??{}),recentActivity:activity.slice(0,8)});
   }, []);
 
   useEffect(() => {
-    const timer=window.setTimeout(refresh,0);
+    const timer=window.setTimeout(()=>{refresh();void refreshBackendAdminDashboardStats().catch(()=>{});},0);
+    const statsTimer=window.setInterval(()=>{if(document.visibilityState==="visible")void refreshBackendAdminDashboardStats(true).catch(()=>{});},30000);
     window.addEventListener("mp-portal-data-updated", refresh);
     window.addEventListener("mp-catalogue-updated", refresh);
     window.addEventListener("storage", refresh);
     return () => {
-      window.clearTimeout(timer);
+      window.clearTimeout(timer);window.clearInterval(statsTimer);
       window.removeEventListener("mp-portal-data-updated", refresh);
       window.removeEventListener("mp-catalogue-updated", refresh);
       window.removeEventListener("storage", refresh);

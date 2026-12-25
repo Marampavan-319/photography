@@ -1,5 +1,6 @@
-import { backendBusinessPosts,backendBusinessNotifications,backendBusinessAudit,backendMarkNotificationsRead,backendPublishCampusPost,backendAmbassadorExtras,backendAdminPayouts, resolveBackendAdminPayout, backendSetAccountActive, backendAmbassadorDirectory, backendCustomerDirectory, backendApplications, backendTickets, backendUpdateSupport, backendSetManufacturerActive, backendInventory, backendMovements, backendStockUpdate, backendManufacturers, backendCreateManufacturer, backendOrders, backendProfile, currentBackendRole, backendUpdateOrder } from "@/lib/backend-v2";
+import { backendAdminCommissionReport, refreshBackendAdminPayouts, backendBusinessPosts,backendBusinessNotifications,backendBusinessAudit,backendMarkNotificationsRead,backendPublishCampusPost,backendAmbassadorExtras,backendAdminPayouts, resolveBackendAdminPayout, backendSetAccountActive, backendAmbassadorDirectory, backendCustomerDirectory, backendApplications, backendTickets, backendUpdateSupport, backendSetManufacturerActive, backendInventory, backendMovements, backendStockUpdate, backendManufacturers, backendCreateManufacturer, backendOrders, backendProfile, currentBackendRole, backendUpdateOrder } from "@/lib/backend-v2";
 
+import { COLLEGE_NAMES } from "@/lib/college-catalogue";
 import type { CustomerOrder, CustomerProfile, SupportTicket } from "@/types/store";
 
 import { CATEGORIES, PRODUCTS } from "@/data/catalogue";
@@ -25,25 +26,7 @@ export const AMBASSADOR_POST_NOTIFICATIONS_KEY = "mp_ambassador_post_notificatio
 
 
 
-export const DEFAULT_COLLEGES: string[] = [
-
-  "Christ University, Bengaluru",
-
-  "Mount Carmel College, Bengaluru",
-
-  "St. Joseph's University, Bengaluru",
-
-  "BMS College of Engineering, Bengaluru",
-
-  "RV College of Engineering, Bengaluru",
-
-  "PES University, Bengaluru",
-
-  "Jain University, Bengaluru",
-
-  "Manipal Institute of Technology",
-
-];
+export const DEFAULT_COLLEGES = COLLEGE_NAMES;
 
 
 
@@ -280,84 +263,7 @@ export type ManufacturerSupportTicket = SupportTicket & {
 
 
 
-function parseArray<T>(raw: string | null): T[] {
-
-  if (!raw) return [];
-
-  try {
-
-    const value = JSON.parse(raw);
-
-    return Array.isArray(value) ? value as T[] : [];
-
-  } catch {
-
-    return [];
-
-  }
-
-}
-
-
-
-function isDemoAccount(value: { id?: unknown; email?: unknown }): boolean {
-
-  const id = String(value.id || "").toUpperCase();
-
-  const email = String(value.email || "").trim().toLowerCase();
-
-  return email.endsWith("@mindful.demo") || /^(CUST|AMB|MFG|ADMIN|APP)-DEMO-/.test(id);
-
-}
-
-
-
-/** Remove retired browser credential/session keys, never the Supabase session. */
-export function cleanupLegacyAuthenticationStorage(): void {
-  if (typeof window === "undefined") return;
-  // Remove obsolete account/credential stores only; never touch the real backend session,
-  // carts, orders, photos, application submissions, or other customer data.
-  const storage = window.localStorage;
-  const retiredKeys = [
-    "mp_customer_credentials_v1", "mp_customer_session_v2", "mp_backend_session_v2",
-    "mp_manufacturer_accounts_v1", "mp_manufacturer_session_v1",
-    "mp_manufacturer_auth_digest_v1", "mp_ambassador_session_v1",
-    "mp_approved_ambassadors_v1", "mindful_admin_authenticated"
-  ];
-  retiredKeys.forEach(key => storage.removeItem(key));
-
-  const marker = "mp_local_account_cleanup_v4";
-  if (storage.getItem(marker) === "done") return;
-
-  // Keep only cached profiles with database-shaped IDs; they never authorize login.
-  const isDatabaseProfile = (value: Record<string, unknown>) =>
-    typeof value.id === "string" &&
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.id) &&
-    !isDemoAccount(value);
-  const stripCredentials = (value: Record<string, unknown>) => {
-    const clean = { ...value };
-    for (const field of ["password", "passwordHash", "passwordDigest", "temporaryPassword", "credentials"]) delete clean[field];
-    return clean;
-  };
-  for (const key of ["mp_customers_v1", "mp_ambassadors_v1"]) {
-    const raw = storage.getItem(key);
-    if (raw !== null) storage.setItem(key, JSON.stringify(parseArray<Record<string, unknown>>(raw).filter(isDatabaseProfile).map(stripCredentials)));
-  }
-  for (let i = storage.length - 1; i >= 0; i--) {
-    const key = storage.key(i);
-    if (!key || !(key === "mp_customer_profile_v1" || key.startsWith(CUSTOMER_PROFILE_PREFIX) || key === "mp_ambassador_profile_v1")) continue;
-    try {
-      const value = JSON.parse(storage.getItem(key) || "null");
-      if (value && isDatabaseProfile(value)) storage.setItem(key, JSON.stringify(stripCredentials(value)));
-      else storage.removeItem(key);
-    } catch { storage.removeItem(key); }
-  }
-  const applications = storage.getItem(AMBASSADOR_APPLICATIONS_KEY);
-  if (applications !== null) storage.setItem(AMBASSADOR_APPLICATIONS_KEY, JSON.stringify(parseArray<Record<string, unknown>>(applications).map(stripCredentials)));
-  // Old admin profile contains a prototype identity; the authenticated profile supplies identity.
-  storage.removeItem("mindful_admin_profile");
-  storage.setItem(marker, "done");
-}
+export { cleanupLegacyAuthenticationStorage } from "@/lib/legacy-browser-storage";
 
 export function readApplications(): SharedAmbassadorApplication[] {
  return backendApplications().map(a=>({id:a.id,name:a.fullName,email:a.email,phone:a.phone,college:a.college,pincode:a.pincode,social:a.socialLinks,about:a.reason,submittedAt:a.submittedAt,status:a.status,reviewedAt:a.reviewedAt,reviewNotes:a.reviewNotes}));
@@ -420,44 +326,15 @@ export function listManufacturerOrders(): ManufacturerOrder[] { return currentBa
 
 
 
-export const AMBASSADOR_COMMISSION_RATE = 0.02;
-
 export const AMBASSADOR_PAYOUTS_KEY = "mp_ambassador_payouts_v1";
-
 export type AmbassadorPayout = { id: string; ambassadorId: string; ambassadorName: string; referralCode: string; amount: number; status: "Requested" | "Processing" | "Paid" | "Rejected"; requestedAt: string; processedAt?: string; transactionReference?: string; note?: string };
-
-export type AmbassadorCommissionRow = { order: ManufacturerOrder; commission: number; status: "Pending" | "Earned" | "Reversed" };
-
-export type AmbassadorCommissionSummary = { rows: AmbassadorCommissionRow[]; totalCommission: number; pendingCommission: number; earnedCommission: number; paidCommission: number; requestedCommission: number; availableBalance: number; payouts: AmbassadorPayout[] };
-
-export function getAmbassadorCommissionSummary(ambassadorId: string, referralCode: string): AmbassadorCommissionSummary {
-
-  const rows = listManufacturerOrders().filter(order => order.referralCode === referralCode).map(order => {
-
-    const reversed = order.paymentStatus === "Refunded";
-
-    const earned = !reversed && order.paymentStatus === "Confirmed" && order.status === "Delivered";
-
-    return { order, commission: reversed ? 0 : Math.round((Number(order.total) || 0) * AMBASSADOR_COMMISSION_RATE), status: reversed ? "Reversed" as const : earned ? "Earned" as const : "Pending" as const };
-
-  });
-
-  const payouts = listAmbassadorPayouts().filter(item => item.ambassadorId === ambassadorId);
-
-  const totalCommission = rows.reduce((sum, row) => sum + row.commission, 0);
-
-  const pendingCommission = rows.filter(row => row.status === "Pending").reduce((sum, row) => sum + row.commission, 0);
-
-  const earnedCommission = rows.filter(row => row.status === "Earned").reduce((sum, row) => sum + row.commission, 0);
-
-  const paidCommission = payouts.filter(item => item.status === "Paid").reduce((sum, item) => sum + item.amount, 0);
-
-  const requestedCommission = payouts.filter(item => item.status === "Requested").reduce((sum, item) => sum + item.amount, 0);
-
-  return { rows, totalCommission, pendingCommission, earnedCommission, paidCommission, requestedCommission, availableBalance: Math.max(0, earnedCommission - paidCommission - requestedCommission), payouts };
-
+export type AmbassadorCommissionRow = { order: {id:string;orderNumber:string;date:string;customerName:string;customerEmail?:string;referralCode:string;status:string;paymentStatus:string;total:number}; commission: number; status: "Pending" | "Earned" | "Reversed"; rate:number };
+export type AmbassadorCommissionSummary = { rows: AmbassadorCommissionRow[]; totalCommission: number; pendingCommission: number; earnedCommission: number; paidCommission: number; requestedCommission: number; availableBalance: number; customerCount:number; payouts: AmbassadorPayout[] };
+export async function getAmbassadorCommissionSummary(ambassadorId: string, referralCode: string):Promise<AmbassadorCommissionSummary> {
+  const [report]=await Promise.all([backendAdminCommissionReport(ambassadorId),refreshBackendAdminPayouts(true)]);
+  const v=report.summary;
+  return {rows:report.orders.map(row=>({order:{id:row.id,orderNumber:row.orderNumber,date:new Date(row.createdAt).toLocaleDateString("en-IN"),customerName:row.customerName,referralCode,status:row.status==="earned"?"Delivered":"See order",paymentStatus:row.paymentStatus,total:row.total},commission:row.commission,rate:row.rate,status:row.status==="earned"?"Earned":row.status==="reversed"?"Reversed":"Pending"})),totalCommission:v.pending+v.earned,pendingCommission:v.pending,earnedCommission:v.earned,paidCommission:v.paid,requestedCommission:v.requested,availableBalance:v.availableBalance,customerCount:report.customerCount,payouts:listAmbassadorPayouts().filter(item=>item.ambassadorId===ambassadorId)};
 }
-
 export function requestAmbassadorPayout(_a:string,_n:string,_r:string):{ok:boolean;error?:string;payout?:AmbassadorPayout}{return {ok:false,error:"Use authenticated Ambassador payout API."};}
 export function listAmbassadorPayouts(): AmbassadorPayout[] { return currentBackendRole()==="admin"?backendAdminPayouts().map(row=>({...row,status:({requested:"Requested",processing:"Processing",paid:"Paid",rejected:"Rejected"} as const)[row.status],processedAt:row.processedAt??undefined,transactionReference:row.reference??undefined})):[]; }
 
@@ -858,51 +735,7 @@ export function updateAmbassadorCollege(_id:string,_college:string):{ok:boolean;
  return {ok:false,error:"Staff college changes require an authorized backend update."};
 }
 
-export function listAvailableColleges(): string[] {
-
-  const collegeMap = new Map<string, string>();
-
-  function addCollege(name?: string) {
-
-    const clean = (name || "").trim();
-
-    if (!clean) return;
-
-    const key = clean.toLowerCase();
-
-    if (!collegeMap.has(key)) {
-
-      collegeMap.set(key, clean);
-
-    }
-
-  }
-
-
-
-  DEFAULT_COLLEGES.forEach(addCollege);
-
-  if (typeof window !== "undefined") {
-
-    listAmbassadorsWithCollege().forEach((a) => addCollege(a.college));
-
-    readApplications()
-
-      .filter((app) => app.status === "Approved")
-
-      .forEach((app) => addCollege(app.college));
-
-    listAdminPosts().forEach((post) => addCollege(post.college));
-
-  }
-
-
-
-  return Array.from(collegeMap.values());
-
-}
-
-
+export function listAvailableColleges(): string[] {return [...COLLEGE_NAMES];}
 
 export function listAmbassadorsByCollege(
 

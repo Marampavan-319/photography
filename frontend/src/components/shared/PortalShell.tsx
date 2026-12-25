@@ -22,7 +22,12 @@ export function PortalShell({ children }: { children: ReactNode }) {
 
   const portal=portalForPath(pathname||"/");
   const [selected,setSelected]=useState<string|null>(null);
-  useLayoutEffect(()=>{selectBackendPortal(portal);setSelected(portal);},[portal]);
+  useLayoutEffect(()=>{
+    selectBackendPortal(portal);
+    let current = true;
+    queueMicrotask(() => { if (current) setSelected(portal); });
+    return () => { current = false; };
+  },[portal]);
   if(selected!==portal)return null;
   return (
     <StoreProvider key={portal}>

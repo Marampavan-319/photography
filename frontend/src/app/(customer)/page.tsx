@@ -1,4 +1,6 @@
 "use client";
+import Image from "next/image";
+
 
 import { catalogueHeroProps, catalogueImageSrc } from "@/lib/catalogue-image-src";
 import React, { useEffect } from "react";
@@ -67,7 +69,7 @@ export default function StorefrontHomePage() {
 
           <div className="hidden sm:block lg:col-span-7">
             <div className="rounded-2xl overflow-hidden border-4 border-tertiary border-gold-frame shadow-xl bg-primary">
-              <img
+              <Image unoptimized width={1400} height={600} loading="eager"
                 {...catalogueHeroProps(catalogueImageSrc("/images/portal_customer.jpg", "site:banners"))}
                 alt="Customer browsing Mindful Photography keepsake albums, walnut frames, and photo calendars"
                 className="w-full h-72 sm:h-80 md:h-[420px] lg:h-[315px] object-cover"
