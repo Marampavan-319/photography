@@ -1,4 +1,4 @@
-﻿import { backendTickets, backendUpdateSupport, backendSetManufacturerActive, backendInventory, backendMovements, backendStockUpdate, backendManufacturers, backendCreateManufacturer, backendOrders, backendProfile, currentBackendRole, backendUpdateOrder } from "@/lib/backend-v2";
+import { backendTickets, backendUpdateSupport, backendSetManufacturerActive, backendInventory, backendMovements, backendStockUpdate, backendManufacturers, backendCreateManufacturer, backendOrders, backendProfile, currentBackendRole, backendUpdateOrder } from "@/lib/backend-v2";
 
 import type { CustomerOrder, CustomerProfile, SupportTicket } from "@/types/store";
 
@@ -473,7 +473,6 @@ export function listManufacturerCustomers(): ManufacturerCustomer[] {
 
     } catch {
 
-      // Ignore malformed legacy records.
 
     }
 
@@ -485,15 +484,6 @@ export function listManufacturerCustomers(): ManufacturerCustomer[] {
 
 }
 
-
-
-/**
-
- * Counts the customer-uploaded source photos attached to an order.
-
- * Reads the same order-item photo groups used by the Manufacturer workflow.
-
- */
 
 export function countOrderUploadedPhotos(order: Pick<CustomerOrder, "items">): number {
 
@@ -1264,7 +1254,7 @@ export function getStudioGalleryImages(): GalleryImageAsset[] {
 
         `gallery-${product.id}-${idx}`,
 
-        `${product.name}${idx > 0 ? ` Ã‚Â· View ${idx + 1}` : ""}`,
+        `${product.name}${idx > 0 ? ` Â· View ${idx + 1}` : ""}`,
 
         product.category,
 
@@ -1286,7 +1276,7 @@ export function getStudioGalleryImages(): GalleryImageAsset[] {
 
         `gallery-combo-${opt.id}`,
 
-        `${combo.name} Ã¢â‚¬â€ ${opt.tierLabel}`,
+        `${combo.name} â€” ${opt.tierLabel}`,
 
         "Combo Collection",
 
