@@ -55,6 +55,105 @@ export class AdminAuthError extends Error {
   }
 }
 
+export interface ServerAdminProfile {
+  userId: string;
+  email: string | null;
+  name: string;
+  phone: string | null;
+  city: string | null;
+  role: string;
+  active: boolean;
+}
+
+export async function fetchAdminProfileWithApi(): Promise<ServerAdminProfile> {
+  const token = readStoredAdminAuthSession()?.accessToken;
+  if (!token) {
+    throw new AdminAuthError("Admin sign-in required.", 401, "UNAUTHORIZED");
+  }
+  try {
+    const res = await apiClient.get<{ profile: ServerAdminProfile }>("/admin/profile", {
+      accessToken: token,
+    });
+    return res.profile;
+  } catch (err) {
+    if (err instanceof ApiClientError) {
+      if (err.status === 401) clearAdminAuthSession();
+      throw new AdminAuthError(
+        err.message || "Unable to load Admin profile.",
+        err.status || 503,
+        err.code
+      );
+    }
+    throw new AdminAuthError(
+      err instanceof Error ? err.message : "Unable to load Admin profile.",
+      500,
+      "PROFILE_LOAD_FAILED"
+    );
+  }
+}
+
+export async function updateAdminProfileWithApi(patch: {
+  name?: string;
+  phone?: string;
+  city?: string;
+}): Promise<ServerAdminProfile> {
+  const token = readStoredAdminAuthSession()?.accessToken;
+  if (!token) {
+    throw new AdminAuthError("Admin sign-in required.", 401, "UNAUTHORIZED");
+  }
+  try {
+    const res = await apiClient.patch<{ profile: ServerAdminProfile }>("/admin/profile", patch, {
+      accessToken: token,
+    });
+    return res.profile;
+  } catch (err) {
+    if (err instanceof ApiClientError) {
+      if (err.status === 401) clearAdminAuthSession();
+      throw new AdminAuthError(
+        err.message || "Unable to update Admin profile.",
+        err.status || 503,
+        err.code
+      );
+    }
+    throw new AdminAuthError(
+      err instanceof Error ? err.message : "Unable to update Admin profile.",
+      500,
+      "PROFILE_UPDATE_FAILED"
+    );
+  }
+}
+
+export async function updateAdminPasswordWithApi(
+  currentPassword: string,
+  newPassword: string
+): Promise<void> {
+  const token = readStoredAdminAuthSession()?.accessToken;
+  if (!token) {
+    throw new AdminAuthError("Admin sign-in required.", 401, "UNAUTHORIZED");
+  }
+  try {
+    await apiClient.patch(
+      "/auth/password",
+      { currentPassword, newPassword },
+      { accessToken: token }
+    );
+  } catch (err) {
+    if (err instanceof ApiClientError) {
+      if (err.status === 401) clearAdminAuthSession();
+      throw new AdminAuthError(
+        err.message || "Unable to update Admin password.",
+        err.status || 503,
+        err.code
+      );
+    }
+    throw new AdminAuthError(
+      err instanceof Error ? err.message : "Unable to update Admin password.",
+      500,
+      "PASSWORD_UPDATE_FAILED"
+    );
+  }
+}
+
 export function isAdminAuthSessionExpired(
   session: Pick<StoredAdminAuthSession, "expiresAt">
 ): boolean {

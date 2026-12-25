@@ -6,6 +6,11 @@ import { createAuthenticateMiddleware } from '../middleware/authenticate';
 import { createRoleGuard } from '../middleware/authorize';
 import { validateRequest } from '../middleware/validate';
 import {
+  updateCustomerProfileBodySchema,
+  type UpdateCustomerProfileBody,
+} from '../schemas/customer.schema';
+import { updateCustomerProfile } from '../repositories/customer.repository';
+import {
   v2CreateManufacturerBodySchema,
   v2CustomersListQuerySchema,
   v2InventorySkuParamsSchema,
@@ -42,6 +47,7 @@ import {
   adminUpdateOrder,
   getAdminV2Dashboard,
   getV2OrderById,
+  getV2OwnProfile,
   listV2AdminCustomers,
   listV2AdminManufacturers,
   listV2Inventory,
@@ -76,6 +82,27 @@ export function createAdminV2Router({
 
   router.use(authenticate);
   router.use(requireRole('admin'));
+
+  router.get(
+    '/profile',
+    asyncHandler(async (req: Request, res: Response) => {
+      if (!req.user || !req.supabase) throw new UnauthorizedError('Authentication required');
+      const profile = await getV2OwnProfile(req.supabase, req.user.id);
+      sendSuccess(res, { profile }, HTTP_STATUS.OK);
+    }),
+  );
+
+  router.patch(
+    '/profile',
+    validateRequest({ body: updateCustomerProfileBodySchema }),
+    asyncHandler(async (req: Request, res: Response) => {
+      if (!req.user || !req.supabase) throw new UnauthorizedError('Authentication required');
+      const body = res.locals.validated?.body as UpdateCustomerProfileBody;
+      await updateCustomerProfile(req.supabase, req.user.id, body);
+      const profile = await getV2OwnProfile(req.supabase, req.user.id);
+      sendSuccess(res, { profile }, HTTP_STATUS.OK, { message: 'Profile updated' });
+    }),
+  );
 
   router.get(
     '/dashboard',

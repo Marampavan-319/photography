@@ -2,16 +2,28 @@
 
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { ImagePlus, KeyRound, Pencil, Save, UserRound, X } from "lucide-react";
+import {
+  AdminAuthError,
+  fetchAdminProfileWithApi,
+  readStoredAdminAuthSession,
+  updateAdminPasswordWithApi,
+  updateAdminProfileWithApi,
+} from "@/lib/adminAuth";
+import { useRouter } from "next/navigation";
 
 type Profile = { name: string; email: string; phone: string; address: string; photo: string };
-const STORAGE_KEY = "mindful_admin_profile";
-const EMPTY_PROFILE: Profile = { name: "Admin", email: "admin@test.com", phone: "", address: "", photo: "" };
+const avatarKeyForUser = (userId: string) => `mindful_admin_avatar_${userId}`;
+const EMPTY_PROFILE: Profile = { name: "Admin", email: "", phone: "", address: "", photo: "" };
 
 export default function AdminProfilePage() {
+  const router = useRouter();
+  const [adminUserId, setAdminUserId] = useState<string>("");
   const [profile, setProfile] = useState<Profile>(EMPTY_PROFILE);
   const [draft, setDraft] = useState<Profile>(EMPTY_PROFILE);
   const [isEditing, setIsEditing] = useState(false);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [isResettingPassword, setIsResettingPassword] = useState(false);
+  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
   const [message, setMessage] = useState("");
   const [passwordMessage, setPasswordMessage] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
@@ -19,18 +31,47 @@ export default function AdminProfilePage() {
   const [confirmPassword, setConfirmPassword] = useState("");
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const value = { ...EMPTY_PROFILE, ...JSON.parse(saved) };
+    let active = true;
+    const storedUserId = readStoredAdminAuthSession()?.userId || "";
+    if (storedUserId) setAdminUserId(storedUserId);
+
+    void fetchAdminProfileWithApi()
+      .then((serverProfile) => {
+        if (!active) return;
+        setAdminUserId(serverProfile.userId);
+        let localAvatar = "";
+        try {
+          localAvatar = localStorage.getItem(avatarKeyForUser(serverProfile.userId)) || "";
+        } catch {
+          localAvatar = "";
+        }
+        const value: Profile = {
+          name: serverProfile.name || "Admin",
+          email: serverProfile.email || "",
+          phone: serverProfile.phone || "",
+          address: serverProfile.city || "",
+          photo: localAvatar,
+        };
         setProfile(value);
         setDraft(value);
-      }
-    } catch {
-      setProfile(EMPTY_PROFILE);
-      setDraft(EMPTY_PROFILE);
-    }
-  }, []);
+      })
+      .catch((err) => {
+        if (!active) return;
+        if (err instanceof AdminAuthError && err.status === 401) {
+          router.replace("/admin/login");
+          return;
+        }
+        setMessage(
+          err instanceof Error && err.message.trim()
+            ? err.message
+            : "Unable to load Admin profile from the server."
+        );
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [router]);
 
   function startEditing() {
     setDraft(profile);
@@ -69,17 +110,59 @@ export default function AdminProfilePage() {
     reader.readAsDataURL(file);
   }
 
-  function saveProfile(event: FormEvent<HTMLFormElement>) {
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const value = { ...draft, name: draft.name.trim(), email: draft.email.trim() };
+    if (isSavingProfile) return;
+    setIsSavingProfile(true);
+    setMessage("");
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(value));
-      setProfile(value);
-      setDraft(value);
+      const patch: { name?: string; phone?: string; city?: string } = {};
+      const nextName = draft.name.trim();
+      const nextPhone = draft.phone.trim();
+      const nextCity = draft.address.trim();
+      if (nextName.length >= 2) patch.name = nextName;
+      if (nextPhone.length >= 7) patch.phone = nextPhone;
+      if (nextCity !== (profile.address || "")) patch.city = nextCity;
+
+      let updated = { ...profile };
+      if (Object.keys(patch).length > 0) {
+        const saved = await updateAdminProfileWithApi(patch);
+        updated = {
+          ...updated,
+          name: saved.name || updated.name,
+          email: saved.email || updated.email,
+          phone: saved.phone || "",
+          address: saved.city || "",
+        };
+      }
+      if (adminUserId) {
+        try {
+          if (draft.photo) {
+            localStorage.setItem(avatarKeyForUser(adminUserId), draft.photo);
+          } else {
+            localStorage.removeItem(avatarKeyForUser(adminUserId));
+          }
+          updated.photo = draft.photo;
+        } catch {
+          // Non-fatal local display avatar error
+        }
+      }
+      setProfile(updated);
+      setDraft(updated);
       setIsEditing(false);
       setMessage("Your profile changes have been saved.");
-    } catch {
-      setMessage("Could not save your profile. Try a smaller image (maximum 5 MB).");
+    } catch (err) {
+      if (err instanceof AdminAuthError && err.status === 401) {
+        router.replace("/admin/login");
+        return;
+      }
+      setMessage(
+        err instanceof Error && err.message.trim()
+          ? err.message
+          : "Unable to save profile changes."
+      );
+    } finally {
+      setIsSavingProfile(false);
     }
   }
 
@@ -100,8 +183,13 @@ export default function AdminProfilePage() {
     setConfirmPassword("");
   }
 
-  function changePassword(event: FormEvent<HTMLFormElement>) {
+  async function changePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isUpdatingPassword) return;
+    if (!currentPassword) {
+      setPasswordMessage("Enter your current password.");
+      return;
+    }
     if (newPassword.length < 8) {
       setPasswordMessage("Use at least 8 characters for the new password.");
       return;
@@ -110,7 +198,27 @@ export default function AdminProfilePage() {
       setPasswordMessage("The new passwords do not match.");
       return;
     }
-    setPasswordMessage("Your details are valid, but password changes are not active yet. Secure server-side authentication must be connected before a password can be updated.");
+    setIsUpdatingPassword(true);
+    setPasswordMessage("");
+    try {
+      await updateAdminPasswordWithApi(currentPassword, newPassword);
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setPasswordMessage("Your password has been updated successfully.");
+    } catch (err) {
+      if (err instanceof AdminAuthError && err.status === 401) {
+        router.replace("/admin/login");
+        return;
+      }
+      setPasswordMessage(
+        err instanceof Error && err.message.trim()
+          ? err.message
+          : "Unable to update password."
+      );
+    } finally {
+      setIsUpdatingPassword(false);
+    }
   }
 
   function Detail({ label, value }: { label: string; value: string }) {

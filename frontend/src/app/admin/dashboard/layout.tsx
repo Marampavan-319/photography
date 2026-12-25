@@ -1,7 +1,12 @@
 "use client";
 
 import { backendSignOut } from "@/lib/backend-v2";
-import { logoutAdminWithApi, verifyAdminSessionWithApi } from "@/lib/adminAuth";
+import {
+  fetchAdminProfileWithApi,
+  logoutAdminWithApi,
+  readStoredAdminAuthSession,
+  verifyAdminSessionWithApi,
+} from "@/lib/adminAuth";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -56,18 +61,34 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
   }, [router]);
 
   useEffect(() => {
+    let active = true;
+    const uid = readStoredAdminAuthSession()?.userId || "";
     try {
-      const saved = localStorage.getItem(ADMIN_PROFILE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        setProfilePhoto(parsed.photo || "");
-        setAdminName(parsed.name || "Admin");
-      }
+      setProfilePhoto(uid ? localStorage.getItem(`mindful_admin_avatar_${uid}`) || "" : "");
     } catch {
       setProfilePhoto("");
-      setAdminName("Admin");
     }
-  }, [pathname]);
+    if (isAuthenticated) {
+      void fetchAdminProfileWithApi()
+        .then((p) => {
+          if (!active) return;
+          if (p?.name) setAdminName(p.name);
+          if (p?.userId) {
+            try {
+              setProfilePhoto(localStorage.getItem(`mindful_admin_avatar_${p.userId}`) || "");
+            } catch {
+              setProfilePhoto("");
+            }
+          }
+        })
+        .catch(() => {
+          // Keep current label if profile refresh fails transiently
+        });
+    }
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, pathname]);
 
   useEffect(() => {
     setIsSidebarOpen(false);

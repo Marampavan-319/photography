@@ -616,4 +616,178 @@ describe('v2 Admin & Manufacturer APIs', () => {
       .send({ paths: [`${CUST_ID}/p1.jpg`] })
       .expect(HTTP_STATUS.FORBIDDEN);
   });
+
+  it('serves active Admin own profile on GET /api/v1/admin/profile and denies non-Admin callers', async () => {
+    const adminMock = makeMockClient({
+      userId: ADMIN_ID,
+      staffV2: { user_id: ADMIN_ID, role: 'admin', active: true },
+    });
+    const okRes = await request(makeApp(adminMock.client))
+      .get('/api/v1/admin/profile')
+      .set('Authorization', 'Bearer t')
+      .expect(HTTP_STATUS.OK);
+
+    expect(okRes.body.data.profile).toMatchObject({
+      userId: ADMIN_ID,
+      role: 'admin',
+      active: true,
+    });
+
+    await request(makeApp(adminMock.client))
+      .get('/api/v1/admin/profile')
+      .expect(HTTP_STATUS.UNAUTHORIZED);
+
+    const mfgMock = makeMockClient({
+      userId: MFG_A_ID,
+      staffV2: { user_id: MFG_A_ID, role: 'manufacturer', active: true },
+    });
+    await request(makeApp(mfgMock.client))
+      .get('/api/v1/admin/profile')
+      .set('Authorization', 'Bearer t')
+      .expect(HTTP_STATUS.FORBIDDEN);
+  });
+
+  it('updates only own Admin profile fields on PATCH /api/v1/admin/profile with strict auth, validation, and error masking', async () => {
+    const updatedRow = {
+      id: ADMIN_ID,
+      email: 'admin@example.com',
+      name: 'Updated Admin',
+      phone: '9876543210',
+      city: 'Bengaluru',
+      active: true,
+      created_at: '2026-01-01T00:00:00.000Z',
+    };
+    let capturedEqId: unknown = null;
+    let capturedUpdatePayload: unknown = null;
+
+    const makeProfileMock = (options: {
+      userId: string;
+      staffV2: { user_id: string; role: 'admin' | 'manufacturer'; active: boolean } | null;
+      dbError?: { code: string; message: string };
+    }) => {
+      const profileSingle = vi.fn().mockResolvedValue(
+        options.dbError
+          ? { data: null, error: options.dbError }
+          : { data: updatedRow, error: null },
+      );
+      const profileEq = vi.fn().mockImplementation((col: string, val: unknown) => {
+        if (col === 'id') capturedEqId = val;
+        return {
+          select: () => ({ maybeSingle: profileSingle, single: profileSingle }),
+          maybeSingle: profileSingle,
+          single: profileSingle,
+        };
+      });
+      const base = makeMockClient({ userId: options.userId, staffV2: options.staffV2 });
+      const origFrom = base.client.from as unknown as (table: string) => unknown;
+      return {
+        auth: base.client.auth,
+        from: (table: string) => {
+          if (table === 'photo_profiles') {
+            return {
+              select: () => ({
+                eq: () => ({
+                  maybeSingle: async () => ({ data: updatedRow, error: null }),
+                  single: async () => ({ data: updatedRow, error: null }),
+                }),
+              }),
+              update: (payload: unknown) => {
+                capturedUpdatePayload = payload;
+                return { eq: profileEq };
+              },
+            };
+          }
+          return origFrom(table);
+        },
+        rpc: base.client.rpc,
+        storage: base.client.storage,
+      } as unknown as SupabaseClient;
+    };
+
+    const adminClient = makeProfileMock({
+      userId: ADMIN_ID,
+      staffV2: { user_id: ADMIN_ID, role: 'admin', active: true },
+    });
+    const adminApp = makeApp(adminClient);
+
+    // 1. Successful own Admin profile update
+    const okRes = await request(adminApp)
+      .patch('/api/v1/admin/profile')
+      .set('Authorization', 'Bearer t')
+      .send({ name: 'Updated Admin', phone: '9876543210', city: 'Bengaluru' })
+      .expect(HTTP_STATUS.OK);
+
+    expect(okRes.body.data.profile).toMatchObject({
+      userId: ADMIN_ID,
+      name: 'Updated Admin',
+      phone: '9876543210',
+      city: 'Bengaluru',
+      role: 'admin',
+      active: true,
+    });
+    expect(capturedEqId).toBe(ADMIN_ID);
+    expect(capturedUpdatePayload).toEqual({
+      name: 'Updated Admin',
+      phone: '9876543210',
+      city: 'Bengaluru',
+    });
+
+    // 2. Unauthenticated -> 401
+    await request(adminApp)
+      .patch('/api/v1/admin/profile')
+      .send({ name: 'Anon Edit' })
+      .expect(HTTP_STATUS.UNAUTHORIZED);
+
+    // 3. Manufacturer & Customer -> 403
+    const mfgClient = makeProfileMock({
+      userId: MFG_A_ID,
+      staffV2: { user_id: MFG_A_ID, role: 'manufacturer', active: true },
+    });
+    await request(makeApp(mfgClient))
+      .patch('/api/v1/admin/profile')
+      .set('Authorization', 'Bearer t')
+      .send({ name: 'Mfg Attempt' })
+      .expect(HTTP_STATUS.FORBIDDEN);
+
+    const custClient = makeProfileMock({ userId: CUST_ID, staffV2: null });
+    await request(makeApp(custClient))
+      .patch('/api/v1/admin/profile')
+      .set('Authorization', 'Bearer t')
+      .send({ name: 'Cust Attempt' })
+      .expect(HTTP_STATUS.FORBIDDEN);
+
+    // 4. Protected-field & cross-account ID injection -> 422 VALIDATION_ERROR
+    const adminApp2 = makeApp(adminClient);
+    await request(adminApp2)
+      .patch('/api/v1/admin/profile')
+      .set('Authorization', 'Bearer t')
+      .send({ name: 'Hack', id: MFG_A_ID })
+      .expect(HTTP_STATUS.UNPROCESSABLE_ENTITY);
+
+    await request(adminApp2)
+      .patch('/api/v1/admin/profile')
+      .set('Authorization', 'Bearer t')
+      .send({ name: 'Hack', role: 'superadmin' })
+      .expect(HTTP_STATUS.UNPROCESSABLE_ENTITY);
+
+    await request(adminApp2)
+      .patch('/api/v1/admin/profile')
+      .set('Authorization', 'Bearer t')
+      .send({ name: 'Hack', active: false, email: 'other@example.com' })
+      .expect(HTTP_STATUS.UNPROCESSABLE_ENTITY);
+
+    // 5. Database failure -> 503 masked
+    const failClient = makeProfileMock({
+      userId: ADMIN_ID,
+      staffV2: { user_id: ADMIN_ID, role: 'admin', active: true },
+      dbError: { code: 'XX000', message: 'internal postgres profile failure details' },
+    });
+    const failRes = await request(makeApp(failClient))
+      .patch('/api/v1/admin/profile')
+      .set('Authorization', 'Bearer t')
+      .send({ name: 'Trigger Error' })
+      .expect(HTTP_STATUS.SERVICE_UNAVAILABLE);
+
+    expect(JSON.stringify(failRes.body)).not.toContain('internal postgres profile failure details');
+  });
 });

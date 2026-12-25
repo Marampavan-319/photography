@@ -321,17 +321,23 @@ export function RejectApplicationModal({
 }) {
   const [reason, setReason] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [rejectError, setRejectError] = useState("");
 
   function handleConfirmReject() {
     setIsSubmitting(true);
+    setRejectError("");
     const trimmedReason = reason.trim();
     window.setTimeout(() => {
-      rejectAmbassadorApplication(
+      const res = rejectAmbassadorApplication(
         application.id,
         trimmedReason || undefined,
         "Admin"
       );
       setIsSubmitting(false);
+      if (!res.ok) {
+        setRejectError(res.error);
+        return;
+      }
       onRejected({
         name: application.name,
         reason: trimmedReason || undefined,
@@ -403,6 +409,12 @@ export function RejectApplicationModal({
             className="mt-1.5 w-full resize-none rounded-lg border border-[#E5E7EB] bg-[#F8F9FA] px-3 py-2.5 text-sm text-[#111827] outline-none transition-colors focus:border-[#FF5C35] focus:bg-[#FFFFFF]"
           />
         </label>
+
+        {rejectError && (
+          <p role="alert" className="mt-3 rounded-lg border border-[#FEE2E2] bg-[#FEF2F2] px-3 py-2 text-xs font-medium text-[#B91C1C]">
+            {rejectError}
+          </p>
+        )}
 
         <div className="mt-5 flex flex-col-reverse justify-end gap-2 border-t border-[#E5E7EB] pt-4 sm:flex-row">
           <button

@@ -64,11 +64,15 @@ export function ManufacturerAmbassadorApplications() {
       setNotice("A reason is required to reject an Ambassador application.");
       return;
     }
-    rejectAmbassadorApplication(
+    const res = rejectAmbassadorApplication(
       application.id,
       reason.trim(),
       getManufacturerSession()?.name || "Manufacturer"
     );
+    if (!res.ok) {
+      setNotice(res.error);
+      return;
+    }
     setNotice(
       `${application.name}'s application was rejected. The review note was saved.`
     );

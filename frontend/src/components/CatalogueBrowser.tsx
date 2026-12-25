@@ -5,7 +5,6 @@ import { Search } from "lucide-react";
 import { PRODUCTS } from "@/data/catalogue";
 import { ProductCard } from "@/components/ProductCard";
 import { useStore } from "@/context/StoreContext";
-import { PAUSED_PRODUCTS_KEY } from "@/lib/portal-data";
 
 interface CatalogueBrowserProps {
   initialCategory?: string;
@@ -24,8 +23,7 @@ export function CatalogueBrowser({
   title = "Individual Product Catalogue",
   subtitle = "Explore curated photography products by category, size, and price.",
 }: CatalogueBrowserProps) {
-  const { getServerProductAvailability } = useStore();
-  const [pausedProductIds, setPausedProductIds] = useState<string[]>([]);
+  const { getServerProductAvailability, v2Inventory } = useStore();
   const carouselRef = useRef<HTMLDivElement>(null);
   const [scrollThumb, setScrollThumb] = useState({ width: 100, left: 0, visible: false });
 
@@ -44,30 +42,11 @@ export function CatalogueBrowser({
     setScrollThumb({ width, left, visible: true });
   }, []);
 
-  // Keep the customer catalogue synchronized with Manufacturer availability changes.
-  useEffect(() => {
-    const refreshPausedProducts = () => {
-      try {
-        const stored = window.localStorage.getItem(PAUSED_PRODUCTS_KEY);
-        const parsed: unknown = stored ? JSON.parse(stored) : [];
-        setPausedProductIds(Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : []);
-      } catch {
-        setPausedProductIds([]);
-      }
-    };
-    refreshPausedProducts();
-    window.addEventListener("mp-portal-data-updated", refreshPausedProducts);
-    window.addEventListener("storage", refreshPausedProducts);
-    return () => {
-      window.removeEventListener("mp-portal-data-updated", refreshPausedProducts);
-      window.removeEventListener("storage", refreshPausedProducts);
-    };
-  }, []);
-
   const selectedCategory = activeCategory ?? initialCategory;
   const normalizedQuery = initialQuery.trim().toLowerCase();
 
   const filteredProducts = useMemo(() => {
+    const v2Rows = Object.values(v2Inventory);
     return PRODUCTS.filter((product) => {
       const matchesCategory =
         selectedCategory === "All" || product.category === selectedCategory;
@@ -83,14 +62,17 @@ export function CatalogueBrowser({
       const matchesQuery =
         !normalizedQuery || searchableText.includes(normalizedQuery);
 
+      const matchingV2 = v2Rows.filter((row) => row.productId === product.id);
+      const pausedInV2 = matchingV2.length > 0 && matchingV2.every((row) => !row.active);
+
       return (
         matchesCategory &&
         matchesQuery &&
-        !pausedProductIds.includes(product.id) &&
-        !getServerProductAvailability(product.id).paused
+        !getServerProductAvailability(product.id).paused &&
+        !pausedInV2
       );
     });
-  }, [selectedCategory, normalizedQuery, pausedProductIds, getServerProductAvailability]);
+  }, [selectedCategory, normalizedQuery, getServerProductAvailability, v2Inventory]);
 
   // Show every selectable product edition as its own catalogue card.
   const catalogueCards = useMemo(
