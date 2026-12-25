@@ -180,10 +180,10 @@ export default function AdminDashboardPage() {
     { label: "Orders", value: snapshot.orders.toLocaleString("en-IN"), hint: `${snapshot.deliveredOrders} delivered`, href: "/admin/dashboard/orders", icon: ShoppingBag, accent: "indigo" as const },
     { label: "Products", value: snapshot.products.toLocaleString("en-IN"), hint: "Active catalogue products", href: "/admin/dashboard/products", icon: Package, accent: "magenta" as const },
     { label: "Combo collections", value: snapshot.combos.toLocaleString("en-IN"), hint: "Published themed collections", href: "/admin/dashboard/products", icon: Boxes, accent: "magenta" as const },
-    { label: "Ambassadors", value: snapshot.ambassadors.toLocaleString("en-IN"), hint: `${snapshot.pendingApplications} applications awaiting review`, href: "/admin/dashboard/ambassadors", icon: UserRoundCheck, accent: "indigo" as const },
+    { label: "Ambassadors", value: "—", hint: "Requires backend Ambassador directory API", href: "/admin/dashboard/ambassadors", icon: UserRoundCheck, accent: "indigo" as const },
     { label: "Manufacturers", value: snapshot.manufacturers === null ? "—" : snapshot.manufacturers.toLocaleString("en-IN"), hint: "Active manufacturer accounts", href: "/admin/dashboard/manufacturers", icon: Store },
     { label: "Confirmed revenue", value: formatINR(snapshot.confirmedRevenue), hint: "Orders with confirmed customer payment", href: "/admin/dashboard/payments-alerts", icon: Wallet, accent: "emerald" as const },
-    { label: "Payments to review", value: (snapshot.pendingCustomerPayments + snapshot.pendingAmbassadorPayouts).toLocaleString("en-IN"), hint: `${snapshot.pendingCustomerPayments} customer · ${snapshot.pendingAmbassadorPayouts} Ambassador payouts`, href: "/admin/dashboard/payments-alerts", icon: CreditCard },
+    { label: "Payments to review", value: snapshot.pendingCustomerPayments.toLocaleString("en-IN"), hint: `${snapshot.pendingCustomerPayments} customer · payouts pending DB support`, href: "/admin/dashboard/payments-alerts", icon: CreditCard },
     { label: "Stock units", value: snapshot.stockUnits.toLocaleString("en-IN"), hint: `${snapshot.stockMovements} recorded stock movements`, href: "/admin/dashboard/stock", icon: Boxes },
   ];
 

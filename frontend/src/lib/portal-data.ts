@@ -1,4 +1,4 @@
-import { backendTickets, backendUpdateSupport, backendSetManufacturerActive, backendInventory, backendMovements, backendStockUpdate, backendManufacturers, backendCreateManufacturer, backendOrders, backendProfile, currentBackendRole, backendUpdateOrder } from "@/lib/backend-v2";
+﻿import { backendTickets, backendUpdateSupport, backendSetManufacturerActive, backendInventory, backendMovements, backendStockUpdate, backendManufacturers, backendCreateManufacturer, backendOrders, backendProfile, currentBackendRole, backendUpdateOrder } from "@/lib/backend-v2";
 
 import type { CustomerOrder, CustomerProfile, SupportTicket } from "@/types/store";
 
@@ -418,86 +418,14 @@ export function writeApplications(applications: SharedAmbassadorApplication[]): 
 
 
 export function readApprovedAmbassadors(): ApprovedAmbassador[] {
-
-  if (typeof window === "undefined") return [];
-  return parseArray<ApprovedAmbassador>(
-    window.localStorage.getItem(APPROVED_AMBASSADORS_KEY)
-  );
+  // Blocked: requires backend Admin Ambassador directory / provisioning API. Never surface stale localStorage records.
+  return [];
 }
 
 export function createAdminAmbassadorAccount(input: { name: string; email: string; phone?: string; college?: string }): { ok: boolean; error?: string; account?: ApprovedAmbassador; temporaryPassword?: string } {
-  if (typeof window === "undefined") return { ok: false, error: "Ambassador accounts are unavailable." };
-
-  const name = input.name.trim();
-
-  const email = input.email.trim().toLowerCase();
-
-  const phone = (input.phone || "").trim();
-
-  const college = (input.college || "").trim();
-  if (name.length < 2) return { ok: false, error: "Enter a name with at least two characters." };
-
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: "Enter a valid email address." };
-
-  if (phone && phone.length < 7) return { ok: false, error: "Enter a valid phone number." };
-  const accounts = readApprovedAmbassadors();
-
-  if (accounts.some(item => item.email.trim().toLowerCase() === email)) return { ok: false, error: "An Ambassador account already exists for this email." };
-
-  const applications = readApplications();
-  if (applications.some(item => item.email === email && item.status === "Pending")) return { ok: false, error: "This email has a pending Ambassador application. Review that application instead." };
-  let referralCode = "";
-
-  do { referralCode = "MP-" + Math.random().toString(36).slice(2, 7).toUpperCase(); }
-
-  while (accounts.some(item => item.referralCode === referralCode));
-  const suffix = Math.random().toString(36).slice(2, 8).toUpperCase();
-  const temporaryPassword = "MP-" + suffix + "-2026";
-  const account: ApprovedAmbassador = {
-
-    id: "AMB-" + Date.now().toString().slice(-6),
-
-    name,
-
-    email,
-    password: temporaryPassword,
-    referralCode,
-
-    college: college || undefined,
-
-    approvedAt: new Date().toISOString(),
-
-    applicationId: "ADMIN-CREATED",
-
-    active: true,
-
-  };
-
-  window.localStorage.setItem(APPROVED_AMBASSADORS_KEY, JSON.stringify([...accounts, account]));
-
-  const profiles = parseArray<Record<string, unknown>>(window.localStorage.getItem("mp_ambassadors_v1"));
-
-  window.localStorage.setItem("mp_ambassadors_v1", JSON.stringify([{
-
-    id: account.id, name, email, phone, college, city: "", social: "", bio: "",
-
-    referralCode, status: "Active", tier: "2% commission", registeredAt: account.approvedAt,
-
-  }, ...profiles]));
-
-  recordPortalActivity({
-
-    actor: "Admin", portal: "Admin", action: "Ambassador account created",
-
-    recordId: account.id, details: name + (college ? " (" + college + ")" : "") + " added with referral code " + referralCode + ".",
-
-  });
-
-  window.dispatchEvent(new Event("mp-portal-data-updated"));
-  return { ok: true, account, temporaryPassword };
+  void input;
+  return { ok: false, error: "Ambassador account provisioning requires backend database support. No account was created." };
 }
-
-
 
 export function listManufacturerCustomers(): ManufacturerCustomer[] {
 
@@ -604,11 +532,8 @@ export type AmbassadorCommissionRow = { order: ManufacturerOrder; commission: nu
 export type AmbassadorCommissionSummary = { rows: AmbassadorCommissionRow[]; totalCommission: number; pendingCommission: number; earnedCommission: number; paidCommission: number; requestedCommission: number; availableBalance: number; payouts: AmbassadorPayout[] };
 
 function readAmbassadorPayouts(): AmbassadorPayout[] {
-
-  if (typeof window === "undefined") return [];
-
-  return parseArray<AmbassadorPayout>(window.localStorage.getItem(AMBASSADOR_PAYOUTS_KEY));
-
+  // Blocked: no payouts ledger table exists in the database. Never surface stale localStorage records.
+  return [];
 }
 
 export function getAmbassadorCommissionSummary(ambassadorId: string, referralCode: string): AmbassadorCommissionSummary {
@@ -879,11 +804,8 @@ export type PortalActivity = {
 
 
 function readActivity(): PortalActivity[] {
-
-  if (typeof window === "undefined") return [];
-
-  return parseArray<PortalActivity>(window.localStorage.getItem(ADMIN_ACTIVITY_KEY));
-
+  // Blocked: no unified server audit-history table exists in the database. Never surface stale localStorage records.
+  return [];
 }
 
 
@@ -1342,7 +1264,7 @@ export function getStudioGalleryImages(): GalleryImageAsset[] {
 
         `gallery-${product.id}-${idx}`,
 
-        `${product.name}${idx > 0 ? ` Â· View ${idx + 1}` : ""}`,
+        `${product.name}${idx > 0 ? ` Ã‚Â· View ${idx + 1}` : ""}`,
 
         product.category,
 
@@ -1364,7 +1286,7 @@ export function getStudioGalleryImages(): GalleryImageAsset[] {
 
         `gallery-combo-${opt.id}`,
 
-        `${combo.name} â€” ${opt.tierLabel}`,
+        `${combo.name} Ã¢â‚¬â€ ${opt.tierLabel}`,
 
         "Combo Collection",
 
@@ -1649,15 +1571,8 @@ export function listAmbassadorsByCollege(
 
 
 export function listAdminPosts(): AdminPost[] {
-
-  if (typeof window === "undefined") return [];
-
-  return parseArray<AdminPost>(window.localStorage.getItem(ADMIN_POSTS_KEY)).sort(
-
-    (a, b) => (b.publishedAt || b.createdAt).localeCompare(a.publishedAt || a.createdAt)
-
-  );
-
+  // Blocked: no campus posts table exists in the database. Never surface stale localStorage records.
+  return [];
 }
 
 
@@ -1748,73 +1663,12 @@ export function listPostNotificationsForAmbassador(
   ambassadorId: string
 
 ): CollegePostNotification[] {
-
-  const college = getAmbassadorCollegeById(ambassadorId).trim().toLowerCase();
-
-  if (!college) return [];
-
-  const allowedPostIds = new Set(
-
-    listPublishedPostsForAmbassador(ambassadorId).map((p) => p.id)
-
-  );
-
-  return readPostNotifications().filter(
-
-    (n) =>
-
-      n.ambassadorId === ambassadorId &&
-
-      n.college.trim().toLowerCase() === college &&
-
-      allowedPostIds.has(n.postId)
-
-  );
-
+  void ambassadorId;
+  // Blocked: no campus post notifications table exists in the database. Never surface stale localStorage records.
+  return [];
 }
 
-
-
-export function markPostNotificationRead(
-
-  ambassadorId: string,
-
-  notificationId?: string
-
-): void {
-
-  if (typeof window === "undefined") return;
-
-  const current = readPostNotifications();
-
-  let changed = false;
-
-  const next = current.map((n) => {
-
-    if (n.ambassadorId !== ambassadorId) return n;
-
-    if (!notificationId || n.id === notificationId) {
-
-      if (!n.read) changed = true;
-
-      return { ...n, read: true };
-
-    }
-
-    return n;
-
-  });
-
-  if (changed) {
-
-    window.localStorage.setItem(
-
-      AMBASSADOR_POST_NOTIFICATIONS_KEY,
-
-      JSON.stringify(next)
-
-    );
-
-  }
-
+export function markPostNotificationRead(_ambassadorId: string, _notificationId?: string): void {
+  void _ambassadorId; void _notificationId;
+  // Blocked: no persistent notification read-state table exists in the database.
 }
