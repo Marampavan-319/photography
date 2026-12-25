@@ -36,6 +36,26 @@ async function seedAdmin(page: import('@playwright/test').Page) {
       }),
     });
   });
+  await page.route('**/api/v1/admin/profile', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        success: true,
+        data: {
+          profile: {
+            userId: ADMIN_ID,
+            email: 'admin@example.com',
+            name: 'Admin User',
+            phone: '',
+            city: '',
+            role: 'admin',
+            active: true,
+          },
+        },
+      }),
+    });
+  });
 }
 
 test.describe('Admin dashboard, pagination, and order assignment', () => {
