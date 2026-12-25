@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { PRODUCTS, getProductById, resolveProductPrice } from "@/data/catalogue";
 import { useStore } from "@/context/StoreContext";
+import { customerPurchaseReadiness, customerPurchaseLabel } from "@/lib/customer-page-data";
 import { ProductCard } from "@/components/customer/ProductCard";
 import { VariantDropdown } from "@/components/shared/VariantDropdown";
 import { CustomerPhotoUpload } from "@/components/customer/CustomerPhotoUpload";
@@ -130,8 +131,10 @@ function ProductDetailsInner({
   stockMap: ProductStock;
   initialSize: string;
 }) {
-  const { addToCart, toggleWishlist, isWishlisted, reviews, hydrated } =
-    useStore();
+  const { addToCart, toggleWishlist, isWishlisted, reviews, hydrated, sessionReady, isLoggedIn, customerDataStatus, loadCustomerResource } = useStore();
+  const purchaseReadiness = customerPurchaseReadiness(sessionReady,isLoggedIn,customerDataStatus);
+  const purchaseRetry = purchaseReadiness === "inventory-error" || purchaseReadiness === "cart-error";
+  const purchaseDisabled = purchaseReadiness !== "ready" && !purchaseRetry;
 
   const galleryImages = product.gallery.length > 0 ? product.gallery : [product.img];
   const initialMatchedOpt = product.sizeOptions.find(
@@ -173,6 +176,14 @@ function ProductDetailsInner({
     return () => window.clearInterval(slideTimer);
   }, [galleryImages.length, isImageViewerOpen]);
 
+  function showPreviousImage() {
+    setSelectedImageIdx((current) =>
+      (current - 1 + galleryImages.length) % galleryImages.length
+    );
+  }
+  function showNextImage() {    setSelectedImageIdx((current) => (current + 1) % galleryImages.length);
+  }
+
   useEffect(() => {
     if (!isImageViewerOpen) return;
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -188,13 +199,6 @@ function ProductDetailsInner({
     };
   }, [isImageViewerOpen, galleryImages.length]);
 
-  function showPreviousImage() {
-    setSelectedImageIdx((current) =>
-      (current - 1 + galleryImages.length) % galleryImages.length
-    );
-  }
-  function showNextImage() {    setSelectedImageIdx((current) => (current + 1) % galleryImages.length);
-  }
   const [monogram, setMonogram] = useState("");
   const [uploadedPhotos, setUploadedPhotos] =
     useState<UploadedCustomerPhoto[]>([]);
@@ -288,6 +292,8 @@ function ProductDetailsInner({
   }, [relatedProducts.length]);
 
   function handleAddToCart() {
+    if (purchaseRetry) { void loadCustomerResource(purchaseReadiness === "inventory-error" ? "inventory" : "cart").catch(()=>{}); return; }
+    if (purchaseReadiness !== "ready") return;
     if (qty > availableStock) {
       setPhotoError(`Only ${availableStock} unit(s) are currently available.`);
       return;
@@ -476,8 +482,8 @@ function ProductDetailsInner({
               </p>
               <a href="#product-reviews" className="inline-flex items-center gap-1.5 text-[11px] sm:text-sm font-semibold text-secondary hover:underline">
                 <Star className="w-4 h-4 fill-tertiary text-tertiary" aria-hidden="true" />
-                <span className="tabular-nums">{product.rating.toFixed(1)}</span>
-                <span className="text-on-surface-variant font-normal">({product.reviewCount + productReviews.length} reviews)</span>
+                <span className="tabular-nums">{productReviews.length ? (productReviews.reduce((sum, review) => sum + review.rating,0)/productReviews.length).toFixed(1) : "No ratings yet"}</span>
+                <span className="text-on-surface-variant font-normal">({productReviews.length} reviews)</span>
               </a>
           </div>
 
@@ -727,7 +733,7 @@ function ProductDetailsInner({
                 <Plus className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
-            <p className="text-[10px] sm:text-xs text-on-surface-variant shrink-0">{availableStock} unit(s) currently available</p>
+            <p className="text-[10px] sm:text-xs text-on-surface-variant shrink-0">{customerDataStatus.inventory === "ready" ? availableStock + " unit(s) currently available" : customerDataStatus.inventory === "error" ? "Availability unavailable" : "Checking availability..."}</p>
 
             {priceInfo.priceOnRequest ? (
               <Link
@@ -740,9 +746,11 @@ function ProductDetailsInner({
               <button
                 type="button"
                 onClick={handleAddToCart}
+                disabled={purchaseDisabled}
+                aria-busy={purchaseDisabled}
                 className="flex-1 min-w-[160px] inline-flex items-center justify-center gap-2 py-3 px-6 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold shadow-sm hover:opacity-95 transition-opacity cursor-pointer whitespace-nowrap"
               >
-                {addedJustNow ? (
+                {purchaseReadiness !== "ready" ? <span>{customerPurchaseLabel(purchaseReadiness)}</span> : addedJustNow ? (
                   <>
                     <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Added to Cart</span>

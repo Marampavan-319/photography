@@ -247,6 +247,7 @@ export interface CustomerOrder {
   id: string;
   orderNumber: string;
   customerId?: string;
+  manufacturerId?: string;
   customerEmail?: string;
   customerName?: string;
   date: string;

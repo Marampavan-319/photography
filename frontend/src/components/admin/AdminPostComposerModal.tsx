@@ -1,4 +1,5 @@
 "use client";
+import NextImage from "next/image";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -235,7 +236,7 @@ export function AdminPostComposerModal({
     setConfirmOpen(true);
   }
 
-  function handleConfirmPublish() {
+  async function handleConfirmPublish() {
     if (!canPost || isReadingFiles) return;
     setPublishing(true);
     const postType = selectedImages.length > 0 ? "gallery" : "text";
@@ -243,7 +244,7 @@ export function AdminPostComposerModal({
       ({ id, url, title, source }) => ({ id, url, title, source })
     );
 
-    const result = publishAdminPost({
+    const result = await publishAdminPost({
       postType,
       caption: postText.trim(),
       images: persistableImages,
@@ -318,7 +319,7 @@ export function AdminPostComposerModal({
           <div className="flex min-w-0 items-start gap-3">
             <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full border border-[#E5E7EB] bg-[#18181B] text-[#FFFFFF]">
               {adminPhoto ? (
-                <img
+                <NextImage unoptimized width={400} height={300}
                   src={adminPhoto}
                   alt={adminName || "Admin"}
                   className="h-full w-full object-cover"
@@ -456,7 +457,7 @@ export function AdminPostComposerModal({
                         : "aspect-[4/3]"
                     }`}
                   >
-                    <img
+                    <NextImage unoptimized width={400} height={300}
                       src={img.previewUrl || img.url}
                       alt={img.title}
                       className="h-full w-full object-contain"

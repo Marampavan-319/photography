@@ -1,4 +1,5 @@
 "use client";
+import NextImage from "next/image";
 
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { backendProfile, backendUpdateProfile, backendSaveAvatar, refreshBackendAvatar, backendProfileAddress } from "@/lib/backend-v2";
@@ -6,6 +7,24 @@ import { ImagePlus, KeyRound, Pencil, Save, UserRound, X } from "lucide-react";
 
 type Profile = { name: string; email: string; phone: string; address: string; photo: string };
 const EMPTY_PROFILE: Profile = { name: "Admin", email: "", phone: "", address: "", photo: "" };
+
+function Detail({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-4">
+      <p className="text-xs font-medium uppercase tracking-wide text-[#6B7280]">{label}</p>
+      <p className="mt-2 break-words text-sm font-medium text-[#111827]">{value || "Not provided"}</p>
+    </div>
+  );
+}
+
+function ProfilePhoto({ photo, size = "h-20 w-20" }: { photo: string; size?: string }) {
+  return (
+    <span className={`grid ${size} shrink-0 place-items-center overflow-hidden rounded-full border border-[#E5E7EB] bg-[#F8F9FA] text-[#6B7280]`}>
+      {photo ? <NextImage unoptimized width={400} height={300} src={photo} alt="Admin profile" className="h-full w-full object-cover" /> : <UserRound size={32} strokeWidth={1.6} />}
+    </span>
+  );
+}
+
 
 export default function AdminProfilePage() {
   const [profile, setProfile] = useState<Profile>(EMPTY_PROFILE);
@@ -20,7 +39,7 @@ export default function AdminProfilePage() {
   const [confirmPassword, setConfirmPassword] = useState("");
 
   useEffect(() => {
-    try {
+    const timer=window.setTimeout(()=>{try {
       const authenticated = backendProfile();
       const value = { ...EMPTY_PROFILE, address: backendProfileAddress(), photo: authenticated?.avatarUrl || "", name: authenticated?.name || EMPTY_PROFILE.name, email: authenticated?.email || "", phone: authenticated?.phone || "" };
       setProfile(value);
@@ -28,14 +47,18 @@ export default function AdminProfilePage() {
     } catch {
       setProfile(EMPTY_PROFILE);
       setDraft(EMPTY_PROFILE);
-    }
+    }},0);return()=>window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
     if(isEditing)return;
-    const refresh=()=>{void refreshBackendAvatar().then(photo=>setProfile(current=>({...current,photo}))).catch(()=>{});};
+    let alive=true;
+    const sync=()=>{const photo=backendProfile()?.avatarUrl;if(alive&&photo)setProfile(current=>({...current,photo}));};
+    const refresh=()=>{void refreshBackendAvatar().then(photo=>{if(alive)setProfile(current=>({...current,photo}));}).catch(()=>{});};
+    const initial=window.setTimeout(refresh,0);
+    window.addEventListener("mp-portal-data-updated",sync);
     const timer=window.setInterval(refresh,45*60*1000);
-    return ()=>window.clearInterval(timer);
+    return ()=>{alive=false;window.clearTimeout(initial);window.clearInterval(timer);window.removeEventListener("mp-portal-data-updated",sync);};
   },[isEditing]);
 
   function startEditing() {
@@ -124,22 +147,6 @@ export default function AdminProfilePage() {
     setPasswordMessage("Your details are valid, but password changes are not active yet. Secure server-side authentication must be connected before a password can be updated.");
   }
 
-  function Detail({ label, value }: { label: string; value: string }) {
-    return (
-      <div className="rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-4">
-        <p className="text-xs font-medium uppercase tracking-wide text-[#6B7280]">{label}</p>
-        <p className="mt-2 break-words text-sm font-medium text-[#111827]">{value || "Not provided"}</p>
-      </div>
-    );
-  }
-
-  function ProfilePhoto({ photo, size = "h-20 w-20" }: { photo: string; size?: string }) {
-    return (
-      <span className={`grid ${size} shrink-0 place-items-center overflow-hidden rounded-full border border-[#E5E7EB] bg-[#F8F9FA] text-[#6B7280]`}>
-        {photo ? <img src={photo} alt="Admin profile" className="h-full w-full object-cover" /> : <UserRound size={32} strokeWidth={1.6} />}
-      </span>
-    );
-  }
 
   return (
     <div className="mx-auto max-w-4xl">

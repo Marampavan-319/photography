@@ -82,7 +82,7 @@ export function MultiPhotoUploadField({
 
     const nextUploaded: UploadedCustomerPhoto[] = [...photos];
     for (const file of slice) {
-      const res = await processCustomerPhotoUpload(file, compressOptions);
+      const res = await processCustomerPhotoUpload(file, { ...compressOptions, verifyImage: true });
       if (!res.ok) {
         errors.push(res.error);
       } else {

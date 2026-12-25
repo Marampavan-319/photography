@@ -1,4 +1,6 @@
 "use client";
+import {useManufacturerResource} from "@/hooks/useManufacturerResource";
+import {ManufacturerLoadingState} from "@/components/manufacturer/ManufacturerLoadingState";
 
 import React, { useEffect, useMemo, useState } from "react";
 import { ManufacturerSupportTickets } from "@/components/manufacturer/ManufacturerSupportTickets";
@@ -64,6 +66,14 @@ function OrderStatusBadge({
 export default function ManufacturerPortalPage() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<MfgTab>("dashboard");
+  const resource=useManufacturerResource(activeTab==="support"?"tickets":activeTab==="profile"?"profile":"orders");
+  function selectTab(tab:MfgTab){
+    setActiveTab(tab);
+    const url=new URL(window.location.href);
+    url.searchParams.set("tab",tab);
+    window.history.pushState(null,"",url);
+    window.localStorage.setItem(MANUFACTURER_ACTIVE_TAB_KEY,tab);
+  }
   const [mfgOrders, setMfgOrders] = useState<ManufacturerOrder[]>([]);
   const [manufacturerProfile, setManufacturerProfile] =
     useState<ManufacturerAccount | null>(null);
@@ -103,10 +113,13 @@ export default function ManufacturerPortalPage() {
     }, 0);
     window.addEventListener("mp-portal-data-updated", onRefresh);
     window.addEventListener("storage", onRefresh);
+    const restoreTab=()=>{const value=new URLSearchParams(window.location.search).get("tab");if(value&&["dashboard","orders","support","profile"].includes(value))setActiveTab(value as MfgTab);else setActiveTab("dashboard");};
+    window.addEventListener("popstate",restoreTab);
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener("mp-portal-data-updated", onRefresh);
       window.removeEventListener("storage", onRefresh);
+      window.removeEventListener("popstate",restoreTab);
     };
   }, [router]);
 
@@ -202,7 +215,7 @@ export default function ManufacturerPortalPage() {
   return (
     <ManufacturerShell
       activeTab={activeTab}
-      onSelectTab={(tab) => setActiveTab(tab)}
+      onSelectTab={selectTab}
       onStatusMessage={(msg) => setStatusNote(msg)}
     >
       {statusNote && (
@@ -221,7 +234,8 @@ export default function ManufacturerPortalPage() {
         </div>
       )}
 
-      {activeTab === "dashboard" && (
+      {resource.state!=="ready"&&<ManufacturerLoadingState {...resource}/>}
+      {resource.state==="ready"&&activeTab === "dashboard" && (
         <>
           {/* 7 Summary KPI Cards */}
           <section aria-label="Order summary metrics">
@@ -346,13 +360,7 @@ export default function ManufacturerPortalPage() {
               </h2>
               <button
                 type="button"
-                onClick={() => {
-                  setActiveTab("orders");
-                  window.localStorage.setItem(
-                    MANUFACTURER_ACTIVE_TAB_KEY,
-                    "orders"
-                  );
-                }}
+                onClick={() => selectTab("orders")}
                 className="rounded-lg bg-[#FF5C35] px-4 py-2 font-sans text-xs font-semibold text-[#FFFFFF] transition-opacity hover:opacity-90 cursor-pointer"
               >
                 Manage Orders →
@@ -413,7 +421,7 @@ export default function ManufacturerPortalPage() {
         </>
       )}
 
-      {activeTab === "orders" && (
+      {resource.state==="ready"&&activeTab === "orders" && (
         <section className="overflow-hidden rounded-xl border border-[#E5E7EB] bg-[#FFFFFF]">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E5E7EB] px-6 py-5">
             <div className="flex items-center gap-3">
@@ -632,9 +640,9 @@ export default function ManufacturerPortalPage() {
         </section>
       )}
 
-      {activeTab === "support" && <ManufacturerSupportTickets />}
+      {resource.state==="ready"&&activeTab === "support" && <ManufacturerSupportTickets />}
 
-      {activeTab === "profile" && (
+      {resource.state==="ready"&&activeTab === "profile" && (
         <section className="max-w-2xl">
           <div className="rounded-xl border border-[#E5E7EB] bg-[#FFFFFF] p-6">
             <h1 className="mb-2 font-sans text-2xl font-semibold text-[#111827]">

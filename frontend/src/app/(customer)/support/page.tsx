@@ -30,7 +30,7 @@ const FAQS = [
   },
   {
     q: "How do I track my order through production and dispatch?",
-    a: "Visit My Profile → Order History & Tracking to view your order across all 8 studio milestones from Order Placed through Delivery.",
+    a: "Visit My Profile → Order History & Tracking to view your order across all 9 studio milestones from Order Placed through Delivered.",
   },
 ];
 
@@ -72,11 +72,9 @@ export default function ReviewsAndSupportPage() {
       : reviews.filter((r) => r.productId === filterProductId);
 
   const avgRating =
-    reviews.length > 0
-      ? (
-          reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
-        ).toFixed(1)
-      : "5.0";
+    visibleReviews.length > 0
+      ? (visibleReviews.reduce((sum, r) => sum + r.rating, 0) / visibleReviews.length).toFixed(1)
+      : null;
 
   async function handleReviewSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -94,7 +92,7 @@ export default function ReviewsAndSupportPage() {
     setRevText("");
     setRevAuthor("");
     setRevSubmitted(true);
-    }catch{setReviewError("Could not verify your order history. Please retry.");}finally{setReviewSubmitting(false);}
+    }catch(e){setReviewError((e as Error).message||"Review could not be saved. Please retry.");}finally{setReviewSubmitting(false);}
   }
 
   async function handleSupportSubmit(e: React.FormEvent) {
@@ -155,9 +153,9 @@ export default function ReviewsAndSupportPage() {
                 className="w-4 h-4 fill-tertiary text-tertiary"
                 aria-hidden="true"
               />
-              <span className="tabular-nums">{avgRating} / 5.0</span>
+              <span className="tabular-nums">{avgRating ? avgRating + " / 5.0" : "No ratings yet"}</span>
               <span className="text-on-surface-variant">
-                ({hydrated ? reviews.length : 4} reviews)
+                ({hydrated ? visibleReviews.length : 0} reviews)
               </span>
             </div>
 

@@ -16,6 +16,7 @@ import {
 import { useStore } from "@/context/StoreContext";
 import { UserAvatar } from "@/components/shared/UserAvatar";
 import { processCustomerPhotoUpload } from "@/lib/photoUpload";
+import { isIndianMobile, isIndianPin } from "@/lib/customer-contact-validation";
 import { DEFAULT_COLLEGES, listAvailableColleges } from "@/lib/portal-data";
 import type { ApplicationStatus } from "@/types/store";
 
@@ -95,7 +96,7 @@ function ApplyAmbassadorInner() {
   const resolvedCollege = isOtherSelected
     ? customCollegeName.trim()
     : selectedCollegeOption;
-  const isPincodeValid = /^\d{6}$/.test(pincode);
+  const isPincodeValid = isIndianPin(pincode);
 
   const appInfo = getCustomerApplicationStatus(
     isLoggedIn ? profile.email : email
@@ -111,8 +112,9 @@ function ApplyAmbassadorInner() {
       setFormError("Please enter your college name.");
       return;
     }
+    if (!isIndianMobile(phone)) { setFormError("Please enter a valid Indian mobile number."); return; }
     if (!isPincodeValid) {
-      setFormError("Please enter a valid 6-digit numeric pincode.");
+      setFormError("Please enter a valid six-digit PIN code (not starting with zero).");
       return;
     }
 
@@ -376,7 +378,7 @@ function ApplyAmbassadorInner() {
                       const file = e.target.files?.[0];
                       if (!file) return;
                       setFormError("");
-                      const res = await processCustomerPhotoUpload(file);
+                      const res = await processCustomerPhotoUpload(file, { verifyImage: true });
                       if (!res.ok) {
                         setFormError(res.error);
                         return;
@@ -518,7 +520,7 @@ function ApplyAmbassadorInner() {
                 />
                 {pincodeTouched && !isPincodeValid && (
                   <span className="text-xs text-error">
-                    Please enter a valid 6-digit numeric pincode.
+                    Please enter a valid six-digit PIN code (not starting with zero).
                   </span>
                 )}
               </label>

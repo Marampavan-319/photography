@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import {backendCustomerDirectoryError,backendCustomerDirectoryReady,backendAmbassadorDirectoryError,backendAmbassadorDirectoryReady,backendManufacturerDirectoryInfo,backendAdminPayoutInfo} from "@/lib/backend-v2";
 import { useCallback, useEffect, useState } from "react";
 import {
   Package, Users, ShoppingBag, CreditCard, UserRoundCheck, Store,
@@ -89,22 +90,23 @@ function StatCard({ label, value, hint, href, icon: Icon, accent }: {
 
 export default function AdminDashboardPage() {
   const [snapshot, setSnapshot] = useState<DashboardSnapshot>(emptySnapshot);
+  const [directories,setDirectories]=useState({customer:"",ambassador:"",manufacturer:"",payout:"",customerReady:false,ambassadorReady:false,manufacturerReady:false});
 
   const refresh = useCallback(() => {
     // Exclude legacy demo identities before calculating any dependent totals.
     const customers = listManufacturerCustomers().filter(customer => !isDemoRecord(customer));
     const orders = listManufacturerOrders().filter(order => !isDemoRecord({ id: order.id, email: order.customerEmail }));
     const ambassadors = readApprovedAmbassadors();
-    const ambassadorIds = new Set(ambassadors.map(account => account.id));
     const applications = readApplications();
     // Ignore orphaned/demo payout rows that are not tied to a current approved Ambassador.
-    const payouts = listAmbassadorPayouts().filter(item => ambassadorIds.has(item.ambassadorId));
+    const payouts = listAmbassadorPayouts();
     const stock = readProductStock();
     const movements = listStockMovements();
     const activity = listPortalActivity()
       .filter(item => !isDemoRecord({ id: item.recordId }) && !item.details.toLowerCase().includes("@mindful.demo"))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
+    setDirectories({customer:backendCustomerDirectoryError(),ambassador:backendAmbassadorDirectoryError(),manufacturer:backendManufacturerDirectoryInfo().error,payout:backendAdminPayoutInfo().error,customerReady:backendCustomerDirectoryReady(),ambassadorReady:backendAmbassadorDirectoryReady(),manufacturerReady:backendManufacturerDirectoryInfo().ready});
     setSnapshot({
       customers: customers.length,
       orders: orders.length,
@@ -115,7 +117,7 @@ export default function AdminDashboardPage() {
       manufacturers: readManufacturerAccounts().filter(account => account.active).length,
       confirmedRevenue: orders.filter(order => order.paymentStatus === "Confirmed").reduce((sum, order) => sum + (Number(order.total) || 0), 0),
       pendingCustomerPayments: orders.filter(order => !order.paymentStatus || order.paymentStatus === "Pending").length,
-      pendingAmbassadorPayouts: payouts.filter(item => item.status === "Requested").length,
+      pendingAmbassadorPayouts: payouts.filter(item => item.status === "Requested"||item.status==="Processing").length,
       deliveredOrders: orders.filter(order => order.status === "Delivered").length,
       stockUnits: Object.values(stock).reduce((sum, quantity) => sum + (Number(quantity) || 0), 0),
       stockMovements: movements.length,
@@ -124,11 +126,12 @@ export default function AdminDashboardPage() {
   }, []);
 
   useEffect(() => {
-    refresh();
+    const timer=window.setTimeout(refresh,0);
     window.addEventListener("mp-portal-data-updated", refresh);
     window.addEventListener("mp-catalogue-updated", refresh);
     window.addEventListener("storage", refresh);
     return () => {
+      window.clearTimeout(timer);
       window.removeEventListener("mp-portal-data-updated", refresh);
       window.removeEventListener("mp-catalogue-updated", refresh);
       window.removeEventListener("storage", refresh);
@@ -136,14 +139,14 @@ export default function AdminDashboardPage() {
   }, [refresh]);
 
   const metrics = [
-    { label: "Customers", value: snapshot.customers.toLocaleString("en-IN"), hint: "Registered customer accounts", href: "/admin/dashboard/customers", icon: Users },
+    { label: "Customers", value: directories.customer?"Unavailable":!directories.customerReady?"Loading…":snapshot.customers.toLocaleString("en-IN"), hint: "Registered customer accounts", href: "/admin/dashboard/customers", icon: Users },
     { label: "Orders", value: snapshot.orders.toLocaleString("en-IN"), hint: `${snapshot.deliveredOrders} delivered`, href: "/admin/dashboard/orders", icon: ShoppingBag, accent: "indigo" as const },
     { label: "Products", value: snapshot.products.toLocaleString("en-IN"), hint: "Active catalogue products", href: "/admin/dashboard/products", icon: Package, accent: "magenta" as const },
     { label: "Combo collections", value: snapshot.combos.toLocaleString("en-IN"), hint: "Published themed collections", href: "/admin/dashboard/products", icon: Boxes, accent: "magenta" as const },
-    { label: "Ambassadors", value: snapshot.ambassadors.toLocaleString("en-IN"), hint: `${snapshot.pendingApplications} applications awaiting review`, href: "/admin/dashboard/ambassadors", icon: UserRoundCheck, accent: "indigo" as const },
-    { label: "Manufacturers", value: snapshot.manufacturers === null ? "—" : snapshot.manufacturers.toLocaleString("en-IN"), hint: "Active manufacturer accounts", href: "/admin/dashboard/manufacturers", icon: Store },
+    { label: "Ambassadors", value: directories.ambassador?"Unavailable":!directories.ambassadorReady?"Loading…":snapshot.ambassadors.toLocaleString("en-IN"), hint: `${snapshot.pendingApplications} applications awaiting review`, href: "/admin/dashboard/ambassadors", icon: UserRoundCheck, accent: "indigo" as const },
+    { label: "Manufacturers", value: directories.manufacturer?"Unavailable":!directories.manufacturerReady?"Loading…":snapshot.manufacturers === null ? "—" : snapshot.manufacturers.toLocaleString("en-IN"), hint: "Active manufacturer accounts", href: "/admin/dashboard/manufacturers", icon: Store },
     { label: "Confirmed revenue", value: formatINR(snapshot.confirmedRevenue), hint: "Orders with confirmed customer payment", href: "/admin/dashboard/payments-alerts", icon: Wallet, accent: "emerald" as const },
-    { label: "Payments to review", value: (snapshot.pendingCustomerPayments + snapshot.pendingAmbassadorPayouts).toLocaleString("en-IN"), hint: `${snapshot.pendingCustomerPayments} customer · ${snapshot.pendingAmbassadorPayouts} Ambassador payouts`, href: "/admin/dashboard/payments-alerts", icon: CreditCard },
+    { label: "Payments to review", value: directories.payout?"Unavailable":(snapshot.pendingCustomerPayments + snapshot.pendingAmbassadorPayouts).toLocaleString("en-IN"), hint: `${snapshot.pendingCustomerPayments} customer · ${snapshot.pendingAmbassadorPayouts} Ambassador payouts`, href: "/admin/dashboard/payments-alerts", icon: CreditCard },
     { label: "Stock units", value: snapshot.stockUnits.toLocaleString("en-IN"), hint: `${snapshot.stockMovements} recorded stock movements`, href: "/admin/dashboard/stock", icon: Boxes },
   ];
 

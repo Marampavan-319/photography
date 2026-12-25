@@ -7,6 +7,7 @@ import { Heart, ShoppingBag } from "lucide-react";
 import type { Product } from "@/types/store";
 import { resolveProductPrice } from "@/data/catalogue";
 import { useStore } from "@/context/StoreContext";
+import { customerPurchaseReadiness, customerPurchaseLabel } from "@/lib/customer-page-data";
 import { PhotoUploadOrderModal } from "@/components/customer/PhotoUploadOrderModal";
 import { readProductStock, productVariantStockKeys } from "@/lib/portal-data";
 
@@ -25,7 +26,10 @@ export function ProductCard({
 }: ProductCardProps) {
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const [outOfStock, setOutOfStock] = useState(false);
-  const { toggleWishlist, isWishlisted, hydrated } = useStore();
+  const { toggleWishlist, isWishlisted, hydrated, sessionReady, isLoggedIn, customerDataStatus, loadCustomerResource } = useStore();
+  const purchaseReadiness = customerPurchaseReadiness(sessionReady,isLoggedIn,customerDataStatus);
+  const purchaseRetry = purchaseReadiness === "inventory-error" || purchaseReadiness === "cart-error";
+  const purchaseDisabled = purchaseReadiness !== "ready" && !purchaseRetry;
   const saved = hydrated ? isWishlisted(product.id) : false;
 
   useEffect(() => {
@@ -112,12 +116,14 @@ export function ProductCard({
           ) : (
             <button
               type="button"
-              onClick={() => setUploadModalOpen(true)}
-              disabled={outOfStock}
+              onClick={() => { if (purchaseRetry) { void loadCustomerResource(purchaseReadiness === "inventory-error" ? "inventory" : "cart").catch(()=>{}); return; }
+    if (purchaseReadiness !== "ready") return; setUploadModalOpen(true); }}
+              disabled={purchaseDisabled || (!purchaseRetry && outOfStock)}
+              aria-busy={purchaseDisabled}
               className="w-full inline-flex items-center justify-center gap-1.5 py-1.5 px-2 sm:py-2 sm:px-3 rounded-full bg-primary text-on-primary font-label text-xs font-semibold hover:bg-secondary transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 whitespace-nowrap"
             >
               <ShoppingBag className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>{outOfStock ? "Out of Stock" : "Add to Cart"}</span>
+              <span>{purchaseReadiness !== "ready" ? customerPurchaseLabel(purchaseReadiness) : outOfStock ? "Out of Stock" : "Add to Cart"}</span>
             </button>
           )}
         </footer>

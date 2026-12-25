@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
+import {isConfiguredServiceRole} from "@/lib/server-supabase-key";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 export async function GET(request:Request){
  const url=process.env.NEXT_PUBLIC_SUPABASE_URL,anon=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,secret=process.env.SUPABASE_SERVICE_ROLE_KEY;
- if(!url||!anon||!secret)return NextResponse.json({error:"Server customer directory is not configured."},{status:503});
+ if(!url||!anon||!secret||!isConfiguredServiceRole(url,secret))return NextResponse.json({error:"Server customer directory is not configured."},{status:503});
  const token=request.headers.get("authorization")?.match(/^Bearer (.+)$/i)?.[1];
  if(!token)return NextResponse.json({error:"Sign in required."},{status:401});
  const api=async(path:string,key:string,bearer:string)=>{
@@ -15,7 +16,7 @@ export async function GET(request:Request){
   const user=await api("/auth/v1/user",anon,token).catch(()=>null);
   if(!user?.id)return NextResponse.json({error:"Invalid session."},{status:401});
   const [roles,own]=await Promise.all([api("/rest/v1/photo_v2_staff?select=role,active&user_id=eq."+user.id,anon,token),api("/rest/v1/photo_profiles?select=active&id=eq."+user.id,anon,token)]);
-  if(!roles[0]?.active||!own[0]?.active||!["admin","manufacturer"].includes(roles[0].role))return NextResponse.json({error:"Active staff access required."},{status:403});
+  if(!roles[0]?.active||!own[0]?.active||roles[0].role!=="admin")return NextResponse.json({error:"Active Admin access required."},{status:403});
   async function all(path:string,order:string){
    const rows:any[]=[];
    for(let offset=0;;offset+=500){
@@ -23,8 +24,8 @@ export async function GET(request:Request){
     rows.push(...page);if(page.length<500)return rows;
    }
   }
-  const [profiles,staff,legacyStaff]=await Promise.all([all("/rest/v1/photo_profiles?select=id,name,email,phone,city,active,created_at","id"),all("/rest/v1/photo_v2_staff?select=user_id","user_id"),all("/rest/v1/photo_staff?select=user_id","user_id")]);
-  const staffIds=new Set([...staff,...legacyStaff].map(s=>s.user_id));
+  const [profiles,staff,ambassadors,applications]=await Promise.all([all("/rest/v1/photo_profiles?select=id,name,email,phone,city,active,created_at","id"),all("/rest/v1/photo_v2_staff?select=user_id","user_id"),all("/rest/v1/photo_ambassadors?select=user_id,application_id","user_id"),all("/rest/v1/photo_applications?select=id,customer_id","id")]);
+  const applicants=new Map(applications.map(a=>[a.id,a.customer_id]));const separateIds=ambassadors.filter(a=>applicants.get(a.application_id)!==a.user_id).map(a=>a.user_id);const staffIds=new Set([...staff.map(s=>s.user_id),...separateIds]);
   // Ambassadors originate from customer accounts; keep their customer history visible.
   const customers=profiles.filter(p=>!staffIds.has(p.id)).map(p=>({id:p.id,name:p.name,email:p.email,phone:p.phone||"",city:p.city||"",status:p.active?"Active":"Inactive",registeredAt:p.created_at}));
   return NextResponse.json({customers},{headers:{"Cache-Control":"private, no-store"}});

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, CheckCircle2, History, Plus } from "lucide-react";
 import { AdminPostComposerModal } from "@/components/admin/AdminPostComposerModal";
 
-const ADMIN_PROFILE_KEY = "mindful_admin_profile";
+import { backendProfile } from "@/lib/backend-v2";
 
 export default function AdminCreatePostPage() {
   const [open, setOpen] = useState(true);
@@ -14,20 +14,10 @@ export default function AdminCreatePostPage() {
   const [successMessage, setSuccessMessage] = useState("");
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      try {
-        const saved = localStorage.getItem(ADMIN_PROFILE_KEY);
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          setAdminName(parsed.name || "Admin");
-          setAdminPhoto(parsed.photo || "");
-        }
-      } catch {
-        setAdminName("Admin");
-        setAdminPhoto("");
-      }
-    }, 0);
-    return () => window.clearTimeout(timer);
+    const sync = () => { const profile = backendProfile(); setAdminName(profile?.name || "Admin"); setAdminPhoto(profile?.avatarUrl || ""); };
+    const timer = window.setTimeout(sync, 0);
+    window.addEventListener("mp-portal-data-updated", sync);
+    return () => { window.clearTimeout(timer); window.removeEventListener("mp-portal-data-updated", sync); };
   }, []);
 
   return (

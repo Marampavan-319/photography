@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { formatINR } from "@/data/catalogue";
 import { useStore } from "@/context/StoreContext";
+import { isIndianMobile, isIndianPin } from "@/lib/customer-contact-validation";
 import type { CustomerOrder } from "@/types/store";
 
 type StepNum = 1 | 2 | 3 | 4 | 5;
@@ -64,9 +65,6 @@ function CheckoutInner() {
   const [payMethod, setPayMethod] = useState<
     "UPI / QR (GPay, PhonePe, BHIM)" | "Credit or Debit Card" | "Net Banking"
   >("UPI / QR (GPay, PhonePe, BHIM)");
-  const [upiId, setUpiId] = useState("");
-  const [cardLast4, setCardLast4] = useState("");
-  const [bankName, setBankName] = useState("");
   const [isPlacing, setIsPlacing] = useState(false);
 
   const [confirmedOrder, setConfirmedOrder] = useState<CustomerOrder | null>(
@@ -74,7 +72,7 @@ function CheckoutInner() {
   );
 
   const activeAddressObj =
-    addresses.find((a) => a.id === selectedAddrId) ?? addresses[0];
+    addresses.find((a) => a.id === selectedAddrId) ?? defaultAddr;
   const formattedAddress = activeAddressObj
     ? `${activeAddressObj.label} — ${activeAddressObj.street}, ${activeAddressObj.city} ${activeAddressObj.pincode}, ${activeAddressObj.state}`
     : "No delivery address selected";
@@ -89,30 +87,33 @@ function CheckoutInner() {
       setStepError("Please enter a valid email address.");
       return;
     }
-    if (chkPhone.trim().length < 7) {
-      setStepError("Please enter a valid mobile number.");
+    if (!isIndianMobile(chkPhone)) {
+      setStepError("Please enter a valid 10-digit Indian mobile number.");
       return;
     }
     setStep(2);
   }
 
-  function handleSaveNewAddress(e: React.FormEvent) {
+  async function handleSaveNewAddress(e: React.FormEvent) {
     e.preventDefault();
     setStepError("");
-    if (!newLabel.trim() || !newStreet.trim() || !newCity.trim() || !newPin.trim()) {
+    if (!newLabel.trim() || !newStreet.trim() || !newCity.trim() || !newState.trim() || !newPin.trim()) {
       setStepError("Please fill all required address fields.");
       return;
     }
-    addAddress({
+    if (!isIndianPin(newPin)) { setStepError("Please enter a valid six-digit PIN code (not starting with zero)."); return; }
+    const newAddressId = await addAddress({
       label: newLabel.trim(),
       recipientName: chkName,
       street: newStreet.trim(),
       city: newCity.trim(),
-      state: newState.trim() || "Karnataka",
+      state: newState.trim(),
       pincode: newPin.trim(),
       phone: chkPhone,
-      isDefault: true,
+      isDefault: addresses.length === 0,
     });
+    if(!newAddressId){setStepError("Address could not be saved. Please retry.");return;}
+    setSelectedAddrId(newAddressId);
     setShowNewAddr(false);
     setNewLabel("");
     setNewStreet("");
@@ -127,13 +128,16 @@ function CheckoutInner() {
       setStepError("Please select or add a delivery address.");
       return;
     }
+    if (!isIndianPin(activeAddressObj.pincode)) { setStepError("Please select a delivery address with a valid PIN code."); return; }
     setStep(3);
   }
 
-  function handleConfirmOrder() {
+  async function handleConfirmOrder() {
+    if (isPlacing) return;
     setStepError("");
+    if (!isIndianMobile(chkPhone) || !activeAddressObj || !isIndianPin(activeAddressObj.pincode)) { setStepError("Please verify your mobile number and delivery PIN code."); return; }
     setIsPlacing(true);
-    window.setTimeout(async () => {
+    try {
       const order = await placeOrder({
         customerName: chkName,
         customerEmail: chkEmail,
@@ -142,14 +146,13 @@ function CheckoutInner() {
         deliveryNotes,
         paymentMethod: payMethod,
       });
-      setIsPlacing(false);
       if (!order) {
         setStepError("Stock changed while you were checking out. Please review your cart and try again.");
         return;
       }
       setConfirmedOrder(order);
       setStep(5);
-    }, 500);
+    } catch (error) { setStepError(error instanceof Error ? error.message : "Order could not be confirmed. Please retry."); } finally { setIsPlacing(false); }
   }
 
   if (hydrated && cart.length === 0 && !confirmedOrder) {
@@ -588,7 +591,7 @@ function CheckoutInner() {
                 4. Payment Method
               </h2>
               <p className="text-sm text-on-surface-variant mb-6">
-                Choose a payment method. No real payment will be charged in this frontend preview.
+                Choose a simulated payment method. No money will be charged. Do not enter real payment details.
               </p>
 
               <div className="flex flex-col gap-3">
@@ -614,26 +617,12 @@ function CheckoutInner() {
                         UPI / QR (GPay, PhonePe, BHIM)
                       </span>
                       <span className="block text-xs text-on-surface-variant">
-                        Instant verification with zero convenience fee
+                        Simulated UPI payment; no UPI ID needed
                       </span>
                     </span>
                   </span>
                   <QrCode className="w-5 h-5 text-primary" aria-hidden="true" />
                 </label>
-
-                {payMethod === "UPI / QR (GPay, PhonePe, BHIM)" && (
-                  <div className="px-4 pb-2">
-                    <label className="block text-xs font-label font-semibold text-primary mb-1">
-                      UPI ID
-                    </label>
-                    <input name="checkout-upi-id"
-                      type="text"
-                      value={upiId}
-                      onChange={(e) => setUpiId(e.target.value)}
-                      className="w-full sm:w-80 rounded-md border border-outline-variant bg-surface px-3 py-2 text-sm"
-                    />
-                  </div>
-                )}
 
                 <label
                   className={`p-4 rounded-xl cursor-pointer flex items-center justify-between ${
@@ -655,7 +644,7 @@ function CheckoutInner() {
                         Credit or Debit Card
                       </span>
                       <span className="block text-xs text-on-surface-variant">
-                        Visa, Mastercard, RuPay
+                        Simulated card payment; no card details needed
                       </span>
                     </span>
                   </span>
@@ -664,33 +653,6 @@ function CheckoutInner() {
                     aria-hidden="true"
                   />
                 </label>
-
-                {payMethod === "Credit or Debit Card" && (
-                  <div className="px-4 pb-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-label font-semibold text-primary mb-1">
-                        Last 4 Digits
-                      </label>
-                      <input name="checkout-card-last-four"
-                        type="text"
-                        maxLength={4}
-                        value={cardLast4}
-                        onChange={(e) => setCardLast4(e.target.value)}
-                        className="w-full rounded-md border border-outline-variant bg-surface px-3 py-2 text-sm font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-label font-semibold text-primary mb-1">
-                        Expiry
-                      </label>
-                      <input name="checkout-card-expiry"
-                        type="text"
-                        placeholder="MM/YY"
-                        className="w-full rounded-md border border-outline-variant bg-surface px-3 py-2 text-sm font-mono"
-                      />
-                    </div>
-                  </div>
-                )}
 
                 <label
                   className={`p-4 rounded-xl cursor-pointer flex items-center justify-between ${
@@ -712,7 +674,7 @@ function CheckoutInner() {
                         Net Banking
                       </span>
                       <span className="block text-xs text-on-surface-variant">
-                        All major Indian banks supported
+                        Simulated banking payment; no bank details needed
                       </span>
                     </span>
                   </span>
@@ -722,20 +684,6 @@ function CheckoutInner() {
                   />
                 </label>
 
-                {payMethod === "Net Banking" && (
-                  <div className="px-4 pb-2">
-                    <select name="checkout-bank"
-                      value={bankName}
-                      onChange={(e) => setBankName(e.target.value)}
-                      className="w-full sm:w-80 rounded-md border border-outline-variant bg-surface px-3 py-2 text-sm"
-                    >
-                      <option>HDFC Bank</option>
-                      <option>ICICI Bank</option>
-                      <option>State Bank of India</option>
-                      <option>Axis Bank</option>
-                    </select>
-                  </div>
-                )}
               </div>
 
               <div className="mt-6 flex items-center justify-between">
@@ -756,7 +704,7 @@ function CheckoutInner() {
                   <span>
                     {isPlacing
                       ? "Confirming Order..."
-                      : `Pay ${formatINR(cartTotal)} & Place Order`}
+                      : "Place Test Order - No Payment"}
                   </span>
                 </button>
               </div>

@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
+import {isConfiguredServiceRole} from "@/lib/server-supabase-key";
 export const runtime="nodejs";
-function config(){const url=process.env.NEXT_PUBLIC_SUPABASE_URL, anon=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, secret=process.env.SUPABASE_SERVICE_ROLE_KEY; if(!url||!anon||!secret)throw Error("Server staff provisioning is not configured."); return {url,anon,secret};}
+function config(){const url=process.env.NEXT_PUBLIC_SUPABASE_URL, anon=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, secret=process.env.SUPABASE_SERVICE_ROLE_KEY; if(!url||!anon||!secret||!isConfiguredServiceRole(url,secret))throw Error("Private server credential is missing or incorrect. Configure the Pavan service-role key."); return {url,anon,secret};}
 async function api(path:string,key:string,bearer:string,init:RequestInit={}){const {url}=config();const r=await fetch(url+path,{...init,headers:{apikey:key,Authorization:"Bearer "+bearer,"Content-Type":"application/json",...init.headers},cache:"no-store"});const data=await r.json().catch(()=>null);if(!r.ok) throw Error(data?.message||data?.msg||"Supabase request failed.");return data;}
 export async function POST(request:Request){try{
  const {anon,secret}=config();const token=request.headers.get("authorization")?.replace(/^Bearer /,"");if(!token)return NextResponse.json({error:"Sign in required."},{status:401});
  const user=await api("/auth/v1/user",anon,token);
  const roles=await api("/rest/v1/photo_v2_staff?select=role,active&user_id=eq."+user.id,anon,token);
- if(roles[0]?.role!=="admin"||!roles[0].active)return NextResponse.json({error:"Admin access required."},{status:403});
+ const own=await api("/rest/v1/photo_profiles?select=active&id=eq."+user.id,anon,token);
+ if(roles[0]?.role!=="admin"||!roles[0].active||!own[0]?.active)return NextResponse.json({error:"Admin access required."},{status:403});
  const {name,email,phone,password}=await request.json();
  if(typeof name!=="string"||name.trim().length<2||typeof email!=="string"||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||typeof password!=="string"||password.length<10||password.length>64)return NextResponse.json({error:"Check account details and password."},{status:400});
  const created=await api("/auth/v1/admin/users",secret,secret,{method:"POST",body:JSON.stringify({email,password,email_confirm:true,user_metadata:{name:name.trim(),phone:typeof phone==="string"?phone.trim():""}})});

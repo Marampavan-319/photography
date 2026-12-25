@@ -10,11 +10,9 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  CheckCircle2,
   Heart,
   PhoneCall,
   ShoppingBag,
-  Sparkles,
   X,
 } from "lucide-react";
 import { getComboBySlug } from "@/data/combos";
@@ -26,14 +24,22 @@ import {
   validateGoogleDriveLink,
 } from "@/lib/driveLink";
 import { useStore } from "@/context/StoreContext";
+import { customerPurchaseReadiness, customerPurchaseLabel } from "@/lib/customer-page-data";
 import type { UploadedCustomerPhoto, UploadedPhotoGroup } from "@/types/store";
 import { comboOptionStockKey, isProductPaused, readProductStock } from "@/lib/portal-data";
 
 export default function ComboDetailPage() {
-  const params = useParams<{ slug: string }>();
+  const { slug } = useParams<{ slug: string }>();
+  return <ComboDetailInner key={slug} slug={slug} />;
+}
+
+function ComboDetailInner({ slug }: { slug: string }) {
   const router = useRouter();
-  const combo = getComboBySlug(params.slug);
-  const { addComboToCart, toggleWishlist, isWishlisted, hydrated } = useStore();
+  const combo = getComboBySlug(slug);
+  const { addComboToCart, toggleWishlist, isWishlisted, hydrated, sessionReady, isLoggedIn, customerDataStatus, loadCustomerResource } = useStore();
+  const purchaseReadiness = customerPurchaseReadiness(sessionReady,isLoggedIn,customerDataStatus);
+  const purchaseRetry = purchaseReadiness === "inventory-error" || purchaseReadiness === "cart-error";
+  const purchaseDisabled = purchaseReadiness !== "ready" && !purchaseRetry;
 
   const [selectedOptionId, setSelectedOptionId] = useState<string>(
     combo?.options[0]?.id ?? ""
@@ -97,11 +103,6 @@ export default function ComboDetailPage() {
       (current + direction + galleryImages.length) % galleryImages.length
     );
   };
-
-  useEffect(() => {
-    setCurrentImageIndex(0);
-    setIsImageViewerOpen(false);
-  }, [selectedOption?.id]);
 
   useEffect(() => {
     if (galleryImages.length < 2 || isImageViewerOpen) return;
@@ -181,6 +182,7 @@ export default function ComboDetailPage() {
 
   const handleSelectOption = (nextOptionId: string) => {
     setSelectedOptionId(nextOptionId);
+    if (nextOptionId !== selectedOptionId) { setCurrentImageIndex(0); setIsImageViewerOpen(false); }
     setQty(1);
     setUpgradeSelected(false);
     setPhotoMap({});
@@ -235,7 +237,7 @@ export default function ComboDetailPage() {
   const selectedStockKey = comboOptionStockKey(combo.slug, selectedOption.id, Boolean(upgradeSelected && selectedOption.upgradeOption));
   const selectedStock = stockMap[selectedStockKey] ?? 0;
   const selectedPaused = isProductPaused(selectedStockKey);
-  const selectedAvailable = selectedStock > 0 && !selectedPaused;
+  const selectedAvailable = customerDataStatus.inventory === "ready" && selectedStock > 0 && !selectedPaused;
 
   const unitPrice =
     selectedOption.price +
@@ -244,6 +246,8 @@ export default function ComboDetailPage() {
       : 0);
 
   const handleAddToCart = () => {
+    if (purchaseRetry) { void loadCustomerResource(purchaseReadiness === "inventory-error" ? "inventory" : "cart").catch(()=>{}); return; }
+    if (purchaseReadiness !== "ready") return;
     if (!selectedAvailable) { setFormError(selectedPaused ? "This combo variant is temporarily unavailable." : "This combo variant is currently out of stock."); return; }
     if (qty > selectedStock) { setFormError(`Only ${selectedStock} bundle(s) are available for this variant.`); return; }
     if (selectedOption.priceOnRequest) {
@@ -801,7 +805,8 @@ export default function ComboDetailPage() {
                   <button
                     type="button"
                     onClick={handleAddToCart}
-                    disabled={!selectedAvailable || selectedOption.priceOnRequest}
+                    disabled={purchaseDisabled || (!purchaseRetry && !selectedAvailable) || selectedOption.priceOnRequest}
+                    aria-busy={purchaseDisabled}
                     className={`flex-1 inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full font-label text-sm font-semibold transition-all cursor-pointer shadow-sm ${
                       allPhotosComplete
                         ? "bg-primary text-on-primary hover:bg-secondary"
@@ -810,7 +815,7 @@ export default function ComboDetailPage() {
                   >
                     <ShoppingBag className="w-4 h-4" aria-hidden="true" />
                     <span>
-                      {!selectedAvailable ? (selectedPaused ? "Variant Paused" : "Out of Stock") : allPhotosComplete
+                      {purchaseReadiness !== "ready" ? customerPurchaseLabel(purchaseReadiness) : !selectedAvailable ? (selectedPaused ? "Variant Paused" : "Out of Stock") : allPhotosComplete
                         ? `Add Combo to Cart · ${formatINR(unitPrice * qty)}`
                         : `Complete ${
                             selectedOption.photoRequirements.length -

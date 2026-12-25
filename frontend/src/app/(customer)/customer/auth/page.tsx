@@ -12,12 +12,14 @@ import {
   UserCheck,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
+import { isIndianMobile } from "@/lib/customer-contact-validation";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 
 type AuthView = "login" | "register";
 
 export default function CustomerAuthPage() {
   const router = useRouter();
+  useEffect(() => { router.prefetch("/"); }, [router]);
   const {
     hydrated,
     isLoggedIn,
@@ -45,6 +47,7 @@ export default function CustomerAuthPage() {
   const [regEmail, setRegEmail] = useState("");
   const [regPhone, setRegPhone] = useState("");
   const [regReferralCode, setRegReferralCode] = useState("");
+  useEffect(()=>{ const timer=window.setTimeout(()=>{const ref=new URLSearchParams(window.location.search).get("ref")??window.localStorage.getItem("mp_pending_referral_v1");if(ref)setRegReferralCode(current=>current||ref.trim());},0);return()=>window.clearTimeout(timer);},[]);
   const [regPass, setRegPass] = useState("");
   const [regConfirm, setRegConfirm] = useState("");
   const [regError, setRegError] = useState("");
@@ -78,6 +81,7 @@ export default function CustomerAuthPage() {
     if (isSubmittingLogin) return;
     setLoginError("");
     setIsSubmittingLogin(true);
+    performance.clearMarks("mp-customer-sign-in-click"); performance.mark("mp-customer-sign-in-click");
     try {
       const res = await login(loginEmail, loginPass);
       if (!res.ok) {
@@ -85,8 +89,10 @@ export default function CustomerAuthPage() {
         setIsSubmittingLogin(false);
         return;
       }
-      // Keep the submitting view until navigation unmounts this page.
+      performance.mark("mp-customer-auth-complete"); performance.measure("mp-customer-auth-duration","mp-customer-sign-in-click","mp-customer-auth-complete");
+      // Authentication is complete; if navigation is slow, show the signed-in fallback instead of a stuck spinner.
       setLoginEmail("");setLoginPass("");
+      setIsSubmittingLogin(false);
       router.replace("/");
     } catch {
       setLoginError("Unable to sign in. Please try again.");
@@ -103,33 +109,31 @@ export default function CustomerAuthPage() {
       return;
     }
     setForgotSent(true);
-    showToast("Password recovery is not available in this frontend-only prototype.", "info");
+    showToast("Password recovery is not configured for this testing environment.", "info");
   }
 
-  function handleRegister(e: React.FormEvent) {
+  async function handleRegister(e: React.FormEvent) {
     e.preventDefault();
+    if (isSubmittingReg) return;
     setRegError("");
-    if (regPass !== regConfirm) {
-      setRegError("Passwords do not match.");
-      return;
-    }
+    if (regName.trim().length < 2) { setRegError("Please enter your full name."); return; }
+    if (!isIndianMobile(regPhone)) { setRegError("Please enter a valid Indian mobile number."); return; }
+    if (regPass.length < 6) { setRegError("Password must be at least 6 characters."); return; }
+    if (regPass !== regConfirm) { setRegError("Passwords do not match."); return; }
     setIsSubmittingReg(true);
-    window.setTimeout(async () => {
+    try {
       const res = await registerCustomer({
-        name: regName,
-        email: regEmail,
-        phone: regPhone,
+        name: regName.trim(),
+        email: regEmail.trim(),
+        phone: regPhone.trim(),
         password: regPass,
-        referralCode: regReferralCode,
+        referralCode: regReferralCode.trim(),
       });
-      if (!res.ok) {
-        setRegError(res.error || "Please review your registration details.");
-        setIsSubmittingReg(false);
-      } else {
-        setRegEmail("");setRegPass("");setRegConfirm("");
-        router.replace("/");
-      }
-    }, 250);
+      if (!res.ok) { setRegError(res.error || "Please review your registration details."); return; }
+      setRegEmail(""); setRegPass(""); setRegConfirm("");
+      router.replace("/");
+    } catch { setRegError("Registration is unavailable. Please try again."); }
+    finally { setIsSubmittingReg(false); }
   }
 
   if (hydrated && isLoggedIn && !isSubmittingLogin && !isSubmittingReg) {
@@ -273,7 +277,7 @@ export default function CustomerAuthPage() {
                   <h3 className="font-headline text-lg font-semibold">Reset Password</h3>
                 </div>
                 <p className="text-xs text-on-surface-variant">
-                  Password recovery will be available after account services are connected.
+                  Password recovery is not enabled in this testing environment. No reset email was sent.
                 </p>
                 {forgotError && (
                   <div role="alert" className="p-2.5 rounded-lg bg-error-container text-on-error-container text-xs font-semibold">
@@ -301,7 +305,7 @@ export default function CustomerAuthPage() {
                 <div className="flex items-center gap-2">
                   {!forgotSent && (
                     <button type="submit" className="flex-1 py-2.5 px-4 rounded-full bg-primary text-on-primary font-label text-xs font-semibold hover:bg-secondary cursor-pointer">
-                      Send Reset Link
+                      Check Recovery Availability
                     </button>
                   )}
                   <button type="button" onClick={() => setShowForgot(false)} className="px-4 py-2.5 rounded-full border border-outline-variant text-primary font-label text-xs font-semibold hover:bg-surface-container-lowest cursor-pointer">
@@ -362,7 +366,7 @@ export default function CustomerAuthPage() {
                   autoComplete="off"
                   className="rounded-md border border-outline-variant bg-surface px-3.5 py-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                 />
-                <span className="text-xs text-on-surface-variant">Have a referral code? Enter it to connect your account with that Ambassador.</span>
+                <span className="text-xs text-on-surface-variant">Optional. Your referral code will be validated when your new account is created.</span>
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="flex flex-col gap-1">
@@ -389,7 +393,7 @@ export default function CustomerAuthPage() {
 
         <div className="mt-6 pt-4 border-t border-outline-variant flex items-center justify-center gap-2 text-xs text-on-surface-variant">
           <ShieldCheck className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-          <span>Prototype authentication: one built-in account plus accounts saved in this browser.</span>
+          <span>Customer authentication is handled by Supabase.</span>
         </div>
       </section>
     </main>

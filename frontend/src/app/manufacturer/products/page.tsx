@@ -1,10 +1,13 @@
 "use client";
+import {useManufacturerResource} from "@/hooks/useManufacturerResource";
+import {ManufacturerLoadingState} from "@/components/manufacturer/ManufacturerLoadingState";
 import { catalogueThumbnailProps, catalogueImageSrc } from "@/lib/catalogue-image-src";
 import { backendStockUpdate } from "@/lib/backend-v2";
 import { backendPausedIds } from "@/lib/portal-data";
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   ArrowRight,
   ArrowUpDown,
@@ -21,13 +24,29 @@ import { COMBO_COLLECTIONS } from "@/data/combos";
 import {
   listStockMovements,
   comboOptionStockKey,
-  PAUSED_PRODUCTS_KEY,
   readProductStock,
   productVariantStockKeys,
   type ProductStock,
   type StockMovement,
 } from "@/lib/portal-data";
 import { ManufacturerShell } from "@/components/manufacturer/ManufacturerShell";
+
+function comboStockKeys(combo: (typeof COMBO_COLLECTIONS)[number]) {
+  return combo.options.flatMap(option => [comboOptionStockKey(combo.slug, option.id), ...(option.upgradeOption ? [comboOptionStockKey(combo.slug, option.id, true)] : [])]);
+}
+
+function stockHistoryLabel(sku: string): string {
+  for(const product of PRODUCTS){
+    if(sku===product.id)return product.name;
+    const prefix="product-"+product.id+"-";
+    if(sku.startsWith(prefix)){const options=[...new URLSearchParams(sku.slice(prefix.length))].map(([label,value])=>label+": "+value);return [product.name,...options].join(" · ");}
+  }
+  for(const combo of COMBO_COLLECTIONS){for(const option of combo.options){
+    const base=comboOptionStockKey(combo.slug,option.id);
+    if(sku===base||sku===comboOptionStockKey(combo.slug,option.id,true))return [combo.name,option.comboTitle||option.tierLabel,...(sku!==base?["Upgraded"]:[])].join(" · ");
+  }}
+  return sku;
+}
 
 type CatalogueUnifiedItem =
   | {
@@ -60,6 +79,7 @@ type CatalogueUnifiedItem =
     };
 
 export default function ManufacturerProductsPage() {
+  const resource=useManufacturerResource("inventory");
   const [viewMode, setViewMode] = useState<"catalogue" | "history">(
     "catalogue"
   );
@@ -180,7 +200,7 @@ export default function ManufacturerProductsPage() {
           return product ? productVariantStockKeys(product.id, product.optionGroups).reduce((sum, key) => sum + (stockMap[key] ?? 0), 0) : 0;
         }
         const combo = COMBO_COLLECTIONS.find((entry) => entry.slug === item.slug);
-        return combo ? combo.options.reduce((sum, option) => sum + (stockMap[comboOptionStockKey(combo.slug, option.id)] ?? 0), 0) : 0;
+        return combo ? comboStockKeys(combo).reduce((sum, key) => sum + (stockMap[key] ?? 0), 0) : 0;
       };
       return [...list].sort((a, b) => totalFor(a) - totalFor(b));
     }
@@ -190,13 +210,11 @@ export default function ManufacturerProductsPage() {
   async function togglePause(itemId:string,itemName:string){const isPaused=pausedIds.includes(itemId);try{await backendStockUpdate(itemId,null,"",isPaused);setPausedIds(backendPausedIds());setStatusNote(itemName+(isPaused?" is active.":" is paused."));}catch(e){setStatusNote((e as Error).message);}}
 
   const standaloneVariantKeys = PRODUCTS.flatMap((item) => productVariantStockKeys(item.id, item.optionGroups));
-  const totalUnitsAvailable =
-    standaloneVariantKeys.reduce((sum, key) => sum + (stockMap[key] ?? 0), 0) +
-    COMBO_COLLECTIONS.reduce((sum, combo) => sum + combo.options.reduce((optionSum, option) => optionSum + (stockMap[comboOptionStockKey(combo.slug, option.id)] ?? 0), 0), 0);
-  const lowOrOutCount =
-    standaloneVariantKeys.filter((key) => (stockMap[key] ?? 0) <= 5).length +
-    COMBO_COLLECTIONS.reduce((sum, combo) => sum + combo.options.filter((option) => (stockMap[comboOptionStockKey(combo.slug, option.id)] ?? 0) <= 5).length, 0);
+  const allVariantKeys = [...new Set([...standaloneVariantKeys, ...COMBO_COLLECTIONS.flatMap(comboStockKeys)])];
+  const totalUnitsAvailable = allVariantKeys.reduce((sum, key) => sum + (stockMap[key] ?? 0), 0);
+  const lowOrOutCount = allVariantKeys.filter(key => (stockMap[key] ?? 0) <= 5).length;
 
+  if(resource.state!=="ready")return <ManufacturerShell activeTab="products"><ManufacturerLoadingState {...resource}/></ManufacturerShell>;
   return (
     <ManufacturerShell
       activeTab="products"
@@ -415,7 +433,7 @@ export default function ManufacturerProductsPage() {
                         href={item.href}
                         className="block border-b border-[#E5E7EB] bg-[#F8F9FA]"
                       >
-                        <img
+                        <Image unoptimized width={384} height={160}
                           {...catalogueThumbnailProps(catalogueImageSrc(item.img))}
                           alt={item.name}
                           className="h-28 sm:h-32 xl:h-36 w-full object-contain transition-transform duration-300 hover:scale-[1.02]"
@@ -576,9 +594,6 @@ export default function ManufacturerProductsPage() {
                 </div>
                 <div className="divide-y divide-[#E5E7EB]">
                   {movements.map((movement) => {
-                    const matched = allItems.find(
-                      (item) => item.id === movement.productId
-                    );
                     return (
                       <article
                         key={movement.id}
@@ -586,7 +601,7 @@ export default function ManufacturerProductsPage() {
                       >
                         <div className="min-w-0">
                           <p className="text-sm font-semibold text-[#111827]">
-                            {matched?.name || movement.productId}
+                            {stockHistoryLabel(movement.productId)}
                           </p>
                           <p className="mt-1 text-xs text-[#6B7280]">
                             {movement.reason || "No reason provided"}

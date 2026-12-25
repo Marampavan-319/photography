@@ -1,6 +1,7 @@
 "use client";
 
 import JSZip from "jszip";
+import { backendStaffOrderPhotoUrl } from "@/lib/backend-v2";
 import type { ManufacturerOrder } from "@/lib/portal-data";
 import type { UploadedCustomerPhoto } from "@/types/store";
 
@@ -36,7 +37,8 @@ function isRealCustomerUpload(
   photo: UploadedCustomerPhoto | undefined,
   catalogueImg: string
 ): photo is UploadedCustomerPhoto {
-  if (!photo || !photo.dataUrl) return false;
+  if (!photo || (!photo.dataUrl && !photo.backendPath)) return false;
+  if(photo.backendPath)return true;
   // Never package catalogue thumbnails in place of customer uploads.
   if (photo.dataUrl === catalogueImg && !photo.dataUrl.startsWith("data:")) {
     return false;
@@ -154,7 +156,8 @@ export function countOrderUploadedPhotos(order: ManufacturerOrder): number {
 async function resolvePhotoBytes(
   photo: UploadedCustomerPhoto
 ): Promise<Uint8Array | null> {
-  const src = photo.dataUrl;
+  let src = photo.dataUrl;
+  if(photo.backendPath){try{src=await backendStaffOrderPhotoUrl(photo.backendPath);}catch{return null;}}
   if (!src) return null;
 
   if (src.startsWith("data:")) {
@@ -261,10 +264,10 @@ export async function downloadOrderPhotosZip(
     }
   }
 
-  if (addedCount === 0) {
+  if (addedCount !== totalPhotos) {
     return {
       ok: false,
-      error: "Uploaded photo files for this order could not be retrieved.",
+      error: "One or more order photos could not be retrieved. Retry before downloading a complete ZIP.",
     };
   }
 

@@ -1,9 +1,12 @@
 "use client";
+import {useManufacturerResource} from "@/hooks/useManufacturerResource";
+import {ManufacturerLoadingState} from "@/components/manufacturer/ManufacturerLoadingState";
 
 import { catalogueAsset, catalogueImageSrc } from "@/lib/catalogue-image-src";
 import { cartItemStockKey } from "@/lib/portal-data";
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useParams } from "next/navigation";
 import {
   ArrowLeft,
@@ -68,12 +71,18 @@ function findComboOption(item: ManufacturerOrder["items"][number]) {
 }
 
 export default function ManufacturerOrderDetailPage() {
+  const resource=useManufacturerResource("orders");
   const params = useParams<{ id: string }>();
   const [order, setOrder] = useState<ManufacturerOrder | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [downloadingZip, setDownloadingZip] = useState(false);
   const [zipProgress, setZipProgress] = useState(0);
   const [statusNote, setStatusNote] = useState<string | null>(null);
+  const [stageBusy,setStageBusy]=useState(false);
+  const stageSaving=React.useRef(false);
+  const [revertOpen,setRevertOpen]=useState(false);
+  const [revertReason,setRevertReason]=useState("");
+  const [revertError,setRevertError]=useState("");
 
   useEffect(() => {
     const refresh = () => {
@@ -105,6 +114,7 @@ export default function ManufacturerOrderDetailPage() {
   const hasAnyPhotoSubmission =
     totalUploadedPhotos > 0 || driveLinks.length > 0;
 
+  if(resource.state!=="ready")return <ManufacturerShell activeTab="orders"><ManufacturerLoadingState {...resource}/></ManufacturerShell>;
   if (!loaded) {
     return (
       <ManufacturerShell activeTab="orders">
@@ -123,7 +133,7 @@ export default function ManufacturerOrderDetailPage() {
             Order Not Found
           </h1>
           <p className="mt-2 text-sm text-[#6B7280]">
-            This customer order record could not be located in browser storage.
+            This order is unavailable or is not assigned to your Manufacturer account.
           </p>
           <Link
             href="/manufacturer/dashboard?tab=orders"
@@ -142,8 +152,8 @@ export default function ManufacturerOrderDetailPage() {
   const isAtFinalStage =
     order.stageIndex >= MANUFACTURER_ORDER_STAGES.length - 1 || order.status === "Delivered";
 
-  async function handleStageStep(direction: "advance" | "revert") {
-    if (!order) return;
+  async function handleStageStep(direction: "advance" | "revert",reason?:string) {
+    if (!order||stageSaving.current||isAtFinalStage) return;
     const currentIndex = MANUFACTURER_ORDER_STAGES.indexOf(order.status);
     const targetIndex = currentIndex + (direction === "advance" ? 1 : -1);
     const targetStage = MANUFACTURER_ORDER_STAGES[targetIndex];
@@ -151,18 +161,13 @@ export default function ManufacturerOrderDetailPage() {
       setStatusNote(direction === "advance" ? "Order is already at the final production stage." : "Order is already at the first production stage.");
       return;
     }
-    const reason = direction === "revert" ? window.prompt("Enter a reason for reverting this order stage:") : undefined;
-    if (direction === "revert" && !reason?.trim()) {
-      setStatusNote("A reason is required. The order stage was not changed.");
-      return;
-    }
-    const result = await updateManufacturerOrderStage(order.id, targetStage, reason?.trim(), "Manufacturer");
-    if (!result.ok) {
-      setStatusNote(result.error || "Order stage could not be updated.");
-      return;
-    }
-    setOrder(getManufacturerOrderById(params.id));
+    if(direction==="revert"&&(!reason||reason.trim().length<3)){setRevertError("Enter a reason of at least 3 characters.");return;}
+    stageSaving.current=true;setStageBusy(true);
+    try{const result=await updateManufacturerOrderStage(order.id,targetStage,reason?.trim(),"Manufacturer");
+    if(!result.ok){const message=result.error||"Order stage could not be updated.";if(direction==="revert")setRevertError(message);else setStatusNote(message);return;}
+    setOrder(getManufacturerOrderById(params.id));setRevertOpen(false);setRevertReason("");
     setStatusNote(`Order #${order.orderNumber} ${direction === "advance" ? "advanced" : "reverted"} to ${targetStage}.`);
+    }finally{stageSaving.current=false;setStageBusy(false);}
   }
 
   async function handleDownloadAll() {
@@ -392,7 +397,7 @@ export default function ManufacturerOrderDetailPage() {
                     className="space-y-4 rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-4"
                   >
                     <div className="flex flex-col gap-4 sm:flex-row">
-                      <img
+                      <Image unoptimized width={96} height={96}
                         src={catalogueImageSrc(item.img || comboMatch?.option.img || catalogueProduct?.img || catalogueAsset("catalogue_showcase"), item.comboOptionId || item.productId, undefined, cartItemStockKey(item))}
                         alt={item.name}
                         className="h-24 w-24 shrink-0 rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] object-contain"
@@ -458,7 +463,7 @@ export default function ManufacturerOrderDetailPage() {
                                 key={`${comboMatch.option.id}-comp-${compIdx}`}
                                 className="flex items-center gap-3 rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] p-2.5"
                               >
-                                <img
+                                <Image unoptimized width={96} height={96}
                                   src={catalogueImageSrc(resolveComboComponentImage(
                                     comp.name,
                                     comp.size
@@ -566,7 +571,7 @@ export default function ManufacturerOrderDetailPage() {
               <button
                 type="button"
                 onClick={() => handleStageStep("advance")}
-                disabled={isAtFinalStage}
+                disabled={isAtFinalStage || stageBusy}
                 className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#FF5C35] px-4 py-3 font-sans text-xs font-semibold text-[#FFFFFF] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
               >
                 <Truck className="w-4 h-4" aria-hidden="true" />
@@ -575,8 +580,8 @@ export default function ManufacturerOrderDetailPage() {
 
               <button
                 type="button"
-                onClick={() => handleStageStep("revert")}
-                disabled={isAtFirstStage || isAtFinalStage}
+                onClick={()=>{setRevertReason("");setRevertError("");setRevertOpen(true);}}
+                disabled={isAtFirstStage || isAtFinalStage || stageBusy}
                 className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] px-4 py-3 font-sans text-xs font-semibold text-[#111827] hover:bg-[#F8F9FA] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" aria-hidden="true" />
@@ -584,6 +589,7 @@ export default function ManufacturerOrderDetailPage() {
               </button>
             </div>
 
+            {revertOpen&&<div role="dialog" aria-modal="true" aria-label="Revert production stage" className="fixed inset-0 z-[100] grid place-items-center bg-black/40 p-4"><form className="w-full max-w-md rounded-xl bg-white p-6 space-y-4" onSubmit={event=>{event.preventDefault();void handleStageStep("revert",revertReason);}}><h2 className="text-lg font-semibold">Revert production stage</h2><label className="block text-sm">Reason<textarea aria-label="Reason for reverting" value={revertReason} onChange={event=>{setRevertReason(event.target.value);setRevertError("");}} className="mt-2 w-full rounded border p-2" /></label>{revertError&&<p role="alert" className="text-red-600 text-sm">{revertError}</p>}<div className="flex justify-end gap-3"><button type="button" disabled={stageBusy} onClick={()=>setRevertOpen(false)} className="rounded border px-4 py-2">Cancel</button><button type="submit" disabled={stageBusy} className="rounded bg-[#FF5C35] text-white px-4 py-2">Confirm Revert</button></div></form></div>}
             <div className="border-t border-[#E5E7EB] pt-4">
               <h3 className="mb-4 font-sans text-lg font-semibold text-[#111827]">
                 Production Progress

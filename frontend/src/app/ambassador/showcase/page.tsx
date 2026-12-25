@@ -4,6 +4,7 @@ import { catalogueThumbnailProps, catalogueImageSrc } from "@/lib/catalogue-imag
 import { useAmbassadorSession } from "@/hooks/useAmbassadorSession";
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { ArrowRight, ArrowUpDown, Layers, Package, Search, Share2 } from "lucide-react";
 import {
@@ -13,11 +14,8 @@ import {
   resolveProductPrice,
 } from "@/data/catalogue";
 import { COMBO_COLLECTIONS } from "@/data/combos";
-import {
-  type AmbassadorSession,
-  getAmbassadorSession,
-} from "@/lib/ambassador-demo";
-import { comboOptionStockKey, PAUSED_PRODUCTS_KEY, readProductStock, productVariantStockKeys } from "@/lib/portal-data";
+import { comboOptionStockKey, backendPausedIds, readProductStock, productVariantStockKeys } from "@/lib/portal-data";
+import { refreshBackendInventory } from "@/lib/backend-v2";
 import { AmbassadorShell } from "@/components/ambassador/AmbassadorShell";
 
 export default function AmbassadorShowcasePage() {
@@ -28,7 +26,7 @@ export default function AmbassadorShowcasePage() {
     isError: sessionError,
     retry: retrySessionFn,
   } = useAmbassadorSession();
-  const [ready, setReady] = useState(false);
+  const ready=Boolean(session);
   const [category, setCategory] = useState("All");
   const [query, setQuery] = useState("");
   const [sortBy, setSortBy] = useState("featured");
@@ -37,45 +35,27 @@ export default function AmbassadorShowcasePage() {
   );
   const [pausedProductIds, setPausedProductIds] = useState<string[]>([]);
   const [productStock, setProductStock] = useState<Record<string, number>>({});
+  const [inventoryState,setInventoryState]=useState<"loading"|"ready"|"error">("loading");
   const [shareNotice, setShareNotice] = useState("");
 
   useEffect(() => {
-    const refreshPausedProducts = () => {
-      try {
-        const stored = window.localStorage.getItem(PAUSED_PRODUCTS_KEY);
-        const parsed: unknown = stored ? JSON.parse(stored) : [];
-        setPausedProductIds(
-          Array.isArray(parsed)
-            ? parsed.filter((id): id is string => typeof id === "string")
-            : []
-        );
-        setProductStock(readProductStock());
-      } catch {
-        setPausedProductIds([]);
-        setProductStock(readProductStock());
-      }
-    };
-    const timer = window.setTimeout(refreshPausedProducts, 0);
-    window.addEventListener("mp-portal-data-updated", refreshPausedProducts);
-    window.addEventListener("storage", refreshPausedProducts);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener(
-        "mp-portal-data-updated",
-        refreshPausedProducts
-      );
-      window.removeEventListener("storage", refreshPausedProducts);
-    };
-  }, []);
+    if(!session)return;
+    let active=true;
+    const sync=()=>{if(!active)return;setPausedProductIds(backendPausedIds());setProductStock(readProductStock());};
+    const refresh=()=>{void refreshBackendInventory().then(()=>{if(active){sync();setInventoryState("ready");}}).catch(()=>{if(active)setInventoryState("error");});};
+    const timer=window.setTimeout(refresh,0);
+    window.addEventListener("mp-portal-data-updated",sync);
+    window.addEventListener("focus",refresh);
+    return()=>{active=false;window.clearTimeout(timer);window.removeEventListener("mp-portal-data-updated",sync);window.removeEventListener("focus",refresh);};
+  },[session]);
 
   useEffect(() => {
     if (!session) return;
-    setReady(true);
     window.dispatchEvent(new Event("mp-ambassador-session-ready"));
   }, [session]);
 
   async function handleShare(itemName: string, destinationPath: string) {
-    if (!session) return;
+    if (!session?.referralCode) { setShareNotice("No referral code available."); return; }
     const referralUrl = new URL(destinationPath, window.location.origin);
     referralUrl.searchParams.set("ref", session.referralCode);
     const shareData = {
@@ -158,11 +138,11 @@ export default function AmbassadorShowcasePage() {
   }, [category, query, productStock, pausedProductIds]);
 
   useEffect(() => {
-    const ended=()=>{setSession(null);setReady(false);router.replace("/ambassador/auth");};
+    const ended=()=>{setSession(null);router.replace("/ambassador/auth");};
     window.addEventListener("mp-session-ended",ended);
     window.addEventListener("mp-account-access-revoked",ended);
     return()=>{window.removeEventListener("mp-session-ended",ended);window.removeEventListener("mp-account-access-revoked",ended);};
-  },[router]);
+  },[router,setSession]);
 
   if (!ready || !session) {
     return (
@@ -323,12 +303,12 @@ export default function AmbassadorShowcasePage() {
                 const hasUnconfiguredVariant = variantStockKeys.some((key) =>
                   !pausedProductIds.includes(key) && !Object.prototype.hasOwnProperty.call(productStock, key)
                 );
-                const productStockLabel = pausedProductIds.includes(product.id)
+                const productStockLabel = inventoryState!=="ready" ? (inventoryState==="error"?"Availability unavailable":"Checking availability?") : pausedProductIds.includes(product.id)
                   ? "Paused"
                   : hasAvailableVariant
                     ? "In Stock"
                     : hasUnconfiguredVariant
-                      ? "Stock not configured"
+                      ? inventoryState!=="ready"?(inventoryState==="error"?"Availability unavailable":"Checking availability?"):"Stock not configured"
                       : "Out of stock";
                 const activeSize =
                   selectedSizes[product.id] ||
@@ -350,7 +330,7 @@ export default function AmbassadorShowcasePage() {
                       )}`}
                       className="block overflow-hidden bg-[#F8F9FA] border-b border-[#E5E7EB]"
                     >
-                      <img
+                      <Image unoptimized width={384} height={160}
                         {...catalogueThumbnailProps(catalogueImageSrc(activeSizeOption?.img ?? product.img, product.id, activeSizeOption?.label))}
                         alt={activeSizeOption?.variantName ?? product.name}
                         className="h-28 sm:h-32 xl:h-36 w-full object-contain transition-transform duration-300 hover:scale-[1.02]"
@@ -424,7 +404,7 @@ export default function AmbassadorShowcasePage() {
                         </Link>
                         <button
                           type="button"
-                          onClick={() => void handleShare(product.name, `/products/${product.id}`)}
+                          onClick={() => void handleShare(product.name, `/products/${product.id}?size=${encodeURIComponent(activeSize)}`)}
                           className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E5E7EB] bg-white text-[#111827] transition-colors hover:bg-[#FFF4F0] hover:border-[#FF5C35] lg:hidden"
                           aria-label="Share Product"
                         >
@@ -442,7 +422,7 @@ export default function AmbassadorShowcasePage() {
                       </Link>
                       <button
                         type="button"
-                        onClick={() => void handleShare(product.name, `/products/${product.id}`)}
+                        onClick={() => void handleShare(product.name, `/products/${product.id}?size=${encodeURIComponent(activeSize)}`)}
                         className="mt-3 hidden w-full items-center justify-center gap-2 rounded-full border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold text-[#111827] transition-colors hover:bg-[#FFF4F0] hover:border-[#FF5C35] lg:inline-flex"
                         aria-label={`Share ${product.name} using your referral link`}
                       >
@@ -502,7 +482,7 @@ export default function AmbassadorShowcasePage() {
                       href={`/ambassador/showcase/combos/${combo.slug}`}
                       className="block overflow-hidden bg-[#F8F9FA] border-b border-[#E5E7EB]"
                     >
-                      <img
+                      <Image unoptimized width={384} height={160}
                         {...catalogueThumbnailProps(catalogueImageSrc(combo.coverImg, "collection:" + combo.slug))}
                         alt={combo.name}
                         className="h-28 sm:h-32 xl:h-36 w-full object-contain transition-transform duration-300 hover:scale-[1.02]"
@@ -530,7 +510,7 @@ export default function AmbassadorShowcasePage() {
                           const statusLabel = paused
                             ? "Paused"
                             : !configured
-                              ? "Stock not configured"
+                              ? inventoryState!=="ready"?(inventoryState==="error"?"Availability unavailable":"Checking availability?"):"Stock not configured"
                               : quantity > 0
                                 ? `${quantity} available`
                                 : "Out of stock";

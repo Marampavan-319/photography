@@ -1,16 +1,14 @@
 "use client";
 
 import { catalogueImageSrc } from "@/lib/catalogue-image-src";
-import { restoreBackend } from "@/lib/backend-v2";
+import { refreshBackendInventory } from "@/lib/backend-v2";
+import {useAmbassadorSession} from "@/hooks/useAmbassadorSession";
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
+import Image from "next/image";
+import { useParams, useSearchParams } from "next/navigation";
 import { ArrowLeft, CheckCircle2 } from "lucide-react";
 import { getProductById, resolveProductPrice } from "@/data/catalogue";
-import {
-  type AmbassadorSession,
-  getAmbassadorSession,
-} from "@/lib/ambassador-demo";
 import { isProductPaused, readProductStock, productVariantStockKey, type ProductStock } from "@/lib/portal-data";
 import { AmbassadorShell } from "@/components/ambassador/AmbassadorShell";
 
@@ -29,17 +27,16 @@ export default function AmbassadorShowcaseProductPage() {
 }
 
 function AmbassadorShowcaseProductInner() {
-  const router = useRouter();
   const params = useParams<{ id: string }>();
   const searchParams = useSearchParams();
   const initialSizeParam = searchParams.get("size") || "";
 
-  const [session, setSession] = useState<AmbassadorSession | null>(null);
-  const [ready, setReady] = useState(false);
+  const {session,isError:sessionError,retry}=useAmbassadorSession();
+  const ready=Boolean(session);
   const [selectedImage, setSelectedImage] = useState(0);
   const [paused, setPaused] = useState(false);
   const [stockMap, setStockMap] = useState<ProductStock>({});
-  const [availabilityReady, setAvailabilityReady] = useState(false);
+  const [availabilityState,setAvailabilityState]=useState<"loading"|"ready"|"error">("loading");
 
   const product = getProductById(params.id);
 
@@ -80,37 +77,24 @@ function AmbassadorShowcaseProductInner() {
       setPaused(isProductPaused(params.id));
       setStockMap(readProductStock());
     };
-    const timer = window.setTimeout(() => {
-      refreshAvailability();
-      setAvailabilityReady(true);
-    }, 0);
+    if(!session)return;let active=true;
+    const refresh=()=>{void refreshBackendInventory().then(()=>{if(active){refreshAvailability();setAvailabilityState("ready");}}).catch(()=>{if(active)setAvailabilityState("error");});};
+    const timer=window.setTimeout(refresh,0);
     window.addEventListener("mp-portal-data-updated", refreshAvailability);
     window.addEventListener("storage", refreshAvailability);
     return () => {
-      window.clearTimeout(timer);
+      active=false;window.clearTimeout(timer);
       window.removeEventListener("mp-portal-data-updated", refreshAvailability);
       window.removeEventListener("storage", refreshAvailability);
     };
-  }, [params.id]);
+  }, [params.id,session]);
 
-  useEffect(() => {
-    const timer = window.setTimeout(async () => {
-      await restoreBackend().catch(()=>null);
-      const currentSession = getAmbassadorSession();
-      if (!currentSession) {
-        router.replace("/ambassador/auth");
-        return;
-      }
-      setSession(currentSession);
-      setReady(true);
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [router]);
 
-  if (!ready || !availabilityReady || !session) {
+
+  if (!ready || !session) {
     return (
       <main className="min-h-screen grid place-items-center text-[#6B7280]">
-        Opening product details...
+        {sessionError?<button type="button" onClick={retry}>Unable to verify session ? Retry</button>:"Opening product details..."}
       </main>
     );
   }
@@ -203,7 +187,7 @@ function AmbassadorShowcaseProductInner() {
           {/* LEFT: Large Product Image + Gallery + Size Buttons */}
           <section className="space-y-4 lg:col-span-6">
             <div className="overflow-hidden rounded-2xl border border-[#E5E7EB] bg-[#F8F9FA]">
-              <img
+              <Image unoptimized width={768} height={420}
                 src={catalogueImageSrc(activeImage, product.id, undefined, selectedStockKey)}
                 alt={product.name}
                 className="h-[320px] w-full object-contain sm:h-[420px]"
@@ -225,7 +209,7 @@ function AmbassadorShowcaseProductInner() {
                         : "border-[#E5E7EB] hover:border-[#FF5C35]/50"
                     }`}
                   >
-                    <img
+                    <Image unoptimized width={160} height={80}
                       src={catalogueImageSrc(image, product.id, undefined, selectedStockKey)}
                       alt={`${product.name} view ${index + 1}`}
                       className="h-20 w-full object-contain"
@@ -286,7 +270,7 @@ function AmbassadorShowcaseProductInner() {
                 {priceInfo.display}
               </p>
               <p className={`mt-2 text-sm font-semibold ${selectedVariantPaused || (selectedStockConfigured && selectedStock === 0) ? "text-[#FF5C35]" : "text-[#1E9E63]"}`}>
-                {selectedVariantPaused
+                {availabilityState!=="ready"?(availabilityState==="error"?"Availability unavailable; refresh to retry.":"Checking availability?"):selectedVariantPaused
                   ? "This variant is paused by the Manufacturer."
                   : !selectedStockConfigured
                     ? "Stock has not been configured by the Manufacturer yet."

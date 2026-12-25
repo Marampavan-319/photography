@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { ORDER_STAGES, formatINR } from "@/data/catalogue";
 import { useStore } from "@/context/StoreContext";
+import { isIndianMobile, isIndianPin } from "@/lib/customer-contact-validation";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import type { SavedAddress, CustomerOrder } from "@/types/store";
 import { loadCustomerOrderPhotos } from "@/lib/backend-v2";
@@ -54,7 +55,12 @@ function ProfileContent() {
 }
 
 function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
-  const [activeTab, setActiveTab] = useState<ProfileTab>(initialTab);
+  const activeTab = initialTab;
+  function setActiveTab(tab: ProfileTab) {
+    const params = new URLSearchParams(window.location.search);
+    params.set("tab", tab);
+    window.history.replaceState(null, "", "?"+params.toString());
+  }
 
   const {
     hydrated,
@@ -93,7 +99,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
 
   // Personal Details state
   const [profName, setProfName] = useState(profile.name);
-  const [profEmail, setProfEmail] = useState(profile.email);
+  const profEmail = profile.email;
   const [profPhone, setProfPhone] = useState(profile.phone);
   const [profCity, setProfCity] = useState(profile.city);
   const [profSaved, setProfSaved] = useState(false);
@@ -166,6 +172,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
       setProfError("Please provide a valid email address.");
       return;
     }
+    if (profPhone.trim() && !isIndianMobile(profPhone)) { setProfError("Please enter a valid Indian mobile number."); return; }
     const result = await updateProfile({
       name: profName.trim(),
       email: profEmail.trim(),
@@ -204,19 +211,21 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
     setAddrFormOpen(true);
   }
 
-  function handleSaveAddress(e: React.FormEvent) {
+  async function handleSaveAddress(e: React.FormEvent) {
     e.preventDefault();
     setAddrError("");
     if (
       !addrLabel.trim() ||
       !addrStreet.trim() ||
       !addrCity.trim() ||
+      !addrState.trim() ||
       !addrPin.trim()
     ) {
       setAddrError("Please complete all required address fields.");
       return;
     }
 
+    if (!isIndianPin(addrPin) || !isIndianMobile(addrPhone.trim() || profile.phone)) { setAddrError("Please enter a valid Indian mobile number and six-digit PIN code."); return; }
     const payload = {
       label: addrLabel.trim(),
       recipientName: addrRecipient.trim() || profile.name,
@@ -228,11 +237,8 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
       isDefault: addrDefault,
     };
 
-    if (editingAddrId) {
-      updateAddress(editingAddrId, payload);
-    } else {
-      addAddress(payload);
-    }
+    const saved=editingAddrId?await updateAddress(editingAddrId,payload):await addAddress(payload);
+    if(!saved){setAddrError("Address could not be saved. Please retry.");return;}
     setAddrFormOpen(false);
     setEditingAddrId(null);
   }
@@ -410,7 +416,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
                 No Orders Yet
               </h2>
               <p className="text-sm text-on-surface-variant max-w-md">
-                Once you place an order, you can track all 8 studio milestones
+                Once you place an order, you can track all 9 studio milestones
                 here.
               </p>
               <Link
@@ -688,7 +694,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
             Personal Details
           </h2>
           <p className="text-sm text-on-surface-variant mb-6">
-            Update your studio contact details saved in this browser.
+            Update the name, phone and city stored with your customer account. Email changes require verified account recovery.
           </p>
 
           {profError && (
@@ -734,10 +740,8 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
                 id="profEmail"
                 type="email"
                 value={profEmail}
-                onChange={(e) => {
-                  setProfEmail(e.target.value);
-                  setProfSaved(false);
-                }}
+                readOnly
+                aria-readonly="true"
                 className="w-full rounded-md border border-outline-variant bg-surface px-3.5 py-2.5 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
               />
             </div>
@@ -807,7 +811,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
                 Saved Delivery Addresses
               </h2>
               <p className="text-sm text-on-surface-variant">
-                Manage addresses for insured studio courier delivery.
+                Manage addresses for insured studio courier delivery. Addresses are saved securely to your account.
               </p>
             </div>
             <button

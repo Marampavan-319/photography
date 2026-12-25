@@ -14,6 +14,7 @@ import {
   validateGoogleDriveLink,
 } from "@/lib/driveLink";
 import { useStore } from "@/context/StoreContext";
+import { customerPurchaseReadiness, customerPurchaseLabel } from "@/lib/customer-page-data";
 
 interface PhotoUploadOrderModalProps {
   product: Product | null;
@@ -52,7 +53,10 @@ function PhotoUploadOrderModalInner({
   initialSize?: string;
   onClose: () => void;
 }) {
-  const { addToCart, moveWishlistToCart } = useStore();
+  const { addToCart, moveWishlistToCart, sessionReady, isLoggedIn, customerDataStatus, loadCustomerResource } = useStore();
+  const purchaseReadiness = customerPurchaseReadiness(sessionReady,isLoggedIn,customerDataStatus);
+  const purchaseRetry = purchaseReadiness === "inventory-error" || purchaseReadiness === "cart-error";
+  const purchaseDisabled = purchaseReadiness !== "ready" && !purchaseRetry;
 
   const initialOptions = useMemo(() => {
     const map: Record<string, string> = {};
@@ -91,6 +95,8 @@ function PhotoUploadOrderModalInner({
   );
 
   function handleConfirm() {
+    if (purchaseRetry) { void loadCustomerResource(purchaseReadiness === "inventory-error" ? "inventory" : "cart").catch(()=>{}); return; }
+    if (purchaseReadiness !== "ready") return;
     if (usesDriveLink) {
       const validation = validateGoogleDriveLink(googleDriveLink);
       if (!validation.ok) {
@@ -290,11 +296,13 @@ function PhotoUploadOrderModalInner({
             <button
               type="button"
               onClick={handleConfirm}
+              disabled={purchaseDisabled}
+              aria-busy={purchaseDisabled}
               className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-gold-shimmer text-on-tertiary font-label text-xs font-semibold shadow-sm hover:opacity-95 cursor-pointer"
             >
               <ShoppingBag className="w-4 h-4" aria-hidden="true" />
               <span>
-                {mode === "moveFromWishlist" ? "Move to Cart" : "Add to Cart"}
+                {purchaseReadiness !== "ready" ? customerPurchaseLabel(purchaseReadiness) : mode === "moveFromWishlist" ? "Move to Cart" : "Add to Cart"}
               </span>
             </button>
           )}

@@ -1,0 +1,2 @@
+// Server-route-only validation. Never import this module into a client component.
+export function isConfiguredServiceRole(url:string|undefined,key:string|undefined){if(!url||!key)return false;try{if(key.startsWith("sb_secret_"))return true;const claims=JSON.parse(Buffer.from(key.split(".")[1],"base64url").toString("utf8"));return claims.role==="service_role"&&claims.ref===new URL(url).hostname.split(".")[0]&&(!claims.exp||claims.exp>Date.now()/1000);}catch{return false;}}

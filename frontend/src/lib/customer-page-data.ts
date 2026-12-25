@@ -9,7 +9,8 @@ export function customerPageResources(path: string, signedIn: boolean): Customer
   const catalogue = path === "/" || path === "/products" || path.startsWith("/products/") || path.startsWith("/combos/") || path === "/wishlist";
   if (catalogue || path === "/cart" || path === "/checkout") resources.push("inventory");
   if (!signedIn) return resources;
-  if (path === "/cart" || path === "/checkout") resources.push("cart");
+  // Prefetch on purchase-capable pages, without blocking sign-in.
+  if (path === "/cart" || path === "/checkout" || (catalogue && path !== "/")) resources.push("cart");
   // Header avatar is visible throughout the signed-in customer experience.
   resources.push("avatar");
   if (path === "/support") resources.push("tickets");
@@ -27,4 +28,15 @@ export const CUSTOMER_POLL_MS: Partial<Record<CustomerDataResource,number>> = {
 };
 export function customerPollingDue(last:number|undefined,now:number,interval:number,visible:boolean):boolean {
   return visible&&(last===undefined||now-last>=interval);
+}
+
+export type PurchaseReadiness = "ready" | "session" | "inventory-loading" | "inventory-error" | "cart-loading" | "cart-error";
+export function customerPurchaseReadiness(sessionReady:boolean,signedIn:boolean,status:Record<CustomerDataResource,"idle"|"loading"|"ready"|"error">):PurchaseReadiness {
+  if (!sessionReady) return "session"; if (status.inventory === "error") return "inventory-error";
+  if (status.inventory !== "ready") return "inventory-loading";
+  if (signedIn && status.cart === "error") return "cart-error";
+  if (signedIn && status.cart !== "ready") return "cart-loading"; return "ready";
+}
+export function customerPurchaseLabel(state:PurchaseReadiness):string {
+  switch(state){case "session":return "Checking session...";case "inventory-loading":return "Checking availability...";case "inventory-error":return "Retry availability";case "cart-loading":return "Loading your cart...";case "cart-error":return "Retry cart";default:return "Add to Cart";}
 }

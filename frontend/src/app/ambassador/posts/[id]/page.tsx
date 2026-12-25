@@ -1,9 +1,11 @@
 "use client";
 
-import { restoreBackend } from "@/lib/backend-v2";
+import { refreshBackendBusiness } from "@/lib/backend-v2";
+import { useAmbassadorSession } from "@/hooks/useAmbassadorSession";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import Image from "next/image";
+import { useParams } from "next/navigation";
 import {
   ArrowLeft,
   Building2,
@@ -13,21 +15,19 @@ import {
   X,
 } from "lucide-react";
 import {
-  type AmbassadorSession,
   getAmbassadorSession,
   markAmbassadorNotificationRead,
 } from "@/lib/ambassador-demo";
 import {
-  getPublishedPostForAmbassador,
+  getPublishedPostForAmbassador,listPostNotificationsForAmbassador,
   type AdminPost,
   type AdminPostImage,
 } from "@/lib/portal-data";
 import { AmbassadorShell } from "@/components/ambassador/AmbassadorShell";
 
 export default function AmbassadorPostDetailPage() {
-  const router = useRouter();
   const params = useParams<{ id: string }>();
-  const [session, setSession] = useState<AmbassadorSession | null>(null);
+  const {session,isError:sessionError,retry}=useAmbassadorSession();
   const [post, setPost] = useState<AdminPost | null>(null);
   const [ready, setReady] = useState(false);
   const [lightboxImage, setLightboxImage] = useState<AdminPostImage | null>(
@@ -38,25 +38,23 @@ export default function AmbassadorPostDetailPage() {
     const refresh = () => {
       const currentSession = getAmbassadorSession();
       if (!currentSession) {
-        router.replace("/ambassador/auth");
+        setPost(null);setReady(false);
         return;
       }
-      setSession(currentSession);
       const found = getPublishedPostForAmbassador(
         params.id,
         currentSession.ambassadorId
       );
       setPost(found);
       if (found) {
-        markAmbassadorNotificationRead(
-          currentSession.ambassadorId,
-          `postnotif-${found.id}-${currentSession.ambassadorId}`
-        );
+        const notification=listPostNotificationsForAmbassador(currentSession.ambassadorId).find(n=>n.postId===found.id);
+        if(notification&&!notification.read)markAmbassadorNotificationRead(currentSession.ambassadorId,notification.id);
       }
       setReady(true);
     };
 
-    const timer = window.setTimeout(async()=>{await restoreBackend().catch(()=>null);refresh();}, 0);
+    if(!session)return;
+    const timer = window.setTimeout(()=>{void refreshBackendBusiness(true).then(refresh).catch(()=>setReady(true));},0);
     window.addEventListener("mp-portal-data-updated", refresh);
     window.addEventListener("storage", refresh);
     return () => {
@@ -64,12 +62,12 @@ export default function AmbassadorPostDetailPage() {
       window.removeEventListener("mp-portal-data-updated", refresh);
       window.removeEventListener("storage", refresh);
     };
-  }, [params.id, router]);
+  }, [params.id, session]);
 
   if (!ready || !session) {
     return (
       <main className="min-h-screen grid place-items-center text-sm text-[#6B7280]">
-        Loading campus post...
+        {sessionError?<button type="button" onClick={retry}>Unable to verify session. Retry</button>:"Loading campus post..."}
       </main>
     );
   }
@@ -144,7 +142,7 @@ export default function AmbassadorPostDetailPage() {
               </div>
             </div>
             <div className="mt-3 flex max-h-[72vh] items-center justify-center overflow-hidden rounded-xl bg-[#F8F9FA]">
-              <img
+              <Image unoptimized width={1000} height={700}
                 src={lightboxImage.url}
                 alt={lightboxImage.title}
                 className="max-h-[70vh] w-auto object-contain"
@@ -207,7 +205,7 @@ export default function AmbassadorPostDetailPage() {
                     onClick={() => setLightboxImage(img)}
                     className="group relative aspect-[4/3] w-full bg-[#F8F9FA] overflow-hidden cursor-pointer"
                   >
-                    <img
+                    <Image unoptimized width={400} height={300}
                       src={img.url}
                       alt={img.title}
                       className="h-full w-full object-contain group-hover:scale-[1.02] transition-transform"

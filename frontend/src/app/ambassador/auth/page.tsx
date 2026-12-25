@@ -3,20 +3,22 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { KeyRound, ShieldCheck } from "lucide-react";
-import { backendSignIn } from "@/lib/backend-v2";
+import { backendSignInAmbassador } from "@/lib/backend-v2";
 
 export default function AmbassadorAuthPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [notice, setNotice] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitting = useRef(false);
   const [showForgot, setShowForgot] = useState(false);
+  const [verified,setVerified]=useState(false);
+  useEffect(()=>{router.prefetch("/ambassador/dashboard");},[router]);
 
 
   useEffect(() => {
-    const resetCredentials = () => { setEmail("");setPassword(""); };
+    const resetCredentials = () => { setUsername("");setPassword(""); };
     // Reset both React state and browser-restored DOM values.
     const clearRestoredForm = () => {
       resetCredentials();
@@ -41,8 +43,11 @@ export default function AmbassadorAuthPage() {
     submitting.current = true;
     setIsSubmitting(true);
     setNotice("");
+    performance.clearMarks("mp-ambassador-sign-in-click");performance.mark("mp-ambassador-sign-in-click");
     try {
-      await backendSignIn(email, password, "ambassador");
+      await backendSignInAmbassador(username, password);
+      performance.mark("mp-ambassador-auth-complete");performance.measure("mp-ambassador-auth-duration","mp-ambassador-sign-in-click","mp-ambassador-auth-complete");
+      setUsername("");setPassword("");setVerified(true);setIsSubmitting(false);
       router.replace("/ambassador/dashboard");
     } catch (e) {
       setNotice((e as Error).message);
@@ -71,12 +76,13 @@ export default function AmbassadorAuthPage() {
               Ambassador Sign In
             </h2>
             <p className="text-sm text-[#6B7280] mt-1">
-              Sign in with your registered email address or assigned username.
+              Sign in with the username provided by your administrator.
             </p>
           </div>
 
           {!showForgot ? (
             <>
+            {verified&&<button type="button" className="rounded-full bg-[#FF5C35] px-5 py-3 text-sm font-semibold text-white" onClick={()=>router.replace("/ambassador/dashboard")}>Signed in ? Open Dashboard</button>}
             <form data-portal-login autoComplete="off" onSubmit={handleSubmit} className="flex flex-col gap-4">
               {notice && (
                 <div
@@ -89,15 +95,15 @@ export default function AmbassadorAuthPage() {
 
               <label className="flex flex-col gap-1.5">
                 <span className="font-sans text-xs font-semibold text-[#111827]">
-                  Email Address or Username
+                  Username
                 </span>
                 <input
                   type="text"
                   required
                   autoComplete="username"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  placeholder="you@example.com or username"
+                  value={username}
+                  onChange={(event) => setUsername(event.target.value)}
+                  placeholder="Enter your Ambassador username"
                   className="rounded-md border border-[#E5E7EB] bg-[#F8F9FA] px-3.5 py-3 text-sm text-[#111827] focus:border-[#FF5C35] focus:outline-none focus:ring-1 focus:ring-[#FF5C35]"
                 />
               </label>
@@ -131,11 +137,11 @@ export default function AmbassadorAuthPage() {
 
               <button
                 type="submit"
-                disabled={isSubmitting}
+                disabled={isSubmitting||verified}
                 aria-busy={isSubmitting}
                 className="disabled:opacity-70 disabled:cursor-not-allowed mt-1 py-3 px-6 rounded-full bg-[#FF5C35] text-white font-sans text-sm font-semibold hover:bg-[#e84e29] transition-colors cursor-pointer"
               >
-                {isSubmitting ? "Signing In..." : "Sign In"}
+                {isSubmitting ? "Signing In..." : verified?"Signed In":"Sign In"}
               </button>
             </form>
 
@@ -149,7 +155,7 @@ export default function AmbassadorAuthPage() {
                 </h3>
               </div>
               <p className="text-xs leading-relaxed text-[#6B7280]">
-                Password recovery is not connected in this frontend preview. No reset email has been sent. Account recovery will be enabled when the account service is connected.
+                Password recovery is not enabled in this testing environment. Contact your administrator for help.
               </p>
               <button
                 type="button"
@@ -165,7 +171,7 @@ export default function AmbassadorAuthPage() {
 
         <div className="mt-6 pt-4 border-t border-[#E5E7EB] flex items-center justify-center gap-2 text-xs text-[#6B7280]">
           <ShieldCheck className="w-4 h-4 text-[#1E9E63] shrink-0" aria-hidden="true" />
-          <span>Frontend-only account flow. Secure authentication and shared data persistence will be connected by the backend.</span>
+          <span>Ambassador authentication is handled by Supabase.</span>
         </div>
       </section>
       </div>

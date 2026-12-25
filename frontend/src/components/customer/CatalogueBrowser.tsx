@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Search } from "lucide-react";
 import { PRODUCTS } from "@/data/catalogue";
 import { ProductCard } from "@/components/customer/ProductCard";
-import { PAUSED_PRODUCTS_KEY } from "@/lib/portal-data";
+import { backendPausedIds } from "@/lib/portal-data";
 
 interface CatalogueBrowserProps {
   initialCategory?: string;
@@ -19,7 +19,6 @@ export function CatalogueBrowser({
   initialCategory = "All",
   initialQuery = "",
   activeCategory,
-  onCategoryChange,
   title = "Individual Product Catalogue",
   subtitle = "Explore curated photography products by category, size, and price.",
 }: CatalogueBrowserProps) {
@@ -44,21 +43,11 @@ export function CatalogueBrowser({
 
   // Keep the customer catalogue synchronized with Manufacturer availability changes.
   useEffect(() => {
-    const refreshPausedProducts = () => {
-      try {
-        const stored = window.localStorage.getItem(PAUSED_PRODUCTS_KEY);
-        const parsed: unknown = stored ? JSON.parse(stored) : [];
-        setPausedProductIds(Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : []);
-      } catch {
-        setPausedProductIds([]);
-      }
-    };
+    const refreshPausedProducts = () => { setPausedProductIds(backendPausedIds()); };
     refreshPausedProducts();
     window.addEventListener("mp-portal-data-updated", refreshPausedProducts);
-    window.addEventListener("storage", refreshPausedProducts);
     return () => {
       window.removeEventListener("mp-portal-data-updated", refreshPausedProducts);
-      window.removeEventListener("storage", refreshPausedProducts);
     };
   }, []);
 

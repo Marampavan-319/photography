@@ -101,7 +101,7 @@ export function CustomerPhotoUpload({
 
     const nextUploaded: UploadedCustomerPhoto[] = [...basePhotos];
     for (const file of slice) {
-      const result = await processCustomerPhotoUpload(file, compressOptions);
+      const result = await processCustomerPhotoUpload(file, { ...compressOptions, verifyImage: true });
       if (!result.ok) {
         errors.push(result.error);
       } else {

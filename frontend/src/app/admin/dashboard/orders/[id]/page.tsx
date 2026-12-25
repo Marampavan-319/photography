@@ -1,5 +1,7 @@
 "use client";
+import NextImage from "next/image";
 
+import {backendAssignOrder,backendManufacturers,backendManufacturerDirectoryInfo,refreshBackendManufacturers,refreshBackendOrders} from "@/lib/backend-v2";
 import { catalogueImageSrc } from "@/lib/catalogue-image-src";
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -27,18 +29,21 @@ export default function AdminOrderDetailPage() {
   const [downloadingZip, setDownloadingZip] = useState(false);
   const [zipProgress, setZipProgress] = useState(0);
   const [notice, setNotice] = useState("");
+  const [error,setError]=useState("");const [retry,setRetry]=useState(0);
+  const [manufacturerInfo,setManufacturerInfo]=useState(backendManufacturerDirectoryInfo);const [manufacturers,setManufacturers]=useState(backendManufacturers);
+  const [assignment,setAssignment]=useState<string|null>(null);const [assignBusy,setAssignBusy]=useState(false);
 
   useEffect(() => {
-    const refresh = () => { setOrder(getManufacturerOrderById(params.id)); setLoaded(true); };
-    const timer = window.setTimeout(refresh, 0);
+    let active=true;const refresh=()=>{if(active){setOrder(getManufacturerOrderById(params.id));setManufacturers(backendManufacturers());setManufacturerInfo(backendManufacturerDirectoryInfo());}};
+    const timer=window.setTimeout(()=>{void refreshBackendOrders().then(()=>{if(active){refresh();setLoaded(true);}}).catch(e=>{if(active)setError(e.message);});void refreshBackendManufacturers().catch(()=>{});},0);
     window.addEventListener("mp-portal-data-updated", refresh);
     window.addEventListener("storage", refresh);
     return () => {
-      window.clearTimeout(timer);
+      active=false;window.clearTimeout(timer);
       window.removeEventListener("mp-portal-data-updated", refresh);
       window.removeEventListener("storage", refresh);
     };
-  }, [params.id]);
+  }, [params.id,retry]);
 
   const photoGroups = useMemo(() => order ? extractOrderPhotoGroups(order) : [], [order]);
   const photoCount = useMemo(() => photoGroups.reduce((total, group) => total + group.photos.length, 0), [photoGroups]);
@@ -67,8 +72,9 @@ export default function AdminOrderDetailPage() {
     setDownloadingZip(false); setZipProgress(0);
     setNotice(result.ok ? `Downloaded ${result.fileCount} customer photo(s) for ${order.orderNumber} as ${result.zipName}.` : result.error);
   }
+  if(error)return <div role="alert" className="p-8">{error}<button onClick={()=>{setError("");setLoaded(false);setRetry(v=>v+1);}} className="ml-4 underline">Retry</button></div>;
   if (!loaded) return <div className="mx-auto max-w-5xl rounded-xl border border-[#E5E7EB] bg-[#FFFFFF] p-10 text-center text-sm text-[#6B7280]">Loading order details...</div>;
-  if (!order) return <div className="mx-auto max-w-4xl rounded-2xl border border-[#E5E7EB] bg-[#FFFFFF] p-8 text-center"><h1 className="text-xl font-semibold text-[#111827]">Order details unavailable</h1><p className="mt-2 text-sm text-[#6B7280]">This order could not be found in the shared order records available in this browser.</p><Link href="/admin/dashboard/orders" className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#FF5C35] px-4 py-2.5 text-sm font-semibold text-[#FFFFFF] hover:bg-[#E04A26]"><ArrowLeft size={15}/> Back to orders</Link></div>;
+  if (!order) return <div className="mx-auto max-w-4xl rounded-2xl border border-[#E5E7EB] bg-[#FFFFFF] p-8 text-center"><h1 className="text-xl font-semibold text-[#111827]">Order details unavailable</h1><p className="mt-2 text-sm text-[#6B7280]">This order is unavailable or no longer accessible.</p><Link href="/admin/dashboard/orders" className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#FF5C35] px-4 py-2.5 text-sm font-semibold text-[#FFFFFF] hover:bg-[#E04A26]"><ArrowLeft size={15}/> Back to orders</Link></div>;
 
   return <div className="mx-auto max-w-6xl space-y-6">
     <div>
@@ -85,13 +91,14 @@ export default function AdminOrderDetailPage() {
       <div className="flex flex-wrap items-center justify-between gap-4"><div><h2 className="font-semibold text-[#111827]">Order and payment controls</h2><p className="mt-1 text-xs text-[#6B7280]">Admin updates are shared with the Manufacturer and Customer order views.</p></div><div className="flex flex-wrap gap-2"><button type="button" onClick={confirmCustomerPayment} disabled={order.paymentStatus === "Confirmed" || order.paymentStatus === "Refunded"} className="rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] px-3 py-2 text-xs font-semibold text-[#111827] hover:bg-[#F8F9FA] disabled:opacity-40">Confirm customer payment</button><button type="button" onClick={advanceOrderStage} disabled={order.status === "Delivered"} className="rounded-lg bg-[#FF5C35] px-3 py-2 text-xs font-semibold text-[#FFFFFF] hover:bg-[#E04A26] disabled:opacity-40">{order.status === "Delivered" ? "Order delivered" : `Advance to ${MANUFACTURER_ORDER_STAGES[MANUFACTURER_ORDER_STAGES.indexOf(order.status) + 1]}`}</button></div></div>
     </section>
 
+    <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5"><h2 className="font-semibold">Assign manufacturer</h2>{manufacturerInfo.error?<p role="alert" className="mt-2 text-sm text-red-700">{manufacturerInfo.error} <button className="underline" onClick={()=>void refreshBackendManufacturers(true).catch(()=>{})}>Retry</button></p>:!manufacturerInfo.ready?<p role="status">Loading manufacturer accounts...</p>:<div className="mt-3 flex flex-wrap gap-3"><select aria-label="Assigned manufacturer" value={assignment??order.manufacturerId??""} disabled={assignBusy} onChange={event=>setAssignment(event.target.value)} className="rounded-lg border p-2"><option value="">Unassigned</option>{manufacturers.filter(a=>a.active||a.id===order.manufacturerId).map(a=><option key={a.id} value={a.id} disabled={!a.active}>{a.name}</option>)}</select><button className="rounded-lg bg-[#FF5C35] text-white px-4 py-2 disabled:opacity-50" disabled={assignBusy||assignment===null} onClick={async()=>{setAssignBusy(true);try{await backendAssignOrder(order.id,assignment||null);setAssignment(null);setNotice("Manufacturer assignment saved.");}catch(e){setNotice((e as Error).message);}finally{setAssignBusy(false);}}}>Save assignment</button></div>}</section>
     <div className="grid gap-4 lg:grid-cols-2">
       <DetailCard title="Customer information" icon={UserRound}><div className="grid gap-4 sm:grid-cols-2"><Field label="Customer name" value={order.customerName}/><Field label="Phone number" value={order.customerPhone}/><div className="sm:col-span-2"><Field label="Email address" value={order.customerEmail}/></div></div></DetailCard>
       <DetailCard title="Pricing and payment" icon={CreditCard}><div className="space-y-3"><div className="flex justify-between text-sm"><span className="text-[#6B7280]">Subtotal</span><strong>{formatINR(order.subtotal)}</strong></div><div className="flex justify-between text-sm"><span className="text-[#6B7280]">Tax</span><strong>{formatINR(order.gst)}</strong></div><div className="flex justify-between border-t border-[#E5E7EB] pt-3 text-base"><span className="font-semibold">Total</span><strong>{formatINR(order.total)}</strong></div><div className="grid grid-cols-2 gap-4 border-t border-[#E5E7EB] pt-3"><Field label="Payment method" value={order.paymentMethod}/><Field label="Payment status" value={order.paymentStatus || "Pending"}/></div></div></DetailCard>
     </div>
 
     <DetailCard title="Ordered products and variants" icon={Package}>
-      <div className="space-y-4">{order.items.map((item, index) => <div key={`${item.productId}-${index}`} className="flex flex-col gap-3 rounded-xl border border-[#E5E7EB] p-3 sm:flex-row"><img src={catalogueImageSrc(item.img, item.productId)} alt={item.name} className="h-24 w-24 rounded-lg border border-[#E5E7EB] bg-[#F8F9FA] object-cover"/><div className="min-w-0 flex-1"><h3 className="font-semibold text-[#111827]">{item.name}</h3><p className="mt-1 text-xs text-[#DB2777]">{item.category}{item.meta ? ` · ${item.meta}` : ""}</p><div className="mt-2 flex flex-wrap gap-3 text-xs text-[#6B7280]"><span>Quantity: {item.qty}</span><span>Unit price: {formatINR(item.price)}</span><span>Line total: {formatINR(item.price * item.qty)}</span></div>{item.options && Object.keys(item.options).length > 0 && <p className="mt-2 text-xs text-[#6B7280]">{Object.entries(item.options).map(([key, value]) => `${key}: ${value}`).join(" · ")}</p>}</div></div>)}</div>
+      <div className="space-y-4">{order.items.map((item, index) => <div key={`${item.productId}-${index}`} className="flex flex-col gap-3 rounded-xl border border-[#E5E7EB] p-3 sm:flex-row"><NextImage unoptimized width={400} height={300} src={catalogueImageSrc(item.img, item.productId)} alt={item.name} className="h-24 w-24 rounded-lg border border-[#E5E7EB] bg-[#F8F9FA] object-cover"/><div className="min-w-0 flex-1"><h3 className="font-semibold text-[#111827]">{item.name}</h3><p className="mt-1 text-xs text-[#DB2777]">{item.category}{item.meta ? ` · ${item.meta}` : ""}</p><div className="mt-2 flex flex-wrap gap-3 text-xs text-[#6B7280]"><span>Quantity: {item.qty}</span><span>Unit price: {formatINR(item.price)}</span><span>Line total: {formatINR(item.price * item.qty)}</span></div>{item.options && Object.keys(item.options).length > 0 && <p className="mt-2 text-xs text-[#6B7280]">{Object.entries(item.options).map(([key, value]) => `${key}: ${value}`).join(" · ")}</p>}</div></div>)}</div>
     </DetailCard>
 
     <DetailCard title="Customer uploaded photos" icon={Camera}>

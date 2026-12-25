@@ -1,27 +1,14 @@
 "use client";
 
 import { catalogueThumbnailProps, catalogueImageSrc } from "@/lib/catalogue-image-src";
-import React, { useEffect, useState } from "react";
+import React from "react";
 import Link from "next/link";
 import { ArrowRight, Heart } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { COMBO_COLLECTIONS } from "@/data/combos";
-import { comboOptionStockKey, PAUSED_PRODUCTS_KEY, readProductStock, type ProductStock } from "@/lib/portal-data";
 
 export function ComboCollectionSection() {
   const { toggleWishlist, isWishlisted, hydrated } = useStore();
-  const [stock, setStock] = useState<ProductStock>({});
-  const [pausedIds, setPausedIds] = useState<string[]>([]);
-  useEffect(() => {
-    const refresh = () => {
-      setStock(readProductStock());
-      try { const parsed: unknown = JSON.parse(window.localStorage.getItem(PAUSED_PRODUCTS_KEY) || "[]"); setPausedIds(Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : []); } catch { setPausedIds([]); }
-    };
-    refresh();
-    window.addEventListener("mp-portal-data-updated", refresh);
-    window.addEventListener("storage", refresh);
-    return () => { window.removeEventListener("mp-portal-data-updated", refresh); window.removeEventListener("storage", refresh); };
-  }, []);
   return (
     <section
       id="combo-collection"

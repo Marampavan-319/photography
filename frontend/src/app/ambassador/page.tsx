@@ -3,6 +3,7 @@
 import { catalogueHeroProps, catalogueImageSrc } from "@/lib/catalogue-image-src";
 import React from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowRight, Camera, CheckCircle2, Users, ShieldCheck } from "lucide-react";
 
 export default function AmbassadorPortalPage() {
@@ -58,7 +59,7 @@ export default function AmbassadorPortalPage() {
 
             <div className="lg:col-span-5 flex justify-center lg:justify-end">
               <div className="w-full max-w-md rounded-2xl overflow-hidden border border-[#E5E7EB] bg-white p-2">
-                <img
+                <Image unoptimized width={448} height={320}
                   {...catalogueHeroProps(catalogueImageSrc("/images/portal_ambassador.jpg", "site:banners"))}
                   alt="Mindful Photography Ambassador Program"
                   className="w-full h-80 object-cover rounded-xl"

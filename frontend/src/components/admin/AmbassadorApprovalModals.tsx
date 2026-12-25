@@ -1,5 +1,7 @@
 "use client";
 
+import { backendApproveAmbassadorApplication, backendRejectAmbassadorApplication } from "@/lib/backend-v2";
+
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
@@ -7,9 +9,7 @@ import {
   RefreshCw, ShieldCheck, UserCheck, X, XCircle, ArrowRight,
 } from "lucide-react";
 import {
-  approveAmbassadorApplication,
   readApprovedAmbassadors,
-  rejectAmbassadorApplication,
 } from "@/lib/portal-data";
 
 export type PendingApplicationTarget = {
@@ -101,10 +101,10 @@ export function CreateAmbassadorAccountModal({
   }), [password]);
   const passwordValid = Object.values(passwordChecks).every(Boolean);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
-    const cleanUsername = username.trim();
+    const cleanUsername = username.trim().toLowerCase();
     const cleanReferralCode = referralCode.trim().toUpperCase();
     if (!/^[a-zA-Z][a-zA-Z0-9._-]{3,19}$/.test(cleanUsername)) {
       setError("Username must be 4–20 characters, start with a letter, and contain only letters, numbers, dots, underscores or hyphens.");
@@ -133,33 +133,14 @@ export function CreateAmbassadorAccountModal({
     }
 
     setIsSubmitting(true);
-    window.setTimeout(() => {
-      const result = approveAmbassadorApplication(application.id, "Admin", {
-        name: application.name,
-        email: application.email,
-        username: cleanUsername,
-        password,
-        referralCode: cleanReferralCode,
-      });
-      setIsSubmitting(false);
-      if (!result.application || !result.account) {
-        setError(result.error || "This application could not be approved. Please refresh and try again.");
-        return;
-      }
-      setCreatedPreview({
-        name: result.account.name,
-        email: result.account.email,
-        username: result.account.username || cleanUsername,
-        password,
-        referralCode: result.account.referralCode,
-        accountId: result.account.id,
-      });
-      onCreated({
-        name: result.account.name,
-        email: result.account.email,
-        referralCode: result.account.referralCode,
-      });
-    }, 250);
+    try {
+      const account=await backendApproveAmbassadorApplication({id:application.id,username:cleanUsername,password,referralCode:cleanReferralCode});
+      setCreatedPreview({name:account.name,email:account.email,username:account.username,password,referralCode:account.referralCode,accountId:account.id});
+      setPassword("");
+      onCreated({name:account.name,email:account.email,referralCode:account.referralCode});
+    }catch(e){setError((e as Error).message);}
+    finally{setIsSubmitting(false);}
+
   }
 
   return (
@@ -239,7 +220,7 @@ export function CreateAmbassadorAccountModal({
               <span className="text-xs font-semibold text-[#111827]">Password <span className="text-[#FF5C35]">*</span></span>
               <div className="relative mt-1.5">
                 <input type={showPassword ? "text" : "password"} value={password} onChange={(event) => setPassword(event.target.value)}
-                  disabled={isSubmitting} autoComplete="new-password" placeholder="Create a strong password"
+                  disabled={isSubmitting} autoComplete="new-password" placeholder="Create a strong Ambassador password"
                   className="w-full rounded-lg border border-[#E5E7EB] bg-white py-2.5 pl-3 pr-11 text-sm text-[#111827] outline-none focus:border-[#FF5C35]" />
                 <button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Hide password" : "Show password"}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-[#6B7280] hover:text-[#111827]">
@@ -270,7 +251,7 @@ export function CreateAmbassadorAccountModal({
               <div className="flex items-start gap-3">
                 <CheckCircle2 size={20} className="mt-0.5 shrink-0 text-[#1E9E63]" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-[#16834F]">Account created successfully</p>
+                  <p className="text-sm font-semibold text-[#16834F]">Separate Ambassador account created successfully</p>
                   <p className="mt-1 text-xs leading-relaxed text-[#111827]"><strong>{createdPreview.name}</strong> has been approved and activated in the Ambassador Portal.</p>
                   <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
                     <p><span className="text-[#6B7280]">Username:</span> <strong>{createdPreview.username}</strong></p>
@@ -283,12 +264,12 @@ export function CreateAmbassadorAccountModal({
             </div>
             <div className="overflow-hidden rounded-xl border border-[#E5E7EB]">
               <div className="border-b border-[#E5E7EB] bg-[#F8F9FA] px-4 py-3 text-xs">
-                <p className="font-semibold uppercase tracking-wider text-[#6B7280]">Frontend email preview · not sent</p>
+                <p className="font-semibold uppercase tracking-wider text-[#6B7280]">Email preview · not sent</p>
                 <p className="mt-1 text-[#6B7280]">To: <strong className="text-[#111827]">{createdPreview.email}</strong></p>
               </div>
               <div className="space-y-3 p-4 text-xs leading-5 text-[#6B7280]">
                 <p className="font-semibold text-[#111827]">Welcome, {createdPreview.name}!</p>
-                <p>Your Ambassador application has been approved. Your account is ready to use.</p>
+                <p>Your Ambassador application has been approved. Sign in with the username and password below. Your Customer account stays unchanged.</p>
                 <div className="rounded-lg bg-[#F8F9FA] p-3">
                   <p>Username: <strong className="text-[#111827]">{createdPreview.username}</strong></p>
                   <p>Email: <strong className="text-[#111827]">{createdPreview.email}</strong></p>
@@ -322,21 +303,16 @@ export function RejectApplicationModal({
   const [reason, setReason] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  function handleConfirmReject() {
-    setIsSubmitting(true);
-    const trimmedReason = reason.trim();
-    window.setTimeout(() => {
-      rejectAmbassadorApplication(
-        application.id,
-        trimmedReason || undefined,
-        "Admin"
-      );
-      setIsSubmitting(false);
-      onRejected({
-        name: application.name,
-        reason: trimmedReason || undefined,
-      });
-    }, 300);
+  const [error,setError]=useState("");
+  async function handleConfirmReject() {
+    if(isSubmitting)return;
+    setIsSubmitting(true);setError("");
+    const trimmedReason=reason.trim();
+    try {
+      await backendRejectAmbassadorApplication(application.id,trimmedReason);
+      onRejected({name:application.name,reason:trimmedReason||undefined});
+    } catch(e){setError((e as Error).message);}
+    finally{setIsSubmitting(false);}
   }
 
   return (
@@ -396,6 +372,7 @@ export function RejectApplicationModal({
           </span>
           <textarea
             rows={3}
+            maxLength={1500}
             value={reason}
             onChange={(event) => setReason(event.target.value)}
             disabled={isSubmitting}
@@ -404,6 +381,7 @@ export function RejectApplicationModal({
           />
         </label>
 
+        {error&&<p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
         <div className="mt-5 flex flex-col-reverse justify-end gap-2 border-t border-[#E5E7EB] pt-4 sm:flex-row">
           <button
             type="button"

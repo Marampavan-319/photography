@@ -1,9 +1,10 @@
+import type {AdminPost,AdminPostImage} from "@/lib/portal-data";
 import { CUSTOMER_CACHE_MS } from "@/lib/customer-page-data";
-import type { AmbassadorApplication, CustomerOrder, CustomerProfile, CartItem, UploadedCustomerPhoto, SupportTicket } from "@/types/store";
+import type { AmbassadorApplication, CustomerOrder, CustomerProfile, SavedAddress, CartItem, UploadedCustomerPhoto, SupportTicket } from "@/types/store";
 import { ORDER_STAGES } from "@/data/catalogue";
 type Role = "customer" | "admin" | "manufacturer" | "ambassador";
 let ambassadorRef="";export function backendAmbassadorCode(){return ambassadorRef;}
-type Session = { client_session_id?:string; access_token:string; refresh_token:string; expires_at?:number; user:{id:string;email:string} };
+type Session = { client_session_id?:string; access_token:string; expires_at?:number; user:{id:string;email:string} };
 // A tab owns one active portal context. Persisted sessions are independent.
 export function portalForPath(path:string):Role{
  for(const portal of ["admin","manufacturer","ambassador"] as const){
@@ -15,7 +16,7 @@ function routePortal():Role{return typeof window!=="undefined"?portalForPath(win
 let activePortal:Role|null=null;
 function portalKey(portal:Role){return "mp_backend_"+portal+"_session_v3";}
 function contextPortal():Role{return activePortal??routePortal();}
-function storageKey(){return portalKey(contextPortal());}
+
 // Called only at the portal boundary; switching context clears memory, not credentials.
 export function selectBackendPortal(portal:Role){
  if(activePortal===portal)return;
@@ -31,14 +32,15 @@ type AmbassadorExtras={college:string;pincode:string;social:string;bio:string};
 const emptyExtras=():AmbassadorExtras=>({college:"",pincode:"",social:"",bio:""});
 let ambassadorExtras=emptyExtras();
 let applicationCache:AmbassadorApplication[]=[];
-export type StaffAmbassadorRecord={id:string;name:string;email:string;phone:string;city:string;college:string;pincode:string;social:string;bio:string;referralCode:string;active:boolean;approvedAt:string;applicationId:string};
+export type StaffAmbassadorRecord={id:string;name:string;email:string;username:string;phone:string;city:string;college:string;pincode:string;social:string;bio:string;referralCode:string;active:boolean;approvedAt:string;applicationId:string};
 let ambassadorDirectory:StaffAmbassadorRecord[]=[];
-let ambassadorDirectoryError="";
+let ambassadorDirectoryError="";let ambassadorDirectoryReady=false;
 let ambassadorDirectoryRequest:Promise<void>|null=null;
-export function backendAmbassadorDirectory(){return role==="admin"||role==="manufacturer"?ambassadorDirectory:[];}
+export function backendAmbassadorDirectory(){return role==="admin"?ambassadorDirectory:[];}
 export function backendAmbassadorDirectoryError(){return ambassadorDirectoryError;}
+export function backendAmbassadorDirectoryReady(){return ambassadorDirectoryReady;}
 export async function refreshBackendAmbassadorDirectory():Promise<void>{
- if(role!=="admin"&&role!=="manufacturer")return;
+ if(role!=="admin")return;
  if(ambassadorDirectoryRequest)return ambassadorDirectoryRequest;
  const auth=await session(),owner=auth.user.id,g=readGeneration;
  const run=async()=>{
@@ -47,7 +49,7 @@ export async function refreshBackendAmbassadorDirectory():Promise<void>{
    const data=await response.json();
    if(!response.ok)throw Error(data.error||"Ambassador directory unavailable.");
    if(g!==readGeneration||read()?.user.id!==owner)return;
-   ambassadorDirectory=data.ambassadors;applicationCache=data.applications;ambassadorDirectoryError="";
+   ambassadorDirectory=data.ambassadors;applicationCache=data.applications;ambassadorDirectoryError="";ambassadorDirectoryReady=true;
   }catch(error){if(g===readGeneration&&read()?.user.id===owner){ambassadorDirectoryError=(error as Error).message;}}
   finally{if(g===readGeneration&&read()?.user.id===owner)notify();}
  };
@@ -56,12 +58,13 @@ export async function refreshBackendAmbassadorDirectory():Promise<void>{
 }
 
 let customerDirectory:CustomerProfile[]=[];
-let directoryError="";
+let directoryError="";let customerDirectoryReady=false;
 let directoryRequest:Promise<void>|null=null;
-export function backendCustomerDirectory(){return role==="admin"||role==="manufacturer"?customerDirectory:[];}
+export function backendCustomerDirectory(){return role==="admin"?customerDirectory:[];}
 export function backendCustomerDirectoryError(){return directoryError;}
+export function backendCustomerDirectoryReady(){return customerDirectoryReady;}
 export async function refreshBackendCustomers():Promise<void>{
- if(role!=="admin"&&role!=="manufacturer")return;
+ if(role!=="admin")return;
  if(directoryRequest)return directoryRequest;
  const auth=await session(),owner=auth.user.id,g=readGeneration;
  const run=async()=>{
@@ -70,7 +73,7 @@ export async function refreshBackendCustomers():Promise<void>{
    const data=await response.json();
    if(!response.ok)throw Error(data.error||"Customer directory unavailable.");
    if(g!==readGeneration||read()?.user.id!==owner)return;
-   customerDirectory=data.customers;directoryError="";
+   customerDirectory=data.customers;directoryError="";customerDirectoryReady=true;
   }catch(error){if(g===readGeneration&&read()?.user.id===owner){directoryError=(error as Error).message;}}
   finally{if(g===readGeneration&&read()?.user.id===owner)notify();}
  };
@@ -103,10 +106,12 @@ export async function refreshBackendAvatar():Promise<string>{
  profile={...profile,avatarUrl:url};return url;
 }
 
+let manufacturerDirectoryError="";let manufacturerDirectoryReady=false;
+export const backendManufacturerDirectoryInfo=()=>({ready:manufacturerDirectoryReady,error:manufacturerDirectoryError});
 let staffCache: {id:string;name:string;email:string;phone:string;password:string;active:boolean;createdAt:string}[]=[];
 export function backendManufacturers(){return staffCache;}
 export function refreshBackendManufacturers(force=false){return sharedRead("manufacturers",loadBackendManufacturers,15000,force);}
-async function loadBackendManufacturers(){const g=readGeneration;if(role!=="admin")return;const s=await session();const r=await limitedFetch("/api/admin/manufacturers",{headers:{Authorization:"Bearer "+s.access_token},cache:"no-store"},"staff");if(r.ok){const data=await r.json();assertGeneration(g);staffCache=data.accounts;notify();}}
+async function loadBackendManufacturers(){const g=readGeneration;if(role!=="admin")return;const s=await session();const r=await limitedFetch("/api/admin/manufacturers",{headers:{Authorization:"Bearer "+s.access_token},cache:"no-store"},"staff");try{const data=await r.json();assertGeneration(g);if(!r.ok)throw Error(data.error||"Manufacturer directory unavailable.");staffCache=data.accounts;manufacturerDirectoryReady=true;manufacturerDirectoryError="";}catch(error){if(g===readGeneration){manufacturerDirectoryReady=false;manufacturerDirectoryError=(error as Error).message;}throw error;}finally{if(g===readGeneration)notify();}}
 let role:Role|null=null;
 const signed=new Map<string,{url:string,expires:number}>();
 async function photoURL(path:string){const found=signed.get(path);if(found&&found.expires>Date.now())return found.url;return sharedRead("photo:"+path,()=>signOrderPhoto(path));}
@@ -160,25 +165,33 @@ async function limitedFetch(url:string,init:RequestInit={},group:string){
 }
 
 function env(){const url=process.env.NEXT_PUBLIC_SUPABASE_URL, token=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;if(!url||!token) throw Error("Supabase backend is not configured.");return {url,token};}
-function read():Session|null {
- try{
-  const value=JSON.parse(localStorage.getItem(storageKey())||"null");
-  return validSession(value)?value:null;
- }catch{return null;}
-}
-function validSession(value:any):value is Session{
- return !!value&&typeof value.access_token==="string"&&!!value.access_token&&typeof value.refresh_token==="string"&&!!value.refresh_token&&typeof value.user?.id==="string"&&!!value.user.id&&typeof value.user.email==="string"&&(value.expires_at===undefined||Number.isFinite(value.expires_at));
-}
+const memorySessions=new Map<Role,Session>();
+function signalKey(portal:Role=contextPortal()){return "mp_portal_session_signal_v4_"+portal;}
+function read():Session|null{return memorySessions.get(contextPortal())||null;}
+function validSession(value:any):value is Session{return !!value&&typeof value.access_token==="string"&&!!value.access_token&&typeof value.user?.id==="string"&&!!value.user.id&&typeof value.user.email==="string"&&Number.isFinite(value.expires_at)&&typeof value.client_session_id==="string";}
 function identity(s:Session){return s.client_session_id||s.user.id;}
-function save(s:Session){if(!validSession(s))throw Error("Invalid authentication response.");localStorage.setItem(storageKey(),JSON.stringify(s));sessionOwner=s.user.id;sessionIdentity=identity(s);}
+function announceSession(kind:"login"|"logout",portal:Role=contextPortal()){try{localStorage.setItem(signalKey(portal),kind+"-"+crypto.randomUUID());}catch{}}
+function removeLegacySession(portal:Role=contextPortal()){try{localStorage.removeItem(portalKey(portal));}catch{}}
+function save(s:Session){if(!validSession(s))throw Error("Invalid authentication response.");memorySessions.set(contextPortal(),s);sessionOwner=s.user.id;sessionIdentity=identity(s);}
+async function portalSessionAction(action:"login"|"register"|"restore"|"logout",fields:Record<string,unknown>={},portal:Role=contextPortal()){
+ const signal=AbortSignal.timeout(30000);let r:Response;try{r=await fetch("/api/portal-session",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({portal,action,...fields}),cache:"no-store",credentials:"same-origin",signal});}catch(e){if(signal.aborted&&signal.reason?.name==="TimeoutError")throw Error("Request timed out. Please check your connection and try again.");throw e;}
+ const body=await r.json().catch(()=>({}));
+ if(!r.ok)throw new BackendRequestError(body.error||"Session request failed.",r.status);
+ return body;
+}
 class PortalAccessError extends Error {}
 class BackendRequestError extends Error{constructor(message:string,readonly status:number){super(message);}}
 async function request(path:string,init:RequestInit={},auth?:string){
  const {url,token}=env();
- const response=await limitedFetch(url+path,{...init,headers:{apikey:token,...(auth?{Authorization:"Bearer "+auth}:{}),"Content-Type":"application/json",...init.headers},cache:"no-store"},rateGroup(path));
- const t=await response.text();let data;try{data=t?JSON.parse(t):null}catch{data=t}
- if(!response.ok)throw new BackendRequestError(data?.message||data?.msg||data?.error_description||"Backend request failed ("+response.status+")",response.status);
- return data;
+ // Bound customer reads/identity requests; mutations are not given an ambiguous timeout or automatic retry here.
+ const bounded=(contextPortal()==="customer"||contextPortal()==="ambassador"||contextPortal()==="manufacturer"||contextPortal()==="admin")&&(!init.method||init.method==="GET"||path.startsWith("/auth/v1/token?")||path==="/rest/v1/rpc/photo_verify_portal_v3"||path==="/rest/v1/rpc/photo_ambassador_data_v2");
+ const signal=init.signal??(bounded?AbortSignal.timeout(15000):undefined);
+ try {
+  const response=await limitedFetch(url+path,{...init,signal,headers:{apikey:token,...(auth?{Authorization:"Bearer "+auth}:{}),"Content-Type":"application/json",...init.headers},cache:"no-store"},rateGroup(path));
+  const t=await response.text();let data;try{data=t?JSON.parse(t):null}catch{data=t}
+  if(!response.ok)throw new BackendRequestError(data?.message||data?.msg||data?.error_description||"Backend request failed ("+response.status+")",response.status);
+  return data;
+ }catch(error){if(bounded&&signal?.aborted&&signal.reason?.name==="TimeoutError")throw Error("Request timed out. Please check your connection and try again.");throw error;}
 }
 function fresh(s:Session){return !!s.expires_at&&s.expires_at>Date.now()/1000+45;}
 function sameSession(a:Session|null,b:Session){return !!a&&a.user.id===b.user.id&&identity(a)===identity(b);}
@@ -187,37 +200,18 @@ async function session():Promise<Session>{
  if(sessionOwner&&(original.user.id!==sessionOwner||identity(original)!==sessionIdentity))throw Error("Session changed.");
  if(fresh(original))return original;
  if(!refreshing){
-  const g=readGeneration;
+  const g=readGeneration,portal=contextPortal();
   const refresh=async()=>{
-   assertGeneration(g);
-   const current=read();
-   if(!sameSession(current,original))throw Error("Session changed.");
+   assertGeneration(g);const current=read();if(!sameSession(current,original))throw Error("Session changed.");
    if(fresh(current!))return current!;
    try{
-    const next=await request("/auth/v1/token?grant_type=refresh_token",{method:"POST",body:JSON.stringify({refresh_token:current!.refresh_token})});
-    assertGeneration(g);
-    if(!sameSession(read(),current!))throw Error("Session changed.");
-    if(!validSession(next)||next.user.id!==current!.user.id||!fresh(next)){
-     await backendSignOut(false);throw Error("Invalid refreshed session. Please sign in.");
-    }
-    const latest=read();
-    if(latest?.refresh_token!==current!.refresh_token){
-     if(sameSession(latest,current!)&&fresh(latest!))return latest!;
-     throw Error("Session changed.");
-    }
-    const updated={...next,client_session_id:current!.client_session_id};save(updated);return updated;
-   }catch(error){
-    if(error instanceof BackendRequestError&&[400,401,403].includes(error.status)&&g===readGeneration&&sameSession(read(),current!)){
-     const latest=read();
-     if(latest?.refresh_token!==current!.refresh_token&&fresh(latest!))return latest!;
-     await backendSignOut(false);
-    }
-    throw error;
-   }
+    const next=await portalSessionAction("restore",{},portal);assertGeneration(g);
+    if(!validSession(next)||!sameSession(next,current!)||!fresh(next))throw new PortalAccessError("Session changed. Please sign in.");
+    save(next);return next;
+   }catch(error){if((error instanceof PortalAccessError||error instanceof BackendRequestError&&[400,401,403].includes(error.status))&&g===readGeneration&&sameSession(read(),current!))await backendSignOut(false);throw error;}
   };
-  // Browser-wide lock prevents rotating the same refresh token in two tabs.
   const locks=typeof navigator!=="undefined"?navigator.locks:undefined;
-  const work:Promise<Session>=locks?Promise.resolve(locks.request("mp-backend-refresh-"+contextPortal(),refresh)).then(value=>value):refresh();
+  const work:Promise<Session>=locks?Promise.resolve(locks.request("mp-backend-refresh-"+portal,refresh)).then(value=>value):refresh();
   refreshing=work;void work.finally(()=>{if(refreshing===work)refreshing=null;}).catch(()=>{});
  }
  return refreshing;
@@ -232,7 +226,15 @@ export function backendProfile(){return profile;}
 export function backendOrders(){return cache;}
 function notify(){window.dispatchEvent(new Event("mp-portal-data-updated"));}
 export function refreshBackendOrders(force=false){return sharedRead("orders",loadBackendOrders,(role==="customer")?CUSTOMER_CACHE_MS.orders:15000,force);}
-async function loadBackendOrders(){const g=readGeneration;const owner=(await session()).user.id;assertGeneration(g);const rows=await db("photo_v2_orders?select=*&order=created_at.desc");assertGeneration(g);const eager=role!=="customer";const next=await Promise.all(rows.map(async(r:any)=>({id:r.id,orderNumber:"MP-"+r.id.slice(0,8).toUpperCase(),customerId:r.customer_id,customerName:r.customer_name,customerEmail:r.customer_email,customerPhone:r.customer_phone,date:new Date(r.created_at).toLocaleDateString("en-GB"),status:ORDER_STAGES[r.stage],stageIndex:r.stage,stageHistory:r.stage_history,items:await Promise.all(r.items.map(async(item:any)=>({...item,uploadedPhotos:item.photos?.length?[{groupId:"stored",groupLabel:"Order photos",requiredCount:item.photos.length,photos:await Promise.all(item.photos.map(async(path:string)=>({backendPath:path,dataUrl:eager?await photoURL(path).catch(()=>""):"",fileName:path.split("/").pop()||"photo",fileSize:0,mimeType:"image/jpeg"})))}]:[]}))),subtotal:r.subtotal,gst:r.gst,total:r.subtotal+r.gst,paymentMethod:"Payment not collected online",paymentStatus:r.payment_status,deliveryAddress:r.delivery_address,deliveryNotes:r.delivery_notes,estimatedDispatch:"4-5 business days"})));if(g===readGeneration&&read()?.user.id===owner){cache=next;notify();}return cache;}
+async function loadBackendOrders(){const g=readGeneration;const owner=(await session()).user.id;assertGeneration(g);const rows=await db("photo_v2_orders?select=*&order=created_at.desc");assertGeneration(g);const eager=role==="admin";const next=await Promise.all(rows.map(async(r:any)=>({id:r.id,orderNumber:"MP-"+r.id.slice(0,8).toUpperCase(),customerId:r.customer_id,manufacturerId:r.manufacturer_id||undefined,customerName:r.customer_name,customerEmail:r.customer_email,customerPhone:r.customer_phone,date:new Date(r.created_at).toLocaleDateString("en-GB"),status:ORDER_STAGES[r.stage],stageIndex:r.stage,stageHistory:r.stage_history,items:await Promise.all(r.items.map(async(item:any)=>({...item,uploadedPhotos:item.photos?.length?[{groupId:"stored",groupLabel:"Order photos",requiredCount:item.photos.length,photos:await Promise.all(item.photos.map(async(path:string)=>({backendPath:path,dataUrl:eager?await photoURL(path).catch(()=>""):"",fileName:path.split("/").pop()||"photo",fileSize:0,mimeType:"image/jpeg"})))}]:[]}))),subtotal:r.subtotal,gst:r.gst,total:r.subtotal+r.gst,paymentMethod:"Payment not collected online",paymentStatus:r.payment_status,deliveryAddress:r.delivery_address,deliveryNotes:r.delivery_notes,estimatedDispatch:"4-5 business days"})));if(g===readGeneration&&read()?.user.id===owner){cache=next;notify();}return cache;}
+// Staff download only signs a photo belonging to an accessible order.
+export async function backendStaffOrderPhotoUrl(path:string):Promise<string>{
+  if((role!=="manufacturer"&&role!=="admin")||!profile||read()?.user.id!==profile.id)throw Error("Staff sign-in required.");
+  const g=readGeneration;
+  const owns=cache.some(order=>order.items.some(item=>item.uploadedPhoto?.backendPath===path||item.uploadedPhotos?.some(group=>group.photos.some(photo=>photo.backendPath===path))));
+  if(!owns)throw Error("Order photo unavailable.");
+  const url=await photoURL(path);assertGeneration(g);return url;
+}
 // Customer order history keeps photo metadata, but does not sign any URLs.
 export async function loadCustomerOrderPhotos(orderId:string):Promise<CustomerOrder["items"]>{
  const g=readGeneration;
@@ -260,12 +262,12 @@ export function restoreBackend():Promise<Role|null>{
  if(activePortal===null)activePortal=routePortal();
  const g=readGeneration;
  return sharedRead("restore",loadBackendSession,10000).catch(async error=>{
-  if(g===readGeneration && (contextPortal()!=="ambassador" || error instanceof PortalAccessError || (error instanceof BackendRequestError && [401,403].includes(error.status))))await backendSignOut(false);
+  if(g===readGeneration && ((contextPortal()!=="ambassador"&&contextPortal()!=="manufacturer"&&contextPortal()!=="admin") || error instanceof PortalAccessError || (error instanceof BackendRequestError && [401,403].includes(error.status))))await backendSignOut(false);
   throw error;
  });
 }
 async function loadBackendSession():Promise<Role|null>{
- if(!read()){if(role||localStorage.getItem(storageKey()))await backendSignOut(false);return null;}
+ if(!read()){removeLegacySession();try{if(localStorage.getItem(signalKey())?.startsWith("logout-"))return null;}catch{}const g=readGeneration;try{const restored=await portalSessionAction("restore");assertGeneration(g);save(restored);}catch(error){if(error instanceof BackendRequestError&&[401,403].includes(error.status))return null;throw error;}}
  const g=readGeneration,s=await session();sessionOwner=s.user.id;sessionIdentity=identity(s);
  const result=await db("rpc/photo_verify_portal_v3",{method:"POST",body:JSON.stringify({p_portal:contextPortal()})});
  assertGeneration(g);
@@ -279,6 +281,87 @@ async function loadBackendSession():Promise<Role|null>{
  sessionOwner=s.user.id;
  return role;
 }
+export type AmbassadorDataResource = "summary" | "customers" | "orders" | "commissions" | "payouts";
+export function backendAmbassadorData(resource: AmbassadorDataResource, force=false): Promise<unknown> {
+ if(role!=="ambassador"||!profile||read()?.user.id!==profile.id)return Promise.reject(Error("Ambassador sign-in required."));
+ const g=readGeneration;
+ return sharedRead("ambassador-data:"+resource,async()=>{
+  assertGeneration(g);
+  const result:unknown=await db("rpc/photo_ambassador_data_v2",{method:"POST",body:JSON.stringify({p_resource:resource})});
+  assertGeneration(g); return result;
+ },resource==="summary"?60000:120000,force);
+}
+export type AdminPayoutRecord={id:string;ambassadorId:string;ambassadorName:string;referralCode:string;amount:number;status:"requested"|"processing"|"paid"|"rejected";requestedAt:string;processedAt:string|null;reference:string|null};
+let adminPayouts:AdminPayoutRecord[]=[];let adminPayoutState:"idle"|"ready"|"error"="idle";let adminPayoutError="";
+export const backendAdminPayouts=()=>role==="admin"?adminPayouts:[];
+export const backendAdminPayoutInfo=()=>({state:adminPayoutState,error:adminPayoutError});
+type BusinessNotification={id:string;recipient_id:string;recipient_role:"customer"|"ambassador";title:string;message:string;post_id:string|null;created_at:string;read_at:string|null};
+type AuditRow={id:string;actor_id:string|null;actor_role:string;action:string;record_id:string;details:string;created_at:string};
+let businessPosts:AdminPost[]=[];let businessNotifications:BusinessNotification[]=[];let businessAudit:AuditRow[]=[];
+export const backendBusinessPosts=()=>role==="admin"||role==="ambassador"?businessPosts:[];
+export const backendBusinessNotifications=()=>role==="customer"||role==="ambassador"?businessNotifications:[];
+export const backendBusinessAudit=()=>role==="admin"?businessAudit:[];
+async function campusImageUrl(path:string,token:string){const data=await request("/storage/v1/object/sign/photo-campus-posts/"+path,{method:"POST",body:JSON.stringify({expiresIn:600})},token);return env().url+"/storage/v1"+data.signedURL;}
+export function refreshBackendBusiness(force=false):Promise<void>{
+ if(!role||role==="manufacturer")return Promise.resolve();
+ return sharedRead("business-data",async()=>{
+  const g=readGeneration,auth=await session(),expected=role;assertGeneration(g);
+  if(expected==="customer"||expected==="ambassador"){
+   const rows=await db("photo_v2_notifications?select=*&order=created_at.desc&limit=200");assertGeneration(g);businessNotifications=rows;
+  }
+  if(expected==="admin"||expected==="ambassador"){
+   const [posts,recipients]=await Promise.all([db("photo_v2_posts?select=*&order=created_at.desc&limit=100"),db("photo_v2_post_recipients?select=post_id,ambassador_id,ambassador_name")]);assertGeneration(g);
+   const mapped=await Promise.all(posts.map(async(p:any)=>{
+    const rs=recipients.filter((r:any)=>r.post_id===p.id);
+    const images=await Promise.all((p.images||[]).map(async(i:any)=>({id:i.id,title:i.title,source:i.source,url:i.storagePath?await campusImageUrl(i.storagePath,auth.access_token).catch(()=> ""):i.url})));
+    return {id:p.id,postType:p.post_type,title:p.title,caption:p.caption,images,college:p.college,ambassadorIds:rs.map((r:any)=>r.ambassador_id),ambassadorNames:rs.map((r:any)=>r.ambassador_name),status:"Published" as const,createdAt:p.created_at,publishedAt:p.created_at,createdBy:"Admin"};
+   }));assertGeneration(g);businessPosts=mapped;
+  }
+  if(expected==="admin"){const rows=await db("photo_v2_audit_events?select=*&order=created_at.desc&limit=500");assertGeneration(g);businessAudit=rows;}
+  notify();
+ },30000,force);
+}
+export async function backendMarkNotificationsRead(id?:string){
+ if(role!=="customer"&&role!=="ambassador")throw Error("Signed-in account required.");
+ const unread=businessNotifications.filter(r=>!r.read_at&&(!id||r.id===id));if(!unread.length)return;
+ const g=readGeneration,auth=await session();assertGeneration(g);
+ const filter=id?"&id=eq."+encodeURIComponent(id):"";
+ await request("/rest/v1/photo_v2_notifications?recipient_id=eq."+auth.user.id+"&read_at=is.null"+filter,{method:"PATCH",body:JSON.stringify({read_at:new Date().toISOString()})},auth.access_token);
+ assertGeneration(g);await refreshBackendBusiness(true);
+}
+export async function backendPublishCampusPost(input:{postType:"text"|"gallery";title:string;caption:string;college:string;images:AdminPostImage[];ambassadorIds?:string[]}){
+ if(role!=="admin")throw Error("Admin access required.");const g=readGeneration,auth=await session();assertGeneration(g);const uploaded:string[]=[];
+ try{
+  const images=[];
+  for(const item of input.images){
+   if(item.url.startsWith("data:")||item.url.startsWith("blob:")){
+    const blob=await (await fetch(item.url)).blob();if(!["image/jpeg","image/png","image/webp"].includes(blob.type)||blob.size>5242880||!blob.size)throw Error("Choose JPEG, PNG or WebP images up to 5 MB.");
+    const path=auth.user.id+"/"+crypto.randomUUID(),{url,token}=env();
+    const r=await fetch(url+"/storage/v1/object/photo-campus-posts/"+path,{method:"POST",headers:{apikey:token,Authorization:"Bearer "+auth.access_token,"Content-Type":blob.type},body:blob});
+    if(!r.ok)throw Error("Could not upload campus post image.");uploaded.push(path);images.push({id:item.id,title:item.title,source:item.source,storagePath:path});
+   }else{images.push({id:item.id,title:item.title,source:item.source,url:item.url});}
+  }
+  assertGeneration(g);
+  const result=await db("rpc/photo_publish_post_v2",{method:"POST",body:JSON.stringify({p_type:input.postType,p_title:input.title,p_caption:input.caption,p_college:input.college,p_images:images,p_recipients:input.ambassadorIds||null})});
+  assertGeneration(g);await refreshBackendBusiness(true);return result as {id:string;notificationCount:number};
+ }catch(error){for(const path of uploaded)await request("/storage/v1/object/photo-campus-posts",{method:"DELETE",body:JSON.stringify({prefixes:[path]})},auth.access_token).catch(()=>{});throw error;}
+}
+
+export function refreshBackendAdminPayouts(force=false){return sharedRead("admin-payouts",async()=>{
+ if(role!=="admin"||!profile||read()?.user.id!==profile.id)throw Error("Admin access required.");const g=readGeneration;
+ try{const rows=await db("rpc/photo_ambassador_admin_payouts_v2",{method:"POST",body:"{}"});assertGeneration(g);if(!Array.isArray(rows)||!rows.every(r=>typeof r.id==="string"&&typeof r.ambassadorId==="string"&&typeof r.amount==="number"&&["requested","processing","paid","rejected"].includes(r.status)))throw Error("Unexpected payout response.");adminPayouts=rows;adminPayoutState="ready";adminPayoutError="";notify();return rows as AdminPayoutRecord[];}catch(e){if(g===readGeneration){adminPayoutState="error";adminPayoutError=(e as Error).message;notify();}throw e;}
+},15000,force);}
+export async function resolveBackendAdminPayout(id:string,status:"processing"|"paid"|"rejected",reference?:string){if(role!=="admin"||!profile||read()?.user.id!==profile.id)throw Error("Admin access required.");if(status==="paid"&&!reference?.trim())throw Error("Payment reference required.");await db("rpc/photo_ambassador_admin_resolve_payout_v2",{method:"POST",body:JSON.stringify({p_id:id,p_status:status,p_reference:reference?.trim()||null})});await refreshBackendAdminPayouts(true);}
+export async function backendAmbassadorRequestPayout(requestId:string,amount:number):Promise<unknown>{
+ if(role!=="ambassador"||!profile||read()?.user.id!==profile.id)throw Error("Ambassador sign-in required.");
+ if(!Number.isSafeInteger(amount)||amount<=0)throw Error("Invalid payout amount.");
+ const g=readGeneration,owner=profile.id;
+ const result:unknown=await db("rpc/photo_ambassador_request_payout_v2",{method:"POST",body:JSON.stringify({p_request:requestId,p_amount:amount})});
+ assertGeneration(g);
+ for(const resource of ["summary","commissions","payouts"])lastReads.delete(g+":"+owner+":ambassador-data:"+resource);
+ return result;
+}
+
 // Ambassador routes only fetch data that their current UI can actually use.
 export type AmbassadorPageSection =
   | "dashboard"
@@ -328,7 +411,9 @@ export function refreshAmbassadorPage(pathname: string, section?: string): Promi
         await refreshBackendInventory();
       } else if (target === "dashboard" || target === "profile") {
         await refreshCustomerAvatarForAmbassador();
+        await refreshBackendBusiness();
       }
+      if(target==="notifications"||target==="posts")await refreshBackendBusiness();
       // customers, orders, commissions, notifications, and posts use
       // ambassador-specific adapters without calling staff-only endpoints.
       assertGeneration(g);
@@ -347,8 +432,8 @@ export function hydratePartnerPortal():Promise<void>{
  return sharedRead("partner-hydration",async()=>{
   assertGeneration(g);
   const jobs:Promise<unknown>[]=[refreshBackendAvatar(),refreshBackendApplications(),refreshBackendOrders(),refreshBackendInventory(),refreshBackendTickets()];
-  if(expected==="admin")jobs.push(refreshBackendManufacturers());
-  if(expected==="admin"||expected==="manufacturer")jobs.push(refreshBackendCustomers(),refreshBackendAmbassadorDirectory());
+  if(expected==="admin")jobs.push(refreshBackendManufacturers(),refreshBackendAdminPayouts(),refreshBackendBusiness());
+  if(expected==="admin")jobs.push(refreshBackendCustomers(),refreshBackendAmbassadorDirectory());
   await Promise.allSettled(jobs);assertGeneration(g);notify();
  },15000);
 }
@@ -362,42 +447,42 @@ export function refreshCustomerAvatar():Promise<void>{
   if(g===readGeneration)notify();
  },300000);
 }
-export async function backendSignIn(email:string,password:string,expected:Role){selectBackendPortal(expected);await backendSignOut(false,"login");const g=readGeneration;const s=await request("/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify({email,password})});assertGeneration(g);save({...s,client_session_id:crypto.randomUUID()});try{if(await restoreBackend()!==expected)throw Error("This account does not have "+expected+" access.");return profile!;}catch(e){if(g===readGeneration)await backendSignOut(false,"login");throw e;}}
-export async function backendRegister(email:string,password:string,name:string,phone:string){
+export async function backendSignIn(identifier:string,password:string,expected:Role){
+ selectBackendPortal(expected);await backendSignOut(false,"login");const g=readGeneration;
+ const s=await portalSessionAction("login",{identifier,password},expected);assertGeneration(g);save(s);announceSession("login",expected);
+ try{if(await restoreBackend()!==expected)throw Error("This account does not have "+expected+" access.");return profile!;}catch(e){if(g===readGeneration)await backendSignOut(false,"login");throw e;}
+}
+export async function backendSignInAmbassador(username:string,password:string){return backendSignIn(username,password,"ambassador");}
+export async function backendRegister(email:string,password:string,name:string,phone:string,referralCode=""){
  selectBackendPortal("customer");await backendSignOut(false,"login");const g=readGeneration;
- try{
-  const s=await request("/auth/v1/signup",{method:"POST",body:JSON.stringify({email,password,data:{name,phone}})});
-  if(!s.access_token)throw Error("Check your email to verify registration before signing in.");
-  assertGeneration(g);save({...s,client_session_id:crypto.randomUUID()});
-  if(await restoreBackend()!=="customer")throw Error("Customer account required.");return profile!;
- }catch(error){if(g===readGeneration)await backendSignOut(false,"login");throw error;}
+ try{const s=await portalSessionAction("register",{identifier:email,password,name,phone,referralCode:referralCode.trim()});assertGeneration(g);save(s);announceSession("login");if(await restoreBackend()!=="customer")throw Error("Customer account required.");return profile!;}catch(error){if(g===readGeneration)await backendSignOut(false,"login");throw error;}
 }
 function clearSessionCache(reason:"logout"|"login"="logout"){
- readGeneration++;cartWrites=Promise.resolve();statusCheck=null;sessionOwner=null;sessionIdentity=null;refreshing=null;pendingReads.clear();lastReads.clear();cache=[];staffCache=[];movements=[];supportCache=[];cartPhotoPaths.clear();signed.clear();profile=null;avatarPath=null;profileAddress="";ambassadorExtras=emptyExtras();applicationCache=[];ambassadorDirectory=[];ambassadorDirectoryError="";ambassadorDirectoryRequest=null;customerDirectory=[];directoryError="";directoryRequest=null;role=null;ambassadorRef="";notify();
+ readGeneration++;manufacturerDirectoryError="";manufacturerDirectoryReady=false;adminPayouts=[];businessPosts=[];businessNotifications=[];businessAudit=[];adminPayoutState="idle";adminPayoutError="";cartWrites=Promise.resolve();statusCheck=null;sessionOwner=null;sessionIdentity=null;refreshing=null;pendingReads.clear();lastReads.clear();cache=[];staffCache=[];movements=[];supportCache=[];cartPhotoPaths.clear();signed.clear();profile=null;avatarPath=null;profileAddress="";ambassadorExtras=emptyExtras();applicationCache=[];ambassadorDirectory=[];ambassadorDirectoryError="";ambassadorDirectoryReady=false;ambassadorDirectoryRequest=null;customerDirectory=[];directoryError="";customerDirectoryReady=false;directoryRequest=null;role=null;ambassadorRef="";notify();
  if(typeof window!=="undefined")window.dispatchEvent(new CustomEvent("mp-session-ended",{detail:{reason}}));
 }
 export async function backendSignOut(remote=true,reason:"logout"|"login"="logout"){
- const s=read();localStorage.removeItem(storageKey());clearSessionCache(reason);
- if(remote&&s){try{await request("/auth/v1/logout?scope=local",{method:"POST"},s.access_token);}catch{ /* Local access is cleared even when the server is unavailable. */ }}
+ const portal=contextPortal();memorySessions.delete(portal);removeLegacySession(portal);
+ announceSession("logout",portal);clearSessionCache(reason);
+ try{await portalSessionAction("logout",{remote},portal);}catch{/* Local session remains cleared; a new sign-in is required. */}
 }
 export function installBackendSessionSync(){
  const sync=(event:StorageEvent)=>{
-  if(event.key!==storageKey()&&event.key!==null)return;
-  const stored=read(),next=stored?.user.id||null;
-  if(next===sessionOwner&&stored&&identity(stored)===sessionIdentity)return;
-  clearSessionCache();
-  if(next)window.dispatchEvent(new Event("mp-session-changed"));
+  if(event.key!==signalKey()&&event.key!==null)return;
+  memorySessions.delete(contextPortal());clearSessionCache();
+  if(event.newValue?.startsWith("login-"))window.dispatchEvent(new Event("mp-session-changed"));
  };
- window.addEventListener("storage",sync);
- return ()=>window.removeEventListener("storage",sync);
+ window.addEventListener("storage",sync);return()=>window.removeEventListener("storage",sync);
 }
-
 export type CheckoutLine={sku:string;qty:number;photos:string[];googleDriveLink?:string;monogram?:string};
 export async function uploadBackendPhoto(dataUrl:string){const g=readGeneration,s=await session();assertGeneration(g);const blob=await (await fetch(dataUrl)).blob();assertGeneration(g);if(!["image/jpeg","image/png","image/webp"].includes(blob.type)||blob.size>5242880)throw Error("Photo must be JPEG, PNG or WebP under 5 MB.");const path=s.user.id+"/"+crypto.randomUUID();const {url,token}=env();const r=await limitedFetch(url+"/storage/v1/object/photo-order-images/"+path,{method:"POST",headers:{apikey:token,Authorization:"Bearer "+s.access_token,"Content-Type":blob.type},body:blob},"storage");if(!r.ok)throw Error("Photo upload failed.");assertGeneration(g);return path;}
 export async function backendCheckout(requestId:string,p:{customerName:string;customerPhone:string;deliveryAddress:string;deliveryNotes?:string},lines:CheckoutLine[]){const id=await db("rpc/photo_checkout_v2",{method:"POST",body:JSON.stringify({p_request:requestId,p_name:p.customerName,p_phone:p.customerPhone,p_address:p.deliveryAddress,p_notes:p.deliveryNotes||"",p_lines:lines})});const all=await refreshBackendOrders(true);await refreshBackendInventory(true).catch(()=>{});const order=all.find(o=>o.id===id);if(!order)throw Error("Order saved; refresh to see your order.");return order;}
+export async function backendAssignOrder(id:string,manufacturerId:string|null){if(role!=="admin"||!profile||read()?.user.id!==profile.id)throw Error("Admin access required.");await db("rpc/photo_order_assign_v2",{method:"POST",body:JSON.stringify({p_id:id,p_manufacturer_id:manufacturerId})});return (await refreshBackendOrders(true)).find(order=>order.id===id);}
 export async function backendUpdateOrder(id:string,expected:number,target:number,reason?:string,payment?:string){await db("rpc/photo_order_update_v2",{method:"POST",body:JSON.stringify({p_id:id,p_expected:expected,p_target:target,p_reason:reason||null,p_payment:payment||null})});return (await refreshBackendOrders(true)).find(o=>o.id===id);}
 
 
+export async function backendApproveAmbassadorApplication(input:{id:string;username:string;password:string;referralCode:string}){if(role!=="admin")throw Error("Admin access required.");const g=readGeneration,s=await session();assertGeneration(g);const r=await fetch("/api/staff/ambassadors",{method:"POST",headers:{Authorization:"Bearer "+s.access_token,"Content-Type":"application/json"},body:JSON.stringify(input)});const data=await r.json();if(!r.ok||!data.ok||!data.account)throw Error(data.error||"Approval failed.");assertGeneration(g);await refreshBackendAmbassadorDirectory();return data.account as {id:string;name:string;email:string;username:string;referralCode:string};}
+export async function backendRejectAmbassadorApplication(id:string,notes:string){if(role!=="admin")throw Error("Admin access required.");const g=readGeneration,s=await session();assertGeneration(g);const r=await fetch("/api/staff/ambassadors",{method:"PATCH",headers:{Authorization:"Bearer "+s.access_token,"Content-Type":"application/json"},body:JSON.stringify({id,decision:"Rejected",notes})});const data=await r.json();if(!r.ok||!data.ok)throw Error(data.error||"Application rejection failed.");assertGeneration(g);await refreshBackendAmbassadorDirectory();return data;}
 export async function backendCreateManufacturer(input:{name:string;email:string;phone?:string;password:string}){const s=await session();const r=await fetch("/api/admin/manufacturers",{method:"POST",headers:{Authorization:"Bearer "+s.access_token,"Content-Type":"application/json"},body:JSON.stringify(input)});const data=await r.json();if(!r.ok)throw Error(data.error||"Cannot create manufacturer.");await refreshBackendManufacturers(true);return data.account;}
 
 
@@ -454,6 +539,27 @@ export async function backendCartPhotoPath(photo:UploadedCustomerPhoto):Promise<
  const result=await persistCartPhoto(photo);assertGeneration(g);return result.backendPath!;
 }
 
+type CustomerStoredState={wishlist:string[];addresses:SavedAddress[]};
+let customerStateWrites:Promise<void>=Promise.resolve();
+export async function backendLoadReviews(){return await request("/rest/v1/photo_v2_reviews?select=id,product_id,author,city,rating,comment,verified,created_at&order=created_at.desc&limit=500");}
+export async function backendSubmitReview(input:{productId:string;author:string;city?:string;rating:number;comment:string}){if(role!=="customer")throw Error("Sign in as a Customer to submit a review.");return await db("rpc/photo_submit_review_v2",{method:"POST",body:JSON.stringify({p_product:input.productId,p_rating:input.rating,p_comment:input.comment,p_author:input.author,p_city:input.city||""})});}
+export async function backendLoadCustomerState():Promise<CustomerStoredState>{
+ const g=readGeneration,s=await session();if(role!=="customer")throw Error("Customer access required.");assertGeneration(g);
+ const rows=await db("photo_customer_state?select=wishlist,addresses&user_id=eq."+s.user.id);assertGeneration(g);
+ return {wishlist:Array.isArray(rows[0]?.wishlist)?rows[0].wishlist:[],addresses:Array.isArray(rows[0]?.addresses)?rows[0].addresses:[]};
+}
+export function backendSaveCustomerState(patch:Partial<CustomerStoredState>):Promise<void>{
+ const owner=read()?.user.id,g=readGeneration;if(!owner||role!=="customer")return Promise.reject(Error("Customer sign-in required."));
+ const snapshot=JSON.parse(JSON.stringify(patch)) as Partial<CustomerStoredState>;
+ const run=async()=>{assertGeneration(g);const auth=await session();assertGeneration(g);if(auth.user.id!==owner)throw Error("Session changed.");
+ const update=()=>request("/rest/v1/photo_customer_state?user_id=eq."+owner+"&select=user_id",{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify(snapshot)},auth.access_token);
+ const rows=await update();if(rows.length===0){try{await request("/rest/v1/photo_customer_state",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify({user_id:owner,...snapshot})},auth.access_token);}catch(e){assertGeneration(g);const retry=await update();if(retry.length!==1)throw e;}}
+ assertGeneration(g);
+ };
+ const pending=customerStateWrites.catch(()=>{}).then(run);customerStateWrites=pending;return pending;
+}
+export function flushBackendCustomerState(){return customerStateWrites;}
+
 let supportCache:(SupportTicket&{customerEmail:string;customerName:string})[]=[];
 export function backendTickets(){return supportCache;}
 export function refreshBackendTickets(force=false){return sharedRead("tickets",loadBackendTickets,(role==="customer")?CUSTOMER_CACHE_MS.tickets:15000,force);}
@@ -463,7 +569,7 @@ export async function backendUpdateSupport(id:string,status:string){await db("rp
 export async function backendSetManufacturerActive(id:string,active:boolean){await backendSetAccountActive("manufacturer",id,active);}
 export async function backendSetAccountActive(kind:"customer"|"ambassador"|"manufacturer",id:string,active:boolean){
  const auth=await session(),owner=auth.user.id;
- if(role!=="admin"&&role!=="manufacturer")throw Error("Staff access required.");
+ if(role!=="admin")throw Error("Admin access required.");
  const response=await fetch("/api/staff/accounts/status",{method:"PATCH",headers:{Authorization:"Bearer "+auth.access_token,"Content-Type":"application/json"},body:JSON.stringify({kind,id,active}),cache:"no-store"});
  const data=await response.json();
  if(!response.ok)throw Error(data.error||"Account status change failed.");

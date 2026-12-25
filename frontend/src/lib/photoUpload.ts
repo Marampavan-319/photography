@@ -36,9 +36,10 @@ function compressDataUrl(
   rawDataUrl: string,
   mimeType: string,
   maxDim = 900,
-  quality = 0.82
+  quality = 0.82,
+  requireDecodedImage = false
 ): Promise<string> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
       if (widthCheck(img, maxDim, rawDataUrl.length)) {
@@ -67,7 +68,7 @@ function compressDataUrl(
       const compressed = canvas.toDataURL(outType, quality);
       resolve(compressed.length < rawDataUrl.length ? compressed : rawDataUrl);
     };
-    img.onerror = () => resolve(rawDataUrl);
+    img.onerror = () => requireDecodedImage ? reject(new Error("Invalid image")) : resolve(rawDataUrl);
     img.src = rawDataUrl;
   });
 }
@@ -76,9 +77,20 @@ function widthCheck(img: HTMLImageElement, maxDim: number, rawLen: number): bool
   return img.width <= maxDim && img.height <= maxDim && rawLen < 180_000;
 }
 
+export async function detectCustomerImageMime(file: File): Promise<string | null> {
+  if (!file.size || file.size > MAX_UPLOAD_BYTES) return null;
+  const b = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const jpeg = b.length >= 3 && b[0] === 255 && b[1] === 216 && b[2] === 255;
+  const png = b.length >= 8 && [137,80,78,71,13,10,26,10].every((v,i)=>b[i]===v);
+  const webp = b.length >= 12 && [82,73,70,70].every((v,i)=>b[i]===v) && [87,69,66,80].every((v,i)=>b[i+8]===v);
+  const detected = jpeg ? "image/jpeg" : png ? "image/png" : webp ? "image/webp" : null;
+  const declared = file.type.toLowerCase().replace("image/jpg","image/jpeg");
+  return detected && (!declared || declared === detected || declared === "application/octet-stream") ? detected : null;
+}
+
 export async function processCustomerPhotoUpload(
   file: File,
-  options?: { maxDim?: number; quality?: number }
+  options?: { maxDim?: number; quality?: number; verifyImage?: boolean }
 ): Promise<{ ok: true; photo: UploadedCustomerPhoto } | { ok: false; error: string }> {
   const lowerName = file.name.toLowerCase();
   const hasValidExt = ALLOWED_IMAGE_EXTENSIONS.some((ext) =>
@@ -103,12 +115,19 @@ export async function processCustomerPhotoUpload(
   }
 
   try {
-    const rawDataUrl = await readFileAsDataUrl(file);
+    let input = file;
+    if (options?.verifyImage) {
+      const mime = await detectCustomerImageMime(file);
+      if (!mime) return { ok: false, error: "The selected file is not a valid JPG, PNG or WebP image." };
+      if (file.type !== mime) input = new File([file], file.name, { type: mime });
+    }
+    const rawDataUrl = await readFileAsDataUrl(input);
     const dataUrl = await compressDataUrl(
       rawDataUrl,
-      file.type,
+      input.type,
       options?.maxDim ?? 900,
-      options?.quality ?? 0.82
+      options?.quality ?? 0.82,
+      options?.verifyImage ?? false
     );
     return {
       ok: true,
@@ -116,7 +135,7 @@ export async function processCustomerPhotoUpload(
         dataUrl,
         fileName: file.name,
         fileSize: file.size,
-        mimeType: file.type || "image/jpeg",
+        mimeType: input.type || "image/jpeg",
       },
     };
   } catch {

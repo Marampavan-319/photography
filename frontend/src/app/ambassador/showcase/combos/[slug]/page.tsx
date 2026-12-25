@@ -1,10 +1,12 @@
 "use client";
 
 import { catalogueImageSrc } from "@/lib/catalogue-image-src";
-import { restoreBackend } from "@/lib/backend-v2";
+import { refreshBackendInventory } from "@/lib/backend-v2";
+import {useAmbassadorSession} from "@/hooks/useAmbassadorSession";
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import Image from "next/image";
+import { useParams } from "next/navigation";
 import {
   ArrowLeft,
   Camera,
@@ -15,48 +17,33 @@ import {
 } from "lucide-react";
 import { formatINR } from "@/data/catalogue";
 import { getComboBySlug } from "@/data/combos";
-import {
-  type AmbassadorSession,
-  getAmbassadorSession,
-} from "@/lib/ambassador-demo";
 import { AmbassadorShell } from "@/components/ambassador/AmbassadorShell";
 import { comboOptionStockKey, isProductPaused, readProductStock } from "@/lib/portal-data";
 
 export default function AmbassadorShowcaseComboPage() {
-  const router = useRouter();
   const params = useParams<{ slug: string }>();
   const combo = getComboBySlug(params.slug);
 
-  const [session, setSession] = useState<AmbassadorSession | null>(null);
-  const [ready, setReady] = useState(false);
+  const {session,isError:sessionError,retry}=useAmbassadorSession();
+  const ready=Boolean(session);
   const [selectedOptionId, setSelectedOptionId] = useState(
     combo?.options[0]?.id ?? ""
   );
   const [upgradeSelected, setUpgradeSelected] = useState(false);
   const [stockMap, setStockMap] = useState<Record<string, number>>({});
+  const [availabilityState,setAvailabilityState]=useState<"loading"|"ready"|"error">("loading");
   const [, setInventoryVersion] = useState(0);
 
   useEffect(() => {
     const refreshInventory = () => { setStockMap(readProductStock()); setInventoryVersion((v) => v + 1); };
-    refreshInventory();
+    if(!session)return;let active=true;
+    const timer=window.setTimeout(()=>{void refreshBackendInventory().then(()=>{if(active){refreshInventory();setAvailabilityState("ready");}}).catch(()=>{if(active)setAvailabilityState("error");});},0);
     window.addEventListener("mp-portal-data-updated", refreshInventory);
     window.addEventListener("storage", refreshInventory);
-    return () => { window.removeEventListener("mp-portal-data-updated", refreshInventory); window.removeEventListener("storage", refreshInventory); };
-  }, []);
+    return () => { active=false;window.clearTimeout(timer);window.removeEventListener("mp-portal-data-updated", refreshInventory); window.removeEventListener("storage", refreshInventory); };
+  }, [session]);
 
-  useEffect(() => {
-    const timer = window.setTimeout(async () => {
-      await restoreBackend().catch(()=>null);
-      const currentSession = getAmbassadorSession();
-      if (!currentSession) {
-        router.replace("/ambassador/auth");
-        return;
-      }
-      setSession(currentSession);
-      setReady(true);
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [router]);
+
 
   const selectedOption = useMemo(() => {
     if (!combo) return undefined;
@@ -69,7 +56,7 @@ export default function AmbassadorShowcaseComboPage() {
   if (!ready || !session) {
     return (
       <main className="min-h-screen grid place-items-center text-[#6B7280]">
-        Opening combo details...
+        {sessionError?<button type="button" onClick={retry}>Unable to verify session ? Retry</button>:"Opening combo details..."}
       </main>
     );
   }
@@ -138,7 +125,7 @@ export default function AmbassadorShowcaseComboPage() {
           {/* LEFT: Combo Image + Below-Image Combo Option Selector & Upgrade Toggle */}
           <div className="space-y-5 lg:col-span-6">
             <div className="overflow-hidden rounded-2xl border border-[#E5E7EB] bg-[#F8F9FA]">
-              <img
+              <Image unoptimized width={768} height={400}
                 src={catalogueImageSrc(selectedOption.img, selectedOption.id, undefined, selectedStockKey)}
                 alt={`${combo.name} — ${displayOptionTitle}`}
                 className="h-[320px] w-full object-contain sm:h-[400px]"
@@ -191,7 +178,7 @@ export default function AmbassadorShowcaseComboPage() {
                         </span>
                         <span className="block font-headline text-lg font-semibold mt-0.5 truncate">{subLabel}</span>
                         <span className={`mt-1 block text-[11px] font-semibold ${isProductPaused(comboOptionStockKey(combo.slug, opt.id)) || (Object.prototype.hasOwnProperty.call(stockMap, comboOptionStockKey(combo.slug, opt.id)) && (stockMap[comboOptionStockKey(combo.slug, opt.id)] ?? 0) === 0) ? "text-[#FF5C35]" : "text-[#1E9E63]"}`}>
-                          {isProductPaused(comboOptionStockKey(combo.slug, opt.id))
+                          {availabilityState!=="ready"?(availabilityState==="error"?"Unavailable":"Checking availability?"):isProductPaused(comboOptionStockKey(combo.slug, opt.id))
                             ? "Paused"
                             : !Object.prototype.hasOwnProperty.call(stockMap, comboOptionStockKey(combo.slug, opt.id))
                               ? "Stock not configured"
@@ -266,7 +253,7 @@ export default function AmbassadorShowcaseComboPage() {
 
               <div className="rounded-xl bg-[#F8F9FA] border border-[#E5E7EB] p-4">
                 <div className={`mb-3 rounded-lg px-3 py-2 text-xs font-semibold ${selectedPaused || (selectedStockConfigured && selectedStock === 0) ? "bg-[#FFF4F0] text-[#FF5C35]" : "bg-[#E6F7EE] text-[#1E9E63]"}`}>
-                  {selectedPaused
+                  {availabilityState!=="ready"?(availabilityState==="error"?"Availability unavailable; refresh to retry.":"Checking availability?"):selectedPaused
                     ? "This variant is paused"
                     : !selectedStockConfigured
                       ? "Stock has not been configured by the Manufacturer yet."

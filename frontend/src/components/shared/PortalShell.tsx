@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
-import { catalogueHeroProps, catalogueImageSrc } from "@/lib/catalogue-image-src";
 import { usePathname } from "next/navigation";
 import { portalForPath, selectBackendPortal } from "@/lib/backend-v2";
 import { StoreProvider } from "@/context/StoreContext";
@@ -20,18 +19,6 @@ export function PortalShell({ children }: { children: ReactNode }) {
     }
   }, [pathname]);
 
-  useEffect(() => {
-    if (pathname !== "/customer/auth" && pathname !== "/auth") return;
-    if (!window.matchMedia("(min-width: 640px)").matches) return;
-    const props = catalogueHeroProps(catalogueImageSrc("/images/portal_customer.jpg", "site:banners"));
-    const link = document.createElement("link");
-    link.rel = "preload";
-    link.as = "image";
-    link.href = props.src;
-    link.fetchPriority = "low";
-    document.head.appendChild(link);
-    return () => link.remove();
-  }, [pathname]);
 
   const portal=portalForPath(pathname||"/");
   const [selected,setSelected]=useState<string|null>(null);
