@@ -526,52 +526,27 @@ function readAmbassadorPayouts(): AmbassadorPayout[] {
   return [];
 }
 
-export function getAmbassadorCommissionSummary(ambassadorId: string, referralCode: string): AmbassadorCommissionSummary {
-
-  const rows = listManufacturerOrders().filter(order => order.referralCode === referralCode).map(order => {
-
-    const reversed = order.paymentStatus === "Refunded";
-
-    const earned = !reversed && order.paymentStatus === "Confirmed" && order.status === "Delivered";
-
-    return { order, commission: reversed ? 0 : Math.round((Number(order.total) || 0) * AMBASSADOR_COMMISSION_RATE), status: reversed ? "Reversed" as const : earned ? "Earned" as const : "Pending" as const };
-
-  });
-
-  const payouts = readAmbassadorPayouts().filter(item => item.ambassadorId === ambassadorId);
-
-  const totalCommission = rows.reduce((sum, row) => sum + row.commission, 0);
-
-  const pendingCommission = rows.filter(row => row.status === "Pending").reduce((sum, row) => sum + row.commission, 0);
-
-  const earnedCommission = rows.filter(row => row.status === "Earned").reduce((sum, row) => sum + row.commission, 0);
-
-  const paidCommission = payouts.filter(item => item.status === "Paid").reduce((sum, item) => sum + item.amount, 0);
-
-  const requestedCommission = payouts.filter(item => item.status === "Requested").reduce((sum, item) => sum + item.amount, 0);
-
-  return { rows, totalCommission, pendingCommission, earnedCommission, paidCommission, requestedCommission, availableBalance: Math.max(0, earnedCommission - paidCommission - requestedCommission), payouts };
-
+export function getAmbassadorCommissionSummary(_ambassadorId: string, _referralCode: string): AmbassadorCommissionSummary {
+  void _ambassadorId; void _referralCode;
+  // Blocked: no commission rate/ledger table or Ambassador order-total read policy exists in the database.
+  return {
+    rows: [],
+    totalCommission: 0,
+    pendingCommission: 0,
+    earnedCommission: 0,
+    paidCommission: 0,
+    requestedCommission: 0,
+    availableBalance: 0,
+    payouts: [],
+  };
 }
 
-export function requestAmbassadorPayout(ambassadorId: string, ambassadorName: string, referralCode: string): { ok: boolean; error?: string; payout?: AmbassadorPayout } {
-
-  if (typeof window === "undefined") return { ok: false, error: "Payouts are unavailable." };
-
-  const summary = getAmbassadorCommissionSummary(ambassadorId, referralCode);
-
-  if (summary.availableBalance <= 0) return { ok: false, error: "There is no available commission balance to request." };
-
-  const payout: AmbassadorPayout = { id: "PAY-" + Date.now(), ambassadorId, ambassadorName, referralCode, amount: summary.availableBalance, status: "Requested", requestedAt: new Date().toISOString() };
-
-  window.localStorage.setItem(AMBASSADOR_PAYOUTS_KEY, JSON.stringify([payout, ...readAmbassadorPayouts()]));
-
-  recordPortalActivity({ actor: ambassadorName, portal: "Ambassador", action: "Payout requested", recordId: payout.id, details: "Requested " + payout.amount + " INR against referral code " + referralCode + "." });
-
-  window.dispatchEvent(new Event("mp-portal-data-updated"));
-
-  return { ok: true, payout };
-
+export function requestAmbassadorPayout(_ambassadorId: string, _ambassadorName: string, _referralCode: string): { ok: boolean; error?: string; payout?: AmbassadorPayout } {
+  void _ambassadorId; void _ambassadorName; void _referralCode;
+  return {
+    ok: false,
+    error: "Ambassador payout requests are not yet backed by the database. No request was recorded.",
+  };
 }
 
 export function listAmbassadorPayouts(): AmbassadorPayout[] { return readAmbassadorPayouts().sort((a,b) => b.requestedAt.localeCompare(a.requestedAt)); }
