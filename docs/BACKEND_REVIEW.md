@@ -1,28 +1,87 @@
-# Mindful Photography — Historical backend review (December 22)
+# Mindful Photography — Backend Integration Review
 
-> Historical verification record, not a current production certification. See the root README for current setup.
+**Reference:** Pavan branch application baseline `9699b29` (27 December 2026). Express integration baseline: `2186a29` (25 December 2026). This is a development/test review, not a production certification. The previous December 22 review remains available in Git history.
 
-**Exact updated source:** Marampavan-319/photography (December 21 updated UI). Existing layout, CSS styling and catalogue artwork retained. Source prepared for the approved main branch update; no hosting change is included.
+## 1. Current architecture
 
-## Run on Windows
-1. Clone this repository or extract the review ZIP into a new folder.
-2. Open terminal in frontend. Run `npm ci`, then `npm run dev`.
-3. Open http://localhost:3000. Customer sign-in: /customer/auth; Admin: /admin/login; Manufacturer: /manufacturer/login; Ambassador: /ambassador/auth.
-4. For a Git checkout, copy frontend/.env.example to frontend/.env.local and fill the public publishable key from Supabase Studio. The review ZIP already includes those two public connection settings. Do not commit .env.local, service-role keys, Auth passwords or private tokens. The four user-approved demo accounts are provisioned in Supabase Auth; enter the credentials supplied separately by the project owner.
-5. Do not run the SQL migrations again against the linked project: they were applied and verified. For another database, apply legacy migrations, then v2 order schema/seed, stock controls, support controls, in order. Activate and update actual inventory after approval.
-6. The optional server-side manufacturer creation/list API needs SUPABASE_SERVICE_ROLE_KEY in a private server environment. Never put it in a NEXT_PUBLIC variable, ZIP, browser, or Git. Existing manufacturer login works without it. Owner can manage staff via Supabase Studio.
-7. This is a review/demo environment using deliberately approved test accounts and stock. Rotate/remove test credentials before going live; configure real stock, identity and payments, verify all flows. No payment integration/real charges are claimed.
+Next.js frontend (port 3000) → server-side Next.js portal gateway → Express/TypeScript backend (port 4000) → Pavan Testing Supabase (PostgreSQL, Auth, Storage and role-aware database functions).
 
-## Backend verification completed
-- 4 real Supabase Auth identities created and confirmed. All four exact supplied credentials tested via Auth REST (200 responses); passwords not persisted to files.
-- Actual 62 updated UI catalogue SKUs activated with 10 units each; legacy 10 rows preserved. Inventory, checkout quantity validation, 9 stages and role-specific status enforcement in Supabase.
-- Real API test: customer upload of synthetic PNG to private storage, order saved, repeat request idempotent, customer/admin/manufacturer separately retrieved same persisted order, ambassador denied unrelated order, manufacturer received signed photo access, customer forbidden from updating order, manufacturer advanced stage, customer/admin independently saw updated status, anonymous denied read. Removed exact test order and synthetic photo; all 62 SKUs restored to 10.
-- Real transaction rollback test: customer support creation, manufacturer ticket update, customer sees resolved status, stock adjustment + pause, unauthorized customer stock mutation denied, saved cart storage, admin deactivation, disabled manufacturer denied mutation. All rolled back; final counts confirmed 62 stock=10, 0 QA orders, 0 QA photos, 0 QA support, 0 QA cart, 2 active staff.
-- Live database schema and grants checked. Prior Next.js build passed; source typecheck rerun after modifications.
-- Customer orders, private photo access, cart, support tickets; manufacturer order stage and stock adjustments, support updates, pause; admin role login/order/payment status controls and manufacturer status controls; ambassador authenticates with approved DB identity. Cross-session order data verified through real API, rather than claiming visual browser acceptance.
+The imported Express backend is integrated with the Pavan application contracts. In `PAVAN_GATEWAY_ONLY=true` mode, the runtime exposes the verified gateway endpoints and health API, rather than the imported legacy API route surface.
 
-## Production readiness limitations
-- Real payments/real payment gateway, shipment, tax/invoice/legal policy and email integration are **not** implemented or verified. Payment status is manual/demo only; no charge processed.
-- Ambassador referral attribution/commission, admin posts, review/wishlist/address and some profile/customer directory workflows still include frontend prototype logic and require further secure backend implementation. Ambassador login is real but unrelated order access is denied; do not promise referral payouts. Staff create/list requires private server key as above; password reset delivery has not been configured.
-- Browser-based end-to-end review across every page, security audit, actual inventory confirmation, real production credentials and launch approval are still needed before customer-facing deployment. No production deployment performed.
-- User-provided test passwords must not be published or treated as actual production account credentials.
+| Active Express gateway contract | Purpose |
+| --- | --- |
+| `/api/v1/health` | Backend health/connectivity |
+| `/api/v1/portal-session` | Sign-in, session restore and logout |
+| `/api/v1/portal-data` | Authorized portal business operations |
+| `/api/v1/pavan-staff` | Authorized staff/account management |
+
+The frontend bridges these contracts through its same-origin server routes. Authentication and authorization are not delegated to UI appearance. Ambassador uses an admin-issued separate username; Manufacturer uses an authorized email account. Sessions are role-specific, server-managed and HttpOnly; browser session handles are not Supabase access tokens.
+
+## 2. Local setup (Windows)
+
+Use Pavan branch and the independent Pavan Testing project only. Refer to `frontend/.env.example` and `backend/.env.example` for the current variable names. Copy them to local environment files as appropriate; do not overwrite working local configuration.
+
+- Frontend: public Supabase URL and publishable key; server-only `BACKEND_API_URL` and `PORTAL_GATEWAY_KEY`.
+- Backend: Supabase URL/publishable key, required private service-role key for privileged operations, `PORTAL_GATEWAY_KEY` matching the frontend server, port 4000 and Pavan gateway mode. Keep private credentials outside version control; never expose them to browsers.
+- Run the two services in separate terminals. Use `npm.cmd` in PowerShell if script execution policy blocks npm.ps1.
+
+```powershell
+# Terminal 1
+cd backend
+npm.cmd ci
+npm.cmd run build
+npm.cmd run start
+# Alternative for backend development: npm.cmd run dev
+```
+
+```powershell
+# Terminal 2
+cd frontend
+npm.cmd ci
+npm.cmd run dev
+```
+
+Open http://localhost:3000. Both services must run; a stopped Express process can produce a 503 through the frontend gateway. Do not blindly reapply migrations to the existing Pavan test project. Review the contents of `supabase/legacy_migrations` and `supabase/staged` before applying any SQL to any new environment.
+
+## 3. Integrated workflows and data ownership
+
+- Customer: catalogue/SKU metadata, server-side price/tax and stock, profile, addresses, cart, wishlist, reviews, photo upload, idempotent test checkout, order tracking, referral applications and support.
+- Ambassador: separate approved identity, validated referrals, own orders, 2% test commission, payout requests, notifications and showcase access.
+- Manufacturer: assigned orders only, private photo ZIP download, production/delivery stage controls, stock and support history, account profile.
+- Admin: order assignment, catalogue/stock/customer management, Ambassador application approval and separate account provisioning, Manufacturer management, payment/payout recording, notifications and audit history.
+- Private uploads and profile avatars remain protected. Customer prices, tax, stock, persistent business records and authorization decisions remain database/backend-owned. Demo/test payment workflows do not charge money.
+
+## 4. Verification evidence and scope
+
+The December 25 integration review reported successful local Pavan development verification: 147/147 end-to-end checks in the initial A-to-Z review, 357 backend tests and frontend regression tests. The December 21–25 weekly report recorded 161 live integration checks and eight frontend regression suites. These are historical results from their respective test passes, not fresh results from this documentation revision.
+
+Relevant verified scenarios included role-isolated login/restore/logout; wrong-role rejection; server-side price tampering rejection; invalid image rejection; valid photo upload and checkout; idempotency; authorized Manufacturer download/order transitions; stock and support synchronization; referral attribution and test payout; Admin directory access restrictions. Temporary test data was removed after the relevant tests; no live payment or payout was processed.
+
+The earlier controlled local load baseline was 108 requests with no HTTP errors; 20 concurrent requests had p95 latency of 728 ms. This does not establish production-scale capacity.
+
+On December 27, the approved responsive customer hero, highlights and combo-card refinements were implemented and checked at mobile/desktop sizes. The hero is a CSS/JS coverflow with real HTML content, not an embedded MP4. TypeScript and targeted lint checks passed during that UI work. The latest documentation update does not alter application logic or rerun the full integration suite.
+
+## 5. Known follow-up and production readiness
+
+- Ambassador sign-in performs a second role verification during frontend session hydration. Dashboard data loads after authentication and currently shows question-mark KPI placeholders while fetching. User deferred optimization; measure actual endpoint/render timings before changing the session logic. Preserve all security checks.
+- Re-test real browser flows for all four portals on the final deployment candidate. Verify production environment configuration and access boundaries.
+- Implement and test actual payment gateway, refunds, payout execution, email credential delivery, shipment/invoicing and operational monitoring separately. Test-only records do not represent live money movement.
+- Establish realistic load targets and independently verify database, API and storage capacity. Do not treat local tests as a launch approval.
+
+## 6. Repeatable validation
+
+```powershell
+# backend
+npm.cmd run typecheck
+npm.cmd test
+npm.cmd run build
+# frontend (in a separate terminal)
+npm.cmd exec -- tsc --noEmit
+npm.cmd run lint
+npm.cmd run test:backend
+npm.cmd run build
+```
+
+The frontend adapter command is a mock regression test; the other `frontend/tests/*.test.cjs` suites should also be run as applicable. Mock/unit tests, live Supabase integration checks and browser verification are distinct. Do not claim fresh passing results unless the tests were run on the current checkout.
+
+See [Project requirements](PROJECT_REQUIREMENTS.md) and [root README](../README.md).

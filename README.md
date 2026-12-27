@@ -1,6 +1,6 @@
 # Mindful Photography
 
-Current application: Next.js with React and TypeScript, backed by Supabase database, authentication and storage. The planned production address is a company subdomain; hosting infrastructure is not yet confirmed.
+Photography commerce platform with Next.js/React/TypeScript frontend, Express/TypeScript backend and Supabase database, Auth and Storage. Current Pavan branch is an independent development/testing integration; production hosting and rollout are not confirmed.
 
 ## Portals
 
@@ -13,39 +13,36 @@ Current application: Next.js with React and TypeScript, backed by Supabase datab
 
 ## Repository layout
 
-- frontend/src/app: customer pages in `(customer)` (URL-preserving route group), admin, ambassador, manufacturer and server API routes
-- frontend/src/components/{customer,ambassador,manufacturer,admin,shared}: portal-specific and common UI
-- frontend/src/context, data, lib, types: application state, catalogue, integration and types
-- frontend/public: retained local media
-- frontend/scripts: development SQL generation
-- frontend/tests: backend adapter mock tests
-- supabase/legacy_migrations and supabase/staged: preserved SQL history and staged scripts
-- docs: historical requirements and backend review
+- `frontend/src/app`: customer URL-preserving route group, Ambassador, Manufacturer, Admin and server API gateway.
+- `frontend/src/components`: portal-specific/shared UI, including the responsive Stitch hero and highlights.
+- `frontend/src/{context,data,lib,types}`: application state, catalogue, integration and types.
+- `frontend/public`: retained media, including separate hero frame/corner artwork.
+- `backend/src`: Express routes, controllers, services, middleware and configuration.
+- `frontend/tests`, `backend/tests`: regression, unit and integration tests.
+- `supabase/legacy_migrations`, `supabase/staged`: SQL history and staged scripts; review before applying.
+- `docs`: current requirements and backend review.
 
 ## Local development
 
-On the `pavan` branch, use the independent Pavan Supabase testing project `tlojhceaanyuqezczjmu` (https://tlojhceaanyuqezczjmu.supabase.co), not the shared Ganesh project. From `frontend`, copy `.env.example` to `.env.local` if it does not exist; if it already exists, update all three variables together. Obtain the publishable key and the server-only legacy service_role key from the Pavan project dashboard. Never commit private credentials. Restart the development server after changing environment variables. Existing browser sessions from Ganesh must be cleared by signing out or using a fresh browser profile.
+Use the Pavan branch with its independent Pavan Testing Supabase project, not Ganesh. Copy the appropriate `.env.example` files to local environment files if needed. Keep server-only gateway and service-role credentials private; never commit secrets. Configure the backend URL and matching server-side gateway keys; use the project's public URL/publishable key. The frontend defaults to port 3000 and Express to port 4000 in this development setup.
 
-The Pavan test database contains migrated application records and public catalogue/website media; historical private order photos still require copying. Do not use this testing project for live customer operations.
-
-```sh
-npm ci
-npm run dev
+```powershell
+# Terminal 1, from repository root
+cd backend
+npm.cmd ci
+npm.cmd run build
+npm.cmd run start
 ```
 
-Validation: run `npx tsc --noEmit`, `npm run build` and `npm run test:backend`. The adapter test is mocked, not a live database or browser test.
+```powershell
+# Terminal 2, from repository root
+cd frontend
+npm.cmd ci
+npm.cmd run dev
+```
 
-`npm run seed:catalogue:sql` regenerates staged inventory SQL locally; it does not apply it. Review the diff before committing. Do not reapply existing database migrations blindly.
+Open http://localhost:3000. For backend watch mode, use `npm.cmd run dev`. If PowerShell allows npm scripts, `npm` works equivalently. Restart services after environment changes.
 
-## Phase 1 image architecture
+Validation and current integration details: [Backend review](docs/BACKEND_REVIEW.md). Business/portal workflows: [Project requirements](docs/PROJECT_REQUIREMENTS.md).
 
-Registered public catalogue and website images are resolved through the shared metadata cache and redirected to Supabase public storage. Private order photos remain private. A React client component provides a generic fallback for failed registered HTML image requests. The one-time local-image migration script was retired after removal of its input files. The retained hero image is pending dependency verification.
-
-Production build, full browser regression and security validation remain necessary before launch.
-
-## Historical references
-
-- [Original consolidated requirements](docs/PROJECT_REQUIREMENTS.md)
-- [Historical backend review](docs/BACKEND_REVIEW.md)
-
-Historical documents may describe superseded portal counts or demo workflows; they are retained for traceability.
+Prices, stock, orders and sensitive business data are server/database-owned. Public catalogue images may use Supabase public storage; private customer photos and profile avatars require authorized access. The hero is frontend-rendered from separate layers, not an MP4. Production launch, real payments and production-scale validation remain pending.
