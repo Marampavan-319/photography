@@ -28,7 +28,7 @@ export function ComboCollectionSection() {
           </span>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 md:gap-4">
           {COMBO_COLLECTIONS.map((combo) => (
             <article
               key={combo.slug}
@@ -61,22 +61,9 @@ export function ComboCollectionSection() {
                   <h3 className="font-headline text-sm sm:text-base lg:text-lg font-semibold text-primary leading-tight">
                     {combo.name}
                   </h3>
-                  <p className="hidden sm:block text-xs text-on-surface-variant mt-1 line-clamp-2">
+                  <p className="hidden sm:block min-w-0 truncate text-[0.875rem]! leading-tight! text-on-surface-variant mt-1" title={combo.tagline}>
                     {combo.tagline}
                   </p>
-
-                  <div className="hidden sm:flex mt-2 flex-wrap gap-1">
-                    {combo.options.map((opt) => (
-                      <span
-                        key={opt.id}
-                        className="inline-flex items-center px-2 py-1 rounded-full bg-primary-container/70 border border-outline-variant font-label text-[11px] font-semibold text-primary"
-                      >
-                        {opt.comboTitle && opt.comboTitle !== opt.tierLabel
-                          ? `${opt.tierLabel} · ${opt.comboTitle}`
-                          : opt.tierLabel}
-                      </span>
-                    ))}
-                  </div>
                 </div>
 
                 <Link
