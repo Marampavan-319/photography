@@ -1,9 +1,13 @@
 "use client";
+import {useManufacturerResource} from "@/hooks/useManufacturerResource";
+import {ManufacturerLoadingState} from "@/components/manufacturer/ManufacturerLoadingState";
+import { catalogueImageSrc } from "@/lib/catalogue-image-src";
 import { backendStockUpdate } from "@/lib/backend-v2";
 import { backendPausedIds } from "@/lib/portal-data";
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useParams } from "next/navigation";
 import {
   ArrowLeft,
@@ -19,15 +23,15 @@ import {
 import { formatINR } from "@/data/catalogue";
 import { getComboBySlug } from "@/data/combos";
 import {
-  PAUSED_PRODUCTS_KEY,
   readProductStock,
   type ProductStock,
   comboOptionStockKey,
 } from "@/lib/portal-data";
-import { ManufacturerShell } from "@/components/ManufacturerShell";
-import { ManufacturerInventoryModal } from "@/components/ManufacturerInventoryModal";
+import { ManufacturerShell } from "@/components/manufacturer/ManufacturerShell";
+import { ManufacturerInventoryModal } from "@/components/manufacturer/ManufacturerInventoryModal";
 
 export default function ManufacturerComboDetailPage() {
+  const resource=useManufacturerResource("inventory");
   const params = useParams<{ slug: string }>();
   const combo = getComboBySlug(params.slug);
 
@@ -69,6 +73,7 @@ export default function ManufacturerComboDetailPage() {
     );
   }, [combo, selectedOptionId]);
 
+  if(resource.state!=="ready")return <ManufacturerShell activeTab="products"><ManufacturerLoadingState {...resource}/></ManufacturerShell>;
   if (!combo || !selectedOption) {
     return (
       <ManufacturerShell activeTab="products">
@@ -88,7 +93,7 @@ export default function ManufacturerComboDetailPage() {
     );
   }
 
-  const comboKey = comboOptionStockKey(combo.slug, selectedOption.id);
+  const comboKey = comboOptionStockKey(combo.slug, selectedOption.id, Boolean(upgradeSelected && selectedOption.upgradeOption));
   const units = stockMap[comboKey] ?? 0;
   const isPaused = pausedIds.includes(comboKey);
 
@@ -168,8 +173,8 @@ export default function ManufacturerComboDetailPage() {
         {/* LEFT: Combo Image + Option Selector & Upgrades */}
         <div className="space-y-5 lg:col-span-6">
           <div className="overflow-hidden rounded-xl border border-[#E5E7EB] bg-[#F8F9FA]">
-            <img
-              src={selectedOption.img}
+            <Image unoptimized width={768} height={400} loading="eager" fetchPriority="high"
+              src={catalogueImageSrc(selectedOption.img, selectedOption.id, undefined, comboKey)}
               alt={`${combo.name} — ${displayOptionTitle}`}
               className="h-[320px] w-full object-contain sm:h-[400px]"
             />

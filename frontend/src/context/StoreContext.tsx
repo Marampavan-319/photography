@@ -2,7 +2,12 @@
 
 
 
-import { backendTickets, backendCreateSupport, refreshBackendTickets, backendLoadCart, backendSaveCart, refreshBackendInventory, backendAmbassadorCode, backendSignIn, backendRegister, backendSignOut, backendProfile, backendOrders, restoreBackend, refreshBackendOrders, uploadBackendPhoto, backendCheckout, currentBackendRole } from "@/lib/backend-v2";
+import { refreshBackendColleges, backendQuote, backendGstRate, installBackendSessionSync, refreshAmbassadorPage, hydratePartnerPortal, backendSetAccountActive, verifyBackendAccountStatus, backendAmbassadorDirectory, backendTickets, backendCreateSupport, refreshBackendTickets, refreshCustomerAvatar, refreshBackendApplications, backendLoadCartCount, backendLoadCart, backendSaveCart, backendLoadCustomerState, backendSaveCustomerState, backendLoadReviews, backendSubmitReview, refreshBackendBusiness, backendBusinessNotifications, backendMarkNotificationsRead, flushBackendCustomerState, flushBackendCart, backendCartPhotoPath, refreshBackendInventory, backendAmbassadorCode, backendSignIn, backendSignInAmbassador, backendRegister, backendSignOut, backendProfile, backendUpdateProfile, backendAmbassadorExtras, backendUpdateAmbassadorExtras, backendApplications, backendSubmitApplication, backendSaveAvatar, backendOrders, restoreBackend, refreshBackendOrders, backendCheckout, currentBackendRole } from "@/lib/backend-v2";
+
+import { usePathname } from "next/navigation";
+import { repriceCart, currentCartPrice, resolveProductSubmissionRule, resolveComboSubmissionRequirements } from "@/lib/catalogue-pricing";
+import { serializeGuestCart, restoreGuestCart } from "@/lib/guest-cart-storage";
+import { customerPageResources, isPartnerRoute, CUSTOMER_POLL_MS, customerPollingDue, type CustomerDataResource } from "@/lib/customer-page-data";
 
 import React, {
 
@@ -14,6 +19,8 @@ import React, {
 
   useEffect,
 
+  useRef,
+
   useState,
 
 } from "react";
@@ -22,7 +29,6 @@ import {
 
   DEFAULT_AMBASSADOR_PROFILE,
 
-  ORDER_STAGES,
 
   getProductById,
 
@@ -32,31 +38,22 @@ import {
 
 import {
 
-  APPROVED_AMBASSADORS_KEY,
-
-  adjustProductStock,
 
   isProductPaused,
 
   listManufacturerCustomers,
 
-  readApprovedAmbassadors,
-
-  readManufacturerAccounts,
-
   readProductStock,
 
   comboOptionStockKey,
+  cartItemStockKey,
 
   productVariantStockKey,
 
-  recordPortalActivity,
 
-  removeDemoAccountsFromStorage,
+  cleanupLegacyAuthenticationStorage,
 
 } from "@/lib/portal-data";
-
-import { authenticateAmbassador } from "@/lib/ambassador-demo";
 
 import {
 
@@ -108,23 +105,11 @@ import type {
 
 const STORAGE_KEYS = {
 
-  SESSION: "mp_customer_session_v2",
-
   PROFILE: "mp_customer_profile_v1",
-
-  CUSTOMERS: "mp_customers_v1",
-
-  AMB_SESSION: "mp_ambassador_session_v1",
-
-  AMB_PROFILE: "mp_ambassador_profile_v1",
-
-  AMBASSADORS: "mp_ambassadors_v1",
 
   AMB_APPLICATIONS: "mp_ambassador_applications_v1",
 
   NOTIFICATIONS: "mp_customer_notifications_v1",
-
-  MFG_SESSION: "mp_manufacturer_session_v1",
 
   MFG_AUTH_DIGEST: "mp_manufacturer_auth_digest_v1",
 
@@ -222,116 +207,6 @@ function accountStorageKey(key: string, email: string | null): string {
 
 
 
-function createProfileForEmail(email: string): CustomerProfile {
-
-  const normalizedEmail = email.trim().toLowerCase();
-
-  const name = normalizedEmail
-
-    .split("@")[0]
-
-    .replace(/[._-]+/g, " ")
-
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
-
-
-
-  const today = new Date().toLocaleDateString("en-GB", {
-
-    day: "2-digit",
-
-    month: "short",
-
-    year: "numeric",
-
-  });
-
-
-
-  return {
-
-    id: `cust-${encodeURIComponent(normalizedEmail)}`,
-
-    name,
-
-    email: normalizedEmail,
-
-    phone: "",
-
-    city: "",
-
-    status: "Active",
-
-    registeredAt: today,
-
-  };
-
-}
-
-
-
-function normalizeApplicationRecord(raw: unknown): AmbassadorApplication {
-
-  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-
-  const rawStatus = typeof r.status === "string" ? r.status : "Pending";
-
-  const status: Exclude<ApplicationStatus, "Not Applied"> =
-
-    rawStatus === "Approved" || rawStatus === "Rejected" ? rawStatus : "Pending";
-
-  return {
-
-    id: typeof r.id === "string" ? r.id : `app-${Date.now()}`,
-
-    customerId: typeof r.customerId === "string" ? r.customerId : "cust-external",
-
-    fullName:
-
-      (typeof r.fullName === "string" && r.fullName) ||
-
-      (typeof r.name === "string" && r.name) ||
-
-      "Applicant",
-
-    email: typeof r.email === "string" ? r.email.toLowerCase() : "",
-
-    phone: typeof r.phone === "string" ? r.phone : "",
-
-    avatarUrl: typeof r.avatarUrl === "string" ? r.avatarUrl : undefined,
-
-    socialLinks:
-
-      (typeof r.socialLinks === "string" && r.socialLinks) ||
-
-      (typeof r.social === "string" && r.social) ||
-
-      "",
-
-    reason:
-
-      (typeof r.reason === "string" && r.reason) ||
-
-      (typeof r.about === "string" && r.about) ||
-
-      "",
-
-    experience: typeof r.experience === "string" ? r.experience : undefined,
-
-    status,
-
-    submittedAt: typeof r.submittedAt === "string" ? r.submittedAt : "08 Dec 2026",
-
-    reviewedAt: typeof r.reviewedAt === "string" ? r.reviewedAt : undefined,
-
-    reviewNotes: typeof r.reviewNotes === "string" ? r.reviewNotes : undefined,
-
-  };
-
-}
-
-
-
 interface ToastState {
 
   id: number;
@@ -347,6 +222,10 @@ interface ToastState {
 interface StoreContextValue {
 
   hydrated: boolean;
+  sessionReady: boolean;
+  customerDataStatus: Record<CustomerDataResource, "idle"|"loading"|"ready"|"error">;
+  loadCustomerResource: (resource: CustomerDataResource) => Promise<void>;
+
 
   isLoggedIn: boolean;
 
@@ -389,6 +268,7 @@ interface StoreContextValue {
   cartSubtotal: number;
 
   cartGst: number;
+  gstRate:number;
 
   cartTotal: number;
 
@@ -397,8 +277,6 @@ interface StoreContextValue {
   dismissToast: () => void;
 
   login: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
-
-  loginDemo: () => void;
 
   registerCustomer: (data: {
 
@@ -416,7 +294,7 @@ interface StoreContextValue {
 
   logout: () => void;
 
-  updateProfile: (updated: Partial<CustomerProfile>) => void;
+  updateProfile: (updated: Partial<CustomerProfile>) => Promise<{ok:boolean;error?:string}>;
 
   loginAmbassador: (
 
@@ -426,11 +304,9 @@ interface StoreContextValue {
 
   ) => Promise<{ ok: boolean; error?: string }>;
 
-  loginAmbassadorDemo: () => void;
-
   logoutAmbassador: () => void;
 
-  updateAmbassadorProfile: (updated: Partial<AmbassadorProfile>) => void;
+  updateAmbassadorProfile: (updated: Partial<AmbassadorProfile>) => Promise<{ok:boolean;error?:string}>;
 
   loginManufacturer: (
 
@@ -439,8 +315,6 @@ interface StoreContextValue {
     password: string
 
   ) => Promise<{ ok: boolean; error?: string }>;
-
-  loginManufacturerDemo: () => void;
 
   logoutManufacturer: () => void;
 
@@ -454,21 +328,21 @@ interface StoreContextValue {
 
   }) => Promise<{ ok: boolean; error?: string; message?: string }>;
 
-  toggleCustomerStatus: (customerId: string) => {
+  toggleCustomerStatus: (customerId: string) => Promise<{
 
     ok: boolean;
 
     error?: string;
 
-  };
+  }>;
 
-  toggleAmbassadorStatus: (ambassadorId: string) => {
+  toggleAmbassadorStatus: (ambassadorId: string) => Promise<{
 
     ok: boolean;
 
     error?: string;
 
-  };
+  }>;
 
   submitAmbassadorApplication: (data: {
 
@@ -492,7 +366,7 @@ interface StoreContextValue {
 
     experience?: string;
 
-  }) => {
+  }) => Promise<{
 
     ok: boolean;
 
@@ -500,7 +374,7 @@ interface StoreContextValue {
 
     application?: AmbassadorApplication;
 
-  };
+  }>;
 
   reviewAmbassadorApplication: (
 
@@ -584,13 +458,13 @@ interface StoreContextValue {
 
   clearCart: () => void;
 
-  addAddress: (addr: Omit<SavedAddress, "id">) => void;
+  addAddress: (addr: Omit<SavedAddress, "id">) => Promise<string|null>;
 
-  updateAddress: (id: string, addr: Partial<SavedAddress>) => void;
+  updateAddress: (id: string, addr: Partial<SavedAddress>) => Promise<boolean>;
 
-  deleteAddress: (id: string) => void;
+  deleteAddress: (id: string) => Promise<boolean>;
 
-  setDefaultAddress: (id: string) => void;
+  setDefaultAddress: (id: string) => Promise<boolean>;
 
   placeOrder: (params: {
 
@@ -624,7 +498,7 @@ interface StoreContextValue {
 
     comment: string;
 
-  }) => void;
+  }) => Promise<void>;
 
   addSupportTicket: (ticket: {
 
@@ -688,9 +562,27 @@ function writeLS<T>(key: string, value: T): void {
 
 
 
+function loadGuestCart(): CartItem[] {
+  const key=accountStorageKey(STORAGE_KEYS.CART,null);
+  const raw=readLS<unknown>(key,[]);
+  const restored=restoreGuestCart(raw);
+  const sanitized=serializeGuestCart(restored);
+  // Migrate existing guest carts once: keep selections but discard cached prices and sensitive remnants.
+  if(JSON.stringify(raw)!==JSON.stringify(sanitized))writeLS(key,sanitized);
+  return restored;
+}
+
 export function StoreProvider({ children }: { children: React.ReactNode }) {
 
+  const pathname = usePathname() || "/";
+  useEffect(()=>{if(pathname==="/apply-ambassador"||pathname.startsWith("/admin/"))void refreshBackendColleges().catch(()=>{});},[pathname]);
   const [hydrated, setHydrated] = useState(false);
+  const [sessionReady, setSessionReady] = useState(false);
+  const [customerDataStatus, setCustomerDataStatus] = useState<Record<CustomerDataResource,"idle"|"loading"|"ready"|"error">>({inventory:"idle",orders:"idle",tickets:"idle",applications:"idle",avatar:"idle",cart:"idle"});
+  const resourceEpoch=useRef(0);
+  const resourceRequests=useRef(new Map<CustomerDataResource,Promise<void>>());
+  const [remoteCartCount,setRemoteCartCount]=useState(0);
+  const cartCountOwner=useRef<string|null>(null);
 
   const [isLoggedIn, setIsLoggedIn] = useState(false);
 
@@ -725,6 +617,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
 
   const [cart, setCart] = useState<CartItem[]>([]);
+  const cartCurrent=useRef<CartItem[]>([]);
+  const cartCheckout=useRef(false);
+  const cartRevision=useRef(0);
+  const cartLoadRef = useRef<{owner:string;status:"loading"|"ready"|"failed"}|null>(null);
 
   const [addresses, setAddresses] = useState<SavedAddress[]>([]);
 
@@ -735,412 +631,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
 
   const [toast, setToast] = useState<ToastState | null>(null);
-
-
-
-  const loadCustomerData = useCallback((email: string | null) => {
-
-    const normalizedEmail = email?.trim().toLowerCase() || null;
-
-    setProfile(
-
-      normalizedEmail
-
-        ? readLS<CustomerProfile>(
-
-            accountStorageKey(STORAGE_KEYS.PROFILE, normalizedEmail),
-
-            createProfileForEmail(normalizedEmail)
-
-          )
-
-        : EMPTY_CUSTOMER_PROFILE
-
-    );
-
-    setWishlistIds(
-
-      readLS<string[]>(accountStorageKey(STORAGE_KEYS.WISHLIST, normalizedEmail), [])
-
-    );
-
-    if(normalizedEmail&&currentBackendRole()==="customer"){void backendLoadCart().then(lines=>setCart(lines)).catch(()=>showToast("Could not load your saved cart.","error"));}else setCart(readLS<CartItem[]>(accountStorageKey(STORAGE_KEYS.CART, normalizedEmail), []));
-
-    setAddresses(
-
-      readLS<SavedAddress[]>(accountStorageKey(STORAGE_KEYS.ADDRESSES, normalizedEmail), [])
-
-    );
-
-    setOrders(
-
-      currentBackendRole()==="customer" ? backendOrders() : []
-
-    );
-
-    setTickets(
-
-      currentBackendRole()==="customer"?backendTickets():[]
-
-    );
-
-  }, []);
-
-
-
-  useEffect(() => {
-
-    const id = window.setTimeout(() => {
-
-      removeDemoAccountsFromStorage();
-
-
-
-      void restoreBackend().then(r=>{
-
-        if(r==="customer"){const p=backendProfile();if(p){setAccountEmail(p.email);loadCustomerData(p.email);setProfile(p);setOrders(backendOrders());setIsLoggedIn(true);}}
-
-      }).catch(e=>showToast((e as Error).message,"error"));
-
-      const referralFromUrl = new URLSearchParams(window.location.search).get("ref");
-
-      if (referralFromUrl) window.localStorage.setItem("mp_pending_referral_v1", referralFromUrl.trim());
-
-      const storedDirectory = readLS<CustomerProfile[]>(
-
-        STORAGE_KEYS.CUSTOMERS,
-
-        []
-
-      );
-
-      const perAccountProfiles = listManufacturerCustomers();
-
-      const mergedCustomers = storedDirectory.filter((customer) => !customer.email.toLowerCase().endsWith("@mindful.demo"));
-
-      perAccountProfiles.forEach((p) => {
-
-        const idx = mergedCustomers.findIndex(
-
-          (existing) => existing.email.toLowerCase() === p.email.toLowerCase()
-
-        );
-
-        if (idx === -1) {
-
-          mergedCustomers.push({
-
-            id: p.id,
-
-            name: p.name,
-
-            email: p.email,
-
-            phone: p.phone,
-
-            city: p.city,
-
-            avatarUrl: p.avatarUrl,
-
-            referredBy: p.referredBy,
-
-            status: p.status || "Active",
-
-            registeredAt: p.registeredAt || "08 Dec 2026",
-
-          });
-
-        }
-
-      });
-
-      setCustomers(mergedCustomers);
-
-      writeLS(STORAGE_KEYS.CUSTOMERS, mergedCustomers);
-
-
-
-      setIsAmbassadorLoggedIn(currentBackendRole()==="ambassador");
-
-      setAmbassadorProfile(
-
-        readLS<AmbassadorProfile>(STORAGE_KEYS.AMB_PROFILE, DEFAULT_AMBASSADOR_PROFILE)
-
-      );
-
-
-
-      const storedAmbassadors = readLS<AmbassadorProfile[]>(
-
-        STORAGE_KEYS.AMBASSADORS,
-
-        []
-
-      );
-
-      const approvedFromPortalData = readApprovedAmbassadors();
-
-      const mergedAmbassadors = [...storedAmbassadors];
-
-      approvedFromPortalData.forEach((a) => {
-
-        const exists = mergedAmbassadors.some(
-
-          (m) => m.email.toLowerCase() === a.email.toLowerCase()
-
-        );
-
-        if (!exists) {
-
-          mergedAmbassadors.push({
-
-            id: a.id,
-
-            name: a.name,
-
-            email: a.email.toLowerCase(),
-
-            phone: "+91 98450 00000",
-
-            city: "Bengaluru, Karnataka",
-
-            social: "@mindfulpartner",
-
-            bio: "Approved Mindful Photography Partner.",
-
-            referralCode: a.referralCode,
-
-            tier: "Commission rate not configured",
-
-            status: a.active === false ? "Inactive" : "Active",
-
-            registeredAt: "01 Dec 2026",
-
-            referredCustomersCount: 0,
-
-            referredOrdersCount: 0,
-
-            totalCommissionEarned: 0,
-
-          });
-
-        }
-
-      });
-
-      setAmbassadors(mergedAmbassadors);
-
-
-
-      const rawApps = readLS<unknown[]>(
-
-        STORAGE_KEYS.AMB_APPLICATIONS,
-
-        []
-
-      );
-
-      setAmbassadorApplications(
-
-        Array.isArray(rawApps)
-
-          ? rawApps.map(normalizeApplicationRecord)
-
-          : []
-
-      );
-
-      setCustomerNotifications(
-
-        readLS<CustomerNotification[]>(STORAGE_KEYS.NOTIFICATIONS, [])
-
-      );
-
-      const manufacturerSession = readLS<{ email?: string } | boolean>(STORAGE_KEYS.MFG_SESSION, false);
-
-      setIsManufacturerLoggedIn(Boolean(manufacturerSession));
-
-      setManufacturerEmail(typeof manufacturerSession === "object" && manufacturerSession?.email ? manufacturerSession.email : "");
-
-      setReviews(readLS<ProductReview[]>(STORAGE_KEYS.REVIEWS, []));
-
-      setHydrated(true);
-
-    }, 0);
-
-    return () => window.clearTimeout(id);
-
-  }, [loadCustomerData]);
-
-
-
-  useEffect(() => {
-
-    const refreshCustomerData = () => {
-
-      if(currentBackendRole()==="customer" && backendProfile()) setProfile(backendProfile()!);
-
-
-
-      // Keep every customer-owned feature in sync when another portal or tab
-
-      // changes the browser-side records.
-
-      setWishlistIds(
-
-        readLS<string[]>(accountStorageKey(STORAGE_KEYS.WISHLIST, accountEmail), [])
-
-      );
-
-      setCart(
-
-        readLS<CartItem[]>(accountStorageKey(STORAGE_KEYS.CART, accountEmail), [])
-
-      );
-
-      setAddresses(
-
-        readLS<SavedAddress[]>(accountStorageKey(STORAGE_KEYS.ADDRESSES, accountEmail), [])
-
-      );
-
-      setOrders(
-
-        currentBackendRole()==="customer" ? backendOrders() : []
-
-      );
-
-      setTickets(
-
-        currentBackendRole()==="customer"?backendTickets():[]
-
-      );
-
-      setReviews(readLS<ProductReview[]>(STORAGE_KEYS.REVIEWS, []));
-
-    };
-
-    window.addEventListener("mp-portal-data-updated", refreshCustomerData);
-
-    window.addEventListener("storage", refreshCustomerData);
-
-    return () => {
-
-      window.removeEventListener("mp-portal-data-updated", refreshCustomerData);
-
-      window.removeEventListener("storage", refreshCustomerData);
-
-    };
-
-  }, [accountEmail, loadCustomerData]);
-
-
-
-  useEffect(() => {
-
-    const refreshSharedAccounts = () => {
-
-      const rawApps = readLS<unknown[]>(
-
-        STORAGE_KEYS.AMB_APPLICATIONS,
-
-        []
-
-      );
-
-      setAmbassadorApplications(
-
-        Array.isArray(rawApps) ? rawApps.map(normalizeApplicationRecord) : []
-
-      );
-
-      setCustomerNotifications(
-
-        readLS<CustomerNotification[]>(STORAGE_KEYS.NOTIFICATIONS, [])
-
-      );
-
-
-
-      const stored = readLS<AmbassadorProfile[]>(
-
-        STORAGE_KEYS.AMBASSADORS,
-
-        []
-
-      );
-
-      const merged = [...stored];
-
-      readApprovedAmbassadors().forEach((account) => {
-
-        const existingIndex = merged.findIndex(
-
-          (item) => item.id === account.id || item.email.toLowerCase() === account.email.toLowerCase()
-
-        );
-
-        const current = existingIndex >= 0 ? merged[existingIndex] : undefined;
-
-        const nextProfile: AmbassadorProfile = {
-
-          id: account.id,
-
-          name: account.name,
-
-          email: account.email.toLowerCase(),
-
-          phone: current?.phone || "",
-
-          city: current?.city || "",
-
-          social: current?.social || "",
-
-          bio: current?.bio || "Approved Mindful Photography Partner.",
-
-          referralCode: account.referralCode,
-
-          tier: current?.tier || "Commission rate not configured",
-
-          status: account.active === false ? "Inactive" : "Active",
-
-          registeredAt: current?.registeredAt || account.approvedAt,
-
-          referredCustomersCount: current?.referredCustomersCount || 0,
-
-          referredOrdersCount: current?.referredOrdersCount || 0,
-
-          totalCommissionEarned: current?.totalCommissionEarned || 0,
-
-        };
-
-        if (existingIndex >= 0) merged[existingIndex] = { ...current, ...nextProfile };
-
-        else merged.push(nextProfile);
-
-      });
-
-      setAmbassadors(merged);
-
-    };
-
-
-
-    window.addEventListener("mp-portal-data-updated", refreshSharedAccounts);
-
-    window.addEventListener("storage", refreshSharedAccounts);
-
-    return () => {
-
-      window.removeEventListener("mp-portal-data-updated", refreshSharedAccounts);
-
-      window.removeEventListener("storage", refreshSharedAccounts);
-
-    };
-
-  }, []);
-
-
 
   const showToast = useCallback(
 
@@ -1164,113 +654,358 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
 
 
-  const dismissToast = useCallback(() => setToast(null), []);
 
 
 
-  const upsertCustomerRecord = useCallback((cust: CustomerProfile) => {
 
-    setCustomers((prev) => {
+  const stateLocal=useRef<{owner:string;status:"loading"|"ready"|"error";wishlist:string[];addresses:SavedAddress[];revision:number}|null>(null);
+  const cartDirty=useRef(false);
+  const loadCustomerState=useCallback(async(owner:string,email:string,force=false)=>{
+    const old=stateLocal.current;
+    if(old?.owner===owner&&(old.status==="loading"||(!force&&old.status==="ready")))return;
+    if(force&&old?.owner===owner&&old.status==="ready")await flushBackendCustomerState().catch(()=>{});
+    const epoch=resourceEpoch.current,attempt={owner,status:"loading" as "loading"|"ready"|"error",wishlist:old?.owner===owner?old.wishlist:[],addresses:old?.owner===owner?old.addresses:[],revision:0};
+    stateLocal.current=attempt;
+    try{
+      const server=await backendLoadCustomerState();
+      if(resourceEpoch.current!==epoch||stateLocal.current!==attempt||backendProfile()?.id!==owner)return;
+      const wk=accountStorageKey(STORAGE_KEYS.WISHLIST,email),ak=accountStorageKey(STORAGE_KEYS.ADDRESSES,email);
+      const localWish=readLS<string[]>(wk,[]),localAddresses=readLS<SavedAddress[]>(ak,[]);
+      const wishlist=[...new Set([...server.wishlist,...(Array.isArray(localWish)?localWish.filter(x=>typeof x==="string"):[])])];
+      const addresses=[...server.addresses,...(Array.isArray(localAddresses)?localAddresses.filter(x=>x&&typeof x.id==="string"&&!server.addresses.some(a=>a.id===x.id)):[])];
+      if(addresses.filter(a=>a.isDefault).length>1){const first=addresses.findIndex(a=>a.isDefault);addresses.forEach((a,i)=>{addresses[i]={...a,isDefault:i===first};});}
+      const needsMerge=JSON.stringify(wishlist)!==JSON.stringify(server.wishlist)||JSON.stringify(addresses)!==JSON.stringify(server.addresses);
+      if(needsMerge)await backendSaveCustomerState({wishlist,addresses});
+      if(resourceEpoch.current!==epoch||stateLocal.current!==attempt||backendProfile()?.id!==owner)return;
+      window.localStorage.removeItem(wk);window.localStorage.removeItem(ak);
+      attempt.status="ready";attempt.wishlist=wishlist;attempt.addresses=addresses;setWishlistIds(wishlist);setAddresses(addresses);
+    }catch{if(stateLocal.current===attempt)attempt.status="error";}
+  },[]);
+  useEffect(()=>{const sync=()=>{if(document.visibilityState==="hidden"||currentBackendRole()!=="customer")return;const p=backendProfile();if(p){void loadCustomerState(p.id,p.email.toLowerCase(),true);void refreshBackendBusiness(true).catch(()=>{});}};window.addEventListener("focus",sync);document.addEventListener("visibilitychange",sync);return()=>{window.removeEventListener("focus",sync);document.removeEventListener("visibilitychange",sync);};},[loadCustomerState]);
+  const loadCustomerCart = useCallback(async(owner:string):Promise<void> => {
+    const previous=cartLoadRef.current;
+    if(previous?.owner===owner&&previous.status==="loading")return;
+    if(previous?.owner===owner&&previous.status==="ready"){
+      if(cartDirty.current){await backendSaveCart(cartCurrent.current);cartDirty.current=false;}
+      return;
+    }
+    const attempt:{owner:string;status:"loading"|"ready"|"failed"}={owner,status:"loading"};cartLoadRef.current=attempt;
+    try{
+      const lines=await backendLoadCart();
+      if(cartLoadRef.current!==attempt||currentBackendRole()!=="customer"||backendProfile()?.id!==owner)return;
+      const key=accountStorageKey(STORAGE_KEYS.CART,backendProfile()!.email.toLowerCase());
+      const local=readLS<CartItem[]|null>(key,null);
+      // Merge only previously absent legacy items. The server wins conflicts.
+      const merged=[...lines,...(Array.isArray(local)?local.filter(item=>item&&typeof item.cartItemId==="string"&&!lines.some(remote=>remote.cartItemId===item.cartItemId)):[])];
+      cartCurrent.current=repriceCart(merged);setCart(cartCurrent.current);
+      if(merged.length!==lines.length)await backendSaveCart(merged);
+      if(cartLoadRef.current===attempt){window.localStorage.removeItem(key);window.localStorage.removeItem(key+":pending");attempt.status="ready";cartDirty.current=false;}
+    }catch(error){if(cartLoadRef.current===attempt&&backendProfile()?.id===owner){attempt.status="failed";throw error;}}
+  },[]);
 
-      const idx = prev.findIndex(
+  const loadCustomerData=useCallback((email:string|null)=>{
+    const normalizedEmail=email?.trim().toLowerCase()||null,customer=backendProfile();
+    if(normalizedEmail&&currentBackendRole()==="customer"&&customer?.email.toLowerCase()===normalizedEmail){
+      setProfile(customer);
+      if(stateLocal.current?.owner!==customer.id){setWishlistIds([]);setAddresses([]);}
+      void loadCustomerState(customer.id,normalizedEmail);void refreshBackendBusiness().catch(()=>{});
+      if(cartLoadRef.current?.owner!==customer.id){cartLoadRef.current=null;cartDirty.current=false;cartCurrent.current=[];setCart([]);}
+    }else{
+      stateLocal.current=null;setProfile(EMPTY_CUSTOMER_PROFILE);setWishlistIds(readLS<string[]>(accountStorageKey(STORAGE_KEYS.WISHLIST,null),[]));setAddresses([]);
+      cartLoadRef.current=null;cartDirty.current=false;cartCurrent.current=loadGuestCart();setCart(cartCurrent.current);
+    }
+    setOrders(currentBackendRole()==="customer"?backendOrders():[]);
+    setTickets(currentBackendRole()==="customer"?backendTickets():[]);
+  },[loadCustomerState]);
 
-        (c) =>
+  useEffect(() => {
 
-          c.id === cust.id ||
+    const id = window.setTimeout(() => {
 
-          c.email.toLowerCase() === cust.email.toLowerCase()
+      cleanupLegacyAuthenticationStorage();
+
+
+
+      void restoreBackend().then(r=>{
+
+        if(r==="customer"){const p=backendProfile();if(p){setAccountEmail(p.email);loadCustomerData(p.email);setProfile(p);setOrders(backendOrders());setIsLoggedIn(true);}}
+        if(r===null&&!isPartnerRoute(window.location.pathname))loadCustomerData(null);
+        if(r==="manufacturer"){setIsManufacturerLoggedIn(true);setManufacturerEmail(backendProfile()?.email || "");}
+        if(r==="ambassador"){const p=backendProfile();if(p){setIsAmbassadorLoggedIn(true);setAmbassadorProfile({...DEFAULT_AMBASSADOR_PROFILE,...p,...backendAmbassadorExtras(),referralCode:backendAmbassadorCode(),status:"Active"});}}
+
+      }).catch(e=>showToast((e as Error).message,"error")).finally(()=>setSessionReady(true));
+
+      const referralFromUrl = new URLSearchParams(window.location.search).get("ref");
+
+      if (referralFromUrl) window.localStorage.setItem("mp_pending_referral_v1", referralFromUrl.trim());
+
+      setCustomers(listManufacturerCustomers());
+
+      setIsAmbassadorLoggedIn(currentBackendRole()==="ambassador");
+
+      setAmbassadorProfile(
+
+        DEFAULT_AMBASSADOR_PROFILE
 
       );
 
-      const next =
 
-        idx > -1
 
-          ? prev.map((c, i) => (i === idx ? { ...c, ...cust } : c))
+      setAmbassadors(backendAmbassadorDirectory().map(a=>({...DEFAULT_AMBASSADOR_PROFILE,...a,status:a.active?"Active":"Inactive",registeredAt:a.approvedAt})));
 
-          : [cust, ...prev];
+      setAmbassadorApplications(backendApplications());
 
-      writeLS(STORAGE_KEYS.CUSTOMERS, next);
+      setCustomerNotifications(
 
-      return next;
+        backendBusinessNotifications().filter(n=>n.recipient_role==="customer").map(n=>({id:n.id,recipientEmail:backendProfile()?.email||"",title:n.title,message:n.message,type:"info" as const,createdAt:n.created_at,read:!!n.read_at}))
 
-    });
+      );
+
+      setIsManufacturerLoggedIn(currentBackendRole() === "manufacturer");
+      setManufacturerEmail(currentBackendRole() === "manufacturer" ? backendProfile()?.email || "" : "");
+
+      setHydrated(true);
+
+    }, 0);
+
+    return () => window.clearTimeout(id);
+
+  }, [loadCustomerData, showToast]);
+
+
+
+  // Requests are scoped to the visible page, never the entire customer account.
+  const loadCustomerResource=useCallback((resource:CustomerDataResource):Promise<void>=>{
+    const existing=resourceRequests.current.get(resource);
+    if(existing)return existing;
+    const owner=backendProfile()?.id,epoch=resourceEpoch.current;
+    if(resource!=="inventory"&&(currentBackendRole()!=="customer"||!owner))return Promise.resolve();
+    setCustomerDataStatus(old=>old[resource]==="ready"?old:({...old,[resource]:"loading"}));
+    const work=(async()=>{
+      try{
+        switch(resource){
+          case "inventory":await refreshBackendInventory();break;
+          case "orders":await refreshBackendOrders();break;
+          case "tickets":await refreshBackendTickets();break;
+          case "applications":await refreshBackendApplications();break;
+          case "avatar":await refreshCustomerAvatar();break;
+          case "cart":await loadCustomerCart(owner!);break;
+        }
+        if(resourceEpoch.current===epoch)setCustomerDataStatus(old=>({...old,[resource]:"ready"}));
+      }catch(error){
+        if(resourceEpoch.current===epoch)setCustomerDataStatus(old=>old[resource]==="ready"?old:({...old,[resource]:"error"}));
+        throw error;
+      }
+    })();
+    resourceRequests.current.set(resource,work);
+    void work.finally(()=>{if(resourceRequests.current.get(resource)===work)resourceRequests.current.delete(resource);}).catch(()=>{});
+    return work;
+  },[loadCustomerCart]);
+
+  useEffect(()=>{
+    if(!sessionReady||isPartnerRoute(pathname))return;
+    const resources=customerPageResources(pathname,isLoggedIn);
+    let active = true;
+    queueMicrotask(() => { if (active) for (const resource of resources) void loadCustomerResource(resource).catch(()=>{}); });
+    // The header needs only a count, not signed photo URLs or full cart hydration.
+    if(!resources.includes("cart")&&isLoggedIn&&currentBackendRole()==="customer"&&cartLoadRef.current?.status!=="ready"&&cartCountOwner.current!==backendProfile()?.id){
+      const epoch=resourceEpoch.current,owner=backendProfile()?.id;
+      cartCountOwner.current=owner??null;
+      void backendLoadCartCount().then(count=>{
+        if(resourceEpoch.current===epoch&&backendProfile()?.id===owner)setRemoteCartCount(count);
+      }).catch(()=>{if(resourceEpoch.current===epoch)cartCountOwner.current=null;});
+    }
+    return () => { active = false; };
+  },[pathname,isLoggedIn,accountEmail,sessionReady,loadCustomerResource]);
+
+  useEffect(() => {
+
+    const refreshCustomerData = (event: Event) => {
+
+      if(currentBackendRole()==="customer" && backendProfile()) setProfile(backendProfile()!);
+
+
+
+      // Keep every customer-owned feature in sync when another portal or tab
+
+      // changes the browser-side records.
+
+      if(currentBackendRole()!=="customer")setWishlistIds(readLS<string[]>(accountStorageKey(STORAGE_KEYS.WISHLIST,null),[]));
+
+      // Backend refreshes must not replace a server-restored cart with stale
+      // local storage. Still allow actual cart changes from another tab.
+      if(currentBackendRole()!=="customer" && event instanceof StorageEvent &&
+         (event.key===null||event.key===accountStorageKey(STORAGE_KEYS.CART,null))){
+        cartCurrent.current=loadGuestCart();
+        setCart(cartCurrent.current);
+      }
+
+      if(event.type==="mp-portal-data-updated" && cartCurrent.current.some(item=>!Object.is(item.price,currentCartPrice(item)))) { cartCurrent.current=repriceCart(cartCurrent.current);setCart(cartCurrent.current); }
+      if(currentBackendRole()!=="customer")setAddresses([]);
+
+      setOrders(
+
+        currentBackendRole()==="customer" ? backendOrders() : []
+
+      );
+
+      setTickets(
+
+        currentBackendRole()==="customer"?backendTickets():[]
+
+      );
+
+    };
+
+    window.addEventListener("mp-portal-data-updated", refreshCustomerData);
+
+    window.addEventListener("storage", refreshCustomerData);
+
+    return () => {
+
+      window.removeEventListener("mp-portal-data-updated", refreshCustomerData);
+
+      window.removeEventListener("storage", refreshCustomerData);
+
+    };
+
+  }, [accountEmail, loadCustomerData]);
+
+
+
+  useEffect(() => {
+
+    const refreshSharedAccounts = () => {
+      setCustomers(listManufacturerCustomers());
+
+
+
+      setAmbassadorApplications(backendApplications());
+
+      setCustomerNotifications(
+
+        backendBusinessNotifications().filter(n=>n.recipient_role==="customer").map(n=>({id:n.id,recipientEmail:backendProfile()?.email||"",title:n.title,message:n.message,type:"info" as const,createdAt:n.created_at,read:!!n.read_at}))
+
+      );
+
+
+
+      setAmbassadors(backendAmbassadorDirectory().map(a=>({...DEFAULT_AMBASSADOR_PROFILE,...a,status:a.active?"Active":"Inactive",registeredAt:a.approvedAt})));
+
+    };
+
+    window.addEventListener("mp-portal-data-updated", refreshSharedAccounts);
+
+    window.addEventListener("storage", refreshSharedAccounts);
+
+    return () => {
+
+      window.removeEventListener("mp-portal-data-updated", refreshSharedAccounts);
+
+      window.removeEventListener("storage", refreshSharedAccounts);
+
+    };
 
   }, []);
 
 
 
+  const dismissToast = useCallback(() => setToast(null), []);
+
+
+
+
+
+  const commitCart=useCallback((change:(previous:CartItem[])=>CartItem[])=>{
+    if(cartCheckout.current)return;
+    const next=change(cartCurrent.current);cartCurrent.current=next;setCart(next);
+    const owner=backendProfile()?.id;
+    if(currentBackendRole()!=="customer"||!owner){
+      // Guest persistence contains selection identifiers only, never prices or uploaded personal data.
+      writeLS(accountStorageKey(STORAGE_KEYS.CART,null),serializeGuestCart(next));return;
+    }
+    const revision=++cartRevision.current,epoch=resourceEpoch.current;cartDirty.current=true;
+    void backendSaveCart(next).then(()=>{if(resourceEpoch.current===epoch&&cartRevision.current===revision&&backendProfile()?.id===owner)cartDirty.current=false;}).catch(()=>{if(resourceEpoch.current===epoch&&cartRevision.current===revision)showToast("Cart changes not saved. Retry before leaving this page.","error");});
+  },[showToast]);
+
+  const commitState=useCallback(async(...args: [field:"wishlist",change:(prev:string[])=>string[]] | [field:"addresses",change:(prev:SavedAddress[])=>SavedAddress[]])=>{
+    const [field,change]=args;
+    const owner=backendProfile()?.id,email=backendProfile()?.email.toLowerCase();
+    if(currentBackendRole()!=="customer"||!owner||!email){
+      if(field==="wishlist"){setWishlistIds(prev=>{const next=change(prev);writeLS(accountStorageKey(STORAGE_KEYS.WISHLIST,null),next);return next;});return true;}
+      showToast("Sign in to save delivery addresses.","info");return false;
+    }
+    const state=stateLocal.current;
+    if(!state||state.owner!==owner||state.status!=="ready"){void loadCustomerState(owner,email).catch(()=>{});showToast("Your saved details are loading. Please retry.","info");return false;}
+    const revision=++state.revision;
+    if(field==="wishlist"){
+      const previous=state.wishlist,next=change(previous);
+      state.wishlist=next;setWishlistIds(next);
+      try{await backendSaveCustomerState({wishlist:next});return true;}catch{
+        if(stateLocal.current===state&&state.revision===revision){state.wishlist=previous;setWishlistIds(previous);showToast("Could not save your changes. Please retry.","error");}
+        return false;
+      }
+    }
+    const previous=state.addresses,next=change(previous);
+    state.addresses=next;setAddresses(next);
+    try{await backendSaveCustomerState({addresses:next});return true;}catch{
+      if(stateLocal.current===state&&state.revision===revision){state.addresses=previous;setAddresses(previous);showToast("Could not save your changes. Please retry.","error");}
+      return false;
+    }
+  },[loadCustomerState,showToast]);
+
+  const ensureCustomerCartReady = useCallback(()=>{
+    if(cartCheckout.current){showToast("Checkout is in progress.","info");return false;}
+    if(currentBackendRole()!=="customer")return true;
+    const owner=backendProfile()?.id;
+    if(!owner)return false;
+    const load=cartLoadRef.current;
+    if(load?.owner===owner&&load.status==="ready")return true;
+    void loadCustomerResource("cart").catch(()=>{});
+    showToast("Your saved cart is loading. Please try again shortly.","info");
+    return false;
+  },[loadCustomerResource,showToast]);
+
   const login = useCallback(async (email: string,password: string) => {
 
-    try { const p=await backendSignIn(email,password,"customer"); setAccountEmail(p.email); loadCustomerData(p.email); setProfile(p); setOrders(backendOrders()); setIsLoggedIn(true); return {ok:true}; }
+    try { const p=await backendSignIn(email,password,"customer"); setAccountEmail(p.email); loadCustomerData(p.email); setProfile(p); setOrders(backendOrders()); setIsLoggedIn(true);setSessionReady(true); return {ok:true}; }
 
     catch(e){return {ok:false,error:(e as Error).message};}
 
   },[loadCustomerData]);
-
-  const loginDemo=useCallback(()=>showToast("Sign in with your registered account.","info"),[showToast]);
 
   const registerCustomer=useCallback(async(data:{name:string;email:string;phone:string;password:string;referralCode?:string})=>{
 
-    try { if(data.referralCode) return {ok:false,error:"Referral registration is not enabled in the staged backend."}; const p=await backendRegister(data.email,data.password,data.name,data.phone); setAccountEmail(p.email); loadCustomerData(p.email);setProfile(p);setOrders(backendOrders());setIsLoggedIn(true);return {ok:true};}
+    try { const referral=normalizeReferralCode(data.referralCode??""); const p=await backendRegister(data.email,data.password,data.name,data.phone,referral); window.localStorage.removeItem("mp_pending_referral_v1"); setAccountEmail(p.email); loadCustomerData(p.email);setProfile(p);setOrders(backendOrders());setIsLoggedIn(true);setSessionReady(true);return {ok:true};}
 
     catch(e){return {ok:false,error:(e as Error).message};}
 
   },[loadCustomerData]);
 
-  const logout=useCallback(()=>{void backendSignOut();setIsLoggedIn(false);setAccountEmail(null);loadCustomerData(null);},[loadCustomerData]);
+  const logout=useCallback(()=>{void Promise.allSettled([flushBackendCart(),flushBackendCustomerState()]).then(()=>backendSignOut()).then(()=>{setIsLoggedIn(false);setAccountEmail(null);loadCustomerData(null);});},[loadCustomerData]);
 
 
 
-  const updateProfile = useCallback(
-
-    (updated: Partial<CustomerProfile>) => {
-
-      setProfile((prev) => {
-
-        const next = { ...prev, ...updated };
-
-        writeLS(
-
-          accountStorageKey(STORAGE_KEYS.PROFILE, accountEmail || next.email),
-
-          next
-
-        );
-
-        upsertCustomerRecord(next);
-
-        return next;
-
-      });
-
-      recordPortalActivity({ actor: "Customer", portal: "Customer", action: "Customer profile updated", recordId: accountEmail || "customer", details: `${accountEmail || "Customer"} updated profile details.` });
-
-      window.dispatchEvent(new Event("mp-portal-data-updated"));
-
-      showToast("Profile details updated.");
-
-    },
-
-    [accountEmail, showToast, upsertCustomerRecord]
-
-  );
-
-
+  const updateProfile = useCallback(async (updated: Partial<CustomerProfile>): Promise<{ok:boolean;error?:string}> => {
+    try {
+      if(currentBackendRole()!=="customer")throw Error("Customer sign-in required.");
+      if(updated.email!==undefined&&updated.email.trim().toLowerCase()!==backendProfile()?.email.toLowerCase())throw Error("Email changes require verified authentication.");
+      const next=await backendUpdateProfile(updated);
+      setProfile(next);
+      showToast("Profile details saved to your account.");
+      return {ok:true};
+    } catch(error){return {ok:false,error:(error as Error).message};}
+  },[showToast]);
 
   const loginAmbassador=useCallback(async(email:string,password:string)=>{
 
-    try{const p=await backendSignIn(email,password,"ambassador");setIsAmbassadorLoggedIn(true);setAmbassadorProfile({...DEFAULT_AMBASSADOR_PROFILE,...p,referralCode:backendAmbassadorCode(),status:"Active"});return {ok:true};}
+    try{const p=await backendSignInAmbassador(email,password);setIsAmbassadorLoggedIn(true);setAmbassadorProfile({...DEFAULT_AMBASSADOR_PROFILE,...p,...backendAmbassadorExtras(),referralCode:backendAmbassadorCode(),status:"Active"});return {ok:true};}
 
     catch(e){return {ok:false,error:(e as Error).message};}
 
   },[]);
 
-  const loginAmbassadorDemo = useCallback(() => {
 
-    showToast("Demo Ambassador sign-in has been removed. Apply and wait for approval to sign in.", "info");
-
-  }, [showToast]);
 
 
 
@@ -1278,844 +1013,69 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     setIsAmbassadorLoggedIn(false);void backendSignOut();
 
-    writeLS(STORAGE_KEYS.AMB_SESSION, false);
-
     showToast("Signed out of Ambassador Portal.", "info");
 
   }, [showToast]);
 
 
 
-  const updateAmbassadorProfile = useCallback(
+  const updateAmbassadorProfile = useCallback(async (updated: Partial<AmbassadorProfile>): Promise<{ok:boolean;error?:string}> => {
+    try {
+      if(currentBackendRole()!=="ambassador")throw Error("Ambassador sign-in required.");
+      const p=await backendUpdateProfile(updated);
+      const extras=await backendUpdateAmbassadorExtras(updated);
+      setAmbassadorProfile(prev=>({...prev,...p,...extras,referralCode:backendAmbassadorCode()}));
+      return {ok:true};
+    } catch(error){return {ok:false,error:(error as Error).message};}
+  },[]);
 
-    (updated: Partial<AmbassadorProfile>) => {
-
-      setAmbassadorProfile((prev) => {
-
-        const next = { ...prev, ...updated };
-
-        writeLS(STORAGE_KEYS.AMB_PROFILE, next);
-
-        setAmbassadors((list) => {
-
-          const updatedList = list.map((a) =>
-
-            a.id === next.id || a.email.toLowerCase() === next.email.toLowerCase()
-
-              ? { ...a, ...next }
-
-              : a
-
-          );
-
-          writeLS(STORAGE_KEYS.AMBASSADORS, updatedList);
-
-          return updatedList;
-
-        });
-
-        return next;
-
-      });
-
-      showToast("Ambassador profile updated.");
-
-    },
-
-    [showToast]
-
-  );
-
-
-
-  const loginManufacturer = useCallback(
-
-    async (email: string, password: string): Promise<{ ok: boolean; error?: string }> => {
-
-      const normalizedEmail = email.trim().toLowerCase();
-
-      const account = readManufacturerAccounts().find((item) => item.email.trim().toLowerCase() === normalizedEmail);
-
-      if (!account || account.password !== password) return { ok: false, error: "Invalid manufacturer email or password." };
-
-      if (!account.active) return { ok: false, error: "This manufacturer account is inactive. Contact the administrator." };
-
+  const loginManufacturer = useCallback(async (email: string, password: string): Promise<{ ok: boolean; error?: string }> => {
+    try {
+      const p = await backendSignIn(email, password, "manufacturer");
       setIsManufacturerLoggedIn(true);
-
-      setManufacturerEmail(account.email);
-
-      writeLS(STORAGE_KEYS.MFG_SESSION, { email: account.email, authenticatedAt: new Date().toISOString() });
-
-      showToast("Welcome to the Manufacturer Portal.", "success");
-
+      setManufacturerEmail(p.email);
       return { ok: true };
-
-    },
-
-    [showToast]
-
-  );
-
-
-
-  const loginManufacturerDemo = useCallback(() => {
-
-    showToast("Use the seeded Manufacturer test account credentials to sign in.", "info");
-
-  }, [showToast]);
+    } catch (error) { return { ok: false, error: (error as Error).message }; }
+  }, []);
 
 
 
   const logoutManufacturer = useCallback(() => {
-
+    void backendSignOut();
     setIsManufacturerLoggedIn(false);
-
     setManufacturerEmail("");
-
-    writeLS(STORAGE_KEYS.MFG_SESSION, false);
-
     showToast("Signed out of Manufacturer Team.", "info");
-
   }, [showToast]);
 
-
-
-  const resetManufacturerPassword = useCallback(
-
-    async (params: { currentPassword: string; newPassword: string; confirmPassword: string }): Promise<{ ok: boolean; error?: string; message?: string }> => {
-
-      if (params.newPassword.length < 10 || /\\s/.test(params.newPassword) || !/[A-Z]/.test(params.newPassword) || !/[a-z]/.test(params.newPassword) || !/\\d/.test(params.newPassword) || !/[^A-Za-z0-9]/.test(params.newPassword)) return { ok: false, error: "Password must be at least 10 characters and include uppercase, lowercase, number and symbol, with no spaces." };
-
-      if (params.newPassword !== params.confirmPassword) return { ok: false, error: "New password and confirmation do not match." };
-
-      const accounts = readManufacturerAccounts();
-
-      const index = accounts.findIndex((item) => item.email.toLowerCase() === manufacturerEmail.toLowerCase());
-
-      if (index < 0 || accounts[index].password !== params.currentPassword) return { ok: false, error: "Current password is incorrect." };
-
-      const updated = accounts.map((item, i) => i === index ? { ...item, password: params.newPassword } : item);
-
-      window.localStorage.setItem("mp_manufacturer_accounts_v1", JSON.stringify(updated));
-
-      return { ok: true, message: "Password updated successfully." };
-
-    },
-
-    [manufacturerEmail]
-
-  );
-
-
-
-  const toggleCustomerStatus = useCallback(
-
-    (customerId: string): { ok: boolean; error?: string } => {
-
-      if (!isManufacturerLoggedIn) {
-
-        const err = "Manufacturer Team authorization required to change account status.";
-
-        showToast(err, "error");
-
-        return { ok: false, error: err };
-
-      }
-
-      const found = customers.find((c) => c.id === customerId);
-
-      if (!found) {
-
-        return { ok: false, error: "Customer not found." };
-
-      }
-
-      const nextStatus: "Active" | "Inactive" =
-
-        found.status === "Active" ? "Inactive" : "Active";
-
-      const targetEmail = found.email;
-
-      setCustomers((prev) => {
-
-        const next = prev.map((c) =>
-
-          c.id === customerId ? { ...c, status: nextStatus } : c
-
-        );
-
-        writeLS(STORAGE_KEYS.CUSTOMERS, next);
-
-        return next;
-
-      });
-
-      if (targetEmail) {
-
-        const storedPerAcc = readLS<CustomerProfile | null>(
-
-          accountStorageKey(STORAGE_KEYS.PROFILE, targetEmail),
-
-          null
-
-        );
-
-        if (storedPerAcc) {
-
-          writeLS(accountStorageKey(STORAGE_KEYS.PROFILE, targetEmail), {
-
-            ...storedPerAcc,
-
-            status: nextStatus,
-
-          });
-
-        }
-
-      }
-
-      if (
-
-        targetEmail &&
-
-        profile.email.toLowerCase() === targetEmail.toLowerCase()
-
-      ) {
-
-        setProfile((prev) => {
-
-          const updated = { ...prev, status: nextStatus };
-
-          writeLS(
-
-            accountStorageKey(STORAGE_KEYS.PROFILE, accountEmail || targetEmail),
-
-            updated
-
-          );
-
-          return updated;
-
-        });
-
-        if (nextStatus === "Inactive") {
-
-          setIsLoggedIn(false);
-
-          setAccountEmail(null);
-
-          window.localStorage.removeItem(STORAGE_KEYS.SESSION);
-
-          loadCustomerData(null);
-
-        }
-
-      }
-
-      recordPortalActivity({ actor: "Manufacturer", portal: "Manufacturer", action: nextStatus === "Active" ? "Customer reactivated" : "Customer deactivated", recordId: customerId, details: `Customer account ${targetEmail || customerId} marked ${nextStatus}.` });
-
-      window.dispatchEvent(new Event("mp-portal-data-updated"));
-
-      showToast(`Customer account marked ${nextStatus}.`);
-
-      return { ok: true };
-
-    },
-
-    [accountEmail, customers, isManufacturerLoggedIn, loadCustomerData, profile.email, showToast]
-
-  );
-
-
-
-  const toggleAmbassadorStatus = useCallback(
-
-    (ambassadorId: string): { ok: boolean; error?: string } => {
-
-      if (!isManufacturerLoggedIn) {
-
-        const err = "Manufacturer Team authorization required to change ambassador status.";
-
-        showToast(err, "error");
-
-        return { ok: false, error: err };
-
-      }
-
-      const found = ambassadors.find((a) => a.id === ambassadorId);
-
-      if (!found) {
-
-        return { ok: false, error: "Ambassador not found." };
-
-      }
-
-      const nextStatus: "Active" | "Inactive" =
-
-        found.status === "Active" ? "Inactive" : "Active";
-
-      const targetEmail = found.email;
-
-      setAmbassadors((prev) => {
-
-        const next = prev.map((a) =>
-
-          a.id === ambassadorId ? { ...a, status: nextStatus } : a
-
-        );
-
-        writeLS(STORAGE_KEYS.AMBASSADORS, next);
-
-        return next;
-
-      });
-
-      const approvedAccounts = readApprovedAmbassadors().map((account) =>
-
-        account.id === ambassadorId ? { ...account, active: nextStatus === "Active" } : account
-
-      );
-
-      window.localStorage.setItem(APPROVED_AMBASSADORS_KEY, JSON.stringify(approvedAccounts));
-
-      if (
-
-        targetEmail &&
-
-        ambassadorProfile.email.toLowerCase() === targetEmail.toLowerCase()
-
-      ) {
-
-        setAmbassadorProfile((prev) => {
-
-          const updated = { ...prev, status: nextStatus };
-
-          writeLS(STORAGE_KEYS.AMB_PROFILE, updated);
-
-          return updated;
-
-        });
-
-        if (nextStatus === "Inactive") {
-
-          setIsAmbassadorLoggedIn(false);
-
-          writeLS(STORAGE_KEYS.AMB_SESSION, false);
-
-        }
-
-      }
-
-      recordPortalActivity({ actor: "Manufacturer", portal: "Manufacturer", action: nextStatus === "Active" ? "Ambassador reactivated" : "Ambassador deactivated", recordId: ambassadorId, details: `Ambassador account marked ${nextStatus}.` });
-
-      window.dispatchEvent(new Event("mp-portal-data-updated"));
-
-      showToast(`Ambassador account marked ${nextStatus}.`);
-
-      return { ok: true };
-
-    },
-
-    [ambassadorProfile.email, ambassadors, isManufacturerLoggedIn, showToast]
-
-  );
-
-
-
-  const submitAmbassadorApplication = useCallback(
-
-    (data: {
-
-      fullName: string;
-
-      email: string;
-
-      phone: string;
-
-      college?: string;
-
-      pincode?: string;
-
-      isCustomCollege?: boolean;
-
-      avatarUrl?: string;
-
-      socialLinks: string;
-
-      reason: string;
-
-      experience?: string;
-
-    }): {
-
-      ok: boolean;
-
-      error?: string;
-
-      application?: AmbassadorApplication;
-
-    } => {
-
-      const email = data.email.trim().toLowerCase();
-
-      const collegeName = (data.college || "").trim();
-
-      const pincode = (data.pincode || "").trim();
-
-      if (data.fullName.trim().length < 2) {
-
-        return { ok: false, error: "Please enter your full name." };
-
-      }
-
-      if (!email.includes("@")) {
-
-        return { ok: false, error: "Please enter a valid email address." };
-
-      }
-
-      if (data.phone.trim().length < 7) {
-
-        return { ok: false, error: "Please enter a valid phone number." };
-
-      }
-
-      if (!collegeName || collegeName.toLowerCase() === "other") {
-
-        return { ok: false, error: "Please select or enter your college name." };
-
-      }
-
-      if (!/^\d{6}$/.test(pincode)) {
-
-        return { ok: false, error: "Please enter a valid 6-digit numeric pincode." };
-
-      }
-
-      if (!data.socialLinks.trim()) {
-
-        return { ok: false, error: "Please include your social media link(s)." };
-
-      }
-
-      if (data.reason.trim().length < 10) {
-
-        return {
-
-          ok: false,
-
-          error: "Please share your reason for becoming an Ambassador.",
-
-        };
-
-      }
-
-
-
-      const hasPending = ambassadorApplications.some(
-
-        (a) => a.email.toLowerCase() === email && a.status === "Pending"
-
-      );
-
-      if (hasPending) {
-
-        return {
-
-          ok: false,
-
-          error:
-
-            "You already have a Pending Ambassador application under review.",
-
-        };
-
-      }
-
-
-
-      const alreadyApproved = ambassadors.some(
-
-        (a) => a.email.toLowerCase() === email && a.status === "Active"
-
-      );
-
-      if (alreadyApproved) {
-
-        return {
-
-          ok: false,
-
-          error: "Your account is already an approved Mindful Photography Ambassador.",
-
-        };
-
-      }
-
-
-
-      const today = new Date().toLocaleDateString("en-GB", {
-
-        day: "2-digit",
-
-        month: "short",
-
-        year: "numeric",
-
-      });
-
-
-
-      const app: AmbassadorApplication = {
-
-        id: "app-" + Date.now(),
-
-        customerId: profile.id,
-
-        fullName: data.fullName.trim(),
-
-        email,
-
-        phone: data.phone.trim(),
-
-        college: collegeName,
-
-        pincode,
-
-        isCustomCollege: Boolean(data.isCustomCollege),
-
-        avatarUrl: data.avatarUrl || profile.avatarUrl,
-
-        socialLinks: data.socialLinks.trim(),
-
-        reason: data.reason.trim(),
-
-        experience: data.experience?.trim() || undefined,
-
-        status: "Pending",
-
-        submittedAt: today,
-
-      };
-
-
-
-      setAmbassadorApplications((prev) => {
-
-        const next = [app, ...prev];
-
-        writeLS(STORAGE_KEYS.AMB_APPLICATIONS, next);
-
-        return next;
-
-      });
-
-
-
-      recordPortalActivity({
-
-        actor: "Customer",
-
-        portal: "Customer",
-
-        action: "Ambassador application submitted",
-
-        recordId: app.id,
-
-        details: `${app.fullName} submitted an application (${collegeName}${app.isCustomCollege ? " - Custom college" : ""}, Pincode: ${pincode}).`,
-
-      });
-
-      window.dispatchEvent(new Event("mp-portal-data-updated"));
-
-      showToast(
-
-        "Ambassador application submitted to the Admin Team for review."
-
-      );
-
-      return { ok: true, application: app };
-
-    },
-
-    [ambassadorApplications, ambassadors, profile.avatarUrl, profile.id, showToast]
-
-  );
-
-
+  const resetManufacturerPassword = useCallback(async (_params: { currentPassword: string; newPassword: string; confirmPassword: string }): Promise<{ ok: boolean; error?: string; message?: string }> => {
+    return { ok: false, error: "Password changes require secure backend account management." };
+  }, []);
+
+  const toggleCustomerStatus = useCallback(async (id:string):Promise<{ok:boolean;error?:string}>=>{
+    try{const p=customers.find(c=>c.id===id);if(!p)throw Error("Customer not found.");await backendSetAccountActive("customer",id,p.status!=="Active");return {ok:true};}catch(error){return {ok:false,error:(error as Error).message};}
+  },[customers]);
+
+  const toggleAmbassadorStatus = useCallback(async (id:string):Promise<{ok:boolean;error?:string}>=>{
+    try{const p=ambassadors.find(a=>a.id===id);if(!p)throw Error("Ambassador not found.");await backendSetAccountActive("ambassador",id,p.status!=="Active");return {ok:true};}catch(error){return {ok:false,error:(error as Error).message};}
+  },[ambassadors]);
+
+  const submitAmbassadorApplication = useCallback(async (data: {
+    fullName:string;email:string;phone:string;college?:string;pincode?:string;isCustomCollege?:boolean;avatarUrl?:string;socialLinks:string;reason:string;experience?:string;
+  }):Promise<{ok:boolean;error?:string;application?:AmbassadorApplication}> => {
+    try{
+      const p=backendProfile(),college=data.college?.trim()||"",pincode=data.pincode?.trim()||"";
+      if(currentBackendRole()!=="customer"||!p||p.email.toLowerCase()!==data.email.trim().toLowerCase())throw Error("Use your signed-in customer email.");
+      if(data.fullName.trim().length<2||data.phone.trim().length<7||!college||!/^\d{6}$/.test(pincode)||!data.socialLinks.trim()||data.reason.trim().length<10)throw Error("Check all required application details.");
+      if(data.avatarUrl?.startsWith("data:")){const avatarUrl=await backendSaveAvatar(data.avatarUrl);setProfile(old=>({...old,avatarUrl}));}
+      const app=await backendSubmitApplication({...data,college,pincode});
+      setAmbassadorApplications(backendApplications());
+      showToast("Ambassador application submitted to the Admin Team for review.");
+      return {ok:true,application:app};
+    }catch(error){return {ok:false,error:(error as Error).message};}
+  },[showToast]);
 
   const reviewAmbassadorApplication = useCallback(
-
-    (
-
-      applicationId: string,
-
-      decision: "Approved" | "Rejected",
-
-      reviewNotes?: string
-
-    ): { ok: boolean; error?: string } => {
-
-      if (!isManufacturerLoggedIn) {
-
-        const err =
-
-          "Manufacturer Team authorization required to review applications.";
-
-        showToast(err, "error");
-
-        return { ok: false, error: err };
-
-      }
-
-
-
-      const target = ambassadorApplications.find((a) => a.id === applicationId);
-
-      if (!target) {
-
-        return { ok: false, error: "Application not found." };
-
-      }
-
-
-
-      const today = new Date().toLocaleDateString("en-GB", {
-
-        day: "2-digit",
-
-        month: "short",
-
-        year: "numeric",
-
-      });
-
-      const notes = reviewNotes?.trim() || undefined;
-
-
-
-      setAmbassadorApplications((prev) => {
-
-        const next = prev.map((a) =>
-
-          a.id === applicationId
-
-            ? { ...a, status: decision, reviewedAt: today, reviewNotes: notes }
-
-            : a
-
-        );
-
-        writeLS(STORAGE_KEYS.AMB_APPLICATIONS, next);
-
-        return next;
-
-      });
-
-
-
-      if (decision === "Approved") {
-
-        const firstToken =
-
-          target.fullName
-
-            .split(/\s+/)[0]
-
-            .replace(/[^A-Za-z0-9]/g, "")
-
-            .toUpperCase() || "PARTNER";
-
-        const newAmb: AmbassadorProfile = {
-
-          id: "amb-" + Date.now(),
-
-          name: target.fullName,
-
-          email: target.email.toLowerCase(),
-
-          phone: target.phone,
-
-          city: "Bengaluru, Karnataka",
-
-          college: target.college,
-
-          pincode: target.pincode,
-
-          social: target.socialLinks,
-
-          bio: target.reason,
-
-          referralCode: `${firstToken}-MP10`,
-
-          tier: "Commission rate not configured",
-
-          avatarUrl: target.avatarUrl,
-
-          status: "Active",
-
-          registeredAt: today,
-
-          referredCustomersCount: 0,
-
-          referredOrdersCount: 0,
-
-          totalCommissionEarned: 0,
-
-        };
-
-
-
-        setAmbassadors((prev) => {
-
-          const existsIdx = prev.findIndex(
-
-            (a) => a.email.toLowerCase() === target.email.toLowerCase()
-
-          );
-
-          const next =
-
-            existsIdx > -1
-
-              ? prev.map((a, i) =>
-
-                  i === existsIdx ? { ...a, ...newAmb, id: a.id, status: "Active" as const } : a
-
-                )
-
-              : [newAmb, ...prev];
-
-          writeLS(STORAGE_KEYS.AMBASSADORS, next);
-
-          return next;
-
-        });
-
-
-
-        const existingPortalAmbs = readApprovedAmbassadors();
-
-        const emailLower = target.email.toLowerCase();
-
-        if (!existingPortalAmbs.some((a) => a.email.toLowerCase() === emailLower)) {
-
-          writeLS(APPROVED_AMBASSADORS_KEY, [
-
-            ...existingPortalAmbs,
-
-            {
-
-              id: newAmb.id,
-
-              name: newAmb.name,
-
-              email: emailLower,
-
-              password: `MP-${firstToken}-2026`,
-
-              referralCode: newAmb.referralCode,
-
-              college: target.college,
-
-              pincode: target.pincode,
-
-              approvedAt: new Date().toISOString(),
-
-              applicationId: target.id,
-
-              active: true,
-
-            },
-
-          ]);
-
-        }
-
-
-
-        const notif: CustomerNotification = {
-
-          id: "notif-" + Date.now(),
-
-          recipientEmail: target.email.toLowerCase(),
-
-          title: "Ambassador Application Approved",
-
-          message: `Congratulations ${target.fullName}! The Manufacturer Team approved your Ambassador application. Your referral code is ${newAmb.referralCode}, and your Customer account & orders remain intact.`,
-
-          type: "approved",
-
-          createdAt: today,
-
-          read: false,
-
-        };
-
-        setCustomerNotifications((prev) => {
-
-          const next = [notif, ...prev];
-
-          writeLS(STORAGE_KEYS.NOTIFICATIONS, next);
-
-          return next;
-
-        });
-
-
-
-        showToast(`Approved ${target.fullName} as a Mindful Photography Ambassador.`);
-
-      } else {
-
-        const notif: CustomerNotification = {
-
-          id: "notif-" + Date.now(),
-
-          recipientEmail: target.email.toLowerCase(),
-
-          title: "Ambassador Application Update",
-
-          message: notes
-
-            ? `Your Ambassador application was not approved at this time. Studio note: ${notes}`
-
-            : "Your Ambassador application was not approved at this time. Your Customer account remains active.",
-
-          type: "rejected",
-
-          createdAt: today,
-
-          read: false,
-
-        };
-
-        setCustomerNotifications((prev) => {
-
-          const next = [notif, ...prev];
-
-          writeLS(STORAGE_KEYS.NOTIFICATIONS, next);
-
-          return next;
-
-        });
-
-        showToast(`Application for ${target.fullName} marked Rejected.`, "info");
-
-      }
-
-
-
-      recordPortalActivity({ actor: "Manufacturer", portal: "Manufacturer", action: decision === "Approved" ? "Ambassador application approved" : "Ambassador application rejected", recordId: applicationId, details: `${target.fullName} application ${decision.toLowerCase()}.${notes ? ` Review note: ${notes}` : ""}` });
-
-      window.dispatchEvent(new Event("mp-portal-data-updated"));
-
-      return { ok: true };
-
-    },
-
-    [ambassadorApplications, isManufacturerLoggedIn, showToast]
-
+    (_applicationId:string,_decision:"Approved"|"Rejected",_reviewNotes?:string):{ok:boolean;error?:string}=>({ok:false,error:"Application review requires a verified backend operation. No changes were saved."}),[]
   );
 
 
@@ -2132,11 +1092,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       );
 
-      const isActiveAmb = ambassadors.some(
-
-        (a) => a.email.toLowerCase() === normalized && a.status === "Active"
-
-      );
+      const isActiveAmb = currentBackendRole()==="ambassador" && backendProfile()?.email.toLowerCase()===normalized;
 
       if (isActiveAmb) {
 
@@ -2174,81 +1130,26 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     },
 
-    [ambassadorApplications, ambassadors]
+    [ambassadorApplications]
 
   );
 
 
 
-  const markNotificationsReadForEmail = useCallback((email: string) => {
-
-    const normalized = email.trim().toLowerCase();
-
-    setCustomerNotifications((prev) => {
-
-      const next = prev.map((n) =>
-
-        n.recipientEmail.toLowerCase() === normalized ? { ...n, read: true } : n
-
-      );
-
-      writeLS(STORAGE_KEYS.NOTIFICATIONS, next);
-
-      return next;
-
-    });
-
-  }, []);
+  const markNotificationsReadForEmail=useCallback((email:string)=>{if(currentBackendRole()==="customer"&&backendProfile()?.email.toLowerCase()===email.trim().toLowerCase())void backendMarkNotificationsRead().catch(()=>{});},[]);
 
 
 
-  const isWishlisted = useCallback(
-
-    (productId: string) => wishlistIds.includes(productId),
-
-    [wishlistIds]
-
-  );
-
-
-
+  const isWishlisted=useCallback((productId:string)=>wishlistIds.includes(productId),[wishlistIds]);
   const toggleWishlist = useCallback(
 
     (productId: string) => {
 
-      const prod = getProductById(productId);
-
-      setWishlistIds((prev) => {
-
-        const exists = prev.includes(productId);
-
-        const next = exists
-
-          ? prev.filter((id) => id !== productId)
-
-          : [productId, ...prev];
-
-        writeLS(accountStorageKey(STORAGE_KEYS.WISHLIST, accountEmail), next);
-
-        showToast(
-
-          exists
-
-            ? `Removed ${prod?.name ?? "item"} from Wishlist.`
-
-            : `Saved ${prod?.name ?? "item"} to Wishlist.`,
-
-          exists ? "info" : "success"
-
-        );
-
-        return next;
-
-      });
+      commitState("wishlist",(prev:string[])=>prev.includes(productId)?prev.filter(id=>id!==productId):[productId,...prev]);
 
     },
 
-    [accountEmail, showToast]
+    [commitState]
 
   );
 
@@ -2260,21 +1161,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       const prod = getProductById(productId);
 
-      setWishlistIds((prev) => {
-
-        const next = prev.filter((id) => id !== productId);
-
-        writeLS(accountStorageKey(STORAGE_KEYS.WISHLIST, accountEmail), next);
-
-        return next;
-
-      });
+      commitState("wishlist",(prev:string[])=>prev.filter(id=>id!==productId));
 
       showToast(`Removed ${prod?.name ?? "item"} from Wishlist.`, "info");
 
     },
 
-    [accountEmail, showToast]
+    [showToast, commitState]
 
   );
 
@@ -2300,6 +1193,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     ): { ok: boolean; error?: string } => {
 
+      if(!ensureCustomerCartReady())return {ok:false,error:"Your saved cart is loading. Please try again shortly."};
+      const cart=cartCurrent.current;
       const resolvedOptions: Record<string, string> = options ? { ...options } : {};
 
       if (!options) {
@@ -2372,7 +1267,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
 
 
-      const usesDriveLink = requiresGoogleDriveLink(product.category);
+      const submissionRule=resolveProductSubmissionRule(product,resolvedOptions);if(!submissionRule){const error='Product submission rules unavailable. Please refresh.';showToast(error,'error');return {ok:false,error};}
+      const usesDriveLink = requiresGoogleDriveLink(product,resolvedOptions);
 
       const requiredPhotoCount = resolveProductRequiredPhotoCount(
 
@@ -2440,6 +1336,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       );
 
+      if (!Number.isFinite(priceInfo.price)) { const error="Current price is unavailable. Please retry.";showToast(error,"error");return {ok:false,error}; }
       if (priceInfo.priceOnRequest) {
 
         const error =
@@ -2468,7 +1365,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
 
 
-      setCart((prev) => {
+      commitCart((prev) => {
 
         const existingIndex = prev.findIndex((item) => {
 
@@ -2548,7 +1445,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
         }
 
-        writeLS(accountStorageKey(STORAGE_KEYS.CART, accountEmail), next);
+
 
         return next;
 
@@ -2570,7 +1467,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     },
 
-    [accountEmail, cart, showToast]
+    [showToast, ensureCustomerCartReady, commitCart]
 
   );
 
@@ -2604,7 +1501,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     }): { ok: boolean; error?: string } => {
 
-      const comboStockKey = comboOptionStockKey(combo.slug, option.id);
+      if(!ensureCustomerCartReady())return {ok:false,error:"Your saved cart is loading. Please try again shortly."};
+      const cart=cartCurrent.current;
+      const comboStockKey = comboOptionStockKey(combo.slug, option.id, Boolean(upgradeSelected && option.upgradeOption));
+      if (!Number.isInteger(qty) || qty < 1) return {ok:false,error:"Select a valid bundle quantity."};
 
       if (isProductPaused(comboStockKey)) {
 
@@ -2618,7 +1518,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       const availableStock = readProductStock()[comboStockKey] ?? 0;
 
-      const alreadyInCart = cart.filter((item) => item.isCombo && item.comboSlug === combo.slug && item.comboOptionId === option.id).reduce((sum, item) => sum + item.qty, 0);
+      const alreadyInCart = cart.filter((item) => cartItemStockKey(item) === comboStockKey).reduce((sum, item) => sum + item.qty, 0);
 
       if (availableStock <= 0 || alreadyInCart + qty > availableStock) {
 
@@ -2648,7 +1548,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
 
 
-      for (const req of option.photoRequirements) {
+      const submissionRequirements=resolveComboSubmissionRequirements(combo,option,Boolean(upgradeSelected&&option.upgradeOption));
+      if(!submissionRequirements.length){const error='Combo submission rules unavailable. Please refresh.';showToast(error,'error');return {ok:false,error};}
+      for (const req of submissionRequirements) {
 
         const group = uploadedPhotos.find((g) => g.groupId === req.id);
 
@@ -2697,6 +1599,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         upgradeSelected && option.upgradeOption ? option.upgradeOption.extraPrice : 0;
 
       const unitPrice = option.price + extra;
+      if (!Number.isFinite(unitPrice)) { const error="Current price is unavailable. Please retry.";showToast(error,"error");return {ok:false,error}; }
 
       const includedSummary = option.includedItems
 
@@ -2728,7 +1631,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
 
 
-      setCart((prev) => {
+      commitCart((prev) => {
 
         const newItem: CartItem = {
 
@@ -2782,7 +1685,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
         const next = [newItem, ...prev];
 
-        writeLS(accountStorageKey(STORAGE_KEYS.CART, accountEmail), next);
+
 
         return next;
 
@@ -2796,7 +1699,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     },
 
-    [accountEmail, cart, showToast]
+    [showToast, ensureCustomerCartReady, commitCart]
 
   );
 
@@ -2828,15 +1731,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       if (!res.ok) return res;
 
-      setWishlistIds((prev) => {
-
-        const next = prev.filter((id) => id !== productId);
-
-        writeLS(accountStorageKey(STORAGE_KEYS.WISHLIST, accountEmail), next);
-
-        return next;
-
-      });
+      commitState("wishlist",(prev:string[])=>prev.filter(id=>id!==productId));
 
       showToast(`Moved ${product.name} to your Shopping Cart.`);
 
@@ -2844,7 +1739,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     },
 
-    [accountEmail, addToCart, showToast]
+    [addToCart, showToast, commitState]
 
   );
 
@@ -2852,25 +1747,31 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const updateCartQty = useCallback((cartItemId: string, delta: number) => {
 
-    setCart((prev) => {
+    if(!ensureCustomerCartReady())return;
+    commitCart((prev) => {
 
       const next = prev.map((item) => {
 
         if (item.cartItemId !== cartItemId) return item;
 
         const nextQty = Math.max(1, item.qty + delta);
+        if (nextQty > item.qty) {
+          const sku=cartItemStockKey(item);
+          const total=prev.filter(other=>cartItemStockKey(other)===sku).reduce((sum,other)=>sum+other.qty,0);
+          if(isProductPaused(sku)||total-item.qty+nextQty>(readProductStock()[sku]??0)) return item;
+        }
 
         return { ...item, qty: nextQty };
 
       });
 
-      writeLS(accountStorageKey(STORAGE_KEYS.CART, accountEmail), next);
+
 
       return next;
 
     });
 
-  }, [accountEmail]);
+  }, [ensureCustomerCartReady,commitCart]);
 
 
 
@@ -2878,13 +1779,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     (cartItemId: string) => {
 
-      setCart((prev) => {
+      if(!ensureCustomerCartReady())return;
+      commitCart((prev) => {
 
         const target = prev.find((i) => i.cartItemId === cartItemId);
 
         const next = prev.filter((i) => i.cartItemId !== cartItemId);
 
-        writeLS(accountStorageKey(STORAGE_KEYS.CART, accountEmail), next);
+
 
         if (target) {
 
@@ -2898,7 +1800,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     },
 
-    [accountEmail, showToast]
+    [showToast, ensureCustomerCartReady, commitCart]
 
   );
 
@@ -2906,19 +1808,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const clearCart = useCallback(() => {
 
-    setCart([]);
+    if(!ensureCustomerCartReady())return;
+    commitCart(()=>[]);
 
-    writeLS(accountStorageKey(STORAGE_KEYS.CART, accountEmail), []);
-
-  }, [accountEmail]);
+  }, [ensureCustomerCartReady,commitCart]);
 
 
 
   const addAddress = useCallback(
 
-    (addr: Omit<SavedAddress, "id">) => {
+    async (addr: Omit<SavedAddress, "id">) => {
+      const id = "addr-" + crypto.randomUUID();
 
-      setAddresses((prev) => {
+      const ok=await commitState("addresses", (prev: SavedAddress[]) => {
 
         const base = addr.isDefault
 
@@ -2930,21 +1832,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
           ...base,
 
-          { ...addr, id: "addr-" + Date.now() },
+          { ...addr, id },
 
         ];
 
-        writeLS(accountStorageKey(STORAGE_KEYS.ADDRESSES, accountEmail), next);
-
         return next;
-
       });
 
-      showToast("Delivery address added.");
+      if(!ok)return null;showToast("Delivery address added.");
+      return id;
 
     },
 
-    [accountEmail, showToast]
+    [showToast, commitState]
 
   );
 
@@ -2952,9 +1852,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const updateAddress = useCallback(
 
-    (id: string, addr: Partial<SavedAddress>) => {
+    async (id: string, addr: Partial<SavedAddress>) => {
 
-      setAddresses((prev) => {
+      const ok=await commitState("addresses", (prev: SavedAddress[]) => {
 
         const next = prev.map((a) => {
 
@@ -2968,17 +1868,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
         });
 
-        writeLS(accountStorageKey(STORAGE_KEYS.ADDRESSES, accountEmail), next);
-
         return next;
-
       });
 
-      showToast("Address updated.");
+      if(ok)showToast("Address updated.");return ok;
 
     },
 
-    [accountEmail, showToast]
+    [showToast, commitState]
 
   );
 
@@ -2986,9 +1883,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const deleteAddress = useCallback(
 
-    (id: string) => {
+    async (id: string) => {
 
-      setAddresses((prev) => {
+      const ok=await commitState("addresses", (prev: SavedAddress[]) => {
 
         const filtered = prev.filter((a) => a.id !== id);
 
@@ -2998,17 +1895,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
         }
 
-        writeLS(accountStorageKey(STORAGE_KEYS.ADDRESSES, accountEmail), filtered);
-
         return filtered;
-
       });
 
-      showToast("Address removed.", "info");
+      if(ok)showToast("Address removed.", "info");return ok;
 
     },
 
-    [accountEmail, showToast]
+    [showToast, commitState]
 
   );
 
@@ -3016,35 +1910,33 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const setDefaultAddress = useCallback(
 
-    (id: string) => {
+    async (id: string) => {
 
-      setAddresses((prev) => {
+      const ok=await commitState("addresses", (prev: SavedAddress[]) => {
 
         const next = prev.map((a) => ({ ...a, isDefault: a.id === id }));
 
-        writeLS(accountStorageKey(STORAGE_KEYS.ADDRESSES, accountEmail), next);
-
         return next;
-
       });
 
-      showToast("Default delivery address updated.");
+      if(ok)showToast("Default delivery address updated.");return ok;
 
     },
 
-    [accountEmail, showToast]
+    [showToast, commitState]
 
   );
 
 
 
-  const cartCount = cart.reduce((sum, i) => sum + i.qty, 0);
+  const cartCount = isLoggedIn && customerDataStatus.cart !== "ready" ? remoteCartCount : cart.reduce((sum, i) => sum + i.qty, 0);
 
   const wishlistCount = wishlistIds.length;
 
   const cartSubtotal = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
 
-  const cartGst = Math.round(cartSubtotal * 0.12);
+  const gstRate=backendGstRate();
+  const cartGst = Math.round(cartSubtotal * gstRate);
 
   const cartTotal = cartSubtotal + cartGst;
 
@@ -3052,115 +1944,134 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const placeOrder = useCallback(async(params:{customerName:string;customerEmail:string;customerPhone:string;deliveryAddress:string;deliveryNotes?:string;paymentMethod:string}):Promise<CustomerOrder|null>=>{
 
+    if(cartCheckout.current)return null;
+    const epoch=resourceEpoch.current,owner=backendProfile()?.id;
+    const check=()=>{if(resourceEpoch.current!==epoch||backendProfile()?.id!==owner||currentBackendRole()!=="customer")throw Error("Session changed.");};
     try{
 
       if(currentBackendRole()!=="customer")throw Error("Please sign in as a customer.");
+      if(!ensureCustomerCartReady())return null;
 
+      cartCheckout.current=true;
+      const cart=cartCurrent.current;
+      await flushBackendCart().catch(()=>{});check();
       if(!cart.length)throw Error("Your cart is empty.");
+      await refreshBackendInventory(true);check();
+      if(cart.some(item=>!Number.isFinite(currentCartPrice(item)) || item.price!==currentCartPrice(item))) { cartCurrent.current=repriceCart(cart);setCart(cartCurrent.current);throw Error("Catalogue pricing changed or is unavailable. Review your cart before submitting again."); }
+      const stock=readProductStock(), totals=new Map<string,number>();
+      for(const item of cart){const sku=cartItemStockKey(item);if(!Number.isInteger(item.qty)||item.qty<1||item.qty>99)throw Error("Invalid quantity for "+item.name);totals.set(sku,(totals.get(sku)||0)+item.qty);}
+      for(const [sku,qty] of totals){if(isProductPaused(sku)||qty>(stock[sku]??0))throw Error("Stock changed for "+(cart.find(item=>cartItemStockKey(item)===sku)?.name||sku)+". Please update your cart.");}
 
+      const quote=await backendQuote(cart.map(item=>({sku:cartItemStockKey(item),qty:item.qty})));check();
+      if(quote.subtotal!==cart.reduce((sum,item)=>sum+item.price*item.qty,0))throw Error("Price changed. Refresh your cart before placing a test order.");
       const lines=await Promise.all(cart.map(async item=>{
 
-        const photos=[...(item.uploadedPhoto?[item.uploadedPhoto]:[]),...(item.uploadedPhotos||[]).flatMap(group=>group.photos)];
-
-        const links=[item.googleDriveLink,...(item.uploadedPhotos||[]).map(g=>g.googleDriveLink)].filter(Boolean);
-
-        if(links.length>1)throw Error("Multiple Drive links require a separately verified checkout.");
-
-        return {sku:item.isCombo&&item.comboSlug&&item.comboOptionId?comboOptionStockKey(item.comboSlug,item.comboOptionId)+(item.options.Upgrade?"-upgrade":""):productVariantStockKey(item.productId,item.options),qty:item.qty,photos:await Promise.all(photos.map(photo=>photo.backendPath?Promise.resolve(photo.backendPath):uploadBackendPhoto(photo.dataUrl))),googleDriveLink:links[0],monogram:item.monogram};
-
+        const uniquePaths=async(photos:UploadedCustomerPhoto[])=>[...new Set(await Promise.all(photos.map(photo=>backendCartPhotoPath(photo))))];
+        const submissions=item.isCombo?await Promise.all((item.uploadedPhotos||[]).map(async group=>({groupId:group.groupId,photos:await uniquePaths(group.photos),googleDriveLink:group.googleDriveLink}))):[{groupId:"product",photos:await uniquePaths([...(item.uploadedPhoto?[item.uploadedPhoto]:[]),...(item.uploadedPhotos||[]).flatMap(group=>group.photos)]),googleDriveLink:item.googleDriveLink||(item.uploadedPhotos||[]).find(group=>group.googleDriveLink)?.googleDriveLink}];
+        return {sku:cartItemStockKey(item),qty:item.qty,photos:[...new Set(submissions.flatMap(group=>group.photos))],googleDriveLink:submissions.find(group=>group.googleDriveLink)?.googleDriveLink,submissions,monogram:item.monogram};
       }));
 
+      check();
       const pendingKey="mp_pending_checkout_"+profile.id+"_"+cart.map(c=>c.cartItemId+":"+c.qty).join("|");
 
       const requestId=sessionStorage.getItem(pendingKey)||crypto.randomUUID(); sessionStorage.setItem(pendingKey,requestId);
 
       const order=await backendCheckout(requestId,params,lines);sessionStorage.removeItem(pendingKey);
 
-      setOrders(backendOrders());setCart([]);await backendSaveCart([]);showToast("Order confirmed!");return order;
+      check();setOrders(backendOrders());cartCurrent.current=[];setCart([]);
+      cartDirty.current=true;
+      try{await backendSaveCart([]);check();cartDirty.current=false;}catch{if(resourceEpoch.current===epoch)showToast("Order confirmed. Cart clearance needs retry before leaving.","info");return order;}
+      showToast("Order confirmed!");return order;
 
-    }catch(e){showToast((e as Error).message,"error");return null;}
+    }catch(e){if(resourceEpoch.current===epoch)showToast((e as Error).message,"error");return null;}finally{if(resourceEpoch.current===epoch)cartCheckout.current=false;}
 
-  },[cart,accountEmail,showToast,profile.id]);
+  },[showToast,profile.id,ensureCustomerCartReady]);
 
-  useEffect(()=>{void refreshBackendInventory().catch(()=>{});const id=window.setInterval(()=>{if(currentBackendRole()){void refreshBackendOrders().catch(()=>{});void refreshBackendTickets().catch(()=>{});}void refreshBackendInventory().catch(()=>{});},5000);return()=>window.clearInterval(id);},[]);
+  useEffect(()=>{
+    const clearSession=()=>{stateLocal.current=null;cartDirty.current=false;cartCurrent.current=[];cartCheckout.current=false;cartRevision.current++;resourceEpoch.current++;resourceRequests.current.clear();setCustomerDataStatus({inventory:"idle",orders:"idle",tickets:"idle",applications:"idle",avatar:"idle",cart:"idle"});setRemoteCartCount(0);cartCountOwner.current=null;cartLoadRef.current=null;setIsLoggedIn(false);setIsAmbassadorLoggedIn(false);setIsManufacturerLoggedIn(false);setAccountEmail(null);setManufacturerEmail("");setProfile(EMPTY_CUSTOMER_PROFILE);setAmbassadorProfile(DEFAULT_AMBASSADOR_PROFILE);setCustomers([]);setAmbassadors([]);setOrders([]);setTickets([]);setAmbassadorApplications([]);setCart([]);setAddresses([]);setWishlistIds([]);};
+    const revoked=()=>{clearSession();showToast("Your account access has been disabled.","error");};
+    const unsubscribe=installBackendSessionSync();
+    window.addEventListener("mp-session-ended",clearSession);
+    const changed=()=>window.location.reload();
+    window.addEventListener("mp-session-changed",changed);
+    const verify=()=>{void verifyBackendAccountStatus().catch(()=>{});};
+    window.addEventListener("mp-account-access-revoked",revoked);
+    window.addEventListener("focus",verify);
+    const timer=window.setInterval(verify,60000);
+    return ()=>{unsubscribe();window.removeEventListener("mp-session-ended",clearSession);window.removeEventListener("mp-session-changed",changed);window.clearInterval(timer);window.removeEventListener("focus",verify);window.removeEventListener("mp-account-access-revoked",revoked);};
+  },[showToast]);
+
+  useEffect(()=>{
+    if(!sessionReady)return;
+    const authPage=/^\/(admin|manufacturer)\/login\/?$|^\/ambassador\/auth\/?$/.test(pathname);
+    // Manufacturer pages own resource loading and polling.
+    if(pathname==="/manufacturer"||pathname.startsWith("/manufacturer/"))return;
+    if(isPartnerRoute(pathname)&&!authPage&&currentBackendRole()&&currentBackendRole()!=="customer")void hydratePartnerPortal().catch(()=>{});
+    if(authPage)return;
+    if(pathname==="/ambassador"||pathname.startsWith("/ambassador/")){
+      let busy=false, disposed=false;
+      const getSection=()=>new URLSearchParams(window.location.search).get("section")||undefined;
+      const refresh=async()=>{
+        if(busy||disposed||document.visibilityState==="hidden"||currentBackendRole()!=="ambassador")return;
+        busy=true;
+        try{await refreshAmbassadorPage(pathname,getSection());}
+        catch{if(!disposed)showToast("Ambassador data could not be loaded. Please retry or refresh the page.","error");}
+        finally{busy=false;}
+      };
+      void refresh();
+      const id=window.setInterval(()=>void refresh(),pathname.startsWith("/ambassador/showcase")?60000:300000);
+      const focus=()=>void refresh();
+      window.addEventListener("focus",focus);
+      document.addEventListener("visibilitychange",focus);
+      window.addEventListener("mp-ambassador-session-ready",focus);
+      window.addEventListener("mp-ambassador-section-change",focus);
+      return()=>{disposed=true;window.clearInterval(id);window.removeEventListener("focus",focus);document.removeEventListener("visibilitychange",focus);window.removeEventListener("mp-ambassador-session-ready",focus);window.removeEventListener("mp-ambassador-section-change",focus);};
+    }
+    const partner=isPartnerRoute(pathname)&&currentBackendRole()!=="customer";
+    let busy=false,lastSupport=0;
+    const last=new Map<CustomerDataResource,number>();
+    const resources=customerPageResources(pathname,isLoggedIn).filter(resource=>resource==="inventory"||resource==="tickets"||resource==="applications");
+    const refresh=async()=>{
+      if(busy||document.visibilityState==="hidden")return;
+      busy=true;
+      try{
+        if(partner){
+          const jobs:Promise<unknown>[]=[refreshBackendInventory()];
+          if(currentBackendRole()){
+            jobs.push(refreshBackendOrders());
+            if(Date.now()-lastSupport>=60000){lastSupport=Date.now();jobs.push(refreshBackendTickets());}
+          }
+          await Promise.allSettled(jobs);
+        }else{
+          const now=Date.now();
+          const due=resources.filter(resource=>customerPollingDue(last.get(resource),now,CUSTOMER_POLL_MS[resource]!,true));
+          for(const resource of due)last.set(resource,now);
+          await Promise.allSettled(due.map(loadCustomerResource));
+        }
+      }finally{busy=false;}
+    };
+    if(partner)void refresh();
+    else for(const resource of resources)last.set(resource,Date.now());
+    if(!partner&&!resources.length)return;
+    const id=window.setInterval(()=>{void refresh();},partner?30000:60000);
+    const focus=()=>{void refresh();};
+    window.addEventListener("focus",focus);
+    document.addEventListener("visibilitychange",focus);
+    return ()=>{window.clearInterval(id);window.removeEventListener("focus",focus);document.removeEventListener("visibilitychange",focus);};
+  },[pathname,isLoggedIn,sessionReady,loadCustomerResource,showToast]);
 
   const advanceOrderStage=useCallback((_orderId:string)=>showToast("Only authorized staff may advance orders.","info"),[showToast]);
 
-
-
-  const addReview = useCallback(
-
-    (review: {
-
-      productId: string;
-
-      productName: string;
-
-      author: string;
-
-      city?: string;
-
-      rating: number;
-
-      comment: string;
-
-    }) => {
-
-      const today = new Date().toLocaleDateString("en-GB", {
-
-        day: "2-digit",
-
-        month: "short",
-
-        year: "numeric",
-
-      });
-
-      const newRev: ProductReview = {
-
-        id: "rev-" + Date.now(),
-
-        productId: review.productId,
-
-        productName: review.productName,
-
-        author: review.author.trim() || profile.name,
-
-        city: review.city || "Bengaluru",
-
-        rating: review.rating,
-
-        comment: review.comment.trim(),
-
-        date: today,
-
-        verified: orders.some((order) => order.items.some((item) => item.productId === review.productId)),
-
-      };
-
-      setReviews((prev) => {
-
-        const next = [newRev, ...prev];
-
-        writeLS(STORAGE_KEYS.REVIEWS, next);
-
-        return next;
-
-      });
-
-      recordPortalActivity({ actor: "Customer", portal: "Customer", action: "Product review submitted", recordId: newRev.id, details: `Review submitted for ${newRev.productName}.` });
-
-      window.dispatchEvent(new Event("mp-portal-data-updated"));
-
-      showToast(newRev.verified ? "Thank you! Your verified-order review has been published." : "Review submitted. It is not marked as a verified order yet.", newRev.verified ? "success" : "info");
-
-    },
-
-    [orders, profile.name, showToast]
-
-  );
-
-
+  const refreshReviews=useCallback(async()=>{
+    const rows=await backendLoadReviews();
+    setReviews((rows||[]).map((r:{id:string;product_id:string;author:string;city:string;rating:number;comment:string;verified:boolean;created_at:string})=>({id:r.id,productId:r.product_id,productName:getProductById(r.product_id)?.name||r.product_id,author:r.author,city:r.city,rating:r.rating,comment:r.comment,verified:r.verified,date:new Date(r.created_at).toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"})})));
+  },[]);
+  useEffect(()=>{if(isPartnerRoute(pathname))return;let active=true;queueMicrotask(()=>{if(active)void refreshReviews().catch(()=>{});});const focus=()=>{if(document.visibilityState!=="hidden")void refreshReviews().catch(()=>{});};window.addEventListener("focus",focus);return()=>{active=false;window.removeEventListener("focus",focus);};},[pathname,refreshReviews]);
+  const addReview=useCallback(async(review:{productId:string;productName:string;author:string;city?:string;rating:number;comment:string})=>{
+    if(currentBackendRole()!=="customer")throw Error("Please sign in as a Customer.");
+    const result=await backendSubmitReview({...review,author:review.author.trim()||profile.name});await refreshReviews();
+    showToast(result?.verified?"Verified-order review published.":"Review published (not a verified purchase).","success");
+  },[profile.name,refreshReviews,showToast]);
 
   const addSupportTicket=useCallback(async(ticket:{name:string;email:string;subject:string;orderId?:string;message:string}):Promise<SupportTicket>=>{
     if(currentBackendRole()!=="customer")throw Error("Sign in as a customer to submit a support request.");
@@ -3176,6 +2087,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       value={{
 
         hydrated,
+        sessionReady,customerDataStatus,loadCustomerResource,
 
         isLoggedIn,
 
@@ -3218,6 +2130,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         cartSubtotal,
 
         cartGst,
+        gstRate,
 
         cartTotal,
 
@@ -3227,8 +2140,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
         login,
 
-        loginDemo,
-
         registerCustomer,
 
         logout,
@@ -3237,15 +2148,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
         loginAmbassador,
 
-        loginAmbassadorDemo,
-
         logoutAmbassador,
 
         updateAmbassadorProfile,
 
         loginManufacturer,
-
-        loginManufacturerDemo,
 
         logoutManufacturer,
 

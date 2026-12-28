@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Factory, ShieldCheck } from "lucide-react";
 import { backendSignIn } from "@/lib/backend-v2";
@@ -11,17 +11,39 @@ export default function ManufacturerAuthPage() {
   const [password, setPassword] = useState("");
   const [notice, setNotice] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  useEffect(()=>{router.prefetch("/manufacturer/dashboard");},[router]);
+
+  useEffect(() => {
+    const resetCredentials = () => { setEmail("");setPassword(""); };
+    // Reset both React state and browser-restored DOM values.
+    const clearRestoredForm = () => {
+      resetCredentials();
+      const form = document.querySelector<HTMLFormElement>('form[data-portal-login]');
+      form?.reset();
+      form?.querySelectorAll<HTMLInputElement>('input[autocomplete="username"], input[type="password"]').forEach(input => { input.value = ""; });
+    };
+    const restorePage = (event: PageTransitionEvent) => { if (event.persisted) clearRestoredForm(); };
+    clearRestoredForm();
+    const onSessionEnded = (event: Event) => { if ((event as CustomEvent).detail?.reason !== "login") clearRestoredForm(); };
+    window.addEventListener("mp-session-ended", onSessionEnded);
+    window.addEventListener("pageshow", restorePage);
+    return () => {
+      window.removeEventListener("mp-session-ended", onSessionEnded);
+      window.removeEventListener("pageshow", restorePage);
+    };
+  }, []);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if(isSubmitting)return;
     setNotice("");
     setIsSubmitting(true);
     try {
       await backendSignIn(email,password,"manufacturer");
+    setEmail("");setPassword("");
       router.replace("/manufacturer/dashboard");
-      router.refresh();
-    } catch {
-      setNotice("Unable to sign in. Please try again.");
+    } catch(error) {
+      setNotice(error instanceof Error?error.message:"Unable to sign in. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -53,7 +75,7 @@ export default function ManufacturerAuthPage() {
               </p>
             </div>
 
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+            <form data-portal-login autoComplete="off" onSubmit={handleSubmit} className="flex flex-col gap-4">
               {notice && (
                 <div
                   role="alert"
@@ -83,7 +105,7 @@ export default function ManufacturerAuthPage() {
                 <input
                   type="password"
                   required
-                  autoComplete="current-password"
+                  autoComplete="new-password"
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   placeholder="Enter your password"
