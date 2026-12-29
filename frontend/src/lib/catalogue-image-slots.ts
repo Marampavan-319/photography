@@ -1,4 +1,4 @@
-// Stable catalogue asset aliases. Storage paths themselves are resolved from photo_images.
+// Stable aliases for frontend/public/images. Entity/variant slots support legacy missing thumbnail fallback.
 // Format: entity ID, variant SKU, display position, primary flag.
 export type ImageSlot = readonly [string, string | null, number, boolean];
 export const CATALOGUE_IMAGE_SLOTS: Readonly<Record<string, readonly ImageSlot[]>> = {

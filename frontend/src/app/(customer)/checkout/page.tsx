@@ -38,8 +38,6 @@ function CheckoutInner() {
     cart,
     cartCount,
     cartSubtotal,
-    cartGst,
-    gstRate,
     cartTotal,
     addresses,
     addAddress,
@@ -187,7 +185,6 @@ function CheckoutInner() {
   const displaySubtotal = confirmedOrder
     ? confirmedOrder.subtotal
     : cartSubtotal;
-  const displayGst = confirmedOrder ? confirmedOrder.gst : cartGst;
   const displayTotal = confirmedOrder ? confirmedOrder.total : cartTotal;
 
   const STEPS: { num: StepNum; label: string }[] = [
@@ -839,12 +836,6 @@ function CheckoutInner() {
               <dt className="text-on-surface-variant">Insured Delivery</dt>
               <dd className="text-primary font-label text-xs font-semibold">
                 Free
-              </dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-on-surface-variant">GST {Number.isFinite(gstRate)?`(${Math.round(gstRate*100)}%)`:""}</dt>
-              <dd className="tabular-nums font-semibold">
-                {formatINR(displayGst)}
               </dd>
             </div>
           </dl>

@@ -1,12 +1,15 @@
 const assert=require('node:assert/strict'),fs=require('fs'),ts=require('typescript'),Module=require('module'),path=require('path');
 const backing=new Map();global.localStorage={getItem:k=>backing.get(k)||null,setItem:(k,v)=>backing.set(k,v),removeItem:k=>backing.delete(k)};const listeners=new Map();global.CustomEvent=global.CustomEvent||class CustomEvent extends Event{constructor(type,options){super(type);this.detail=options?.detail;}};global.window={dispatchEvent:()=>{},addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:name=>listeners.delete(name)};
 process.env.NEXT_PUBLIC_SUPABASE_URL='https://staging.invalid';process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY='test-only';
-const cookieJar=new Map();let sessionSerial=0;let savedCart=[{qty:2,uploadedPhoto:{backendPath:"customer/photo.png"}}];let orders=[];const roles={customer:'customer',admin:'admin',manufacturer:'manufacturer',ambassador:'ambassador',other:'customer'};let requestCount=0;let requests=[];let signupBody=null;let mockPayouts=[];let failData=false;let disabledProfile=false;let refreshMode="ok",refreshCount=0;
+const cookieJar=new Map();let sessionSerial=0;let savedCart=[{qty:2,uploadedPhoto:{backendPath:"customer/photo.png"}}];let orders=[];const roles={customer:'customer',admin:'admin',manufacturer:'manufacturer',ambassador:'ambassador',other:'customer'};let requestCount=0;let requests=[];let signupBody=null;let mockPayouts=[];let failData=false;let disabledProfile=false;let refreshMode="ok",refreshCount=0,loginOffline=false,roleOffline=false;
+const verification=(id,portal)=>({role:portal,profile:{id,email:id,name:id,phone:"1234567890",city:"Test",active:true},ambassador:portal==="ambassador"?{referral_code:"REF"}:null});
 global.fetch=async(url,init={})=>{const route=new URL(url,"https://app.invalid");if(route.pathname==="/api/portal-session/data"){const portal=route.searchParams.get("portal"),auth=route.searchParams.get("auth")==="1",session=cookieJar.get(portal);url="https://staging.invalid"+route.searchParams.get("path");init={...init,headers:{...init.headers,...(auth&&session?{Authorization:"Bearer "+session.access_token}:{})}};}if(route.pathname==="/api/portal-session/staff"){const map={ambassadors:"/api/staff/ambassadors",customers:"/api/staff/customers",manufacturers:"/api/admin/manufacturers","account-status":"/api/staff/accounts/status"};url=map[route.searchParams.get("resource")];const session=cookieJar.get("admin");init={...init,headers:{...init.headers,...(session?{Authorization:"Bearer "+session.access_token}:{})}};}const p=new URL(url,"https://app.invalid").pathname;requests.push(p);const headers=init.headers||{};const token=(headers.Authorization||'').replace('Bearer ','');const role=roles[token];const body=JSON.parse(init.body||'{}');const response=(x,status=200)=>new Response(JSON.stringify(x),{status});
  if(p==='/api/portal-session'){
   const portal=body.portal,action=body.action;
   if(action==='logout'){cookieJar.delete(portal);return response({ok:true});}
+  if((action==='login'||action==='register')&&loginOffline)return response({error:'Authentication temporarily unavailable'},503);
   if(action==='restore'){
+   if(roleOffline)return response({error:'Role verification temporarily unavailable'},503);
    let current=cookieJar.get(portal);if(!current)return response({error:'No session'},401);
    if(current.expires_at<=Date.now()/1000+60){
     refreshCount++;
@@ -17,13 +20,13 @@ global.fetch=async(url,init={})=>{const route=new URL(url,"https://app.invalid")
     cookieJar.set(portal,current);
    }
    if(disabledProfile||roles[current.user.id]!==portal)return response({error:'Account disabled.'},403);
-   return response({session_handle:current.access_token,expires_at:current.expires_at,client_session_id:current.client_session_id,user:current.user});
+   return response({session_handle:current.access_token,expires_at:current.expires_at,client_session_id:current.client_session_id,user:current.user,verification:verification(current.user.id,portal)});
   }
   if(disabledProfile)return response({error:'Account disabled.'},403);
   if(roles[body.identifier]!==portal)return response({error:'This account does not have '+portal+' access.'},403);
   if(action==='register'){signupBody={data:{...(body.referralCode?{referral_code:body.referralCode}:{})}};if(body.referralCode&&body.referralCode!=='REF')return response({error:'Invalid or inactive referral code'},400);}
   const id=body.identifier,current={access_token:id,expires_at:Math.floor(Date.now()/1000)+3600,client_session_id:'cookie-'+(++sessionSerial),user:{id,email:id}};
-  cookieJar.set(portal,current);return response({session_handle:current.access_token,expires_at:current.expires_at,client_session_id:current.client_session_id,user:current.user});
+  cookieJar.set(portal,current);return response({session_handle:current.access_token,expires_at:current.expires_at,client_session_id:current.client_session_id,user:current.user,verification:verification(current.user.id,portal)});
  }
  if(p.endsWith('/token')&&new URL(url).searchParams.get('grant_type')==='refresh_token'){
   refreshCount++;
@@ -33,6 +36,7 @@ global.fetch=async(url,init={})=>{const route=new URL(url,"https://app.invalid")
   return response({access_token:id,refresh_token:'rotated-'+refreshCount,expires_at:Math.floor(Date.now()/1000)+3600,user:{id,email:id}});
  }
  if(p.endsWith('/photo_verify_portal_v3')){
+  if(roleOffline)return response({message:'Role verification temporarily unavailable'},503);
   if(disabledProfile)return response({message:'Account disabled.'},403);
   if(role!==body.p_portal)return response({message:'This account does not have '+body.p_portal+' access.'},403);
   return response({role,profile:{id:token,email:token,name:token,phone:'1234567890',city:'Test',active:true},ambassador:role==='ambassador'?{referral_code:'REF'}:null});
@@ -54,8 +58,12 @@ global.fetch=async(url,init={})=>{const route=new URL(url,"https://app.invalid")
  if(p.endsWith('/photo_applications'))return response([]);
  if(p.endsWith('/photo_catalogue_entities'))return response([]);
  if(p.endsWith('/photo_v2_colleges'))return response([{name:'Database Campus'}]);
+ if(p.endsWith('/photo_v2_audit_events'))return response([{id:'audit-1',actor_id:'11111111-1111-4111-8111-111111111111',actor_role:'customer',action:'order_created',record_id:'order-1',details:'Recorded by database',created_at:'2026-12-28'}]);
+ if(p.endsWith('/photo_v2_notifications'))return response([]);
+ if(p.endsWith('/photo_profiles')&&new URL(url).searchParams.get('select')==='id,name')return response([{id:'11111111-1111-4111-8111-111111111111',name:'Test Actor'}]);
  if(p.endsWith('/photo_admin_dashboard_stats_v2'))return response({orders:2,confirmedRevenue:0,stockUnits:618});
- if(p.endsWith('/photo_pricing_settings_v2'))return response({gstRate:0.12,paymentMode:"test_only"});
+ if(p.endsWith('/photo_pricing_settings_v2'))return response({gstRate:0,paymentMode:"test_only"});
+ if(p.endsWith('/photo_quote_v2'))return response({subtotal:100,gst:0,total:100,gstRate:0});
  if(p.endsWith('/photo_saved_cart')){if(init.method==='POST'){savedCart=body.lines;return response(null);}return response([{lines:savedCart}]);}
  if(p.includes('/object/sign/'))return response({signedURL:'/signed/test'});
  if(p.endsWith('/photo_v2_staff'))return response(role==='customer'||role==='ambassador'?[]:[{role,active:true}]);
@@ -63,7 +71,7 @@ global.fetch=async(url,init={})=>{const route=new URL(url,"https://app.invalid")
  if(['/photo_ambassadors','/photo_v2_inventory','/photo_v2_stock_history','/photo_v2_support'].some(endpoint=>p.endsWith(endpoint)))return response([]);
  if(p.endsWith('/photo_profiles'))return response([{id:token,name:token,email:token,phone:'1234567890',city:'Test',active:!disabledProfile}]);
  if(p.endsWith('/photo_v2_orders'))return response(role==='customer'?orders.filter(o=>o.customer_id===token):orders);
- if(p.endsWith('/photo_checkout_preview_v2')){if(role!=='customer')return response({message:'Forbidden'},403);const old=orders.find(o=>o.request_id===body.p_request&&o.customer_id===token);if(old)return response(old.id);const id='00000000-0000-0000-0000-000000000001';orders.push({id,request_id:body.p_request,customer_id:token,customer_name:body.p_name,customer_email:token,customer_phone:body.p_phone,delivery_address:body.p_address,created_at:'2026-12-22',stage:0,stage_history:{},subtotal:100,gst:12,items:[],payment_status:'Pending'});requestCount++;return response(id);}
+ if(p.endsWith('/photo_checkout_preview_v2')){if(role!=='customer')return response({message:'Forbidden'},403);const old=orders.find(o=>o.request_id===body.p_request&&o.customer_id===token);if(old)return response(old.id);const id='00000000-0000-0000-0000-000000000001';orders.push({id,request_id:body.p_request,customer_id:token,customer_name:body.p_name,customer_email:token,customer_phone:body.p_phone,delivery_address:body.p_address,created_at:'2026-12-22',stage:0,stage_history:{},subtotal:100,gst:0,items:[],payment_status:'Pending'});requestCount++;return response(id);}
  if(p.endsWith('/photo_order_update_v2')){if(role==='customer')return response({message:'Forbidden'},403);orders[0].stage=body.p_target;return response(null);}
  if(p.endsWith('/api/admin/manufacturers'))return response({accounts:[]}); if(p.endsWith('/logout'))return response(null);
  return response({message:'Unknown mocked path'},404);
@@ -72,7 +80,7 @@ function loadPolicy(){const f=path.resolve(__dirname,"../src/lib/customer-page-d
 function load(){const f=path.resolve(__dirname,'../src/lib/backend-v2.ts');const code=ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;const m=new Module(f,module);m.filename=f;m.paths=module.paths;const req=m.require.bind(m);m.require=x=>x==='@/lib/customer-page-data'?loadPolicy():x==='@/lib/college-catalogue'?{replaceCollegeNames:()=>{}}:x==='@/lib/catalogue-pricing'?{applyInventoryPricing:()=>{},applyCatalogueMetadata:()=>{}}:x==='@/data/catalogue'?{ORDER_STAGES:['Order Placed','Order Confirmed','Manufacturer Processing','Production','Quality Check','Packaging','Dispatch','Delivery','Delivered']}:req(x);m._compile(code,f);return m.exports;}
 (async()=>{
  let b=load();
- const authPaths=['/api/portal-session','/api/portal-session','/rest/v1/rpc/photo_verify_portal_v3'];
+ const authPaths=['/api/portal-session'];
  failData=true;requests=[];
  await b.backendSignIn('customer','password','customer');
  assert.deepEqual(requests,authPaths);
@@ -100,11 +108,13 @@ function load(){const f=path.resolve(__dirname,'../src/lib/backend-v2.ts');const
  assert.equal(b.backendProfile().email,'customer');
  failData=false;
  const params={customerName:'Customer Test',customerPhone:'1234567890',deliveryAddress:'Test address'};
+ assert.deepEqual(await b.backendQuote([{sku:"demo",qty:1}]),{subtotal:100,gst:0,total:100,gstRate:0});
  await b.backendCheckout('request-1',params,[]);await b.backendCheckout('request-1',params,[]);
+ assert.equal(orders[0].gst,0);
  assert.equal(requestCount,1);
  b=load();requests=[];
  await b.restoreBackend();
- assert.deepEqual(requests,authPaths.slice(1));
+ assert.deepEqual(requests,authPaths);
  assert.equal(b.backendOrders().length,0);
  await b.refreshBackendOrders();
  assert.equal(b.backendOrders().length,1);
@@ -120,9 +130,9 @@ function load(){const f=path.resolve(__dirname,'../src/lib/backend-v2.ts');const
   requests=[];
   await b.refreshBackendInventory();
   await b.refreshBackendInventory();
-  assert.deepEqual(requests,['/rest/v1/photo_v2_inventory','/rest/v1/photo_catalogue_entities','/rest/v1/rpc/photo_pricing_settings_v2']);
+  assert.deepEqual(requests,['/rest/v1/photo_v2_inventory','/rest/v1/photo_catalogue_entities']);
   await b.refreshBackendInventory(true);
-  assert.deepEqual(requests,['/rest/v1/photo_v2_inventory','/rest/v1/photo_catalogue_entities','/rest/v1/rpc/photo_pricing_settings_v2','/rest/v1/photo_v2_inventory','/rest/v1/photo_catalogue_entities','/rest/v1/rpc/photo_pricing_settings_v2']);
+  assert.deepEqual(requests,['/rest/v1/photo_v2_inventory','/rest/v1/photo_catalogue_entities','/rest/v1/photo_v2_inventory','/rest/v1/photo_catalogue_entities']);
    requests=[];await b.refreshBackendColleges();await b.refreshBackendColleges();assert.deepEqual(requests,['/rest/v1/photo_v2_colleges']);
  }finally{Date.now=clock;}
  // Two customer orders with distinct private photo paths.
@@ -153,6 +163,15 @@ function load(){const f=path.resolve(__dirname,'../src/lib/backend-v2.ts');const
  await assert.rejects(b.backendSignIn('customer','password','customer'),/Account disabled/);
  assert.equal(b.currentBackendRole(),null);disabledProfile=false;
  requests=[];await b.backendSignIn('admin','password','admin');assert.deepEqual(requests,authPaths);
+ requests=[];
+ await Promise.all([b.refreshBackendAdminDashboardStats(),b.refreshBackendAdminRecentAudit()]);
+ assert.ok(requests.includes('/rest/v1/rpc/photo_admin_dashboard_stats_v2'));
+ assert.ok(requests.includes('/rest/v1/photo_v2_audit_events'));
+ assert.ok(requests.includes('/rest/v1/photo_profiles'));
+ assert.equal(requests.length,3);
+ assert.equal(b.backendAdminRecentAudit()[0].actor_name,'Test Actor');
+ assert.equal(b.backendBusinessAudit().length,0);
+
  await b.hydratePartnerPortal();
  assert.equal(b.backendOrders().length,1);
  assert.ok(b.backendOrders()[0].items[0].uploadedPhotos[0].photos[0].dataUrl);
@@ -193,7 +212,7 @@ function load(){const f=path.resolve(__dirname,'../src/lib/backend-v2.ts');const
  assert.equal(b.currentBackendRole(),null);assert.equal(b.backendProfile(),null);assert.equal(b.backendOrders().length,0);
  unsub();await b.restoreBackend();assert.equal(b.currentBackendRole(),'customer');
  disabledProfile=true;await assert.rejects(b.backendRegister('customer','password','Name','123'),/Account disabled/);
- assert.equal(cookieJar.has('customer'),false);assert.equal(b.currentBackendRole(),null);disabledProfile=false;
+ assert.equal(cookieJar.has('customer'),true);assert.equal(b.currentBackendRole(),'customer');await assert.rejects(b.verifyBackendAccountStatus());assert.equal(cookieJar.has('customer'),false);assert.equal(b.currentBackendRole(),null);disabledProfile=false;
  // Four portal tabs retain independent storage, authentication and caches.
  const customer=load(),admin=load(),manufacturer=load(),ambassador=load();
  await customer.backendSignIn('customer','password','customer');
@@ -205,11 +224,31 @@ function load(){const f=path.resolve(__dirname,'../src/lib/backend-v2.ts');const
  assert.equal(admin.currentBackendRole(),'admin');
  assert.equal(manufacturer.currentBackendRole(),'manufacturer');
  assert.equal(ambassador.currentBackendRole(),'ambassador');
+ requests=[];
+ await ambassador.refreshAmbassadorPage('/ambassador/dashboard','dashboard');
+ assert.ok(requests.includes('/rest/v1/photo_v2_notifications'));
+ assert.ok(!requests.some(p=>p.includes('photo_v2_posts')||p.includes('photo_v2_post_recipients')));
+ assert.deepEqual(ambassador.backendAdminRecentAudit(),[]);
+
+ // A temporary failure must neither preemptively log out nor emit logout for any portal.
+ loginOffline=true;requests=[];
+ for(const [adapter,id,portal] of [[customer,'customer','customer'],[admin,'admin','admin'],[manufacturer,'manufacturer','manufacturer'],[ambassador,'ambassador','ambassador']]){
+  const before=cookieJar.get(portal);
+  await assert.rejects(adapter.backendSignIn(id,'password',portal),/temporarily unavailable/);
+  assert.equal(cookieJar.get(portal),before);assert.equal(adapter.currentBackendRole(),portal);
+  assert.match(backing.get('mp_portal_session_signal_v4_'+portal),/^login-/);
+ }
+ assert.deepEqual(requests,Array(4).fill('/api/portal-session'));loginOffline=false;
+ roleOffline=true;
+ await assert.rejects(customer.verifyBackendAccountStatus(),/temporarily unavailable/);
+ assert.ok(cookieJar.has('customer'));assert.equal(customer.currentBackendRole(),'customer');roleOffline=false;
  const stop=customer.installBackendSessionSync();
- listeners.get('storage')({key:'mp_portal_session_signal_v4_admin'});
+ listeners.get('storage')({key:'mp_portal_session_signal_v4_admin',newValue:'logout-test'});
+ listeners.get('storage')({key:null});
  assert.equal(customer.currentBackendRole(),'customer');
  await admin.backendSignOut();
- listeners.get('storage')({key:'mp_portal_session_signal_v4_admin'});
+ listeners.get('storage')({key:'mp_portal_session_signal_v4_admin',newValue:'logout-test'});
+ listeners.get('storage')({key:null});
  assert.equal(customer.currentBackendRole(),'customer');
  assert.ok(cookieJar.has('customer'));
  assert.ok(cookieJar.has('manufacturer'));
@@ -252,7 +291,7 @@ function load(){const f=path.resolve(__dirname,'../src/lib/backend-v2.ts');const
  await referralRegistration.backendRegister('customer','password','Referral Test','9876543210',' REF ');
  assert.equal(signupBody.data.referral_code,'REF');
  await assert.rejects(referralRegistration.backendRegister('customer','password','Referral Test','9876543210','INVALID'),/Invalid or inactive referral code/);
- assert.equal(referralRegistration.currentBackendRole(),null);
+ assert.equal(referralRegistration.currentBackendRole(),'customer');
  await referralRegistration.backendRegister('customer','password','Referral Test','9876543210');
  assert.equal(Object.hasOwn(signupBody.data,'referral_code'),false);
  console.log('PASS: referral signup metadata, invalid referral rejection, optional referral, positive payout replay and balance update, Ambassador signed-out API protection (mock only)');

@@ -45,4 +45,4 @@ Open http://localhost:3000. For backend watch mode, use `npm.cmd run dev`. If Po
 
 Validation and current integration details: [Backend review](docs/BACKEND_REVIEW.md). Business/portal workflows: [Project requirements](docs/PROJECT_REQUIREMENTS.md).
 
-Prices, stock, orders and sensitive business data are server/database-owned. Public catalogue images may use Supabase public storage; private customer photos and profile avatars require authorized access. The hero is frontend-rendered from separate layers, not an MP4. Production launch, real payments and production-scale validation remain pending.
+Prices, stock, orders and sensitive business data are server/database-owned. Public catalogue images are bundled in frontend/public/images and Admin saves shared catalogue image selections in the database; private customer photos and profile avatars require authorized access. New orders have no additional GST. The hero is frontend-rendered from separate layers, not an MP4. Production launch, real payments and production-scale validation remain pending.

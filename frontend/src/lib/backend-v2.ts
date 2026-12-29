@@ -17,7 +17,8 @@ type DbSupport={id:string;name:string;email:string;subject:string;message:string
 type DbApplication={id:string;customer_id:string;full_name:string;phone:string;college?:string|null;pincode?:string|null;social:string;reason:string;experience?:string|null;status:AmbassadorApplication["status"];created_at:string;reviewed_at?:string|null;review_notes?:string|null};
 
 let ambassadorRef="";export function backendAmbassadorCode(){return ambassadorRef;}
-type Session = { client_session_id?:string; session_handle:string; expires_at?:number; user:{id:string;email:string} };
+type PortalVerification={role:Role;profile:{id:string;email:string;name:string;phone:string;city:string;active:boolean;created_at:string;avatar_path?:string|null;address?:string|null};ambassador?:({referral_code?:string}&ExtrasRow)|null};
+type Session = { client_session_id?:string; session_handle:string; expires_at?:number; user:{id:string;email:string};verification?:PortalVerification };
 // A tab owns one active portal context. Persisted sessions are independent.
 export function portalForPath(path:string):Role{
  for(const portal of ["admin","manufacturer","ambassador"] as const){
@@ -33,7 +34,7 @@ function contextPortal():Role{return activePortal??routePortal();}
 // Called only at the portal boundary; switching context clears memory, not credentials.
 export function selectBackendPortal(portal:Role){
  if(activePortal===portal)return;
- if(activePortal!==null)clearSessionCache();
+ if(activePortal!==null)clearSessionCache("logout",false);
  activePortal=portal;
 }
 
@@ -193,7 +194,7 @@ function announceSession(kind:"login"|"logout",portal:Role=contextPortal()){try{
 function removeLegacySession(portal:Role=contextPortal()){try{localStorage.removeItem(portalKey(portal));}catch{}}
 function save(s:Session){if(!validSession(s))throw Error("Invalid authentication response.");memorySessions.set(contextPortal(),s);sessionOwner=s.user.id;sessionIdentity=identity(s);}
 async function portalSessionAction(action:"login"|"register"|"restore"|"logout",fields:Record<string,unknown>={},portal:Role=contextPortal()){
- const signal=AbortSignal.timeout(30000);let r:Response;try{r=await fetch("/api/portal-session",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({portal,action,...fields}),cache:"no-store",credentials:"same-origin",signal});}catch(e){if(signal.aborted&&signal.reason?.name==="TimeoutError")throw Error("Request timed out. Please check your connection and try again.");throw e;}
+ const signal=AbortSignal.timeout(portal==="ambassador"&&action==="login"?55000:40000);let r:Response;try{r=await fetch("/api/portal-session",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({portal,action,...fields}),cache:"no-store",credentials:"same-origin",signal});}catch{if(signal.aborted&&signal.reason?.name==="TimeoutError")throw Error("Request timed out. Please check your connection and try again.");throw Error("Connection to the authentication service was interrupted. Please retry.");}
  const body=await r.json().catch(()=>({}));
  if(!r.ok)throw new BackendRequestError(body.error||"Session request failed.",r.status);
  return body;
@@ -226,8 +227,8 @@ async function session():Promise<Session>{
    try{
     const next=await portalSessionAction("restore",{},portal);assertGeneration(g);
     if(!validSession(next)||!sameSession(next,current!)||!fresh(next))throw new PortalAccessError("Session changed. Please sign in.");
-    save(next);return next;
-   }catch(error){if((error instanceof PortalAccessError||error instanceof BackendRequestError&&[400,401,403].includes(error.status))&&g===readGeneration&&sameSession(read(),current!))await backendSignOut(false);throw error;}
+    save(next);if(next.verification)applyVerifiedSession(next,next.verification);return next;
+   }catch(error){if((error instanceof PortalAccessError||error instanceof BackendRequestError&&[401,403].includes(error.status))&&g===readGeneration&&sameSession(read(),current!))await backendSignOut(false);throw error;}
   };
   const locks=typeof navigator!=="undefined"?navigator.locks:undefined;
   const work:Promise<Session>=locks?Promise.resolve(locks.request("mp-backend-refresh-"+portal,refresh)).then(value=>value):refresh();
@@ -235,10 +236,25 @@ async function session():Promise<Session>{
  }
  return refreshing;
 }
+// A data 401 is not enough to revoke a refreshable session. Ask the session gateway.
+async function confirmSessionAfterData401(auth:Session,g:number){
+ const portal=contextPortal();
+ try{
+  const next=await portalSessionAction("restore",{},portal);
+  if(g!==readGeneration||!sameSession(read(),auth))return;
+  if(!validSession(next)||!sameSession(next,auth)){
+   memorySessions.delete(portal);clearSessionCache("login",false);
+   window.dispatchEvent(new Event("mp-session-changed"));return;
+  }
+  save(next);if(next.verification)applyVerifiedSession(next,next.verification);
+ }catch(error){
+  if(g===readGeneration&&sameSession(read(),auth)&&error instanceof BackendRequestError&&[401,403].includes(error.status))await backendSignOut(false);
+ }
+}
 async function db(path:string,init:RequestInit={}){
  const g=readGeneration,auth=await session();assertGeneration(g);
  try{const data=await request("/rest/v1/"+path,init,auth.session_handle);assertGeneration(g);if(!sameSession(read(),auth))throw Error("Session changed.");return data;}
- catch(error){if(error instanceof BackendRequestError&&error.status===401&&g===readGeneration&&sameSession(read(),auth)&&read()?.session_handle===auth.session_handle)await backendSignOut(false);throw error;}
+ catch(error){if(error instanceof BackendRequestError&&error.status===401&&g===readGeneration&&sameSession(read(),auth)&&read()?.session_handle===auth.session_handle)await confirmSessionAfterData401(auth,g);throw error;}
 }
 export function currentBackendRole(){return role;}
 export function backendProfile(){return profile;}
@@ -281,24 +297,34 @@ export function restoreBackend():Promise<Role|null>{
  if(activePortal===null)activePortal=routePortal();
  const g=readGeneration;
  return sharedRead("restore",loadBackendSession,10000).catch(async error=>{
-  if(g===readGeneration && ((contextPortal()!=="ambassador"&&contextPortal()!=="manufacturer"&&contextPortal()!=="admin") || error instanceof PortalAccessError || (error instanceof BackendRequestError && [401,403].includes(error.status))))await backendSignOut(false);
+  if(g===readGeneration && (error instanceof PortalAccessError || (error instanceof BackendRequestError && [401,403].includes(error.status))))await backendSignOut(false);
   throw error;
  });
 }
-async function loadBackendSession():Promise<Role|null>{
- if(!read()){removeLegacySession();try{if(localStorage.getItem(signalKey())?.startsWith("logout-"))return null;}catch{}const g=readGeneration;try{const restored=await portalSessionAction("restore");assertGeneration(g);save(restored);}catch(error){if(error instanceof BackendRequestError&&[401,403].includes(error.status))return null;throw error;}}
- const g=readGeneration,s=await session();sessionOwner=s.user.id;sessionIdentity=identity(s);
- const result=await db("rpc/photo_verify_portal_v3",{method:"POST",body:JSON.stringify({p_portal:contextPortal()})});
- assertGeneration(g);
- const p=result?.profile,nextRole=result?.role as Role;
+// A login/restore response already carries the server-verified role and profile.
+let verifiedAt=0;
+function applyVerifiedSession(s:Session,result:PortalVerification):Role{
+ const p=result?.profile,nextRole=result?.role;
  if(!p?.active||p.id!==s.user.id||nextRole!==contextPortal())throw new PortalAccessError("Session identity or portal access could not be verified.");
  const nextRef=result.ambassador?.referral_code||"",nextExtras=result.ambassador?readExtras(result.ambassador):emptyExtras();
  const previousAvatar=profile&&profile.id===p.id&&avatarPath===(p.avatar_path||null)?profile.avatarUrl:undefined;
  avatarPath=p.avatar_path||null;profileAddress=p.address||"";
  profile={id:p.id,email:p.email,name:p.name,phone:p.phone,city:p.city,status:"Active",registeredAt:p.created_at,avatarUrl:previousAvatar};
- role=nextRole;ambassadorRef=nextRef;ambassadorExtras=nextExtras;
- sessionOwner=s.user.id;
- return role;
+ role=nextRole;ambassadorRef=nextRef;ambassadorExtras=nextExtras;sessionOwner=s.user.id;verifiedAt=Date.now();
+ return nextRole;
+}
+async function loadBackendSession():Promise<Role|null>{
+ if(!read()){
+  removeLegacySession();try{if(localStorage.getItem(signalKey())?.startsWith("logout-"))return null;}catch{}
+  const g=readGeneration;
+  try{const restored=await portalSessionAction("restore");assertGeneration(g);save(restored);if(restored.verification)return applyVerifiedSession(restored,restored.verification);}
+  catch(error){if(error instanceof BackendRequestError&&[401,403].includes(error.status))return null;throw error;}
+ }
+ const g=readGeneration,s=await session();sessionOwner=s.user.id;sessionIdentity=identity(s);
+ // Dashboard mount immediately after login must not repeat the completed role check.
+ if(role===contextPortal()&&profile?.id===s.user.id&&verifiedAt&&Date.now()-verifiedAt<10000)return role;
+ const result=await db("rpc/photo_verify_portal_v3",{method:"POST",body:JSON.stringify({p_portal:contextPortal()})});
+ assertGeneration(g);return applyVerifiedSession(s,result);
 }
 export type AmbassadorDataResource = "summary" | "customers" | "orders" | "commissions" | "payouts";
 export function backendAmbassadorData(resource: AmbassadorDataResource, force=false): Promise<unknown> {
@@ -315,18 +341,48 @@ let adminPayouts:AdminPayoutRecord[]=[];let adminPayoutState:"idle"|"ready"|"err
 export const backendAdminPayouts=()=>role==="admin"?adminPayouts:[];
 export const backendAdminPayoutInfo=()=>({state:adminPayoutState,error:adminPayoutError});
 type BusinessNotification={id:string;recipient_id:string;recipient_role:"customer"|"ambassador";title:string;message:string;post_id:string|null;created_at:string;read_at:string|null};
-type AuditRow={id:string;actor_id:string|null;actor_role:string;action:string;record_id:string;details:string;created_at:string};
+type AuditRow={id:string;actor_id:string|null;actor_role:string;action:string;record_id:string;details:string;created_at:string;actor_name?:string};
 let businessPosts:AdminPost[]=[];let businessNotifications:BusinessNotification[]=[];let businessAudit:AuditRow[]=[];
+let adminRecentAudit:AuditRow[]=[];
 export const backendBusinessPosts=()=>role==="admin"||role==="ambassador"?businessPosts:[];
 export const backendBusinessNotifications=()=>role==="customer"||role==="ambassador"?businessNotifications:[];
 export const backendBusinessAudit=()=>role==="admin"?businessAudit:[];
+export const backendAdminRecentAudit=()=>role==="admin"?adminRecentAudit:[];
+// Dashboard needs eight recent activity rows, not every post, order or account directory.
+export function refreshBackendAdminRecentAudit(force=false){
+ if(role!=="admin")return Promise.resolve();
+ return sharedRead("admin-recent-audit",async()=>{
+  const g=readGeneration;
+  const rows:AuditRow[]=await db("photo_v2_audit_events?select=id,actor_id,actor_role,action,record_id,details,created_at&order=created_at.desc&limit=50");
+  assertGeneration(g);
+  if(!Array.isArray(rows))throw Error("Recent activity unavailable.");
+  const recent=rows.filter(r=>!/^(CUST|AMB|MFG|ADMIN|APP)-DEMO-/i.test(r.record_id||"")&&!String(r.details||"").toLowerCase().includes("@mindful.demo")).slice(0,8);
+  adminRecentAudit=recent;notify();
+  const ids=[...new Set(recent.map(r=>r.actor_id).filter((id):id is string=>!!id&&/^[0-9a-f-]{36}$/i.test(id)))];
+  if(!ids.length)return;
+  // Fetch only names for the displayed audit actors, using the existing role/RLS-protected profile resource.
+  try{
+   const people:{id:string;name:string}[]=await db("photo_profiles?select=id,name&id=in.("+ids.join(",")+")");
+   assertGeneration(g);if(!Array.isArray(people))return;
+   const names=new Map(people.map(p=>[p.id,p.name]));
+   adminRecentAudit=recent.map(r=>({...r,actor_name:r.actor_id?names.get(r.actor_id):undefined}));notify();
+  }catch{/* The audit list remains available with its recorded actor role. */}
+ },30000,force);
+}
+export function refreshBackendNotifications(force=false):Promise<void>{
+ if(role!=="customer"&&role!=="ambassador")return Promise.resolve();
+ return sharedRead("portal-notifications",async()=>{
+  const g=readGeneration;const rows=await db("photo_v2_notifications?select=*&order=created_at.desc&limit=200");assertGeneration(g);businessNotifications=rows;notify();
+ },30000,force);
+}
+
 async function campusImageUrl(path:string,token:string){const data=await request("/storage/v1/object/sign/photo-campus-posts/"+path,{method:"POST",body:JSON.stringify({expiresIn:600})},token);return env().url+"/storage/v1"+data.signedURL;}
 export function refreshBackendBusiness(force=false):Promise<void>{
  if(!role||role==="manufacturer")return Promise.resolve();
  return sharedRead("business-data",async()=>{
   const g=readGeneration,auth=await session(),expected=role;assertGeneration(g);
   if(expected==="customer"||expected==="ambassador"){
-   const rows=await db("photo_v2_notifications?select=*&order=created_at.desc&limit=200");assertGeneration(g);businessNotifications=rows;
+   await refreshBackendNotifications(force);
   }
   if(expected==="admin"||expected==="ambassador"){
    const [posts,recipients]=await Promise.all([db("photo_v2_posts?select=*&order=created_at.desc&limit=100"),db("photo_v2_post_recipients?select=post_id,ambassador_id,ambassador_name")]);assertGeneration(g);
@@ -429,8 +485,7 @@ export function refreshAmbassadorPage(pathname: string, section?: string): Promi
       if (target === "showcase") {
         await refreshBackendInventory();
       } else if (target === "dashboard" || target === "profile") {
-        await refreshCustomerAvatarForAmbassador();
-        await refreshBackendBusiness();
+        await Promise.all([refreshCustomerAvatarForAmbassador(),refreshBackendNotifications()]);
       }
       if(target==="notifications"||target==="posts")await refreshBackendBusiness();
       // customers, orders, commissions, notifications, and posts use
@@ -466,19 +521,39 @@ export function refreshCustomerAvatar():Promise<void>{
   if(g===readGeneration)notify();
  },300000);
 }
+// Never sign out an existing account just to attempt a new login. Replace only after success.
+async function authenticatePortal(action:"login"|"register",fields:Record<string,unknown>,expected:Role){
+ selectBackendPortal(expected);
+ const g=readGeneration;
+ const s=await portalSessionAction(action,fields,expected);
+ assertGeneration(g);
+ if(!validSession(s))throw Error("Invalid authentication response. Please retry.");
+ // Only the successfully authenticated role is replaced, not any of the other portal cookies.
+ clearSessionCache("login");
+ memorySessions.delete(expected);
+ const nextGeneration=readGeneration;
+ try{
+  save(s);
+  if(s.verification)applyVerifiedSession(s,s.verification);
+  else if(await restoreBackend()!==expected)throw new PortalAccessError("This account does not have "+expected+" access.");
+  assertGeneration(nextGeneration);
+  announceSession("login",expected);return profile!;
+ }catch(error){
+  if(nextGeneration===readGeneration&&(error instanceof PortalAccessError||(error instanceof BackendRequestError&&[401,403].includes(error.status))))await backendSignOut(false,"login");
+  throw error;
+ }
+}
 export async function backendSignIn(identifier:string,password:string,expected:Role){
- selectBackendPortal(expected);await backendSignOut(false,"login");const g=readGeneration;
- const s=await portalSessionAction("login",{identifier,password},expected);assertGeneration(g);save(s);announceSession("login",expected);
- try{if(await restoreBackend()!==expected)throw Error("This account does not have "+expected+" access.");return profile!;}catch(e){if(g===readGeneration)await backendSignOut(false,"login");throw e;}
+ return authenticatePortal("login",{identifier,password},expected);
 }
 export async function backendSignInAmbassador(username:string,password:string){return backendSignIn(username,password,"ambassador");}
 export async function backendRegister(email:string,password:string,name:string,phone:string,referralCode=""){
- selectBackendPortal("customer");await backendSignOut(false,"login");const g=readGeneration;
- try{const s=await portalSessionAction("register",{identifier:email,password,name,phone,referralCode:referralCode.trim()});assertGeneration(g);save(s);announceSession("login");if(await restoreBackend()!=="customer")throw Error("Customer account required.");return profile!;}catch(error){if(g===readGeneration)await backendSignOut(false,"login");throw error;}
+ return authenticatePortal("register",{identifier:email,password,name,phone,referralCode:referralCode.trim()},"customer");
 }
-function clearSessionCache(reason:"logout"|"login"="logout"){
- readGeneration++;adminDashboardStats=null;manufacturerDirectoryError="";manufacturerDirectoryReady=false;adminPayouts=[];businessPosts=[];businessNotifications=[];businessAudit=[];adminPayoutState="idle";adminPayoutError="";cartWrites=Promise.resolve();statusCheck=null;sessionOwner=null;sessionIdentity=null;refreshing=null;pendingReads.clear();lastReads.clear();cache=[];staffCache=[];movements=[];supportCache=[];cartPhotoPaths.clear();signed.clear();profile=null;avatarPath=null;profileAddress="";ambassadorExtras=emptyExtras();applicationCache=[];ambassadorDirectory=[];ambassadorDirectoryError="";ambassadorDirectoryReady=false;ambassadorDirectoryRequest=null;customerDirectory=[];directoryError="";customerDirectoryReady=false;directoryRequest=null;role=null;ambassadorRef="";notify();
- if(typeof window!=="undefined")window.dispatchEvent(new CustomEvent("mp-session-ended",{detail:{reason}}));
+function clearSessionCache(reason:"logout"|"login"="logout",emit=true){
+ verifiedAt=0;
+ readGeneration++;adminDashboardStats=null;adminRecentAudit=[];manufacturerDirectoryError="";manufacturerDirectoryReady=false;adminPayouts=[];businessPosts=[];businessNotifications=[];businessAudit=[];adminPayoutState="idle";adminPayoutError="";cartWrites=Promise.resolve();statusCheck=null;sessionOwner=null;sessionIdentity=null;refreshing=null;pendingReads.clear();lastReads.clear();cache=[];staffCache=[];movements=[];supportCache=[];cartPhotoPaths.clear();signed.clear();profile=null;avatarPath=null;profileAddress="";ambassadorExtras=emptyExtras();applicationCache=[];ambassadorDirectory=[];ambassadorDirectoryError="";ambassadorDirectoryReady=false;ambassadorDirectoryRequest=null;customerDirectory=[];directoryError="";customerDirectoryReady=false;directoryRequest=null;role=null;ambassadorRef="";notify();
+ if(emit&&typeof window!=="undefined")window.dispatchEvent(new CustomEvent("mp-session-ended",{detail:{reason,portal:contextPortal()}}));
 }
 export async function backendSignOut(remote=true,reason:"logout"|"login"="logout"){
  const portal=contextPortal();memorySessions.delete(portal);removeLegacySession(portal);
@@ -487,9 +562,18 @@ export async function backendSignOut(remote=true,reason:"logout"|"login"="logout
 }
 export function installBackendSessionSync(){
  const sync=(event:StorageEvent)=>{
-  if(event.key!==signalKey()&&event.key!==null)return;
-  memorySessions.delete(contextPortal());clearSessionCache();
-  if(event.newValue?.startsWith("login-"))window.dispatchEvent(new Event("mp-session-changed"));
+  if(event.key==="mp_catalogue_updated_v1"){
+   const path=window.location.pathname;
+   if(path==="/"||/^\/(products|combos|cart|checkout|wishlist)(\/|$)/.test(path)||/^\/ambassador\/showcase(\/|$)/.test(path)||/^\/manufacturer\/products(\/|$)/.test(path)||/^\/admin\/dashboard\/(products|stock)(\/|$)/.test(path))void refreshBackendInventory(true).catch(()=>{});
+   return;
+  }
+  if(event.key!==signalKey())return;
+  if(event.newValue?.startsWith("login-")){
+   memorySessions.delete(contextPortal());clearSessionCache("login",false);
+   window.dispatchEvent(new Event("mp-session-changed"));
+  }else if(event.newValue?.startsWith("logout-")){
+   memorySessions.delete(contextPortal());clearSessionCache();
+  }
  };
  window.addEventListener("storage",sync);return()=>window.removeEventListener("storage",sync);
 }
@@ -507,19 +591,18 @@ export async function backendCreateManufacturer(input:{name:string;email:string;
 
 
 let inventory:InventoryPriceRow[]=[];
-let gstRate=NaN;export const backendGstRate=()=>gstRate;
 export type AdminDashboardStats={customers:number;orders:number;ambassadors:number;pendingApplications:number;products:number;combos:number;manufacturers:number;confirmedRevenue:number;pendingCustomerPayments:number;pendingAmbassadorPayouts:number;deliveredOrders:number;stockUnits:number;stockMovements:number};
 let adminDashboardStats:AdminDashboardStats|null=null;
 export const backendAdminDashboardStats=()=>role==="admin"?adminDashboardStats:null;
 export function refreshBackendAdminDashboardStats(force=false){if(role!=="admin")return Promise.resolve();return sharedRead("admin-dashboard-stats",async()=>{const g=readGeneration;const result=await db("rpc/photo_admin_dashboard_stats_v2",{method:"POST",body:"{}"});assertGeneration(g);if(!result||typeof result.orders!=="number"||typeof result.confirmedRevenue!=="number")throw Error("Dashboard summary unavailable");adminDashboardStats=result as AdminDashboardStats;notify();},15000,force);}
 export type AdminCommissionReport={summary:{pending:number;earned:number;paid:number;requested:number;availableBalance:number;reversed:number;commissionRate:number};customerCount:number;orders:{id:string;orderNumber:string;customerName:string;total:number;commission:number;status:string;paymentStatus:string;rate:number;createdAt:string}[]};
 export async function backendAdminCommissionReport(id:string):Promise<AdminCommissionReport>{if(role!=="admin")throw Error("Admin access required");return await db("rpc/photo_admin_commission_report_v2",{method:"POST",body:JSON.stringify({p_ambassador:id})}) as AdminCommissionReport;}
-export async function backendSaveCatalogueMetadata(id:string,changes:Record<string,unknown>){if(role!=="admin")throw Error("Admin access required");await db("rpc/photo_admin_catalogue_metadata_v2",{method:"POST",body:JSON.stringify({p_id:id,p_changes:changes})});await refreshBackendInventory(true);}let movements:{id:string;productId:string;change:number;previousQuantity:number;newQuantity:number;reason:string;createdAt:string;actor?:string}[]=[];
+export async function backendSaveCatalogueMetadata(id:string,changes:Record<string,unknown>){if(role!=="admin")throw Error("Admin access required");await db("rpc/photo_admin_catalogue_metadata_v2",{method:"POST",body:JSON.stringify({p_id:id,p_changes:changes})});try{window.localStorage.setItem("mp_catalogue_updated_v1",String(Date.now()));}catch{/* Shared database metadata remains authoritative. */}await refreshBackendInventory(true);}let movements:{id:string;productId:string;change:number;previousQuantity:number;newQuantity:number;reason:string;createdAt:string;actor?:string}[]=[];
 export function refreshBackendColleges(force=false){return sharedRead("college-catalogue",async()=>{const rows=await request("/rest/v1/photo_v2_colleges?select=name&active=eq.true&order=name.asc");if(!Array.isArray(rows)||!rows.every(r=>typeof r.name==="string"))throw Error("College list unavailable");replaceCollegeNames(rows.map(r=>r.name));notify();},300000,force);}
 export function backendInventory(){return inventory;}
 export function backendMovements(){return movements;}
 export function refreshBackendInventory(force=false){return sharedRead("inventory",loadBackendInventory,(role==="customer"||!role)?CUSTOMER_CACHE_MS.inventory:15000,force);}
-async function loadBackendInventory(){const g=readGeneration;const s=read();const token=s?(await session()).session_handle:undefined;const [nextInventory,metadata,settings]=await Promise.all([request("/rest/v1/photo_v2_inventory?select=sku,product_id,stock,active,price,details",{},token),request("/rest/v1/photo_catalogue_entities?select=id,kind,metadata&kind=in.(product,combo_collection)",{},token),request("/rest/v1/rpc/photo_pricing_settings_v2",{method:"POST",body:"{}"},token)]);assertGeneration(g);if(!Array.isArray(metadata)||typeof settings?.gstRate!=="number")throw Error("Catalogue settings unavailable");gstRate=settings.gstRate;inventory=nextInventory;applyCatalogueMetadata(metadata as CatalogueMetadataRow[]);applyInventoryPricing(inventory);if(role==="admin"||role==="manufacturer"){const rows=await db("photo_v2_stock_history?select=*&order=created_at.desc&limit=1000");assertGeneration(g);movements=rows.map((m:DbStockMovement)=>({id:m.id,productId:m.sku,change:m.change,previousQuantity:m.previous_quantity,newQuantity:m.new_quantity,reason:m.reason,createdAt:m.created_at,actor:String(m.reason||"").startsWith("Checkout request ")?"Customer checkout":"Staff"}));}else{movements=[];}notify();}
+async function loadBackendInventory(){const g=readGeneration;const s=read();const token=s?(await session()).session_handle:undefined;const [nextInventory,metadata]=await Promise.all([request("/rest/v1/photo_v2_inventory?select=sku,product_id,stock,active,price,details",{},token),request("/rest/v1/photo_catalogue_entities?select=id,kind,metadata&kind=in.(product,combo_collection)",{},token)]);assertGeneration(g);if(!Array.isArray(metadata)||!Array.isArray(nextInventory))throw Error("Catalogue data unavailable");inventory=nextInventory;applyCatalogueMetadata(metadata as CatalogueMetadataRow[]);applyInventoryPricing(inventory);if(role==="admin"||role==="manufacturer"){const rows=await db("photo_v2_stock_history?select=*&order=created_at.desc&limit=1000");assertGeneration(g);movements=rows.map((m:DbStockMovement)=>({id:m.id,productId:m.sku,change:m.change,previousQuantity:m.previous_quantity,newQuantity:m.new_quantity,reason:m.reason,createdAt:m.created_at,actor:String(m.reason||"").startsWith("Checkout request ")?"Customer checkout":"Staff"}));}else{movements=[];}notify();}
 export async function backendStockUpdate(sku:string,delta:number|null,reason:string,active:boolean|null){const id=await db("rpc/photo_stock_update_v2",{method:"POST",body:JSON.stringify({p_sku:sku,p_delta:delta,p_reason:reason,p_active:active})});await refreshBackendInventory(true);return movements.find(m=>m.id===id);}
 
 const cartPhotoPaths=new Map<string,string>();let cartWrites:Promise<void>=Promise.resolve();
@@ -619,7 +702,7 @@ export async function verifyBackendAccountStatus():Promise<void>{
   }
  };
  const pending=run();statusCheck=pending;
- try{await pending;}catch(error){if(error instanceof BackendRequestError&&[401,403].includes(error.status)&&g===readGeneration){await backendSignOut(false);window.dispatchEvent(new Event("mp-account-access-revoked"));}throw error;}finally{if(statusCheck===pending)statusCheck=null;}
+ try{await pending;}catch(error){if(error instanceof BackendRequestError&&g===readGeneration){if(error.status===401&&read())await confirmSessionAfterData401(read()!,g);else if(error.status===403){await backendSignOut(false);window.dispatchEvent(new Event("mp-account-access-revoked"));}}throw error;}finally{if(statusCheck===pending)statusCheck=null;}
 }
 
 // The database owns identity; only explicitly granted profile columns may be patched.

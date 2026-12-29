@@ -30,8 +30,6 @@ export default function ShoppingCartPage() {
     cart,
     cartCount,
     cartSubtotal,
-    cartGst,
-    gstRate,
     cartTotal,
     updateCartQty,
     removeFromCart,
@@ -349,10 +347,6 @@ export default function ShoppingCartPage() {
                     <dt className="text-on-surface-variant">Archival Packaging &amp; Shipping</dt>
                     <dd className="font-label text-xs font-semibold text-primary">Complimentary</dd>
                   </div>
-                  <div className="flex items-center justify-between gap-4">
-                    <dt className="text-on-surface-variant">Estimated GST {Number.isFinite(gstRate)?`(${Math.round(gstRate*100)}%)`:""}</dt>
-                    <dd className="font-title font-semibold text-on-surface tabular-nums">{formatINR(cartGst)}</dd>
-                  </div>
                 </dl>
                 <div className="flex items-center justify-between gap-4 py-4">
                   <span className="font-headline text-lg font-semibold text-primary">Total Payable</span>
@@ -396,14 +390,6 @@ export default function ShoppingCartPage() {
                 </dt>
                 <dd className="font-label text-xs font-semibold text-primary">
                   Complimentary
-                </dd>
-              </div>
-              <div className="flex items-center justify-between">
-                <dt className="text-on-surface-variant">
-                  Estimated GST {Number.isFinite(gstRate)?`(${Math.round(gstRate*100)}%)`:""}
-                </dt>
-                <dd className="font-title font-semibold text-on-surface tabular-nums">
-                  {formatINR(cartGst)}
                 </dd>
               </div>
             </dl>

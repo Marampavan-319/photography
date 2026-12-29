@@ -1,12 +1,13 @@
 "use client";
 
-import { backendSignIn } from "@/lib/backend-v2";
+import { backendSignIn, refreshBackendAdminDashboardStats } from "@/lib/backend-v2";
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ShieldCheck } from "lucide-react";
 
 export default function AdminLoginPage() {
   const router = useRouter();
+  useEffect(()=>{router.prefetch("/admin/dashboard");},[router]);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -34,11 +35,14 @@ export default function AdminLoginPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if(isSubmitting)return;
     setError("");
     setIsSubmitting(true);
 
     try {
       await backendSignIn(email,password,"admin");
+      // Start the one critical summary read while the dashboard route renders.
+      void refreshBackendAdminDashboardStats().catch(()=>{});
     setEmail("");setPassword("");
       router.replace("/admin/dashboard");
     } catch(e) {

@@ -354,9 +354,6 @@ export default function ManufacturerOrderDetailPage() {
             <p className="mt-1 font-semibold text-[#111827]">
               {order.referralCode || "Direct Storefront Order"}
             </p>
-            <p className="mt-0.5 text-xs text-[#6B7280]">
-              Subtotal: {formatINR(order.subtotal)} · GST: {formatINR(order.gst)}
-            </p>
           </div>
         </div>
 

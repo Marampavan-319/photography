@@ -1,5 +1,6 @@
-import { PRODUCTS } from "@/data/catalogue";
+import { CATEGORIES, PRODUCTS } from "@/data/catalogue";
 import { COMBO_COLLECTIONS } from "@/data/combos";
+import { frontendCatalogueImagePath, catalogueVariantImage } from "@/lib/catalogue-image-src";
 import type { CartItem, Product, ComboCollection, ComboOption, ComboPhotoRequirement } from "@/types/store";
 
 export type InventoryPriceRow = {
@@ -53,6 +54,10 @@ export function repriceCart(lines: readonly CartItem[]): CartItem[] {
   return lines.map(item => ({...item,price:currentCartPrice(item)}));
 }
 
+// The bundled catalogue records retain their canonical primary asset independently
+// of any database presentation override, so shared/default variant images follow it.
+const originalPrimaryImages = new Map(PRODUCTS.map(product=>[product.id,product.img]));
+const originalCategoryImages = new Map(CATEGORIES.map(category=>[category.name,category.img]));
 export type CatalogueMetadataRow={id:string;kind:string;metadata:Record<string,unknown>};
 export function applyCatalogueMetadata(records:readonly CatalogueMetadataRow[]){
   for(const row of records){
@@ -60,12 +65,26 @@ export function applyCatalogueMetadata(records:readonly CatalogueMetadataRow[]){
       const product=PRODUCTS.find(p=>p.id===row.id);
       if(product&&row.metadata.id===row.id){
         const {price: _price, photoCountPrices: _capacity, rating: _rating, reviewCount: _reviewCount, ...metadata}=row.metadata;
+        const primary=frontendCatalogueImagePath(metadata.img);
+        if(primary)metadata.img=primary;
+        if(Array.isArray(metadata.gallery))metadata.gallery=metadata.gallery.map(image=>frontendCatalogueImagePath(image)??image);
+        if(Array.isArray(metadata.sizeOptions))metadata.sizeOptions=metadata.sizeOptions.map(option=>{
+          if(!option||typeof option!=="object"||typeof option.img!=="string")return option;
+          return {...option,img:catalogueVariantImage(option.img,originalPrimaryImages.get(product.id)??"",primary??"")};
+        });
         Object.assign(product,metadata);
       }
     }else if(row.kind==="combo_collection"){
       const combo=COMBO_COLLECTIONS.find(c=>"collection:"+c.slug===row.id);
-      if(combo&&row.metadata.slug===combo.slug){const {options,...rest}=row.metadata;if(Array.isArray(options)){const previous=combo.options;combo.options=options.map(raw=>{const existing=previous.find(o=>o.id===raw.id);return existing?Object.assign(existing,raw):raw;});}Object.assign(combo,rest);}
+      if(combo&&row.metadata.slug===combo.slug){const {options,...rest}=row.metadata;const cover=frontendCatalogueImagePath(rest.coverImg);if(cover)rest.coverImg=cover;if(Array.isArray(options)){const previous=combo.options;combo.options=options.map(raw=>{const option={...raw,img:frontendCatalogueImagePath(raw.img)??raw.img};const existing=previous.find(o=>o.id===raw.id);return existing?Object.assign(existing,option):option;});}Object.assign(combo,rest);}
     }
+  }
+  // The customer homepage uses category thumbnails. If a category originally
+  // shared a product's primary asset, follow that product's admin image choice.
+  for(const category of CATEGORIES){
+    const base=frontendCatalogueImagePath(originalCategoryImages.get(category.name));
+    const linked=base&&PRODUCTS.find(product=>product.category===category.name&&frontendCatalogueImagePath(originalPrimaryImages.get(product.id))===base);
+    if(linked)category.img=linked.img;
   }
 }
 

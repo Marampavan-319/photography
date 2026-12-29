@@ -138,7 +138,7 @@ export default function AmbassadorShowcasePage() {
   }, [category, query, productStock, pausedProductIds]);
 
   useEffect(() => {
-    const ended=()=>{setSession(null);router.replace("/ambassador/auth");};
+    const ended=(event:Event)=>{const detail=(event as CustomEvent).detail;if(detail?.reason==="login"||(detail?.portal&&detail.portal!=="ambassador"))return;setSession(null);router.replace("/ambassador/auth");};
     window.addEventListener("mp-session-ended",ended);
     window.addEventListener("mp-account-access-revoked",ended);
     return()=>{window.removeEventListener("mp-session-ended",ended);window.removeEventListener("mp-account-access-revoked",ended);};

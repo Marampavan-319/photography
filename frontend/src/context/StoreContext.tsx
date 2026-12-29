@@ -2,7 +2,7 @@
 
 
 
-import { refreshBackendColleges, backendQuote, backendGstRate, installBackendSessionSync, refreshAmbassadorPage, hydratePartnerPortal, backendSetAccountActive, verifyBackendAccountStatus, backendAmbassadorDirectory, backendTickets, backendCreateSupport, refreshBackendTickets, refreshCustomerAvatar, refreshBackendApplications, backendLoadCartCount, backendLoadCart, backendSaveCart, backendLoadCustomerState, backendSaveCustomerState, backendLoadReviews, backendSubmitReview, refreshBackendBusiness, backendBusinessNotifications, backendMarkNotificationsRead, flushBackendCustomerState, flushBackendCart, backendCartPhotoPath, refreshBackendInventory, backendAmbassadorCode, backendSignIn, backendSignInAmbassador, backendRegister, backendSignOut, backendProfile, backendUpdateProfile, backendAmbassadorExtras, backendUpdateAmbassadorExtras, backendApplications, backendSubmitApplication, backendSaveAvatar, backendOrders, restoreBackend, refreshBackendOrders, backendCheckout, currentBackendRole } from "@/lib/backend-v2";
+import { refreshBackendColleges, backendQuote, installBackendSessionSync, refreshAmbassadorPage, hydratePartnerPortal, backendSetAccountActive, verifyBackendAccountStatus, backendAmbassadorDirectory, backendTickets, backendCreateSupport, refreshBackendTickets, refreshCustomerAvatar, refreshBackendApplications, backendLoadCartCount, backendLoadCart, backendSaveCart, backendLoadCustomerState, backendSaveCustomerState, backendLoadReviews, backendSubmitReview, refreshBackendBusiness, backendBusinessNotifications, backendMarkNotificationsRead, flushBackendCustomerState, flushBackendCart, backendCartPhotoPath, refreshBackendInventory, backendAmbassadorCode, backendSignIn, backendSignInAmbassador, backendRegister, backendSignOut, backendProfile, backendUpdateProfile, backendAmbassadorExtras, backendUpdateAmbassadorExtras, backendApplications, backendSubmitApplication, backendSaveAvatar, backendOrders, restoreBackend, refreshBackendOrders, backendCheckout, currentBackendRole } from "@/lib/backend-v2";
 
 import { usePathname } from "next/navigation";
 import { repriceCart, currentCartPrice, resolveProductSubmissionRule, resolveComboSubmissionRequirements } from "@/lib/catalogue-pricing";
@@ -267,8 +267,6 @@ interface StoreContextValue {
 
   cartSubtotal: number;
 
-  cartGst: number;
-  gstRate:number;
 
   cartTotal: number;
 
@@ -575,7 +573,7 @@ function loadGuestCart(): CartItem[] {
 export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const pathname = usePathname() || "/";
-  useEffect(()=>{if(pathname==="/apply-ambassador"||pathname.startsWith("/admin/"))void refreshBackendColleges().catch(()=>{});},[pathname]);
+  useEffect(()=>{if(pathname==="/apply-ambassador"||(pathname.startsWith("/admin/")&&!/^\/admin\/(login|dashboard)\/?$/.test(pathname)))void refreshBackendColleges().catch(()=>{});},[pathname]);
   const [hydrated, setHydrated] = useState(false);
   const [sessionReady, setSessionReady] = useState(false);
   const [customerDataStatus, setCustomerDataStatus] = useState<Record<CustomerDataResource,"idle"|"loading"|"ready"|"error">>({inventory:"idle",orders:"idle",tickets:"idle",applications:"idle",avatar:"idle",cart:"idle"});
@@ -1935,10 +1933,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const cartSubtotal = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
 
-  const gstRate=backendGstRate();
-  const cartGst = Math.round(cartSubtotal * gstRate);
-
-  const cartTotal = cartSubtotal + cartGst;
+  const cartTotal = cartSubtotal;
 
 
 
@@ -1963,7 +1958,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       for(const [sku,qty] of totals){if(isProductPaused(sku)||qty>(stock[sku]??0))throw Error("Stock changed for "+(cart.find(item=>cartItemStockKey(item)===sku)?.name||sku)+". Please update your cart.");}
 
       const quote=await backendQuote(cart.map(item=>({sku:cartItemStockKey(item),qty:item.qty})));check();
-      if(quote.subtotal!==cart.reduce((sum,item)=>sum+item.price*item.qty,0))throw Error("Price changed. Refresh your cart before placing a test order.");
+      if(quote.subtotal!==cart.reduce((sum,item)=>sum+item.price*item.qty,0)||quote.total!==quote.subtotal||quote.gst!==0)throw Error("Price changed. Refresh your cart before placing a test order.");
       const lines=await Promise.all(cart.map(async item=>{
 
         const uniquePaths=async(photos:UploadedCustomerPhoto[])=>[...new Set(await Promise.all(photos.map(photo=>backendCartPhotoPath(photo))))];
@@ -2004,6 +1999,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(()=>{
     if(!sessionReady)return;
     const authPage=/^\/(admin|manufacturer)\/login\/?$|^\/ambassador\/auth\/?$/.test(pathname);
+    // Admin overview owns its small summary and recent activity requests.
+    // Full inventory, orders, directories and posts load only on their own module routes.
+    if(/^\/admin\/dashboard\/?$/.test(pathname))return;
     // Manufacturer pages own resource loading and polling.
     if(pathname==="/manufacturer"||pathname.startsWith("/manufacturer/"))return;
     if(isPartnerRoute(pathname)&&!authPage&&currentBackendRole()&&currentBackendRole()!=="customer")void hydratePartnerPortal().catch(()=>{});
@@ -2066,7 +2064,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const rows=await backendLoadReviews();
     setReviews((rows||[]).map((r:{id:string;product_id:string;author:string;city:string;rating:number;comment:string;verified:boolean;created_at:string})=>({id:r.id,productId:r.product_id,productName:getProductById(r.product_id)?.name||r.product_id,author:r.author,city:r.city,rating:r.rating,comment:r.comment,verified:r.verified,date:new Date(r.created_at).toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"})})));
   },[]);
-  useEffect(()=>{if(isPartnerRoute(pathname))return;let active=true;queueMicrotask(()=>{if(active)void refreshReviews().catch(()=>{});});const focus=()=>{if(document.visibilityState!=="hidden")void refreshReviews().catch(()=>{});};window.addEventListener("focus",focus);return()=>{active=false;window.removeEventListener("focus",focus);};},[pathname,refreshReviews]);
+  useEffect(()=>{if(pathname!=="/support"&&!pathname.startsWith("/products/"))return;let active=true;queueMicrotask(()=>{if(active)void refreshReviews().catch(()=>{});});const focus=()=>{if(document.visibilityState!=="hidden")void refreshReviews().catch(()=>{});};window.addEventListener("focus",focus);return()=>{active=false;window.removeEventListener("focus",focus);};},[pathname,refreshReviews]);
   const addReview=useCallback(async(review:{productId:string;productName:string;author:string;city?:string;rating:number;comment:string})=>{
     if(currentBackendRole()!=="customer")throw Error("Please sign in as a Customer.");
     const result=await backendSubmitReview({...review,author:review.author.trim()||profile.name});await refreshReviews();
@@ -2129,8 +2127,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
         cartSubtotal,
 
-        cartGst,
-        gstRate,
 
         cartTotal,
 

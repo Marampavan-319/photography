@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Factory, ShieldCheck } from "lucide-react";
-import { backendSignIn } from "@/lib/backend-v2";
+import { backendSignIn, refreshBackendOrders } from "@/lib/backend-v2";
 
 export default function ManufacturerAuthPage() {
   const router = useRouter();
@@ -40,6 +40,7 @@ export default function ManufacturerAuthPage() {
     setIsSubmitting(true);
     try {
       await backendSignIn(email,password,"manufacturer");
+      void refreshBackendOrders().catch(()=>{});
     setEmail("");setPassword("");
       router.replace("/manufacturer/dashboard");
     } catch(error) {

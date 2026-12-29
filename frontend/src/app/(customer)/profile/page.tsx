@@ -673,10 +673,6 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
                         <p className="font-label font-semibold text-primary mb-1">
                           Price Breakdown
                         </p>
-                        <p className="text-on-surface-variant tabular-nums">
-                          Subtotal: {formatINR(order.subtotal)} · GST:{" "}
-                          {formatINR(order.gst)}
-                        </p>
                         <p className="font-semibold text-primary mt-1 tabular-nums">
                           Total Paid: {formatINR(order.total)}
                         </p>

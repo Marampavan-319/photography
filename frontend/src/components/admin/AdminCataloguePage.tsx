@@ -1,7 +1,7 @@
 "use client";
 import NextImage from "next/image";
 
-import { catalogueThumbnailProps, catalogueImageSrc } from "@/lib/catalogue-image-src";
+import { catalogueThumbnailProps, catalogueImageSrc, CATALOGUE_IMAGE_OPTIONS, frontendCatalogueImagePath } from "@/lib/catalogue-image-src";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Search } from "lucide-react";
 import { COMBO_COLLECTIONS } from "@/data/combos";
@@ -42,6 +42,42 @@ function Price({ value, priceOnRequest, priceLabel }: { value: number; priceOnRe
   return <>{priceOnRequest ? priceLabel || "Contact for Price" : formatINR(value)}</>;
 }
 
+function AssetSelect({ label, value, onChange }: { label: string; value: unknown; onChange: (path: string) => void }) {
+  const path = frontendCatalogueImagePath(value);
+  return <label className="flex flex-wrap items-center gap-3 rounded-lg border border-[#E5E7EB] p-2">
+    {path && <NextImage unoptimized width={96} height={72} src={path} alt={label + " preview"} className="h-16 w-24 rounded object-cover" />}
+    <span className="min-w-[180px] flex-1 text-sm font-medium text-[#111827]">{label}
+      <select value={path ?? ""} onChange={event=>onChange(event.target.value)} aria-label={label} className="mt-1 block w-full rounded-md border border-[#E5E7EB] bg-white p-2 text-sm">
+        <option value="" disabled>Select frontend image</option>
+        {CATALOGUE_IMAGE_OPTIONS.map(asset=><option key={asset} value={asset}>{asset.replace("/images/","")}</option>)}
+      </select>
+    </span>
+  </label>;
+}
+
+function CatalogueImageEditor({draft,onChange,product}:{draft:string;onChange:(json:string)=>void;product:boolean}){
+  let item:Record<string,unknown>;
+  try{item=JSON.parse(draft);if(!item||typeof item!=="object"||Array.isArray(item))return null;}catch{return null;}
+  const field=product?"img":"coverImg";
+  const gallery=Array.isArray(item.gallery)?item.gallery:[];
+  const update=(path:string)=>{
+    const previous=frontendCatalogueImagePath(item[field]);
+    const next={...item,[field]:path};
+    if(product&&previous)next.gallery=gallery.map(image=>frontendCatalogueImagePath(image)===previous?path:image);
+    onChange(JSON.stringify(next,null,2));
+  };
+  return <div className="space-y-2 rounded-lg bg-[#F8F9FA] p-3">
+    <p className="text-sm font-semibold text-[#111827]">Shared frontend images</p>
+    <p className="text-xs text-[#6B7280]">Choose a bundled image. Saved selections update all catalogue portals. New files must be added to the frontend asset folder and catalogue asset registry, then deployed, before they can be selected.</p>
+    <AssetSelect label={product?"Main product image":"Combo cover image"} value={item[field]} onChange={update}/>
+    {product&&gallery.map((image,index)=><div key={index} className="flex items-center gap-2">
+      <div className="min-w-0 flex-1"><AssetSelect label={"Gallery image "+(index+1)} value={image} onChange={path=>onChange(JSON.stringify({...item,gallery:gallery.map((existing,i)=>i===index?path:existing)},null,2))}/></div>
+      <button type="button" className="rounded px-2 py-1 text-xs text-red-700" onClick={()=>onChange(JSON.stringify({...item,gallery:gallery.filter((_,i)=>i!==index)},null,2))}>Remove</button>
+    </div>)}
+    {product&&<button type="button" className="rounded-md border border-[#D1D5DB] bg-white px-3 py-1.5 text-xs font-semibold text-[#111827]" onClick={()=>onChange(JSON.stringify({...item,gallery:[...gallery,frontendCatalogueImagePath(item.img)??CATALOGUE_IMAGE_OPTIONS[0]]},null,2))}>Add gallery image</button>}
+  </div>;
+}
+
 export function AdminCataloguePage() {
   const [tab, setTab] = useState<CatalogueTab>("All");
   const [query, setQuery] = useState("");
@@ -73,12 +109,14 @@ export function AdminCataloguePage() {
       const candidate=parsed as Record<string,unknown>,before=JSON.parse(JSON.stringify(original)) as Record<string,unknown>;
       for(const key of new Set([...Object.keys(candidate),...Object.keys(before)]))if(!editable.includes(key)&&JSON.stringify(candidate[key])!==JSON.stringify(before[key]))throw Error("Only catalogue presentation fields may be edited. Pricing and variants are database managed.");
       const changes=Object.fromEntries(editable.filter(key=>candidate[key]!==undefined&&JSON.stringify(candidate[key])!==JSON.stringify(before[key])).map(key=>[key,candidate[key]]));
+      for(const key of ["img","coverImg"]){if(key in changes){const path=frontendCatalogueImagePath(changes[key]);if(!path)throw Error("Select a valid bundled frontend image.");changes[key]=path;}}
+      if("gallery" in changes){if(!Array.isArray(changes.gallery)||changes.gallery.some(image=>!frontendCatalogueImagePath(image)))throw Error("Gallery must contain valid frontend images.");changes.gallery=changes.gallery.map(image=>frontendCatalogueImagePath(image));}
       await backendSaveCatalogueMetadata(selected.type==="product"?selected.id:"collection:"+selected.id,changes);
       setEditing(false);
       setEditorError("");
       setCatalogueVersion((version) => version + 1);
-    } catch {
-      setEditorError("The details are not valid JSON. Check the format and try again.");
+    } catch (error) {
+      setEditorError(error instanceof Error ? error.message : "Unable to save catalogue changes.");
     }
   }
 
@@ -119,8 +157,8 @@ export function AdminCataloguePage() {
         </div>
         {editing && (
           <section className="admin-card space-y-3 p-4">
-            <div><h2 className="font-semibold text-[#111827]">Edit complete product record</h2><p className="mt-1 text-xs leading-5 text-[#6B7280]">You can update all product fields, including images, gallery and descriptions. Pricing and sellable variants are database-managed. Keep the existing product ID unchanged.</p></div>
-            <textarea value={draftJson} onChange={(event) => setDraftJson(event.target.value)} rows={22} spellCheck={false} className="w-full rounded-lg border border-[#E5E7EB] bg-[#F8F9FA] p-3 font-mono text-xs leading-5 text-[#111827] outline-none focus:bg-[#FFFFFF] focus:border-[#FF5C35]" />
+            <div><h2 className="font-semibold text-[#111827]">Edit complete product record</h2><p className="mt-1 text-xs leading-5 text-[#6B7280]">Update shared presentation details and select frontend images. Pricing, sizes and sellable variants remain database-managed.</p></div>
+            <CatalogueImageEditor draft={draftJson} onChange={setDraftJson} product={true}/><textarea value={draftJson} onChange={(event) => setDraftJson(event.target.value)} rows={22} spellCheck={false} className="w-full rounded-lg border border-[#E5E7EB] bg-[#F8F9FA] p-3 font-mono text-xs leading-5 text-[#111827] outline-none focus:bg-[#FFFFFF] focus:border-[#FF5C35]" />
             {editorError && <p role="alert" className="text-sm text-red-700">{editorError}</p>}
             <div className="flex flex-wrap justify-end gap-2"><button type="button" onClick={() => { setEditing(false); setEditorError(""); }} className="rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] px-4 py-2 text-sm text-[#6B7280] hover:bg-[#F8F9FA]">Cancel</button><button type="button" onClick={saveEditedItem} className="rounded-lg bg-[#FF5C35] px-4 py-2 text-sm font-semibold text-[#FFFFFF] hover:bg-[#E04A26]">Save product changes</button></div>
           </section>
@@ -213,8 +251,8 @@ export function AdminCataloguePage() {
         </div>
         {editing && (
           <section className="admin-card space-y-3 p-4">
-            <div><h2 className="font-semibold text-[#111827]">Edit complete combo record</h2><p className="mt-1 text-xs leading-5 text-[#6B7280]">You can update all combo fields, including cover and option images, included items, photo requirements and descriptions. Pricing is database-managed. Keep the existing combo slug unchanged.</p></div>
-            <textarea value={draftJson} onChange={(event) => setDraftJson(event.target.value)} rows={22} spellCheck={false} className="w-full rounded-lg border border-[#E5E7EB] bg-[#F8F9FA] p-3 font-mono text-xs leading-5 text-[#111827] outline-none focus:bg-[#FFFFFF] focus:border-[#FF5C35]" />
+            <div><h2 className="font-semibold text-[#111827]">Edit complete combo record</h2><p className="mt-1 text-xs leading-5 text-[#6B7280]">Update the combo name, description and shared cover image. Pricing, option definitions and photo requirements remain database-managed.</p></div>
+            <CatalogueImageEditor draft={draftJson} onChange={setDraftJson} product={false}/><textarea value={draftJson} onChange={(event) => setDraftJson(event.target.value)} rows={22} spellCheck={false} className="w-full rounded-lg border border-[#E5E7EB] bg-[#F8F9FA] p-3 font-mono text-xs leading-5 text-[#111827] outline-none focus:bg-[#FFFFFF] focus:border-[#FF5C35]" />
             {editorError && <p role="alert" className="text-sm text-red-700">{editorError}</p>}
             <div className="flex flex-wrap justify-end gap-2"><button type="button" onClick={() => { setEditing(false); setEditorError(""); }} className="rounded-lg border border-[#E5E7EB] bg-[#FFFFFF] px-4 py-2 text-sm text-[#6B7280] hover:bg-[#F8F9FA]">Cancel</button><button type="button" onClick={saveEditedItem} className="rounded-lg bg-[#FF5C35] px-4 py-2 text-sm font-semibold text-[#FFFFFF] hover:bg-[#E04A26]">Save combo changes</button></div>
           </section>

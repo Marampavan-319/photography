@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import {backendAdminDashboardStats,refreshBackendAdminDashboardStats,backendCustomerDirectoryError,backendCustomerDirectoryReady,backendAmbassadorDirectoryError,backendAmbassadorDirectoryReady,backendManufacturerDirectoryInfo,backendAdminPayoutInfo} from "@/lib/backend-v2";
+import {backendAdminDashboardStats,refreshBackendAdminDashboardStats,refreshBackendAdminRecentAudit} from "@/lib/backend-v2";
 import { useCallback, useEffect, useState } from "react";
 import {
   Package, Users, ShoppingBag, CreditCard, UserRoundCheck, Store,
@@ -80,41 +80,61 @@ function StatCard({ label, value, hint, href, icon: Icon, accent }: {
 
 export default function AdminDashboardPage() {
   const [snapshot, setSnapshot] = useState<DashboardSnapshot>(emptySnapshot);
-  const [directories,setDirectories]=useState({customer:"",ambassador:"",manufacturer:"",payout:"",customerReady:false,ambassadorReady:false,manufacturerReady:false});
+  const [hasStats,setHasStats]=useState(false);
+  const [statsError,setStatsError]=useState(false);
+  const [activityState,setActivityState]=useState<"loading"|"ready"|"error">("loading");
 
   const refresh = useCallback(() => {
     const stats=backendAdminDashboardStats();
-    const activity = listPortalActivity()
+    const activity = listPortalActivity(true)
       .filter(item => !isDemoRecord({ id: item.recordId }) && !item.details.toLowerCase().includes("@mindful.demo"))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-    setDirectories({customer:backendCustomerDirectoryError(),ambassador:backendAmbassadorDirectoryError(),manufacturer:backendManufacturerDirectoryInfo().error,payout:backendAdminPayoutInfo().error,customerReady:backendCustomerDirectoryReady(),ambassadorReady:backendAmbassadorDirectoryReady(),manufacturerReady:backendManufacturerDirectoryInfo().ready});
+    setHasStats(stats!==null);
     setSnapshot({...emptySnapshot,...(stats??{}),recentActivity:activity.slice(0,8)});
   }, []);
 
   useEffect(() => {
-    const timer=window.setTimeout(()=>{refresh();void refreshBackendAdminDashboardStats().catch(()=>{});},0);
-    const statsTimer=window.setInterval(()=>{if(document.visibilityState==="visible")void refreshBackendAdminDashboardStats(true).catch(()=>{});},30000);
+    let alive=true,busy=false;
+    const load=async(force=false)=>{
+      if(!alive||busy||document.visibilityState==="hidden")return;
+      busy=true;
+      try {
+        // Overview stats and recent audit are independent; no full module hydration.
+        await Promise.allSettled([
+          refreshBackendAdminDashboardStats(force).then(()=>{if(alive){setStatsError(false);refresh();}}).catch(()=>{if(alive)setStatsError(true);}),
+          refreshBackendAdminRecentAudit(force).then(()=>{if(alive){setActivityState("ready");refresh();}}).catch(()=>{if(alive)setActivityState("error");}),
+        ]);
+      }finally{busy=false;}
+    };
+    const timer=window.setTimeout(()=>{refresh();void load();},0);
+    const statsTimer=window.setInterval(()=>void load(true),30000);
+    const focus=()=>void load();
     window.addEventListener("mp-portal-data-updated", refresh);
     window.addEventListener("mp-catalogue-updated", refresh);
     window.addEventListener("storage", refresh);
+    window.addEventListener("focus",focus);
+    document.addEventListener("visibilitychange",focus);
     return () => {
+      alive=false;
       window.clearTimeout(timer);window.clearInterval(statsTimer);
       window.removeEventListener("mp-portal-data-updated", refresh);
       window.removeEventListener("mp-catalogue-updated", refresh);
       window.removeEventListener("storage", refresh);
+      window.removeEventListener("focus",focus);
+      document.removeEventListener("visibilitychange",focus);
     };
   }, [refresh]);
 
   const metrics = [
-    { label: "Customers", value: directories.customer?"Unavailable":!directories.customerReady?"Loading…":snapshot.customers.toLocaleString("en-IN"), hint: "Registered customer accounts", href: "/admin/dashboard/customers", icon: Users },
+    { label: "Customers", value: snapshot.customers.toLocaleString("en-IN"), hint: "Registered customer accounts", href: "/admin/dashboard/customers", icon: Users },
     { label: "Orders", value: snapshot.orders.toLocaleString("en-IN"), hint: `${snapshot.deliveredOrders} delivered`, href: "/admin/dashboard/orders", icon: ShoppingBag, accent: "indigo" as const },
     { label: "Products", value: snapshot.products.toLocaleString("en-IN"), hint: "Active catalogue products", href: "/admin/dashboard/products", icon: Package, accent: "magenta" as const },
     { label: "Combo collections", value: snapshot.combos.toLocaleString("en-IN"), hint: "Published themed collections", href: "/admin/dashboard/products", icon: Boxes, accent: "magenta" as const },
-    { label: "Ambassadors", value: directories.ambassador?"Unavailable":!directories.ambassadorReady?"Loading…":snapshot.ambassadors.toLocaleString("en-IN"), hint: `${snapshot.pendingApplications} applications awaiting review`, href: "/admin/dashboard/ambassadors", icon: UserRoundCheck, accent: "indigo" as const },
-    { label: "Manufacturers", value: directories.manufacturer?"Unavailable":!directories.manufacturerReady?"Loading…":snapshot.manufacturers === null ? "—" : snapshot.manufacturers.toLocaleString("en-IN"), hint: "Active manufacturer accounts", href: "/admin/dashboard/manufacturers", icon: Store },
+    { label: "Ambassadors", value: snapshot.ambassadors.toLocaleString("en-IN"), hint: `${snapshot.pendingApplications} applications awaiting review`, href: "/admin/dashboard/ambassadors", icon: UserRoundCheck, accent: "indigo" as const },
+    { label: "Manufacturers", value: snapshot.manufacturers === null ? "—" : snapshot.manufacturers.toLocaleString("en-IN"), hint: "Active manufacturer accounts", href: "/admin/dashboard/manufacturers", icon: Store },
     { label: "Confirmed revenue", value: formatINR(snapshot.confirmedRevenue), hint: "Orders with confirmed customer payment", href: "/admin/dashboard/payments-alerts", icon: Wallet, accent: "emerald" as const },
-    { label: "Payments to review", value: directories.payout?"Unavailable":(snapshot.pendingCustomerPayments + snapshot.pendingAmbassadorPayouts).toLocaleString("en-IN"), hint: `${snapshot.pendingCustomerPayments} customer · ${snapshot.pendingAmbassadorPayouts} Ambassador payouts`, href: "/admin/dashboard/payments-alerts", icon: CreditCard },
+    { label: "Payments to review", value: (snapshot.pendingCustomerPayments + snapshot.pendingAmbassadorPayouts).toLocaleString("en-IN"), hint: `${snapshot.pendingCustomerPayments} customer · ${snapshot.pendingAmbassadorPayouts} Ambassador payouts`, href: "/admin/dashboard/payments-alerts", icon: CreditCard },
     { label: "Stock units", value: snapshot.stockUnits.toLocaleString("en-IN"), hint: `${snapshot.stockMovements} recorded stock movements`, href: "/admin/dashboard/stock", icon: Boxes },
   ];
 
@@ -131,7 +151,7 @@ export default function AdminDashboardPage() {
     </header>
 
     <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-      {metrics.map(metric => <StatCard key={metric.label} {...metric}/>)}
+      {metrics.map(metric => <StatCard key={metric.label} {...metric} value={hasStats?metric.value:statsError?"Unavailable":"Loading."} hint={hasStats?metric.hint:"Awaiting dashboard summary"}/>)}
     </section>
 
     <section>
@@ -169,7 +189,7 @@ export default function AdminDashboardPage() {
           <time className="shrink-0 text-[11px] text-[#6B7280]">{new Date(item.createdAt).toLocaleString("en-IN")}</time>
         </div>)}
       </div> : <div className="mt-4 rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-4 text-sm text-[#6B7280]">
-        <Clock3 size={16} className="mb-2"/>No activity has been recorded yet. New registrations, orders, delivery updates, stock changes and payout events will appear here when recorded.
+        <Clock3 size={16} className="mb-2"/>{activityState==="loading"?"Loading recent activity...":activityState==="error"?"Recent activity is temporarily unavailable. It will retry automatically.":"No activity has been recorded yet. New registrations, orders, delivery updates, stock changes and payout events will appear here when recorded."}
       </div>}
     </section>
   </div>;

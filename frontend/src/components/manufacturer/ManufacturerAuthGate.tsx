@@ -11,7 +11,7 @@ export function ManufacturerAuthGate({ children }: { children: React.ReactNode }
   const [attempt,setAttempt]=useState(0);
   useEffect(() => {
     let active=true; void restoreBackend().then(r=>{if(!active)return;if(r==="manufacturer")setReady(true);else router.replace("/manufacturer/login")}).catch(err=>{if(active)setError(err instanceof Error?err.message:"Unable to verify your session.");});
-    const revoked=()=>{setReady(false);router.replace("/manufacturer/login");};
+    const revoked=(event:Event)=>{const detail=(event as CustomEvent).detail;if(detail?.reason==="login"||(detail?.portal&&detail.portal!=="manufacturer"))return;setReady(false);router.replace("/manufacturer/login");};
     window.addEventListener("mp-account-access-revoked",revoked);
     window.addEventListener("mp-session-ended",revoked);
     return()=>{active=false;window.removeEventListener("mp-account-access-revoked",revoked);window.removeEventListener("mp-session-ended",revoked);};

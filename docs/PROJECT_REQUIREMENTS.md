@@ -27,7 +27,7 @@ A customer's original account remains independent when an ambassador application
 
 ## 3. Customer experience and responsive design
 
-- Catalogue: individual products and 10 combo collections. Product options, availability, pricing and tax are obtained from validated server/database data.
+- Catalogue: individual products and 10 combo collections. Product options, availability and pricing are obtained from validated server/database data. New orders have no additional GST.
 - Individual and combo selections can require product-specific photo groups; accept supported image formats and validate actual file content and size. Keep uploaded personal photos private.
 - Checkout: validate customer details and delivery address, stock, SKU selections, totals and upload requirements server-side. Prevent duplicate order creation. Test payment is explicitly non-charging; no live gateway.
 - Customer homepage: the approved Stitch hero is now composed of separate frontend layers, not an MP4. CSS gradients/SVG curves, transparent corner artwork, actual HTML headline and two CTA links, and five separate gold-bordered images animated in a 3D coverflow. Headline reveals letter by letter. Proportions adapt to screen width and height; responsive layout retains the approved visual composition.
@@ -37,7 +37,7 @@ A customer's original account remains independent when an ambassador application
 ## 4. Cross-portal business workflow
 
 1. Admin maintains catalogue and valid stock.
-2. Customer selects a product/variant, supplies required photos and places a test order. Database owns prices, tax, stock and order record.
+2. Customer selects a product/variant, supplies required photos and places a test order. Database owns prices, stock and order record. Historical financial totals are retained.
 3. Admin assigns the order to a Manufacturer; Manufacturer retrieves only assigned orders and permitted private photos.
 4. Manufacturer advances through production and fulfilment stages; valid reversals require reasons and delivered orders cannot be reverted. Customer and Admin read authoritative status.
 5. Referral attribution is validated on the server. The current test commission rule is 2%; payout follows verified eligible orders and Admin review. Simulated payment/payout records do not transfer funds.
@@ -48,7 +48,7 @@ A customer's original account remains independent when an ambassador application
 - Use independent role-specific server-managed HttpOnly session cookies. Actual authentication tokens and privileged credentials remain on the server; enforce role/account checks at API/database boundaries.
 - Public Supabase URL/publishable key may be exposed only as intended. Service-role credentials and portal gateway secret are server-only, never committed or placed in NEXT_PUBLIC variables. Do not add production secrets to examples.
 - Use backend validation and database constraints/RLS for prices, stock, orders, sessions, identity, referral ownership and private records. Local browser state is for guest/UI experience or explicitly non-authoritative cache, not trusted financial/business data.
-- Private photos/profile avatars must use authorized storage access rather than public URLs; catalogue and website media may be public.
+- Private photos/profile avatars must use authorized storage access rather than public URLs; public catalogue media is bundled in the frontend, with shared image selections persisted in the database.
 - Use the Pavan Testing project only for the Pavan development branch. Do not modify Ganesh, main, subha or karthi without explicit authorization.
 
 ## 6. Verification and release requirements

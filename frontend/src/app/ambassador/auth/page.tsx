@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { KeyRound, ShieldCheck } from "lucide-react";
-import { backendSignInAmbassador } from "@/lib/backend-v2";
+import { backendSignInAmbassador, backendAmbassadorData } from "@/lib/backend-v2";
 
 export default function AmbassadorAuthPage() {
   const router = useRouter();
@@ -46,6 +46,7 @@ export default function AmbassadorAuthPage() {
     performance.clearMarks("mp-ambassador-sign-in-click");performance.mark("mp-ambassador-sign-in-click");
     try {
       await backendSignInAmbassador(username, password);
+      void Promise.allSettled([backendAmbassadorData("summary"),backendAmbassadorData("commissions")]);
       performance.mark("mp-ambassador-auth-complete");performance.measure("mp-ambassador-auth-duration","mp-ambassador-sign-in-click","mp-ambassador-auth-complete");
       setUsername("");setPassword("");setVerified(true);setIsSubmitting(false);
       router.replace("/ambassador/dashboard");

@@ -1,4 +1,4 @@
-import { backendAdminCommissionReport, refreshBackendAdminPayouts, backendBusinessPosts,backendBusinessNotifications,backendBusinessAudit,backendMarkNotificationsRead,backendPublishCampusPost,backendAmbassadorExtras,backendAdminPayouts, resolveBackendAdminPayout, backendSetAccountActive, backendAmbassadorDirectory, backendCustomerDirectory, backendApplications, backendTickets, backendUpdateSupport, backendSetManufacturerActive, backendInventory, backendMovements, backendStockUpdate, backendManufacturers, backendCreateManufacturer, backendOrders, backendProfile, currentBackendRole, backendUpdateOrder } from "@/lib/backend-v2";
+import { backendAdminCommissionReport, refreshBackendAdminPayouts, backendBusinessPosts,backendBusinessNotifications,backendBusinessAudit,backendAdminRecentAudit,backendMarkNotificationsRead,backendPublishCampusPost,backendAmbassadorExtras,backendAdminPayouts, resolveBackendAdminPayout, backendSetAccountActive, backendAmbassadorDirectory, backendCustomerDirectory, backendApplications, backendTickets, backendUpdateSupport, backendSetManufacturerActive, backendInventory, backendMovements, backendStockUpdate, backendManufacturers, backendCreateManufacturer, backendOrders, backendProfile, currentBackendRole, backendUpdateOrder } from "@/lib/backend-v2";
 
 import { COLLEGE_NAMES } from "@/lib/college-catalogue";
 import type { CustomerOrder, CustomerProfile, SupportTicket } from "@/types/store";
@@ -458,7 +458,7 @@ export type PortalActivity = {
 
 
 export function recordPortalActivity(_entry:Omit<PortalActivity,"id"|"createdAt">):void{/* immutable database triggers record events */}
-export function listPortalActivity():PortalActivity[]{return backendBusinessAudit().map(r=>({id:r.id,actor:backendManufacturers().find(m=>m.id===r.actor_id)?.name||backendCustomerDirectory().find(c=>c.id===r.actor_id)?.name||backendAmbassadorDirectory().find(a=>a.id===r.actor_id)?.name||r.actor_role,portal:r.actor_role,action:r.action,recordId:r.record_id,details:r.details,createdAt:r.created_at}));}
+export function listPortalActivity(recent=false):PortalActivity[]{return (recent?backendAdminRecentAudit():backendBusinessAudit()).map(r=>({id:r.id,actor:r.actor_name||backendManufacturers().find(m=>m.id===r.actor_id)?.name||backendCustomerDirectory().find(c=>c.id===r.actor_id)?.name||backendAmbassadorDirectory().find(a=>a.id===r.actor_id)?.name||r.actor_role,portal:r.actor_role,action:r.action,recordId:r.record_id,details:r.details,createdAt:r.created_at}));}
 export async function setCustomerAccountStatus(email:string,active:boolean):Promise<{ok:boolean;error?:string}>{
  try{const customer=backendCustomerDirectory().find(p=>p.email.toLowerCase()===email.trim().toLowerCase());if(!customer)throw Error("Customer not found.");await backendSetAccountActive("customer",customer.id,active);return {ok:true};}catch(error){return {ok:false,error:(error as Error).message};}
 }

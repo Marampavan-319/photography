@@ -9,6 +9,12 @@ import { CATEGORIES } from "@/data/catalogue";
 
 export function IndividualProductsSection() {
   const carouselRef = useRef<HTMLDivElement>(null);
+  const [, setCatalogueVersion] = useState(0);
+  useEffect(()=>{
+    const refresh=()=>setCatalogueVersion(version=>version+1);
+    window.addEventListener("mp-portal-data-updated",refresh);
+    return()=>window.removeEventListener("mp-portal-data-updated",refresh);
+  },[]);
   const [scrollThumb, setScrollThumb] = useState({
     width: 100,
     left: 0,

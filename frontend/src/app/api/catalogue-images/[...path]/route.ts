@@ -1,4 +1,4 @@
-import { chooseImageSlot, imageForSlot, isCatalogueAlias, loadCatalogueImageIndex, publicCatalogueImageUrl } from "@/lib/catalogue-images";
+import { CATALOGUE_IMAGE_SLOTS } from "@/lib/catalogue-image-slots";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,21 +14,14 @@ function placeholder(): Response {
 export async function GET(request: Request, { params }: RouteContext): Promise<Response> {
   const { path } = await params;
   const alias = path.join("/");
-  if (!isCatalogueAlias(alias)) return new Response("Image not found", { status: 404 });
+  if (!Object.prototype.hasOwnProperty.call(CATALOGUE_IMAGE_SLOTS, alias)) return new Response("Image not found", { status: 404 });
   const query = new URL(request.url).searchParams;
   if (query.get("local") === "1") return placeholder();
 
-  const slot = chooseImageSlot(alias, query.get("entity"), query.get("sku"), query.get("size"));
-  const index = await loadCatalogueImageIndex();
-  const row = slot && index && imageForSlot(index.rows, slot);
-  if (!row || !index) return placeholder();
-
-  // The browser follows the public Storage URL; the app never transfers image bytes.
+  // Historical orders and DB catalogue metadata may retain the old API alias.
+  // Serve the bundled asset without contacting the backend or Supabase Storage.
   return new Response(null, {
     status: 307,
-    headers: {
-      Location: publicCatalogueImageUrl(index.base, row),
-      "Cache-Control": "public, max-age=300, s-maxage=300, stale-while-revalidate=60",
-    },
+    headers: { Location: "/images/" + alias, "Cache-Control": "public, max-age=300" },
   });
 }

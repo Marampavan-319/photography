@@ -35,7 +35,7 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
 
   useEffect(() => {
     let active=true;void restoreBackend().then(r=>{if(!active)return;if(r!=="admin")router.replace("/admin/login");else setIsAuthenticated(true);}).catch(error=>{if(active)setAuthError(error instanceof Error?error.message:"Unable to verify Admin session.");});
-    const revoked=()=>{setIsAuthenticated(false);router.replace("/admin/login");};
+    const revoked=(event:Event)=>{const detail=(event as CustomEvent).detail;if(detail?.reason==="login"||(detail?.portal&&detail.portal!=="admin"))return;setIsAuthenticated(false);router.replace("/admin/login");};
     window.addEventListener("mp-account-access-revoked",revoked);
     window.addEventListener("mp-session-ended",revoked);
     return ()=>{active=false;window.removeEventListener("mp-account-access-revoked",revoked);window.removeEventListener("mp-session-ended",revoked);};
@@ -44,6 +44,7 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
   useEffect(() => {
     const sync=()=>{const p=backendProfile();setAdminName(p?.name||"Admin");setProfilePhoto(p?.avatarUrl||"");};
     sync();
+    if(isAuthenticated)void refreshBackendAvatar().then(sync).catch(()=>{});
     window.addEventListener("mp-portal-data-updated",sync);
     const timer=window.setInterval(()=>{void refreshBackendAvatar().then(sync).catch(()=>{});},45*60*1000);
     return ()=>{window.removeEventListener("mp-portal-data-updated",sync);window.clearInterval(timer);};

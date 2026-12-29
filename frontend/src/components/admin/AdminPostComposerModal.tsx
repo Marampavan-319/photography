@@ -1,8 +1,9 @@
 "use client";
 import NextImage from "next/image";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { backendAmbassadorDirectoryReady, backendAmbassadorDirectoryError, refreshBackendAmbassadorDirectory, refreshBackendColleges } from "@/lib/backend-v2";
 import {
   Building2,
   ChevronDown,
@@ -57,6 +58,8 @@ export function AdminPostComposerModal({
   const [selectedImages, setSelectedImages] = useState<ComposerImageItem[]>([]);
   const [selectedCollege, setSelectedCollege] = useState("");
   const [colleges, setColleges] = useState<string[]>([]);
+  const [recipientState,setRecipientState]=useState<"loading"|"ready"|"error">("loading");
+  const [recipientAttempt,setRecipientAttempt]=useState(0);
   const [pendingFileCount, setPendingFileCount] = useState(0);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -64,18 +67,25 @@ export function AdminPostComposerModal({
 
   useEffect(() => {
     if (!open) return;
-    const syncColleges = () => {
-      setColleges(listAvailableColleges());
-    };
-    const timer = window.setTimeout(syncColleges, 0);
+    let active=true;
+    const syncColleges = () => { if(active)setColleges(listAvailableColleges()); };
+    const timer = window.setTimeout(()=>{
+      setRecipientState("loading");syncColleges();
+      void Promise.all([refreshBackendAmbassadorDirectory(),refreshBackendColleges()]).then(()=>{
+        if(!active)return;
+        syncColleges();
+        if(!backendAmbassadorDirectoryReady()||backendAmbassadorDirectoryError())setRecipientState("error");
+        else setRecipientState("ready");
+      }).catch(()=>{if(active)setRecipientState("error");});
+    }, 0);
     window.addEventListener("mp-portal-data-updated", syncColleges);
     window.addEventListener("storage", syncColleges);
     return () => {
-      window.clearTimeout(timer);
+      active=false;window.clearTimeout(timer);
       window.removeEventListener("mp-portal-data-updated", syncColleges);
       window.removeEventListener("storage", syncColleges);
     };
-  }, [open]);
+  }, [open,recipientAttempt]);
 
   useEffect(() => {
     if (!open) return;
@@ -101,17 +111,14 @@ export function AdminPostComposerModal({
     };
   }, []);
 
-  const collegeAmbassadors = useMemo(() => {
-    if (!selectedCollege) return [];
-    return listAmbassadorsByCollege(selectedCollege);
-  }, [selectedCollege]);
+  const collegeAmbassadors = selectedCollege ? listAmbassadorsByCollege(selectedCollege) : [];
 
   if (!open) return null;
 
   const isReadingFiles = pendingFileCount > 0;
   const hasContent =
     postText.trim().length > 0 || selectedImages.length > 0;
-  const canPost = hasContent && selectedCollege.trim().length > 0;
+  const canPost = recipientState==="ready" && hasContent && selectedCollege.trim().length > 0;
 
   function revokeUrl(url?: string) {
     if (!url) return;
@@ -226,7 +233,7 @@ export function AdminPostComposerModal({
 
   function handleRequestPost() {
     setErrorMessage("");
-    if (!hasContent || !selectedCollege.trim() || isReadingFiles) return;
+    if (!canPost || isReadingFiles) return;
     if (collegeAmbassadors.length === 0) {
       setErrorMessage(
         `No active approved ambassadors belong to ${selectedCollege}. Assign or approve an ambassador for this college first.`
@@ -346,6 +353,7 @@ export function AdminPostComposerModal({
                   />
                   <select
                     aria-label="Select College"
+                    disabled={recipientState!=="ready"}
                     value={selectedCollege}
                     onChange={(event) => {
                       setErrorMessage("");
@@ -400,6 +408,8 @@ export function AdminPostComposerModal({
 
         {/* Scrollable Composer Body: Spacious Textarea + Gallery Previews */}
         <div className="flex-1 overflow-y-auto px-5 py-4 sm:px-6 space-y-4">
+          {recipientState==="loading"&&<p role="status" className="text-xs text-[#6B7280]">Loading eligible recipients...</p>}
+          {recipientState==="error"&&<p role="alert" className="text-xs text-[#B91C1C]">Unable to load eligible recipients. <button type="button" className="underline" onClick={()=>setRecipientAttempt(n=>n+1)}>Retry</button></p>}
           {errorMessage && (
             <div
               role="alert"

@@ -85,12 +85,30 @@ export function createPortalDataRouter(config:EnvConfig,supabaseClient:SupabaseC
    const bearer=req.get('authorization')?.match(/^Bearer (.+)$/)?.[1],portal=req.get('x-mp-portal') as Role|undefined;
    if(bearer){
      if(!portal||!everyone.includes(portal)){reply(res,403,'Portal role required.');return;}
-     const verified=await supabaseClient.auth.getUser(bearer);
-     if(verified.error||!verified.data.user){reply(res,401,'Session expired. Please sign in.');return;}
-     const scoped=createRequestScopedSupabaseClient(config,bearer);
-     const result=await scoped?.rpc('photo_verify_portal_v3',{p_portal:portal});
-     if(result?.error||result?.data?.role!==portal||!result.data.profile?.active||result.data.profile.id!==verified.data.user.id){reply(res,403,'Portal access denied.');return;}
-     if(access!=='public'&&!access.includes(portal)){reply(res,403,'Insufficient permissions.');return;}
+     // Distinguish upstream outages/timeouts from genuine credential or role denial.
+     // An intermittent Supabase connection must not be translated to a logout.
+     try {
+       const verified=await supabaseClient.auth.getUser(bearer);
+       if(verified.error){
+         const status=verified.error.status;
+         reply(res,status!==undefined&&[400,401,403].includes(status)?401:503,status!==undefined&&[400,401,403].includes(status)?'Session expired. Please sign in.':'Authentication service temporarily unavailable. Please retry.');return;
+       }
+       if(!verified.data.user){reply(res,503,'Authentication service temporarily unavailable. Please retry.');return;}
+       const scoped=createRequestScopedSupabaseClient(config,bearer);
+       const result=await scoped?.rpc('photo_verify_portal_v3',{p_portal:portal});
+       if(!result){reply(res,503,'Role verification temporarily unavailable.');return;}
+       if(result.error){
+         const denied=result.error.code==='42501'||[401,403].includes(result.status);
+         reply(res,denied?403:503,denied?'Portal access denied.':'Role verification temporarily unavailable. Please retry.');return;
+       }
+       if(!result.data?.role||!result.data?.profile?.id){reply(res,503,'Role verification temporarily unavailable.');return;}
+       if(result.data.role!==portal||result.data.profile.active!==true||result.data.profile.id!==verified.data.user.id){reply(res,403,'Portal access denied.');return;}
+       if(access!=='public'&&!access.includes(portal)){reply(res,403,'Insufficient permissions.');return;}
+       if(path==='/rest/v1/rpc/photo_verify_portal_v3'&&method==='POST'){
+         if(req.body?.p_portal!==portal){reply(res,403,'Portal access denied.');return;}
+         res.set('Cache-Control','private, no-store').json(result.data);return;
+       }
+     }catch{reply(res,503,'Authentication or role verification temporarily unavailable. Please retry.');return;}
    }else if(access!=='public'){reply(res,401,'Sign in required.');return;}
    const contentType=req.get('content-type')||'application/json',prefer=req.get('prefer');
    const headers:Record<string,string>={apikey:key,'Content-Type':contentType,...(bearer?{Authorization:'Bearer '+bearer}:{}),...(prefer?{Prefer:prefer}:{})};

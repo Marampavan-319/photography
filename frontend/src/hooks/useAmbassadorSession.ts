@@ -75,7 +75,8 @@ export function useAmbassadorSession() {
 
     void verify();
 
-    const handleRevoked = () => {
+    const handleRevoked = (event:Event) => {
+      const detail=(event as CustomEvent).detail;if(detail?.reason==="login"||(detail?.portal&&detail.portal!=="ambassador"))return;
       generationRef.current++;
       if (!active) return;
       setSession(null);
