@@ -1,53 +1,41 @@
 "use client";
-import Image from "next/image";
-import { NativeMediaImage } from "@/components/shared/NativeMediaImage";
 
 
-import { catalogueImageSrc } from "@/lib/catalogue-image-src";
-import { cartItemStockKey } from "@/lib/portal-data";
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Award,
   Bell,
   Check,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   Clock,
   Edit3,
   ExternalLink,
   Headphones,
   LogOut,
   MapPin,
-  Package,
   Plus,
   Trash2,
   XCircle,
 } from "lucide-react";
-import { ORDER_STAGES, formatINR } from "@/data/catalogue";
 import { useStore } from "@/context/StoreContext";
 import { isIndianMobile, isIndianPin } from "@/lib/customer-contact-validation";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
-import type { SavedAddress, CustomerOrder } from "@/types/store";
-import { loadCustomerOrderPhotos } from "@/lib/backend-v2";
+import type { SavedAddress } from "@/types/store";
 import { CUSTOMER_POLL_MS, customerPollingDue } from "@/lib/customer-page-data";
 
-type ProfileTab = "orders" | "details" | "addresses" | "ambassador";
+type ProfileTab = "details" | "addresses" | "ambassador";
 
 function ProfileContent() {
   const searchParams = useSearchParams();
-  const rawTab = (searchParams.get("tab") as ProfileTab) || "orders";
-  const initialTab: ProfileTab = [
-    "orders",
-    "details",
-    "addresses",
-    "ambassador",
-  ].includes(rawTab)
-    ? rawTab
-    : "orders";
+  const router=useRouter();
+  const rawTab=searchParams.get("tab")||"details";
+  const legacyOrders=["orders","tracking","history"].includes(rawTab);
+  const initialTab=(["details","addresses","ambassador"].includes(rawTab)?rawTab:"details") as ProfileTab;
   const { hydrated, profile } = useStore();
+  useEffect(()=>{if(legacyOrders)router.replace("/orders");},[legacyOrders,router]);
+  if(legacyOrders)return <main role="status" className="p-8 text-center">Opening your orders...</main>;
 
   return (
     <ProfileInner
@@ -70,7 +58,6 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
     isLoggedIn,
     sessionReady,customerDataStatus,loadCustomerResource,
     profile,
-    orders,
     addresses,
     customerNotifications,
     updateProfile,
@@ -83,7 +70,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
     logout,
   } = useStore();
 
-  const activeResource=activeTab==="orders"?"orders":activeTab==="ambassador"?"applications":null;
+  const activeResource=activeTab==="ambassador"?"applications":null;
   useEffect(()=>{
     if(!sessionReady||!isLoggedIn||!activeResource)return;
     let last:number|undefined;
@@ -107,33 +94,6 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
   const [profCity, setProfCity] = useState(profile.city);
   const [profSaved, setProfSaved] = useState(false);
   const [profError, setProfError] = useState("");
-
-  // Expanded order details
-  const [expandedOrderId, setExpandedOrderId] = useState("");
-  const [photoResult,setPhotoResult]=useState<{orderId:string;owner:string;items:CustomerOrder["items"];error?:string}|null>(null);
-  const [photoRetry,setPhotoRetry]=useState(0);
-  const selectedOrder=orders.find(order=>order.id===expandedOrderId);
-  const selectedPhotoKey=JSON.stringify(selectedOrder?.items.map(item=>[
-    item.uploadedPhoto?.backendPath,
-    item.uploadedPhotos?.map(group=>group.photos.map(photo=>photo.backendPath))
-  ])??[]);
-  useEffect(()=>{
-    if(activeTab!=="orders"||!sessionReady||!isLoggedIn||!expandedOrderId)return;
-    let cancelled=false;
-    const refresh=()=>{
-      if(document.visibilityState==="hidden")return;
-      void loadCustomerOrderPhotos(expandedOrderId).then(items=>{
-        if(!cancelled)setPhotoResult({orderId:expandedOrderId,owner:profile.id,items});
-      }).catch(()=>{
-        if(!cancelled)setPhotoResult({orderId:expandedOrderId,owner:profile.id,items:[],error:"Could not load order photos."});
-      });
-    };
-    refresh();
-    // Signed URLs last 10 minutes; revalidate only while the selected order is open.
-    const timer=window.setInterval(refresh,300000);
-    window.addEventListener("focus",refresh);
-    return ()=>{cancelled=true;window.clearInterval(timer);window.removeEventListener("focus",refresh);};
-  },[activeTab,expandedOrderId,sessionReady,isLoggedIn,profile.id,selectedPhotoKey,photoRetry]);
 
   // Address Form state (Add or Edit)
   const [addrFormOpen, setAddrFormOpen] = useState(false);
@@ -260,7 +220,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
           <p className="text-sm text-on-surface-variant mt-1">
             {hydrated && isLoggedIn
               ? `Signed in as ${profile.email}`
-              : "Guest mode · Sign in to access your personal details, saved addresses and order history."}
+              : "Guest mode · Sign in to access your personal details, saved addresses and orders."}
           </p>
         </div>
 
@@ -331,19 +291,9 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
         aria-label="Profile sections"
         className="flex flex-wrap gap-2 border-b border-outline-variant pb-4 mb-8"
       >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "orders"}
-          onClick={() => setActiveTab("orders")}
-          className={`px-5 py-2.5 rounded-full font-label text-sm font-semibold transition-colors cursor-pointer ${
-            activeTab === "orders"
-              ? "bg-primary text-on-primary"
-              : "bg-surface-container-lowest border border-outline-variant text-primary hover:bg-primary-container"
-          }`}
-        >
-          Order History &amp; Tracking{hydrated && customerDataStatus.orders==="ready" ? ` (${orders.length})` : ""}
-        </button>
+        <Link href="/orders" className="px-5 py-2.5 rounded-full font-label text-sm font-semibold bg-surface-container-lowest border border-outline-variant text-primary hover:bg-primary-container">
+          Orders
+        </Link>
 
         <button
           type="button"
@@ -402,289 +352,6 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
           )}
         </button>
       </div>
-
-      {/* Panel 1: Order History & 8-Stage Horizontal Tracking */}
-      {activeTab === "orders" && (
-        <section id="orders" className="flex flex-col gap-6">
-          {!hydrated || !sessionReady || (isLoggedIn && customerDataStatus.orders !== "ready" && customerDataStatus.orders !== "error") ? (
-            <p className="text-sm text-on-surface-variant">
-              Loading your orders...
-            </p>
-          ) : isLoggedIn && customerDataStatus.orders==="error" ? (
-            <p role="alert" className="text-sm text-on-surface-variant">Could not load your orders. <button type="button" className="underline" onClick={()=>void loadCustomerResource("orders").catch(()=>{})}>Retry</button></p>
-          ) : orders.length === 0 ? (
-            <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-10 text-center flex flex-col items-center gap-3">
-              <Package className="w-10 h-10 text-primary" aria-hidden="true" />
-              <h2 className="font-headline text-2xl font-semibold text-primary">
-                No Orders Yet
-              </h2>
-              <p className="text-sm text-on-surface-variant max-w-md">
-                Once you place an order, you can track all 9 studio milestones
-                here.
-              </p>
-              <Link
-                href="/products"
-                className="mt-2 px-6 py-2.5 rounded-full bg-primary text-on-primary font-label text-sm font-semibold"
-              >
-                Explore Studio Catalogue
-              </Link>
-            </div>
-          ) : (
-            orders.map((order) => {
-              const isExpanded = expandedOrderId === order.id;
-              return (
-                <article
-                  key={order.id}
-                  className="bg-surface-container-lowest rounded-xl border border-outline-variant p-6 shadow-sm"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-outline-variant">
-                    <div>
-                      <span className="font-mono text-xs font-medium text-primary bg-primary-container px-3 py-1 rounded-full">
-                        ORDER #{order.orderNumber}
-                      </span>
-                      <p className="text-xs text-on-surface-variant mt-2">
-                        Placed on {order.date} · Purchase Amount:{" "}
-                        <strong className="text-primary tabular-nums">
-                          {formatINR(order.total)}
-                        </strong>{" "}
-                        · Total Items:{" "}
-                        {order.items.reduce((s, i) => s + i.qty, 0)}
-                      </p>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="px-3.5 py-1.5 rounded-full bg-gold-shimmer text-on-tertiary font-label text-xs font-semibold">
-                        Status: {order.status}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          {setPhotoResult(null);setExpandedOrderId(isExpanded ? "" : order.id);}
-                        }
-                        className="inline-flex items-center gap-1 px-4 py-1.5 rounded-full border border-outline-variant text-primary font-label text-xs font-semibold hover:bg-primary-container cursor-pointer"
-                      >
-                        <span>
-                          {isExpanded ? "Hide Details" : "Order Details & Track"}
-                        </span>
-                        {isExpanded ? (
-                          <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
-                        ) : (
-                          <ChevronDown
-                            className="w-3.5 h-3.5"
-                            aria-hidden="true"
-                          />
-                        )}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* 8-Stage Horizontal Order Tracking Progress */}
-                  <div className="py-5">
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
-                      <p className="font-label text-xs font-semibold text-secondary uppercase tracking-wider">
-                        9-Stage Studio Production &amp; Delivery Tracking
-                      </p>
-                      <span className="inline-flex items-center gap-1.5 text-xs text-on-surface-variant">
-                        <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-                        Status updates are managed by the Manufacturer
-                      </span>
-                    </div>
-
-                    <ol className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-9 gap-2">
-                      {ORDER_STAGES.map((stageName, idx) => {
-                        const completed = idx < order.stageIndex;
-                        const active = idx === order.stageIndex;
-                        return (
-                          <li
-                            key={stageName}
-                            className={`p-2.5 rounded-lg border text-left transition-colors ${
-                              active
-                                ? "bg-primary text-on-primary border-primary shadow-sm"
-                                : completed
-                                ? "bg-primary-container/70 border-primary/40 text-primary"
-                                : "bg-surface border-outline-variant text-on-surface-variant"
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-1 mb-1">
-                              <span className="font-mono text-[11px] font-semibold">
-                                {idx + 1}.
-                              </span>
-                              {completed && (
-                                <CheckCircle2
-                                  className="w-3.5 h-3.5 text-primary shrink-0"
-                                  aria-hidden="true"
-                                />
-                              )}
-                            </div>
-                            <p className="font-label text-[11px] font-semibold leading-snug">
-                              {stageName}
-                            </p>
-                            <p
-                              className={`text-[10px] mt-0.5 ${
-                                active
-                                  ? "text-on-primary/85"
-                                  : "text-on-surface-variant"
-                              }`}
-                            >
-                              {active
-                                ? "In Progress"
-                                : completed
-                                ? "Completed"
-                                : "Pending"}
-                            </p>
-                          </li>
-                        );
-                      })}
-                    </ol>
-                  </div>
-
-                  {/* Ordered Products Summary */}
-                  <div className="flex flex-col gap-3 pt-4 border-t border-outline-variant">
-                    {order.items.map((item, idx) => (
-                      <div
-                        key={`${order.id}-${item.productId}-${idx}`}
-                        className="flex flex-wrap items-center gap-4"
-                      >
-                        <Image unoptimized width={64} height={64} loading="eager"
-                          src={catalogueImageSrc(item.img, item.comboOptionId || item.productId, undefined, cartItemStockKey(item))}
-                          alt={item.name}
-                          className="w-16 h-16 rounded-md object-cover border border-outline-variant shrink-0"
-                        />
-                        <div className="flex-1 min-w-0">
-                          <h3 className="font-headline text-base font-semibold text-primary">
-                            {item.name}
-                          </h3>
-                          <p className="text-xs text-on-surface-variant">
-                            Qty: {item.qty} · {item.meta}
-                          </p>
-                          {item.uploadedPhotos && item.uploadedPhotos.length > 0 ? (
-                            <div className="mt-1.5 flex flex-wrap gap-1.5">
-                              {item.uploadedPhotos.map((grp) => (
-                                <span
-                                  key={grp.groupId}
-                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-primary-container/50 border border-outline-variant text-[11px] font-label font-semibold text-primary"
-                                >
-                                  {grp.googleDriveLink ? (
-                                    <a
-                                      href={grp.googleDriveLink}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="inline-flex items-center gap-1 hover:underline"
-                                    >
-                                      <span>{grp.groupLabel}: Drive Link</span>
-                                      <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
-                                    </a>
-                                  ) : (
-                                    <span>
-                                      {grp.groupLabel}: {grp.photos.length}/{grp.requiredCount} Photos
-                                    </span>
-                                  )}
-                                </span>
-                              ))}
-                            </div>
-                          ) : item.googleDriveLink ? (
-                            <div className="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-primary-container/50 border border-outline-variant max-w-full">
-                              <a
-                                href={item.googleDriveLink}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 text-[11px] font-label font-semibold text-primary hover:underline truncate max-w-64"
-                              >
-                                <span className="truncate">Drive Link: {item.googleDriveLink}</span>
-                                <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
-                              </a>
-                            </div>
-                          ) : (
-                            item.uploadedPhoto && (
-                              <div className="mt-1.5 inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-primary-container/50 border border-outline-variant">
-                                {isExpanded && item.uploadedPhoto.dataUrl && <NativeMediaImage
-                                  src={item.uploadedPhoto.dataUrl}
-                                  alt={`Customer photo: ${item.uploadedPhoto.fileName}`}
-                                  className="w-6 h-6 rounded object-cover border border-tertiary shrink-0"
-                                />}
-                                <span className="text-[11px] font-label font-semibold text-primary">
-                                  Photo: {item.uploadedPhoto.fileName}
-                                </span>
-                              </div>
-                            )
-                          )}
-                        </div>
-                        <p className="font-title text-sm font-semibold text-primary tabular-nums">
-                          {formatINR(item.price * item.qty)}
-                        </p>
-                        <Link
-                          href={`/products/${item.productId}`}
-                          className="px-4 py-2 rounded-full border border-outline-variant font-label text-xs font-semibold text-primary hover:bg-primary-container"
-                        >
-                          View Item
-                        </Link>
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Private photo previews are requested only for the expanded order. */}
-                  {isExpanded && isLoggedIn && order.items.some(item=>item.uploadedPhoto||item.uploadedPhotos?.some(group=>group.photos.length>0)) && (
-                    <div className="mt-4 pt-4 border-t border-outline-variant">
-                      <p className="font-label text-xs font-semibold text-primary mb-2">Uploaded Photos</p>
-                      {photoResult?.orderId!==order.id||photoResult.owner!==profile.id ? (
-                        <p role="status" className="text-xs text-on-surface-variant">Loading order photos...</p>
-                      ) : photoResult.error ? (
-                        <p role="alert" className="text-xs text-on-surface-variant">{photoResult.error} <button type="button" className="underline" onClick={()=>{setPhotoResult(null);setPhotoRetry(n=>n+1);}}>Retry</button></p>
-                      ) : (
-                        <div className="flex flex-wrap gap-2">
-                          {photoResult.items.flatMap(item=>[...(item.uploadedPhoto?[item.uploadedPhoto]:[]),...(item.uploadedPhotos||[]).flatMap(group=>group.photos)]).map((photo,index)=>photo.dataUrl?(
-                            <a key={index} href={photo.dataUrl} target="_blank" rel="noopener noreferrer" className="inline-flex flex-col gap-1 text-xs text-primary max-w-24">
-                              <NativeMediaImage src={photo.dataUrl} alt={photo.fileName} loading="lazy" className="w-16 h-16 rounded-md object-cover border border-outline-variant"/>
-                              <span className="truncate">{photo.fileName}</span>
-                            </a>
-                          ):null)}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                  {/* Expanded Order Details */}
-                  {isExpanded && (
-                    <div className="mt-5 pt-4 border-t border-outline-variant grid grid-cols-1 md:grid-cols-3 gap-4 text-xs bg-surface rounded-xl p-4">
-                      <div>
-                        <p className="font-label font-semibold text-primary mb-1">
-                          Delivery Destination
-                        </p>
-                        <p className="text-on-surface-variant leading-relaxed">
-                          {order.deliveryAddress}
-                        </p>
-                        {order.deliveryNotes && (
-                          <p className="text-on-surface-variant mt-1">
-                            Instructions: {order.deliveryNotes}
-                          </p>
-                        )}
-                      </div>
-                      <div>
-                        <p className="font-label font-semibold text-primary mb-1">
-                          Payment &amp; Dispatch
-                        </p>
-                        <p className="text-on-surface-variant">
-                          Method: {order.paymentMethod}
-                        </p>
-                        <p className="text-on-surface-variant mt-1">
-                          Est. Dispatch: {order.estimatedDispatch}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="font-label font-semibold text-primary mb-1">
-                          Price Breakdown
-                        </p>
-                        <p className="font-semibold text-primary mt-1 tabular-nums">
-                          Total Paid: {formatINR(order.total)}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                </article>
-              );
-            })
-          )}
-        </section>
-      )}
 
       {/* Panel 2: Personal Details & Edit Profile */}
       {activeTab === "details" && (

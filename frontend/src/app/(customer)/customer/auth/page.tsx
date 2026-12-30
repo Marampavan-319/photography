@@ -17,6 +17,13 @@ import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 
 type AuthView = "login" | "register";
 
+function orderReturnPath(){
+  const params=new URLSearchParams(window.location.search);
+  if(params.get("next")!=="orders")return "/";
+  const id=params.get("order");
+  return id&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)?"/orders/"+encodeURIComponent(id):"/orders";
+}
+
 export default function CustomerAuthPage() {
   const router = useRouter();
   useEffect(() => { router.prefetch("/"); }, [router]);
@@ -24,6 +31,7 @@ export default function CustomerAuthPage() {
     hydrated,
     isLoggedIn,
     directCheckoutItem,
+    pendingCartCheckout,
     profile,
     login,
 
@@ -94,7 +102,7 @@ export default function CustomerAuthPage() {
       // Authentication is complete; if navigation is slow, show the signed-in fallback instead of a stuck spinner.
       setLoginEmail("");setLoginPass("");
       setIsSubmittingLogin(false);
-      router.replace(directCheckoutItem ? "/checkout?mode=buy-now" : "/");
+      router.replace(directCheckoutItem ? "/checkout?mode=buy-now" : pendingCartCheckout ? "/checkout" : orderReturnPath());
     } catch {
       setLoginError("Unable to sign in. Please try again.");
       setIsSubmittingLogin(false);
@@ -132,7 +140,7 @@ export default function CustomerAuthPage() {
       });
       if (!res.ok) { setRegError(res.error || "Please review your registration details."); return; }
       setRegEmail(""); setRegPass(""); setRegConfirm("");
-      router.replace(directCheckoutItem ? "/checkout?mode=buy-now" : "/");
+      router.replace(directCheckoutItem ? "/checkout?mode=buy-now" : pendingCartCheckout ? "/checkout" : orderReturnPath());
     } catch { setRegError("Registration is unavailable. Please try again."); }
     finally { setIsSubmittingReg(false); }
   }
@@ -214,7 +222,7 @@ export default function CustomerAuthPage() {
                 Customer Sign In
               </h2>
               <p className="text-sm text-on-surface-variant mt-1">
-                Access your saved wishlist, delivery addresses, and order tracking.
+                Access your saved wishlist, delivery addresses, and orders.
               </p>
             </div>
 

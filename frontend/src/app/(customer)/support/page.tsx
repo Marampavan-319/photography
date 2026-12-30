@@ -30,7 +30,7 @@ const FAQS = [
   },
   {
     q: "How do I track my order through production and dispatch?",
-    a: "Visit My Profile → Order History & Tracking to view your order across all 9 studio milestones from Order Placed through Delivered.",
+    a: "Visit My Orders and open an order to view its studio production and delivery progress.",
   },
 ];
 

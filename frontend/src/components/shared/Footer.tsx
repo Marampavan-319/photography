@@ -56,10 +56,10 @@ export function Footer() {
             Shopping Cart
           </Link>
           <Link
-            href="/profile?tab=orders"
+            href="/orders"
             className="whitespace-nowrap text-sm text-on-primary/85 hover:text-tertiary transition-colors"
           >
-            Order Tracking
+            Orders
           </Link>
         </div>
 

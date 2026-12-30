@@ -13,6 +13,7 @@ export function customerPageResources(path: string, signedIn: boolean): Customer
   if (path === "/cart" || path === "/checkout" || (catalogue && path !== "/")) resources.push("cart");
   // Header avatar is visible throughout the signed-in customer experience.
   resources.push("avatar");
+  if (path === "/orders" || path.startsWith("/orders/")) resources.push("orders");
   if (path === "/support") resources.push("tickets");
   if (path === "/apply-ambassador") resources.push("applications");
   // Profile tab selection is local state; the active tab requests its own data.

@@ -464,3 +464,58 @@ body:not(:has(.admin-shell)) [data-cart-page] [data-cart-summary] p { font-size:
 body:not(:has(.admin-shell)) [data-cart-photo-viewer] h2 { font-size: clamp(18px, 2vw, 22px) !important; line-height: 1.25; }
 body:not(:has(.admin-shell)) [data-cart-photo-viewer] p { font-size: 12px !important; line-height: 1.4; }
 body:not(:has(.admin-shell)) [data-cart-photo-viewer] [data-cart-photo-name] { font-size: 14px !important; overflow-wrap: anywhere; word-break: normal; }
+
+/* Customer checkout only: compact three-step indicator and reference-style split layout. */
+body:not(:has(.admin-shell)) [data-checkout-page] .checkout-heading { font-size: clamp(18px, 1.5vw, 22px) !important; line-height: 1.25; }
+body:not(:has(.admin-shell)) [data-checkout-page] .checkout-subheading { font-size: 15px !important; line-height: 1.3; }
+body:not(:has(.admin-shell)) [data-checkout-page] .checkout-item-title { font-size: clamp(15px, 1.45vw, 20px) !important; line-height: 1.25; }
+body:not(:has(.admin-shell)) [data-checkout-page] .checkout-address { font-size: 14px !important; line-height: 1.5; }
+body:not(:has(.admin-shell)) [data-checkout-page] .checkout-small { font-size: 12px !important; line-height: 1.45; }
+[data-checkout-stepper] .checkout-steps li:not(:last-child)::after {
+  position: absolute; content: ""; top: 14px; left: calc(50% + 19px); width: calc(100% - 38px);
+  height: 1px; background-color: var(--color-outline-variant, #ddd6d1);
+}
+[data-checkout-stepper] .checkout-steps li[data-step-state="complete"]:not(:last-child)::after { background-color: var(--color-primary, #59416f); }
+[data-checkout-stepper] .checkout-steps li[data-step-state="active"] button > span:first-child { background-color: var(--color-primary, #59416f); color: var(--color-on-primary, #fff); }
+@media (max-width: 479px) {
+  body:not(:has(.admin-shell)) [data-checkout-page] .checkout-address { font-size: 13px !important; }
+  [data-checkout-stepper] .checkout-steps li button { font-size: 11px; }
+}
+
+/* Checkout address modal uses the browser's accessible top layer and an independently scrolling form. */
+[data-checkout-address-dialog] {
+  width: min(770px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--color-outline-variant, #d9cdd0);
+  border-radius: 14px;
+  overflow: hidden;
+  background-color: var(--color-surface-container-lowest, white);
+  box-shadow: 0 16px 48px rgb(0 0 0 / 25%);
+}
+[data-checkout-address-dialog]::backdrop { background: rgb(0 0 0 / 48%); }
+[data-checkout-address-dialog] .checkout-address-dialog-frame { max-height: calc(100dvh - 26px); }
+body:not(:has(.admin-shell)) [data-checkout-address-dialog] h2 { font-size: 20px !important; line-height: 1.3; }
+body:not(:has(.admin-shell)) [data-checkout-address-dialog] .checkout-address-modal-subtitle { font-size: clamp(21px, 2.4vw, 28px) !important; line-height: 1.25; }
+[data-checkout-address-dialog] details summary::-webkit-details-marker { display: none; }
+
+/* Customer Orders page: reference-style filter sidebar, compact rows and responsive detail panels. */
+body:not(:has(.admin-shell)) [data-orders-page] .orders-heading { font-size: clamp(18px,1.5vw,23px) !important; line-height:1.25; }
+body:not(:has(.admin-shell)) [data-orders-page] .orders-product-title { font-size: clamp(14px,1.2vw,17px) !important; line-height:1.3; }
+body:not(:has(.admin-shell)) [data-orders-page] .orders-filter-title { font-size: 13px !important; line-height:1.3; }
+body:not(:has(.admin-shell)) [data-orders-page] .orders-meta { font-size: 12px !important; line-height:1.4; }
+[data-orders-page] .orders-photo-badge { font-size: 10px; line-height:1.35; padding:2px 6px; border:1px solid var(--color-outline-variant,#dfd1d6); border-radius:4px; color:var(--color-primary,#651239); }
+
+/* Product-led order details: separate heading hierarchy from customization values. */
+body:not(:has(.admin-shell)) [data-order-detail-page] .order-item-name { font-size: clamp(18px,1.6vw,22px) !important; line-height:1.25; }
+body:not(:has(.admin-shell)) [data-order-detail-page] .order-section-heading { font-size: 17px !important; line-height:1.3; }
+body:not(:has(.admin-shell)) [data-order-detail-page] .order-item-price { font-size: clamp(16px,1.5vw,19px) !important; line-height:1.3; }
+body:not(:has(.admin-shell)) [data-order-detail-page] .order-config-description { font-size: 12px !important; line-height:1.4; }
+body:not(:has(.admin-shell)) [data-order-detail-page] [data-order-customization] h4 { font-size: 12px !important; line-height: 1.35; }
+
+/* Order customization popup, consistent with checkout address modal. */
+[data-order-customization-dialog] { position: fixed; inset: 0; margin: auto; padding: 0; width: min(740px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px); border: 1px solid var(--color-outline-variant,#d9c9ce); border-radius: 12px; overflow: hidden; background: var(--color-surface-container-lowest,#fff); box-shadow: 0 16px 54px rgb(38 18 26 / .22); }
+[data-order-customization-dialog]::backdrop { background: rgb(24 15 20 / .52); }
+[data-order-customization-dialog] .order-customization-modal-frame { max-height: calc(100dvh - 26px); min-height: 0; }

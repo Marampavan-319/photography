@@ -77,3 +77,15 @@ export function restoreGuestCart(raw: unknown): CartItem[] {
   }
   return result;
 }
+
+// Preserve authenticated cart lines and append the configured guest lines once.
+// Stable cart IDs make the operation idempotent after a partial save or retry.
+export function mergeGuestCheckoutCart(saved: readonly CartItem[], guest: readonly CartItem[]): CartItem[] {
+  const seen=new Set(saved.map(item=>item.cartItemId));
+  const result=[...saved];
+  for(const item of guest){
+    if(seen.has(item.cartItemId))continue;
+    seen.add(item.cartItemId);result.push(item);
+  }
+  return result;
+}

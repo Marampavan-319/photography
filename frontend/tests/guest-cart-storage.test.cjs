@@ -15,7 +15,7 @@ Module._resolveFilename = function(request, parent, ...args) {
   return resolve.call(this, request, parent, ...args);
 };
 try {
-  const { serializeGuestCart, restoreGuestCart } = require("../src/lib/guest-cart-storage.ts");
+  const { serializeGuestCart, restoreGuestCart, mergeGuestCheckoutCart } = require("../src/lib/guest-cart-storage.ts");
   const { CATEGORIES, PRODUCTS, getProductById, resolveProductPrice } = require("../src/data/catalogue.ts");
   const { COMBO_COLLECTIONS } = require("../src/data/combos.ts");
   const { applyInventoryPricing, currentCartPrice, repriceCart, resolveProductSubmissionRule, resolveComboSubmissionRequirements } = require("../src/lib/catalogue-pricing.ts");
@@ -57,6 +57,17 @@ try {
   assert.ok(option);
   const combo = { cartItemId: "guest-combo", productId: option.id, isCombo: true, comboSlug: family.slug,
     comboOptionId: option.id, qty: 1, options: { Upgrade: option.upgradeOption.label }, price: 1 };
+  const saved = { ...item, cartItemId:"saved-frame",qty:1,googleDriveLink:"https://drive.google.com/saved" };
+  const fullGuest = [item,combo];
+  const migrated = mergeGuestCheckoutCart([saved],fullGuest);
+  assert.deepEqual(migrated,[saved,item,combo]);
+  assert.equal(migrated[1].uploadedPhoto.dataUrl,item.uploadedPhoto.dataUrl);
+  assert.equal(migrated[1].googleDriveLink,item.googleDriveLink);
+  assert.equal(migrated[1].qty,2);
+  assert.deepEqual(mergeGuestCheckoutCart(migrated,fullGuest),migrated);
+  assert.deepEqual(mergeGuestCheckoutCart([saved],[item,item,combo]),migrated);
+  assert.deepEqual(mergeGuestCheckoutCart([saved],[{...saved,qty:9}]),[saved]);
+  console.log("PASS: checkout sign-in merges all guest cart lines without duplicates or overwriting saved items.");
   const serialized = serializeGuestCart([combo]);
   assert.equal("price" in serialized[0], false);
   assert.equal(serialized[0].upgrade, true);

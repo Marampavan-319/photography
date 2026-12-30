@@ -6,6 +6,7 @@ import { NativeMediaImage } from "@/components/shared/NativeMediaImage";
 import { catalogueImageSrc } from "@/lib/catalogue-image-src";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -26,6 +27,7 @@ import { CartPhotoViewer } from "@/components/customer/CartPhotoViewer";
 import { getCartPhotos, type CartPhotoTarget } from "@/lib/cart-photo-selection";
 
 export default function ShoppingCartPage() {
+  const router=useRouter();
   const {
     hydrated,sessionReady,isLoggedIn,customerDataStatus,loadCustomerResource,
     cart,
@@ -35,6 +37,7 @@ export default function ShoppingCartPage() {
     updateCartQty,
     replaceCartPhoto,
     removeFromCart,
+    stageGuestCheckout,
   } = useStore();
 
   const [pendingRemoveId, setPendingRemoveId] = useState<string | null>(null);
@@ -50,6 +53,12 @@ export default function ShoppingCartPage() {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [mobileSummaryOpen]);
+  function proceedToCheckout(){
+    if(!cart.length||!sessionReady)return;
+    if(!isLoggedIn&&!stageGuestCheckout())return;
+    setMobileSummaryOpen(false);
+    router.push(isLoggedIn?"/checkout":"/customer/auth");
+  }
   const pendingItem = cart.find((c) => c.cartItemId === pendingRemoveId);
   const recommendations = PRODUCTS.filter(product => !cart.some(item => !item.isCombo && item.productId === product.id) && !isProductPaused(product.id) && Number.isFinite(product.price)).slice(0, 3);
   const ready = hydrated && sessionReady && (!isLoggedIn || customerDataStatus.cart === "ready");
@@ -267,14 +276,14 @@ export default function ShoppingCartPage() {
                     Every custom album and framed print undergoes a 3-point archival inspection at our Bengaluru studio before dispatch.
                   </p>
                 </div>
-                <Link
-                  href="/checkout"
-                  onClick={() => setMobileSummaryOpen(false)}
+                <button
+                  type="button"
+                  onClick={proceedToCheckout}
                   className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold shadow-sm hover:opacity-95 transition-opacity"
                 >
                   <span>Proceed to Checkout</span>
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                </Link>
+                </button>
               </section>
             </div>
           )}
@@ -288,7 +297,7 @@ export default function ShoppingCartPage() {
                 <div className="flex justify-between gap-2"><dt className="text-on-surface-variant">Packaging &amp; shipping</dt><dd className="font-semibold text-primary">Complimentary</dd></div>
               </dl>
               <div className="flex items-center justify-between gap-2 border-t border-outline-variant py-3"><span className="font-semibold text-sm text-primary">Total Payable</span><strong data-cart-total className="font-title text-primary tabular-nums">{formatINR(cartTotal)}</strong></div>
-              {cart.length > 0 ? <Link href="/checkout" className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-full bg-gold-shimmer text-on-tertiary text-xs font-semibold shadow-sm hover:opacity-95 transition-opacity">Proceed to Checkout<ArrowRight className="w-4 h-4" aria-hidden="true"/></Link> : <button type="button" disabled className="w-full py-2.5 rounded-full bg-surface-container-high text-xs font-semibold text-on-surface-variant opacity-60 cursor-not-allowed">Proceed to Checkout</button>}
+              {cart.length > 0 ? <button type="button" onClick={proceedToCheckout} className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-full bg-gold-shimmer text-on-tertiary text-xs font-semibold shadow-sm hover:opacity-95 transition-opacity">Proceed to Checkout<ArrowRight className="w-4 h-4" aria-hidden="true"/></button> : <button type="button" disabled className="w-full py-2.5 rounded-full bg-surface-container-high text-xs font-semibold text-on-surface-variant opacity-60 cursor-not-allowed">Proceed to Checkout</button>}
               <p className="mt-3 text-xs text-on-surface-variant leading-snug">Each custom album and framed print undergoes a 3-point archival inspection before dispatch.</p>
             </section>
             {recommendations.length > 0 && <section data-cart-recommendations className="rounded-lg border border-outline-variant bg-surface-container-lowest shadow-sm p-4 xl:p-5">

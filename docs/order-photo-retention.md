@@ -1,0 +1,9 @@
+# Customer order photo retention
+
+Uploaded customer files are held in the private photo-order-images Storage bucket. On delivery (stage 8) or a recorded cancellation (order_status = Cancelled or Canceled), the database sets a ten-day deadline. No automatic cancellation action is introduced. Existing pending orders have no deadline. Reopening an expired order is rejected; a new order and photo upload are required.
+
+The hourly Supabase Cron invokes the dedicated order-photo-retention Edge Function using a random Vault token. The worker strips only expired order photo-path references, keeps product snapshots, customization text, historical photo counts, prices, order history and Drive links, and queues exact owner-scoped paths. Other orders, saved carts and legacy records retaining a path protect it from removal. Claimed paths cannot be attached to a new order/cart. Storage objects are deleted only via Storage API, not by editing Storage metadata; the worker verifies removal, retries failures and leaves shared objects queued. The hourly cadence allows up to one hour of processing delay.
+
+Deployment: review and apply portal_v2_order_photo_retention_20261231.sql, deploy supabase/functions/order-photo-retention/index.ts with its own Vault token authentication, then apply the schedule SQL to the intended project only. Set the URL to the target project for a future separate deployment. The Pavan Testing project is the current configured target; Ganesh is unchanged. Do not share the Vault token or service key in client code.
+
+For existing historical completed orders the initial migration grants a fresh ten-day period. If an order only contains Drive links, no external files are deleted. Cancellation itself is not yet implemented in the application; the retention clock is ready to respond to future trusted cancellation updates.

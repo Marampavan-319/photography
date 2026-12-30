@@ -1,869 +1,298 @@
 "use client";
+
 import Image from "next/image";
 import { NativeMediaImage } from "@/components/shared/NativeMediaImage";
-
-
 import { catalogueImageSrc } from "@/lib/catalogue-image-src";
 import React, { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
-  ArrowLeft,
-  ArrowRight,
-  Building2,
-  CheckCircle2,
-  CreditCard,
-  Link2,
-  Lock,
-  Plus,
-  QrCode,
-  ShoppingBag,
+  ArrowLeft, ArrowRight, Building2, Check, CheckCircle2, CreditCard,
+  Link2, Lock, Mail, Plus, QrCode, ShoppingBag,
 } from "lucide-react";
 import { formatINR } from "@/data/catalogue";
 import { useStore } from "@/context/StoreContext";
+import { CheckoutAddressModal } from "@/components/customer/CheckoutAddressModal";
 import { isIndianMobile, isIndianPin } from "@/lib/customer-contact-validation";
-import type { CustomerOrder } from "@/types/store";
+import type { CartItem, CustomerOrder, SavedAddress } from "@/types/store";
 
-type StepNum = 1 | 2 | 3 | 4 | 5;
+type Step = 1 | 2 | 3 | 4;
+const STEPS = [
+  { num: 1, label: "Address" },
+  { num: 2, label: "Order Summary" },
+  { num: 3, label: "Payment" },
+] as const;
+const PAYMENT_METHODS = [
+  { value: "UPI / QR (GPay, PhonePe, BHIM)", hint: "Simulated UPI payment; no UPI ID needed", icon: QrCode },
+  { value: "Credit or Debit Card", hint: "Simulated card payment; no card details needed", icon: CreditCard },
+  { value: "Net Banking", hint: "Simulated banking payment; no bank details needed", icon: Building2 },
+] as const;
+type PaymentMethod = typeof PAYMENT_METHODS[number]["value"];
+const panel = "rounded-lg border border-outline-variant bg-surface-container-lowest shadow-sm";
 
 export default function CheckoutPage() {
   return <Suspense fallback={<main role="status" className="p-8 text-center">Loading checkout...</main>}><CheckoutRoute /></Suspense>;
 }
 function CheckoutRoute() {
   const buyNow=useSearchParams().get("mode")==="buy-now";
-  const { hydrated,sessionReady,isLoggedIn,profile,customerDataStatus,loadCustomerResource,directCheckoutItem } = useStore();
+  const { hydrated,sessionReady,isLoggedIn,profile,customerDataStatus,loadCustomerResource,directCheckoutItem }=useStore();
   if(!hydrated||!sessionReady||(isLoggedIn&&customerDataStatus.cart!=="ready"))return <main className="flex-1 max-w-4xl w-full mx-auto px-4 py-14 text-center text-sm text-on-surface-variant" role="status">{customerDataStatus.cart==="error"?<>Could not load your shopping bag. <button type="button" className="underline" onClick={()=>void loadCustomerResource("cart").catch(()=>{})}>Retry</button></>:"Loading your shopping bag..."}</main>;
-  if(buyNow && !isLoggedIn && directCheckoutItem) return (
+  if(!isLoggedIn) return (
     <main className="flex-1 max-w-xl mx-auto w-full px-4 py-14 text-center">
       <h1 className="font-headline font-semibold text-primary">Sign in to checkout</h1>
-      <p className="mt-3">{directCheckoutItem.name} · Quantity {directCheckoutItem.qty}</p>
-      <p className="mt-2 text-on-surface-variant">Your Buy Now selection is ready. Sign in to continue, without changing your shopping bag.</p>
+      {buyNow&&directCheckoutItem&&<p className="mt-3">{directCheckoutItem.name} · Quantity {directCheckoutItem.qty}</p>}
+      <p className="mt-2 text-on-surface-variant">Sign in to continue your order securely.</p>
       <Link href="/customer/auth" className="mt-5 inline-flex rounded-full bg-primary text-on-primary px-6 py-3 font-semibold">Sign In</Link>
     </main>
   );
   return <CheckoutInner key={profile.id+":"+buyNow} buyNow={buyNow} />;
 }
 
-function CheckoutInner({buyNow}:{buyNow:boolean}) {
-  const {
-    hydrated,
-    profile,
-    cart: savedCart,
-    directCheckoutItem,
-    addresses,
-    addAddress,
-    placeOrder,
-  } = useStore();
-
-  const cart = buyNow ? (directCheckoutItem ? [directCheckoutItem] : []) : savedCart;
-  const cartCount = cart.reduce((sum,item)=>sum+item.qty,0);
-  const cartSubtotal = cart.reduce((sum,item)=>sum+item.qty*item.price,0);
-  const cartTotal = cartSubtotal;
-  const [step, setStep] = useState<StepNum>(1);
-  const [chkName, setChkName] = useState(profile.name);
-  const [chkEmail, setChkEmail] = useState(profile.email);
-  const [chkPhone, setChkPhone] = useState(profile.phone);
-  const [stepError, setStepError] = useState("");
-
-  // Address selection / new address form
-  const defaultAddr = addresses.find((a) => a.isDefault) ?? addresses[0];
-  const [selectedAddrId, setSelectedAddrId] = useState<string>(
-    defaultAddr?.id || ""
-  );
-  const [deliveryNotes, setDeliveryNotes] = useState("");
-  const [showNewAddr, setShowNewAddr] = useState(false);
-  const [newLabel, setNewLabel] = useState("");
-  const [newStreet, setNewStreet] = useState("");
-  const [newCity, setNewCity] = useState("");
-  const [newState, setNewState] = useState("");
-  const [newPin, setNewPin] = useState("");
-
-  // Payment method
-  const [payMethod, setPayMethod] = useState<
-    "UPI / QR (GPay, PhonePe, BHIM)" | "Credit or Debit Card" | "Net Banking"
-  >("UPI / QR (GPay, PhonePe, BHIM)");
-  const [isPlacing, setIsPlacing] = useState(false);
-
-  const [confirmedOrder, setConfirmedOrder] = useState<CustomerOrder | null>(
-    null
-  );
-
-  const activeAddressObj =
-    addresses.find((a) => a.id === selectedAddrId) ?? defaultAddr;
-  const formattedAddress = activeAddressObj
-    ? `${activeAddressObj.label} — ${activeAddressObj.street}, ${activeAddressObj.city} ${activeAddressObj.pincode}, ${activeAddressObj.state}`
-    : "No delivery address selected";
-
-  function handleStep1Next() {
-    setStepError("");
-    if (chkName.trim().length < 2) {
-      setStepError("Please enter your full name.");
-      return;
-    }
-    if (!chkEmail.includes("@")) {
-      setStepError("Please enter a valid email address.");
-      return;
-    }
-    if (!isIndianMobile(chkPhone)) {
-      setStepError("Please enter a valid 10-digit Indian mobile number.");
-      return;
-    }
-    setStep(2);
-  }
-
-  async function handleSaveNewAddress(e: React.FormEvent) {
-    e.preventDefault();
-    setStepError("");
-    if (!newLabel.trim() || !newStreet.trim() || !newCity.trim() || !newState.trim() || !newPin.trim()) {
-      setStepError("Please fill all required address fields.");
-      return;
-    }
-    if (!isIndianPin(newPin)) { setStepError("Please enter a valid six-digit PIN code (not starting with zero)."); return; }
-    const newAddressId = await addAddress({
-      label: newLabel.trim(),
-      recipientName: chkName,
-      street: newStreet.trim(),
-      city: newCity.trim(),
-      state: newState.trim(),
-      pincode: newPin.trim(),
-      phone: chkPhone,
-      isDefault: addresses.length === 0,
-    });
-    if(!newAddressId){setStepError("Address could not be saved. Please retry.");return;}
-    setSelectedAddrId(newAddressId);
-    setShowNewAddr(false);
-    setNewLabel("");
-    setNewStreet("");
-    setNewCity("");
-    setNewState("");
-    setNewPin("");
-  }
-
-  function handleStep2Next() {
-    setStepError("");
-    if (!activeAddressObj) {
-      setStepError("Please select or add a delivery address.");
-      return;
-    }
-    if (!isIndianPin(activeAddressObj.pincode)) { setStepError("Please select a delivery address with a valid PIN code."); return; }
-    setStep(3);
-  }
-
-  async function handleConfirmOrder() {
-    if (isPlacing) return;
-    setStepError("");
-    if (!isIndianMobile(chkPhone) || !activeAddressObj || !isIndianPin(activeAddressObj.pincode)) { setStepError("Please verify your mobile number and delivery PIN code."); return; }
-    setIsPlacing(true);
-    try {
-      const order = await placeOrder({
-        customerName: chkName,
-        customerEmail: chkEmail,
-        customerPhone: chkPhone,
-        deliveryAddress: formattedAddress,
-        deliveryNotes,
-        paymentMethod: payMethod,
-      }, buyNow);
-      if (!order) {
-        setStepError("Stock changed while you were checking out. Please review your cart and try again.");
-        return;
-      }
-      setConfirmedOrder(order);
-      setStep(5);
-    } catch (error) { setStepError(error instanceof Error ? error.message : "Order could not be confirmed. Please retry."); } finally { setIsPlacing(false); }
-  }
-
-  if (hydrated && cart.length === 0 && !confirmedOrder) {
-    return (
-      <main className="flex-1 max-w-4xl mx-auto w-full px-4 py-14 text-center">
-        <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-10 flex flex-col items-center gap-3 shadow-sm">
-          <ShoppingBag className="w-10 h-10 text-primary" aria-hidden="true" />
-          <h1 className="font-headline text-3xl font-semibold text-primary">
-            {buyNow ? "Your Buy Now Selection Has Expired" : "Your Shopping Bag is Empty"}
-          </h1>
-          <p className="text-sm text-on-surface-variant max-w-md">
-            {buyNow ? "Return to the product and choose Buy Now again. Your shopping bag is unchanged." : "Add keepsakes to your cart before proceeding to studio checkout."}
-          </p>
-          <Link
-            href="/products"
-            className="mt-2 px-6 py-3 rounded-full bg-primary text-on-primary font-label text-sm font-semibold hover:bg-secondary"
-          >
-            Browse Products
-          </Link>
+function CheckoutItem({item}:{item:CartItem}) {
+  return (
+    <article data-checkout-item className="grid grid-cols-[78px_minmax(0,1fr)] sm:grid-cols-[104px_minmax(0,1fr)] gap-3 sm:gap-5 px-4 sm:px-6 py-4 border-b border-outline-variant last:border-b-0 min-w-0">
+      <div className="flex flex-col items-start gap-2.5">
+        <Image unoptimized width={400} height={400} src={catalogueImageSrc(item.img,item.productId)} alt={item.name} className="w-full aspect-square rounded-md object-contain bg-[#FAF6EE] border border-outline-variant" />
+        <span className="rounded-md border border-outline-variant px-2.5 py-1 text-xs font-semibold text-primary">Qty: {item.qty}</span>
+      </div>
+      <div className="min-w-0 flex flex-col gap-1.5">
+        <h3 className="checkout-item-title font-headline font-semibold text-primary break-words">{item.name}</h3>
+        <div className="text-xs text-on-surface-variant flex flex-wrap gap-x-2 gap-y-1">
+          <span>{item.category}</span>
+          {Object.entries(item.options).map(([label,value])=><span key={label}>{label}: {value}</span>)}
         </div>
-      </main>
-    );
+        {item.isCombo&&item.meta&&<p className="checkout-small text-on-surface-variant break-words">{item.meta}</p>}
+        {item.monogram&&<p className="checkout-small text-on-surface-variant">Personalization: {item.monogram}</p>}
+        {item.priceNote&&<p className="checkout-small text-secondary">{item.priceNote}</p>}
+        <div className="flex flex-wrap items-baseline gap-2 mt-1">
+          <strong className="font-title text-xl font-semibold text-primary tabular-nums">{formatINR(item.price*item.qty)}</strong>
+          {item.qty>1&&<span className="text-xs text-on-surface-variant">({formatINR(item.price)} each)</span>}
+        </div>
+        {item.uploadedPhotos?.length ? (
+          <div className="flex flex-wrap gap-1.5 mt-1">
+            {item.uploadedPhotos.map(grp=><span key={grp.groupId} className="text-[11px] break-words px-2 py-1 rounded-md border border-outline-variant text-on-surface-variant bg-surface">{grp.groupLabel}: {grp.googleDriveLink?"Drive link":grp.photos.length+"/"+grp.requiredCount+" photos"}</span>)}
+          </div>
+        ):item.googleDriveLink?(
+          <a href={item.googleDriveLink} target="_blank" rel="noopener noreferrer" className="w-fit max-w-full inline-flex items-center gap-1.5 text-xs text-secondary hover:underline"><Link2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true"/>Google Drive link</a>
+        ):item.uploadedPhoto&&(
+          <div className="flex items-center gap-2 min-w-0"><NativeMediaImage src={item.uploadedPhoto.dataUrl} alt="Uploaded customer photo" className="w-7 h-7 rounded object-cover border border-tertiary shrink-0"/><span className="text-xs text-on-surface-variant truncate">{item.uploadedPhoto.fileName}</span></div>
+        )}
+      </div>
+    </article>
+  );
+}
+
+function CheckoutInner({buyNow}:{buyNow:boolean}) {
+  const { hydrated,profile,cart:savedCart,directCheckoutItem,addresses,addAddress,placeOrder }=useStore();
+  const cart=buyNow?(directCheckoutItem?[directCheckoutItem]:[]):savedCart;
+  const cartCount=cart.reduce((sum,item)=>sum+item.qty,0);
+  const cartSubtotal=cart.reduce((sum,item)=>sum+item.qty*item.price,0);
+  const [stepOverride,setStep]=useState<Step|null>(null);
+  const [chkName,setChkName]=useState(profile.name);
+  const [chkEmail,setChkEmail]=useState(profile.email);
+  const [chkPhone,setChkPhone]=useState(profile.phone);
+  const [stepError,setStepError]=useState("");
+  const defaultAddr=addresses.find(a=>a.isDefault)??addresses[0];
+  const [selectedAddrId,setSelectedAddrId]=useState(defaultAddr?.id||"");
+  const [deliveryNotes,setDeliveryNotes]=useState("");
+  const [addressModal,setAddressModal]=useState<"address"|"contact"|null>(null);
+  const [payMethod,setPayMethod]=useState<PaymentMethod>(PAYMENT_METHODS[0].value);
+  const [isPlacing,setIsPlacing]=useState(false);
+  const [confirmedOrder,setConfirmedOrder]=useState<CustomerOrder|null>(null);
+  const activeAddressObj=addresses.find(a=>a.id===selectedAddrId)??defaultAddr;
+  const formattedAddress=activeAddressObj?[activeAddressObj.recipientName,activeAddressObj.label,activeAddressObj.street,activeAddressObj.city,activeAddressObj.state,activeAddressObj.pincode,"India","Mobile: "+activeAddressObj.phone].join(", "):"No delivery address selected";
+  const contactValid=chkName.trim().length>=2&&chkEmail.includes("@")&&isIndianMobile(chkPhone);
+  const addressValid=!!activeAddressObj&&isIndianPin(activeAddressObj.pincode)&&isIndianMobile(activeAddressObj.phone);
+  // A returning customer with a valid saved address is already ready for review.
+  // Asynchronously loaded addresses may select the review stage until the user edits.
+  const step:Step=stepOverride??(contactValid&&addressValid?2:1);
+  const displayCount=confirmedOrder?confirmedOrder.items.reduce((sum,item)=>sum+item.qty,0):cartCount;
+  const displaySubtotal=confirmedOrder?confirmedOrder.subtotal:cartSubtotal;
+  const displayTotal=confirmedOrder?confirmedOrder.total:cartSubtotal;
+  const backHref=buyNow&&directCheckoutItem?(directCheckoutItem.isCombo?"/combos/"+directCheckoutItem.comboSlug:"/products/"+directCheckoutItem.productId):"/cart";
+
+  function changeAddress(){
+    setStepError("");setStep(1);setAddressModal(null);
   }
-
-  const displayCount = confirmedOrder
-    ? confirmedOrder.items.reduce((s, i) => s + i.qty, 0)
-    : cartCount;
-  const displaySubtotal = confirmedOrder
-    ? confirmedOrder.subtotal
-    : cartSubtotal;
-  const displayTotal = confirmedOrder ? confirmedOrder.total : cartTotal;
-
-  const STEPS: { num: StepNum; label: string }[] = [
-    { num: 1, label: "Checkout" },
-    { num: 2, label: "Delivery Address" },
-    { num: 3, label: "Order Review" },
-    { num: 4, label: "Payment" },
-    { num: 5, label: "Confirmation" },
-  ];
+  function validateContact(){
+    if(chkName.trim().length<2||!chkEmail.includes("@")||!isIndianMobile(chkPhone)){
+      setAddressModal(activeAddressObj?"contact":"address");
+      setStepError("Please verify your customer contact details.");return false;
+    }
+    return true;
+  }
+  function validateDelivery(){
+    if(!validateContact())return false;
+    if(!activeAddressObj){setStepError("Please select or add a delivery address.");return false;}
+    if(!isIndianPin(activeAddressObj.pincode)||!isIndianMobile(activeAddressObj.phone)){setStepError("Please select a delivery address with a valid PIN code and mobile number.");return false;}
+    return true;
+  }
+  function saveContact(contact:{name:string;email:string;phone:string;notes:string}){
+    setChkName(contact.name);setChkEmail(contact.email);setChkPhone(contact.phone);setDeliveryNotes(contact.notes);
+    setStepError("");setAddressModal(null);
+  }
+  async function saveNewAddress(address:Omit<SavedAddress,"id">,notes:string,email:string):Promise<boolean>{
+    const id=await addAddress(address);
+    if(!id)return false;
+    setSelectedAddrId(id);
+    saveContact({name:address.recipientName,email,phone:address.phone,notes});
+    return true;
+  }
+  async function handleConfirmOrder(){
+    if(isPlacing)return;setStepError("");
+    if(!validateDelivery()){setStep(1);return;}
+    setIsPlacing(true);
+    try{
+      const order=await placeOrder({customerName:chkName,customerEmail:chkEmail,customerPhone:chkPhone,deliveryAddress:formattedAddress,deliveryNotes,paymentMethod:payMethod},buyNow);
+      if(!order){setStepError("Stock changed while you were checking out. Please review your cart and try again.");return;}
+      setConfirmedOrder(order);setStep(4);
+    }catch(error){setStepError(error instanceof Error?error.message:"Order could not be confirmed. Please retry.");}
+    finally{setIsPlacing(false);}
+  }
+  function continueCheckout(){
+    if(step===3){void handleConfirmOrder();return;}
+    setStepError("");
+    if(!validateDelivery()){setStep(1);return;}
+    setStep(step===1?2:3);
+  }
+  if(hydrated&&cart.length===0&&!confirmedOrder)return (
+    <main className="flex-1 max-w-4xl mx-auto w-full px-4 py-14 text-center">
+      <div className={panel+" p-10 flex flex-col items-center gap-3"}>
+        <ShoppingBag className="w-10 h-10 text-primary" aria-hidden="true"/>
+        <h1 className="font-headline text-3xl font-semibold text-primary">{buyNow?"Your Buy Now Selection Has Expired":"Your Shopping Bag is Empty"}</h1>
+        <p className="text-sm text-on-surface-variant max-w-md">{buyNow?"Return to the product and choose Buy Now again. Your shopping bag is unchanged.":"Add keepsakes to your cart before proceeding to studio checkout."}</p>
+        <Link href="/products" className="mt-2 px-6 py-3 rounded-full bg-primary text-on-primary font-label text-sm font-semibold hover:bg-secondary">Browse Products</Link>
+      </div>
+    </main>
+  );
 
   return (
-    <main className="flex-1 max-w-6xl w-full mx-auto px-4 md:px-8 py-12">
-      <div className="mb-6">
-        <p className="font-label text-xs font-semibold text-secondary uppercase tracking-wider">
-          Secure Studio Checkout
-        </p>
-        <h1 className="font-headline text-3xl md:text-4xl font-semibold text-primary mt-1">
-          Complete Your Order
-        </h1>
-      </div>
+    <main data-checkout-page className="flex-1 w-full max-w-[1800px] mx-auto px-3 sm:px-5 lg:px-6 xl:px-8 py-4 sm:py-6 bg-[#f8f5ef]">
+      <h1 className="sr-only">Complete Your Order</h1>
+      <div data-checkout-layout className="grid grid-cols-1 lg:grid-cols-[minmax(0,2fr)_minmax(290px,1fr)] gap-3 sm:gap-4 lg:gap-5 items-start">
+        <div className="flex flex-col gap-3 min-w-0">
+          <nav aria-label="Checkout steps" data-checkout-stepper className={panel+" px-3 sm:px-8 py-4"}>
+            <ol className="checkout-steps mx-auto max-w-[520px] flex items-start">
+              {STEPS.map(s=>{
+                const complete=s.num<step,active=s.num===step;
+                return <li key={s.num} data-step-state={complete?"complete":active?"active":"pending"} className="flex-1 relative flex flex-col items-center text-center">
+                  <button type="button" disabled={!complete||step===4||isPlacing} aria-current={active?"step":undefined}
+                    onClick={()=>{setStepError("");setStep(s.num);}}
+                    className={"relative z-10 flex flex-col items-center gap-1.5 text-xs sm:text-sm whitespace-nowrap font-label "+(active?"font-semibold text-primary":complete?"text-primary":"text-on-surface-variant")}>
+                    <span className={"w-7 h-7 rounded-full border-2 inline-flex items-center justify-center text-xs bg-surface-container-lowest "+(active?"bg-primary! text-on-primary border-primary":complete?"border-primary text-primary":"border-outline-variant text-on-surface-variant")}>
+                      {complete?<Check className="w-4 h-4" aria-hidden="true"/>:s.num}
+                    </span>
+                    <span>{s.label}</span>
+                  </button>
+                </li>;
+              })}
+            </ol>
+          </nav>
+          {stepError&&<div role="alert" className="p-3 rounded-lg bg-error-container text-on-error-container text-sm font-semibold">{stepError}</div>}
 
-      {/* Horizontal 5-Step Progress Bar */}
-      <ol
-        aria-label="Checkout steps"
-        className="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-8 bg-surface-container-lowest p-3 rounded-xl border border-outline-variant shadow-sm"
-      >
-        {STEPS.map((s) => {
-          const isCurrent = step === s.num;
-          const isPast = step > s.num;
-          const canClick = s.num < step && step !== 5;
-          return (
-            <li key={s.num}>
-              <button
-                type="button"
-                disabled={!canClick}
-                onClick={() => canClick && setStep(s.num)}
-                className={`w-full text-left px-3 py-2 rounded-lg font-label text-xs font-semibold flex items-center gap-2 transition-colors ${
-                  isCurrent
-                    ? "bg-primary text-on-primary"
-                    : isPast
-                    ? "bg-primary-container text-primary cursor-pointer"
-                    : "text-on-surface-variant opacity-80"
-                }`}
-              >
-                <span>{s.num}.</span>
-                <span>{s.label}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <div className="lg:col-span-8">
-          {stepError && (
-            <div
-              role="alert"
-              className="mb-4 p-3.5 rounded-xl bg-error-container text-on-error-container text-sm font-semibold"
-            >
-              {stepError}
-            </div>
-          )}
-
-          {/* Step 1: Checkout Contact */}
-          {step === 1 && (
-            <section className="bg-surface-container-lowest rounded-xl border border-outline-variant p-6 md:p-8 shadow-sm">
-              <h2 className="font-headline text-2xl font-semibold text-primary mb-1">
-                1. Customer &amp; Studio Contact
-              </h2>
-              <p className="text-sm text-on-surface-variant mb-6">
-                Confirm who will receive order updates and studio proofing
-                notifications.
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label
-                    htmlFor="chkName"
-                    className="block font-label text-xs font-semibold text-primary mb-1"
-                  >
-                    Full Name
-                  </label>
-                  <input
-                    id="chkName"
-                    type="text"
-                    value={chkName}
-                    onChange={(e) => setChkName(e.target.value)}
-                    className="w-full rounded-md border border-outline-variant bg-surface px-3.5 py-2.5 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                  />
+          {step===1&&(
+            <section data-checkout-address-form className={panel+" p-4 sm:p-6 flex flex-col gap-5"}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="checkout-heading font-headline font-semibold text-primary">Delivery Address</h2>
+                <Link href={backHref} className="inline-flex items-center gap-1 text-xs font-semibold text-secondary hover:underline"><ArrowLeft className="w-3.5 h-3.5" aria-hidden="true"/>{buyNow?"Back to Product":"Back to Cart"}</Link>
+              </div>
+              <div className="border-t border-outline-variant pt-4">
+                <div className="flex items-center justify-between gap-2 mb-3">
+                  <h3 className="checkout-subheading font-semibold text-primary">{addresses.length?"Saved addresses":"Add a delivery address"}</h3>
+                  <button type="button" onClick={()=>{setStep(1);setStepError("");setAddressModal("address");}} className="inline-flex items-center gap-1 px-3 py-2 rounded-md border border-tertiary text-xs font-semibold text-primary hover:bg-primary-container"><Plus className="w-3.5 h-3.5" aria-hidden="true"/>Add New Address</button>
                 </div>
-                <div>
-                  <label
-                    htmlFor="chkEmail"
-                    className="block font-label text-xs font-semibold text-primary mb-1"
-                  >
-                    Email Address
-                  </label>
-                  <input
-                    id="chkEmail"
-                    type="email"
-                    value={chkEmail}
-                    onChange={(e) => setChkEmail(e.target.value)}
-                    className="w-full rounded-md border border-outline-variant bg-surface px-3.5 py-2.5 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label
-                    htmlFor="chkPhone"
-                    className="block font-label text-xs font-semibold text-primary mb-1"
-                  >
-                    Mobile Number (for dispatch SMS)
-                  </label>
-                  <input
-                    id="chkPhone"
-                    type="tel"
-                    value={chkPhone}
-                    onChange={(e) => setChkPhone(e.target.value)}
-                    className="w-full rounded-md border border-outline-variant bg-surface px-3.5 py-2.5 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                  />
-                </div>
-              </div>
-              <div className="mt-6 flex items-center justify-between">
-                <Link
-                  href={buyNow && directCheckoutItem ? (directCheckoutItem.isCombo ? `/combos/${directCheckoutItem.comboSlug}` : `/products/${directCheckoutItem.productId}`) : "/cart"}
-                  className="inline-flex items-center gap-1.5 text-sm font-label font-semibold text-primary hover:underline"
-                >
-                  <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-                  <span>{buyNow ? "Back to Product" : "Back to Cart"}</span>
-                </Link>
-                <button
-                  type="button"
-                  onClick={handleStep1Next}
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-primary text-on-primary font-label text-sm font-semibold hover:bg-secondary cursor-pointer"
-                >
-                  <span>Continue to Delivery Address</span>
-                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                </button>
+                {addresses.length>0&&<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {addresses.map(addr=>{
+                    const checked=activeAddressObj?.id===addr.id;
+                    return <label key={addr.id} className={"p-3 rounded-md border cursor-pointer flex items-start gap-3 "+(checked?"border-primary bg-primary-container/30":"border-outline-variant bg-surface")}>
+                      <input type="radio" name="savedAddr" checked={checked} onChange={()=>{setStep(1);setSelectedAddrId(addr.id);}} className="mt-1 accent-primary"/>
+                      <span className="min-w-0"><span className="block font-semibold text-sm text-primary">{addr.label}</span><span className="block text-xs leading-relaxed text-on-surface-variant mt-1 break-words">{addr.street}, {addr.city}, {addr.state} {addr.pincode}</span></span>
+                    </label>;
+                  })}
+                </div>}
+                {addresses.length===0&&<p className="checkout-small text-on-surface-variant">No saved delivery address yet. Add a new address to continue.</p>}
               </div>
             </section>
           )}
 
-          {/* Step 2: Delivery Address */}
-          {step === 2 && (
-            <section className="bg-surface-container-lowest rounded-xl border border-outline-variant p-6 md:p-8 shadow-sm">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-                <h2 className="font-headline text-2xl font-semibold text-primary">
-                  2. Delivery Address
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => setShowNewAddr((v) => !v)}
-                  className="inline-flex items-center gap-1 text-xs font-label font-semibold text-primary px-3 py-1.5 rounded-full border border-tertiary hover:bg-primary-container cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{showNewAddr ? "Cancel" : "Add New Address"}</span>
-                </button>
+          {(step===2||step===3)&&activeAddressObj&&(
+            <section data-checkout-delivery className={panel+" p-4 sm:p-6"}>
+              <div className="flex items-start justify-between gap-3 mb-3">
+                <h2 className="checkout-heading font-headline font-semibold text-primary">Deliver to:</h2>
+                <button type="button" disabled={isPlacing} onClick={changeAddress} className="px-4 py-2 rounded-md border border-outline-variant text-sm font-semibold text-primary hover:bg-primary-container disabled:opacity-60">Change</button>
               </div>
-              <p className="text-sm text-on-surface-variant mb-6">
-                Select a saved address or enter a new insured courier
-                destination.
-              </p>
+              <div className="flex flex-wrap items-center gap-2 mb-2"><strong className="text-base text-primary">{activeAddressObj.recipientName}</strong><span className="px-2 py-0.5 rounded bg-surface-container-high uppercase text-[11px] font-semibold text-on-surface-variant">{activeAddressObj.label}</span></div>
+              <p className="checkout-address text-on-surface break-words">{activeAddressObj.street}, {activeAddressObj.city}, {activeAddressObj.state} {activeAddressObj.pincode}, India</p>
+              <p className="checkout-address text-on-surface mt-1">{activeAddressObj.phone}</p>
+              {deliveryNotes&&<p className="checkout-small text-on-surface-variant mt-2 break-words">Note: {deliveryNotes}</p>}
+            </section>
+          )}
 
-              {showNewAddr && (
-                <form
-                  onSubmit={handleSaveNewAddress}
-                  className="mb-6 p-4 rounded-xl border-2 border-tertiary bg-primary-container/25 grid grid-cols-1 sm:grid-cols-2 gap-3"
-                >
-                  <input name="checkout-address-label"
-                    type="text"
-                    placeholder="Label (e.g., Parents' Home)"
-                    value={newLabel}
-                    onChange={(e) => setNewLabel(e.target.value)}
-                    className="rounded-md border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm"
-                  />
-                  <input name="checkout-address-street"
-                    type="text"
-                    placeholder="Street & Apartment"
-                    value={newStreet}
-                    onChange={(e) => setNewStreet(e.target.value)}
-                    className="rounded-md border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm"
-                  />
-                  <input name="checkout-address-city"
-                    type="text"
-                    placeholder="City"
-                    value={newCity}
-                    onChange={(e) => setNewCity(e.target.value)}
-                    className="rounded-md border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm"
-                  />
-                  <div className="grid grid-cols-2 gap-2">
-                    <input name="checkout-address-state"
-                      type="text"
-                      placeholder="State"
-                      value={newState}
-                      onChange={(e) => setNewState(e.target.value)}
-                      className="rounded-md border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm"
-                    />
-                    <input name="checkout-address-postal-code"
-                      type="text"
-                      placeholder="PIN Code"
-                      value={newPin}
-                      onChange={(e) => setNewPin(e.target.value)}
-                      className="rounded-md border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm"
-                    />
-                  </div>
-                  <div className="sm:col-span-2 flex justify-end">
-                    <button
-                      type="submit"
-                      className="px-5 py-2 rounded-full bg-primary text-on-primary font-label text-xs font-semibold hover:bg-secondary cursor-pointer"
-                    >
-                      Save &amp; Select Address
-                    </button>
-                  </div>
-                </form>
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-                {addresses.map((addr) => {
-                  const checked = activeAddressObj?.id === addr.id;
-                  return (
-                    <label
-                      key={addr.id}
-                      className={`p-4 rounded-xl cursor-pointer flex items-start gap-3 transition-colors ${
-                        checked
-                          ? "border-2 border-primary bg-primary-container/40"
-                          : "border border-outline-variant bg-surface hover:border-primary"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="savedAddr"
-                        checked={checked}
-                        onChange={() => setSelectedAddrId(addr.id)}
-                        className="mt-1 accent-primary"
-                      />
-                      <span>
-                        <span className="block font-label text-sm font-semibold text-primary">
-                          {addr.label}
-                        </span>
-                        <span className="block text-xs text-on-surface-variant mt-1 leading-relaxed">
-                          {addr.street}, {addr.city} {addr.pincode}, {addr.state}
-                        </span>
-                      </span>
-                    </label>
-                  );
-                })}
+          {(step===1||step===2)&&(
+            <section data-checkout-order-summary className={panel+" overflow-hidden"}>
+              <div className="px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant">
+                <h2 className="checkout-heading font-headline font-semibold text-primary">Order Summary</h2>
+                {!buyNow&&<Link href="/cart" className="text-xs font-semibold text-secondary hover:underline">Edit cart</Link>}
               </div>
-
-              <div>
-                <label
-                  htmlFor="deliveryNotes"
-                  className="block font-label text-xs font-semibold text-primary mb-1"
-                >
-                  Delivery Instructions (Optional)
-                </label>
-                <input
-                  id="deliveryNotes"
-                  type="text"
-                  value={deliveryNotes}
-                  onChange={(e) => setDeliveryNotes(e.target.value)}
-                  placeholder="e.g. Call upon arrival at security gate"
-                  className="w-full rounded-md border border-outline-variant bg-surface px-3.5 py-2.5 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                />
-              </div>
-
-              <div className="mt-6 flex items-center justify-between">
-                <button
-                  type="button"
-                  onClick={() => setStep(1)}
-                  className="px-5 py-2.5 rounded-full border border-outline-variant text-primary font-label text-xs font-semibold hover:bg-primary-container cursor-pointer"
-                >
-                  Back
-                </button>
-                <button
-                  type="button"
-                  onClick={handleStep2Next}
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-primary text-on-primary font-label text-sm font-semibold hover:bg-secondary cursor-pointer"
-                >
-                  <span>Continue to Order Review</span>
-                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                </button>
+              {cart.map(item=><CheckoutItem key={item.cartItemId} item={item}/>)}
+              <div className="px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-2 border-t border-outline-variant">
+                <div className="flex items-center gap-2.5 min-w-0"><Mail className="w-5 h-5 text-on-surface-variant shrink-0" aria-hidden="true"/><div className="min-w-0"><span className="text-xs text-on-surface-variant block">Email for order updates</span><span className="text-sm text-primary break-all">{chkEmail||"Email address required"}</span></div></div>
+                <button type="button" onClick={()=>setAddressModal("contact")} className="text-xs font-semibold text-secondary hover:underline">{chkEmail?"Change email":"Add email"}</button>
               </div>
             </section>
           )}
 
-          {/* Step 3: Order Review */}
-          {step === 3 && (
-            <section className="bg-surface-container-lowest rounded-xl border border-outline-variant p-6 md:p-8 shadow-sm">
-              <h2 className="font-headline text-2xl font-semibold text-primary mb-1">
-                3. Order Review
-              </h2>
-              <p className="text-sm text-on-surface-variant mb-6">
-                Verify your custom specifications, delivery address, and
-                archival finishes before payment.
-              </p>
-
-              <div className="p-4 rounded-xl bg-primary-container/40 border border-outline-variant mb-5 text-xs">
-                <p className="font-label font-semibold text-primary">
-                  Delivering to: {chkName} ({chkPhone})
-                </p>
-                <p className="text-on-surface-variant mt-0.5">
-                  {formattedAddress}
-                </p>
-                {deliveryNotes && (
-                  <p className="text-on-surface-variant mt-0.5">
-                    Note: {deliveryNotes}
-                  </p>
-                )}
+          {step===3&&(
+            <section className={panel+" p-4 sm:p-6"}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="checkout-heading font-headline font-semibold text-primary">Payment Method</h2>
+                <button type="button" disabled={isPlacing} onClick={()=>{setStepError("");setStep(2);}} className="text-xs font-semibold text-secondary hover:underline">Back to Order Summary</button>
               </div>
-
-              <div className="flex flex-col gap-3">
-                {cart.map((item) => (
-                  <div
-                    key={item.cartItemId}
-                    className="flex flex-col sm:flex-row sm:items-center gap-4 p-3.5 rounded-xl border border-outline-variant bg-surface"
-                  >
-                    <div className="flex items-center gap-3 flex-1 min-w-0">
-                      <Image unoptimized width={64} height={64} loading="eager"
-                        src={catalogueImageSrc(item.img, item.productId)}
-                        alt={item.name}
-                        className="w-16 h-16 rounded-md object-cover border border-outline-variant shrink-0"
-                      />
-                      <div className="flex-1 min-w-0">
-                        <p className="font-headline text-base font-semibold text-primary">
-                          {item.name}
-                        </p>
-                        <p className="text-xs text-on-surface-variant">
-                          Qty: {item.qty} · {item.meta}
-                        </p>
-                        {item.priceNote && (
-                          <p className="text-[11px] font-medium text-secondary">
-                            {item.priceNote}
-                          </p>
-                        )}
-                        {item.uploadedPhotos && item.uploadedPhotos.length > 0 ? (
-                          <div className="mt-1.5 flex flex-wrap gap-1.5">
-                            {item.uploadedPhotos.map((grp) => (
-                              <span
-                                key={grp.groupId}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-primary-container/60 border border-outline-variant text-[11px] font-label font-semibold text-primary"
-                              >
-                                {grp.googleDriveLink
-                                  ? `${grp.groupLabel}: Drive Link`
-                                  : `${grp.groupLabel}: ${grp.photos.length}/${grp.requiredCount}`}
-                              </span>
-                            ))}
-                          </div>
-                        ) : item.googleDriveLink ? (
-                          <div className="mt-1.5 inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-primary-container/60 border border-outline-variant max-w-full">
-                            <Link2 className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
-                            <a
-                              href={item.googleDriveLink}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-[11px] font-label font-semibold text-primary hover:underline truncate max-w-56"
-                            >
-                              Drive Link: {item.googleDriveLink}
-                            </a>
-                          </div>
-                        ) : (
-                          item.uploadedPhoto && (
-                            <div className="mt-1.5 inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-primary-container/60 border border-outline-variant">
-                              <NativeMediaImage
-                                src={item.uploadedPhoto.dataUrl}
-                                alt={`Uploaded photo for ${item.name}`}
-                                className="w-7 h-7 rounded object-cover border border-tertiary shrink-0"
-                              />
-                              <span className="text-[11px] font-label font-semibold text-primary truncate max-w-48">
-                                Photo: {item.uploadedPhoto.fileName}
-                              </span>
-                            </div>
-                          )
-                        )}
-                      </div>
-                    </div>
-                    <p className="font-title text-base font-semibold text-primary tabular-nums self-end sm:self-center">
-                      {formatINR(item.price * item.qty)}
-                    </p>
-                  </div>
-                ))}
-              </div>
-
-              <div className="mt-6 flex items-center justify-between">
-                <button
-                  type="button"
-                  onClick={() => setStep(2)}
-                  className="px-5 py-2.5 rounded-full border border-outline-variant text-primary font-label text-xs font-semibold hover:bg-primary-container cursor-pointer"
-                >
-                  Back
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStep(4)}
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-primary text-on-primary font-label text-sm font-semibold hover:bg-secondary cursor-pointer"
-                >
-                  <span>Continue to Payment</span>
-                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                </button>
+              <p className="checkout-small text-on-surface-variant mt-2">Choose a simulated payment method. No money will be charged. Do not enter real payment details.</p>
+              <div className="flex flex-col gap-3 mt-4">
+                {PAYMENT_METHODS.map(method=>{const Icon=method.icon;return <label key={method.value} className={"p-4 rounded-lg border cursor-pointer flex items-center justify-between gap-3 "+(payMethod===method.value?"border-primary bg-primary-container/30":"border-outline-variant bg-surface")}>
+                  <span className="flex items-center gap-3 min-w-0"><input type="radio" name="payMethod" disabled={isPlacing} checked={payMethod===method.value} onChange={()=>setPayMethod(method.value)} className="accent-primary"/><span><span className="block text-sm font-semibold text-primary">{method.value}</span><span className="block text-xs text-on-surface-variant mt-1">{method.hint}</span></span></span>
+                  <Icon className="w-5 h-5 text-primary shrink-0" aria-hidden="true"/>
+                </label>;})}
               </div>
             </section>
           )}
 
-          {/* Step 4: Payment Options */}
-          {step === 4 && (
-            <section className="bg-surface-container-lowest rounded-xl border border-outline-variant p-6 md:p-8 shadow-sm">
-              <h2 className="font-headline text-2xl font-semibold text-primary mb-1">
-                4. Payment Method
-              </h2>
-              <p className="text-sm text-on-surface-variant mb-6">
-                Choose a simulated payment method. No money will be charged. Do not enter real payment details.
-              </p>
-
-              <div className="flex flex-col gap-3">
-                <label
-                  className={`p-4 rounded-xl cursor-pointer flex items-center justify-between ${
-                    payMethod === "UPI / QR (GPay, PhonePe, BHIM)"
-                      ? "border-2 border-primary bg-primary-container/40"
-                      : "border border-outline-variant bg-surface hover:border-primary"
-                  }`}
-                >
-                  <span className="flex items-center gap-3">
-                    <input
-                      type="radio"
-                      name="payMethod"
-                      checked={payMethod === "UPI / QR (GPay, PhonePe, BHIM)"}
-                      onChange={() =>
-                        setPayMethod("UPI / QR (GPay, PhonePe, BHIM)")
-                      }
-                      className="accent-primary"
-                    />
-                    <span>
-                      <span className="block font-label text-sm font-semibold text-primary">
-                        UPI / QR (GPay, PhonePe, BHIM)
-                      </span>
-                      <span className="block text-xs text-on-surface-variant">
-                        Simulated UPI payment; no UPI ID needed
-                      </span>
-                    </span>
-                  </span>
-                  <QrCode className="w-5 h-5 text-primary" aria-hidden="true" />
-                </label>
-
-                <label
-                  className={`p-4 rounded-xl cursor-pointer flex items-center justify-between ${
-                    payMethod === "Credit or Debit Card"
-                      ? "border-2 border-primary bg-primary-container/40"
-                      : "border border-outline-variant bg-surface hover:border-primary"
-                  }`}
-                >
-                  <span className="flex items-center gap-3">
-                    <input
-                      type="radio"
-                      name="payMethod"
-                      checked={payMethod === "Credit or Debit Card"}
-                      onChange={() => setPayMethod("Credit or Debit Card")}
-                      className="accent-primary"
-                    />
-                    <span>
-                      <span className="block font-label text-sm font-semibold text-primary">
-                        Credit or Debit Card
-                      </span>
-                      <span className="block text-xs text-on-surface-variant">
-                        Simulated card payment; no card details needed
-                      </span>
-                    </span>
-                  </span>
-                  <CreditCard
-                    className="w-5 h-5 text-primary"
-                    aria-hidden="true"
-                  />
-                </label>
-
-                <label
-                  className={`p-4 rounded-xl cursor-pointer flex items-center justify-between ${
-                    payMethod === "Net Banking"
-                      ? "border-2 border-primary bg-primary-container/40"
-                      : "border border-outline-variant bg-surface hover:border-primary"
-                  }`}
-                >
-                  <span className="flex items-center gap-3">
-                    <input
-                      type="radio"
-                      name="payMethod"
-                      checked={payMethod === "Net Banking"}
-                      onChange={() => setPayMethod("Net Banking")}
-                      className="accent-primary"
-                    />
-                    <span>
-                      <span className="block font-label text-sm font-semibold text-primary">
-                        Net Banking
-                      </span>
-                      <span className="block text-xs text-on-surface-variant">
-                        Simulated banking payment; no bank details needed
-                      </span>
-                    </span>
-                  </span>
-                  <Building2
-                    className="w-5 h-5 text-primary"
-                    aria-hidden="true"
-                  />
-                </label>
-
+          {step===4&&confirmedOrder&&(
+            <section className={panel+" p-6 sm:p-10 text-center"}>
+              <CheckCircle2 className="w-12 h-12 text-primary mx-auto mb-3" aria-hidden="true"/>
+              <h2 className="font-headline font-semibold text-primary checkout-heading">Order Confirmed</h2>
+              <p className="checkout-address text-on-surface-variant mt-2">Thank you, {chkName}! Your keepsakes are now queued for archival printing.</p>
+              <div className="mt-4 inline-flex px-5 py-2 rounded-full bg-primary-container text-primary font-mono text-sm">ORDER #{confirmedOrder.orderNumber}</div>
+              <p className="checkout-small text-on-surface-variant mt-3">Estimated Dispatch: {confirmedOrder.estimatedDispatch} · Test payment method: {confirmedOrder.paymentMethod}</p>
+              <div className="mt-5 text-left border-t border-outline-variant">
+                {confirmedOrder.items.map((item,idx)=><div key={item.productId+"-"+idx} className="py-3 flex items-center gap-3 border-b border-outline-variant"><NativeMediaImage src={item.uploadedPhoto?.dataUrl||catalogueImageSrc(item.img,item.productId)} alt={item.name} className="w-12 h-12 rounded-md object-cover border border-outline-variant shrink-0"/><div className="flex-1 min-w-0"><span className="font-semibold text-sm text-primary break-words">{item.name} (x{item.qty})</span>{item.uploadedPhoto&&<span className="block text-xs text-on-surface-variant truncate">{item.uploadedPhoto.fileName}</span>}{item.googleDriveLink&&<span className="block text-xs text-on-surface-variant">Google Drive link attached</span>}</div><strong className="text-sm text-primary tabular-nums">{formatINR(item.price*item.qty)}</strong></div>)}
               </div>
-
-              <div className="mt-6 flex items-center justify-between">
-                <button
-                  type="button"
-                  onClick={() => setStep(3)}
-                  className="px-5 py-2.5 rounded-full border border-outline-variant text-primary font-label text-xs font-semibold hover:bg-primary-container cursor-pointer"
-                >
-                  Back
-                </button>
-                <button
-                  type="button"
-                  disabled={isPlacing}
-                  onClick={handleConfirmOrder}
-                  className="inline-flex items-center gap-2 px-7 py-3 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold shadow-sm hover:opacity-95 cursor-pointer disabled:opacity-60"
-                >
-                  <Lock className="w-4 h-4" aria-hidden="true" />
-                  <span>
-                    {isPlacing
-                      ? "Confirming Order..."
-                      : "Place Test Order - No Payment"}
-                  </span>
-                </button>
-              </div>
-            </section>
-          )}
-
-          {/* Step 5: Order Confirmation */}
-          {step === 5 && confirmedOrder && (
-            <section className="bg-surface-container-lowest rounded-xl border-4 border-tertiary border-gold-frame p-8 md:p-10 shadow-sm text-center">
-              <div className="w-16 h-16 rounded-full bg-primary-container text-primary inline-flex items-center justify-center mx-auto mb-3">
-                <CheckCircle2 className="w-8 h-8" aria-hidden="true" />
-              </div>
-              <h2 className="font-headline text-3xl font-semibold text-primary">
-                Order Confirmed
-              </h2>
-              <p className="text-sm md:text-base text-on-surface-variant mt-2 max-w-lg mx-auto">
-                Thank you, {chkName}! Your keepsakes are now queued for archival
-                printing at our Bengaluru studio.
-              </p>
-
-              <div className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-primary-container text-primary font-mono text-sm font-medium mt-5">
-                ORDER #{confirmedOrder.orderNumber}
-              </div>
-
-              <p className="text-xs text-on-surface-variant mt-3">
-                Estimated Dispatch: {confirmedOrder.estimatedDispatch} · Paid via{" "}
-                {confirmedOrder.paymentMethod}
-              </p>
-
-              <div className="mt-6 text-left border-t border-outline-variant pt-5 flex flex-col gap-3">
-                <p className="font-label text-xs font-semibold text-secondary uppercase tracking-wider">
-                  Confirmed Keepsakes &amp; Customer Photos
-                </p>
-                {confirmedOrder.items.map((item, idx) => (
-                  <div
-                    key={`${item.productId}-${idx}`}
-                    className="flex items-center justify-between gap-3 p-3 rounded-xl bg-surface border border-outline-variant"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <NativeMediaImage
-                        src={item.uploadedPhoto?.dataUrl || catalogueImageSrc(item.img, item.productId)}
-                        alt={item.uploadedPhoto?.fileName || item.name}
-                        className="w-12 h-12 rounded-md object-cover border border-tertiary shrink-0"
-                      />
-                      <div className="min-w-0">
-                        <p className="font-headline text-sm font-semibold text-primary truncate">
-                          {item.name} (×{item.qty})
-                        </p>
-                        {item.uploadedPhoto && (
-                          <p className="text-[11px] text-on-surface-variant truncate">
-                            Uploaded Photo: {item.uploadedPhoto.fileName}
-                          </p>
-                        )}
-                        {item.googleDriveLink && (
-                          <p className="text-[11px] text-on-surface-variant truncate">
-                            Google Drive Link: {item.googleDriveLink}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                    <span className="font-title text-sm font-semibold text-primary tabular-nums shrink-0">
-                      {formatINR(item.price * item.qty)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-
-              <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-                <Link
-                  href="/profile?tab=orders"
-                  className="px-6 py-3 rounded-full bg-primary text-on-primary font-label text-sm font-semibold hover:bg-secondary"
-                >
-                  Track Order &amp; History
-                </Link>
-                <Link
-                  href="/"
-                  className="px-6 py-3 rounded-full border border-outline-variant text-primary font-label text-sm font-semibold hover:bg-primary-container"
-                >
-                  Return to Storefront
-                </Link>
-              </div>
+              <div className="mt-6 flex flex-wrap justify-center gap-3"><Link href="/orders" className="rounded-md px-5 py-3 bg-primary text-on-primary text-sm font-semibold">View Orders</Link><Link href="/" className="rounded-md px-5 py-3 border border-outline-variant text-primary text-sm font-semibold">Return to Storefront</Link></div>
             </section>
           )}
         </div>
 
-        {/* Persistent Bag Summary (Right Column, not a navigation sidebar) */}
-        <aside className={`lg:col-span-4 bg-surface-container-lowest rounded-xl border border-outline-variant p-6 shadow-sm sticky top-24 ${step === 1 ? "block" : "max-[767px]:hidden"}`}>
-          <h2 className="font-headline text-2xl font-semibold text-primary pb-3 border-b border-outline-variant">
-            Bag Summary
-          </h2>
-          <div className="py-3 border-b border-outline-variant flex flex-col gap-2.5">
-            {(confirmedOrder ? confirmedOrder.items : cart).map((item, idx) => (
-              <div
-                key={`${item.productId}-${idx}`}
-                className="flex items-center gap-2.5 text-xs"
-              >
-                <NativeMediaImage
-                  src={item.uploadedPhoto?.dataUrl || catalogueImageSrc(item.img, item.productId)}
-                  alt={item.uploadedPhoto?.fileName || item.name}
-                  className="w-10 h-10 rounded object-cover border border-tertiary shrink-0"
-                />
-                <div className="flex-1 min-w-0">
-                  <p className="font-semibold text-primary truncate">
-                    {item.name}
-                  </p>
-                  <p className="text-[11px] text-on-surface-variant truncate">
-                    Qty {item.qty}
-                    {item.uploadedPhoto
-                      ? ` · ${item.uploadedPhoto.fileName}`
-                      : item.googleDriveLink
-                      ? " · Google Drive Link"
-                      : ""}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
-          <dl className="flex flex-col gap-2.5 py-4 border-b border-outline-variant text-sm">
-            <div className="flex justify-between">
-              <dt className="text-on-surface-variant">
-                Items ({displayCount})
-              </dt>
-              <dd className="tabular-nums font-semibold">
-                {formatINR(displaySubtotal)}
-              </dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-on-surface-variant">Insured Delivery</dt>
-              <dd className="text-primary font-label text-xs font-semibold">
-                Free
-              </dd>
-            </div>
-          </dl>
-          <div className="flex justify-between pt-4">
-            <span className="font-headline text-xl font-semibold text-primary">
-              Total
-            </span>
-            <span className="font-headline text-2xl font-semibold text-primary tabular-nums">
-              {formatINR(displayTotal)}
-            </span>
-          </div>
+        <aside data-checkout-price className="flex flex-col gap-3 min-w-0 lg:sticky lg:top-24" aria-label="Price details">
+          <h2 className="checkout-heading font-headline font-semibold text-primary px-1">Price Details</h2>
+          <section className={panel+" px-4 sm:px-5 py-4"}>
+            <dl className="flex flex-col gap-4 text-sm">
+              <div className="flex justify-between items-start gap-3 text-on-surface"><dt>Selling Price ({displayCount} {displayCount===1?"item":"items"})</dt><dd className="font-semibold text-primary tabular-nums whitespace-nowrap">{formatINR(displaySubtotal)}</dd></div>
+              <div className="flex justify-between items-start gap-3"><dt>Insured delivery &amp; packaging</dt><dd className="text-primary font-semibold text-xs whitespace-nowrap">Complimentary</dd></div>
+              <div className="flex items-center justify-between gap-3 border-t border-outline-variant pt-4"><dt className="font-semibold text-primary">Total Amount</dt><dd className="font-title font-semibold text-lg text-primary tabular-nums whitespace-nowrap">{formatINR(displayTotal)}</dd></div>
+            </dl>
+            <div className="mt-4 rounded-md bg-primary-container/40 px-3 py-2.5 flex items-center gap-2 text-xs text-primary"><Lock className="h-4 w-4 shrink-0" aria-hidden="true"/>Secure checkout · complimentary studio packaging</div>
+          </section>
+          {step!==4&&<section data-checkout-continue className={panel+" p-3 flex items-center justify-between gap-3"}>
+            <div className="min-w-0"><span className="text-[11px] text-on-surface-variant block">Total payable</span><span className="font-title font-semibold text-xl text-primary tabular-nums">{formatINR(displayTotal)}</span></div>
+            <button type="button" onClick={continueCheckout} disabled={isPlacing} aria-label={step===1?"Continue to Order Summary":step===2?"Continue to Payment":"Place Test Order - No Payment"} className="min-w-[110px] sm:min-w-[145px] rounded-md bg-gold-shimmer text-on-tertiary px-4 py-3 text-sm font-semibold shadow-sm inline-flex items-center justify-center gap-2 hover:opacity-95 disabled:opacity-60">
+              {step===3?(isPlacing?"Confirming...":"Place Test Order"):"Continue"}
+              {step===3?<Lock className="w-4 h-4 shrink-0" aria-hidden="true"/>:<ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true"/>}
+            </button>
+          </section>}
         </aside>
       </div>
+      {addressModal&&<CheckoutAddressModal key={addressModal} profileName={chkName} profileEmail={chkEmail} profilePhone={chkPhone} initialNotes={deliveryNotes} firstAddress={addresses.length===0} contactOnly={addressModal==="contact"} onClose={()=>setAddressModal(null)} onSave={saveNewAddress} onSaveContact={saveContact}/>}
     </main>
   );
 }

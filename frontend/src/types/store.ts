@@ -248,6 +248,11 @@ export interface CustomerOrder {
   customerEmail?: string;
   customerName?: string;
   date: string;
+  createdAt?: string;
+  lifecycleStatus?: "Cancelled" | "Returned";
+  photoRetentionDueAt?: string;
+  photoRetentionExpiredAt?: string;
+  photoRetentionCount?: number;
   status: OrderStage;
   stageIndex: number; // 0 to 8
   stageHistory?: Record<number, string>;
