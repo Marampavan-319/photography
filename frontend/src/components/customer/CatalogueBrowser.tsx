@@ -145,6 +145,7 @@ export function CatalogueBrowser({
         <>
           <div
             ref={carouselRef}
+            data-catalogue-results
             className="flex gap-3 overflow-x-auto overflow-y-hidden pb-3 snap-x snap-mandatory touch-pan-x overscroll-x-contain scroll-smooth [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             aria-label="Browse products horizontally"
             tabIndex={0}
@@ -152,7 +153,7 @@ export function CatalogueBrowser({
             {catalogueCards.map(({ product, option, title }) => (
               <div
                 key={`${product.id}-${option.label}`}
-                className="min-w-0 flex-[0_0_calc((100%-0.75rem)/2)] sm:flex-[0_0_calc((100%-1.5rem)/3)] lg:flex-[0_0_calc((100%-2.25rem)/4)] snap-start"
+                className="min-w-0 flex-[0_0_calc((100%-0.75rem)/2)] sm:flex-[0_0_calc((100%-1.5rem)/3)] lg:flex-[0_0_calc((100%-3rem)/5)] snap-start"
               >
                 <ProductCard
                   product={product}

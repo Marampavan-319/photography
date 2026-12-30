@@ -145,8 +145,8 @@ export const PRODUCTS: Product[] = [
     dimensionsLabel: "Available Size",
     materialLabel: "Finish",
     sizeOptions: [
-      { label: "12 × 8", price: NaN },
-      { label: "12 × 18", price: NaN },
+      { label: "12 × 8", price: NaN, img: catalogueAsset("frame_12x8", "mp-frames-01", "12 × 8") },
+      { label: "12 × 18", price: NaN, img: catalogueAsset("frame_12x18", "mp-frames-01", "12 × 18") },
     ],
     optionGroups: [
       {
@@ -177,8 +177,8 @@ export const PRODUCTS: Product[] = [
     dimensionsLabel: "Available Size",
     materialLabel: "Format",
     sizeOptions: [
-      { label: "3 Pages", price: NaN },
-      { label: "6 Pages", price: NaN },
+      { label: "3 Pages", price: NaN, img: catalogueAsset("calendar_3p", "mp-calendars-01", "3 Pages") },
+      { label: "6 Pages", price: NaN, img: catalogueAsset("calendar_6p", "mp-calendars-01", "6 Pages") },
     ],
     optionGroups: [
       {

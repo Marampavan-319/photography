@@ -1,0 +1,10 @@
+const assert=require("node:assert/strict"),fs=require("fs"),path=require("path"),ts=require("typescript"),Module=require("module");
+const file=path.resolve(__dirname,"../src/lib/cart-photo-selection.ts"),m=new Module(file,module);m._compile(ts.transpileModule(fs.readFileSync(file,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,file);
+const {getCartPhotos,getCartPhoto,replaceCartPhotoAt}=m.exports;
+const a={fileName:"a.png",backendPath:"owner/original",dataUrl:"signed",fileSize:123,mimeType:"image/png"},b={...a,fileName:"b.png"},next={...b,backendPath:"owner/replaced"};
+const single={cartItemId:"single",qty:2,price:399,options:{Size:"12 x 8"},uploadedPhoto:a};
+const combo={cartItemId:"combo",qty:3,price:749,uploadedPhotos:[{groupId:"frames",requiredCount:2,photos:[a,b]},{groupId:"calendar",requiredCount:1,photos:[a]},{groupId:"drive",submissionType:"drive",googleDriveLink:"https://drive.google.com/test",photos:[]}]};
+const lines=[single,combo];let updated=replaceCartPhotoAt(lines,{cartItemId:"single",index:0},next);assert.equal(updated[0].uploadedPhoto,next);assert.equal(updated[0].price,single.price);assert.equal(updated[0].qty,single.qty);assert.equal(updated[1],combo);assert.equal(single.uploadedPhoto,a);
+updated=replaceCartPhotoAt(lines,{cartItemId:"combo",groupId:"frames",index:1},next);assert.equal(updated[1].uploadedPhotos[0].photos[0],a);assert.equal(updated[1].uploadedPhotos[0].photos[1],next);assert.equal(updated[1].uploadedPhotos[1],combo.uploadedPhotos[1]);assert.equal(updated[1].uploadedPhotos[0].requiredCount,2);assert.equal(combo.uploadedPhotos[0].photos[1],b);
+for(const target of [{cartItemId:"unknown",index:0},{cartItemId:"combo",groupId:"drive",index:0},{cartItemId:"combo",groupId:"frames",index:2},{cartItemId:"single",index:-1},{cartItemId:"single",index:1}]) {assert.equal(getCartPhoto(lines,target),undefined);assert.equal(replaceCartPhotoAt(lines,target,next),lines)}
+assert.equal(getCartPhotos(combo,"drive").length,0);console.log("PASS: cart photo replacement preserves other groups, photo counts, quantity and price; invalid and Drive targets are rejected.");

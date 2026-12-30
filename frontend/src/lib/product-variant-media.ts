@@ -1,5 +1,6 @@
 import type { Product, ComboOption } from "@/types/store";
 import { CATALOGUE_IMAGE_PLACEHOLDER, catalogueImageSrc } from "@/lib/catalogue-image-src";
+import { CATALOGUE_IMAGE_SLOTS } from "@/lib/catalogue-image-slots";
 
 export type ProductVariantMediaRow = {
   id: string;
@@ -56,7 +57,11 @@ export function productVariantMedia(product: Product, sku: string, size: string,
   const selected = scopedVariantMedia(product.id, sku, product.name + " " + size, records);
   if (selected.length) return selected;
   const variant = product.sizeOptions.find(option => option.label === size);
-  const explicitImage = variant?.img || (product.sizeOptions.length === 1 ? product.gallery[0] || product.img : undefined);
+  // Admin metadata can omit size-specific images. The exact registered SKU
+  // provides a stable initial Storage URL without borrowing another variant.
+  const exact = Object.entries(CATALOGUE_IMAGE_SLOTS).find(([, slots]) =>
+    slots.some(([entity, variantSku, , primary]) => entity === product.id && variantSku === sku && primary));
+  const explicitImage = variant?.img || (exact ? "/images/" + exact[0] : undefined) || (product.sizeOptions.length === 1 ? product.gallery[0] || product.img : undefined);
   return [{ kind: "image", src: explicitImage ? catalogueImageSrc(explicitImage, product.id) : CATALOGUE_IMAGE_PLACEHOLDER, alt: product.name + " " + size }];
 }
 

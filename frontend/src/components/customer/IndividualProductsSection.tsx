@@ -5,7 +5,7 @@ import Image from "next/image";
 import { catalogueThumbnailProps, catalogueImageSrc } from "@/lib/catalogue-image-src";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { CATEGORIES } from "@/data/catalogue";
+import { CATEGORIES, PRODUCTS } from "@/data/catalogue";
 
 export function IndividualProductsSection() {
   const carouselRef = useRef<HTMLDivElement>(null);
@@ -71,15 +71,15 @@ export function IndividualProductsSection() {
         <div
           ref={carouselRef}
           className="flex gap-3 md:grid md:grid-cols-3 lg:grid-cols-5 lg:gap-3 md:gap-4 overflow-x-auto md:overflow-x-visible overflow-y-hidden md:overflow-y-visible pb-3 md:pb-0 snap-x snap-mandatory md:snap-none touch-pan-x md:touch-auto overscroll-x-contain md:overscroll-x-auto scroll-smooth md:scroll-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          aria-label="Browse product categories horizontally"
+          aria-label="Browse individual products horizontally"
           tabIndex={0}
         >
-          {CATEGORIES.map((cat) => {
-            const href = `/products?category=${encodeURIComponent(cat.name)}`;
+          {CATEGORIES.flatMap((cat) => PRODUCTS.filter((product) => product.category === cat.name).map((product) => ({ cat, product }))).map(({ cat, product }) => {
+            const href = `/products/${encodeURIComponent(product.id)}`;
 
             return (
               <Link
-                key={cat.name}
+                key={product.id}
                 href={href}
                 className="group min-w-0 flex-[0_0_calc((100%-0.75rem)/2)] md:w-auto md:flex-none snap-start md:snap-none bg-surface-container-lowest rounded-xl border border-outline-variant overflow-hidden flex flex-col shadow-sm hover:shadow-md hover:border-tertiary transition-all lg:rounded-lg"
               >
@@ -98,7 +98,7 @@ export function IndividualProductsSection() {
                     {cat.subtitle}
                   </p>
                   <span className="mt-3 inline-flex items-center text-xs sm:text-sm font-semibold text-secondary lg:mt-2 lg:text-[11px] lg:whitespace-nowrap">
-                    Explore products <span className="ml-1" aria-hidden="true">→</span>
+                    View product <span className="ml-1" aria-hidden="true">→</span>
                   </span>
                 </div>
               </Link>
@@ -110,7 +110,7 @@ export function IndividualProductsSection() {
           <div
             className="relative mx-auto mt-2 h-1 w-24 sm:w-32 overflow-hidden rounded-full bg-[#E9E1D2] md:hidden"
             role="progressbar"
-            aria-label="Product categories scroll position"
+            aria-label="Individual products scroll position"
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={

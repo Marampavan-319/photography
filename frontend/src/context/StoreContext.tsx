@@ -7,6 +7,7 @@ import { refreshBackendColleges, backendQuote, installBackendSessionSync, refres
 import { usePathname } from "next/navigation";
 import { repriceCart, currentCartPrice, resolveProductSubmissionRule, resolveComboSubmissionRequirements } from "@/lib/catalogue-pricing";
 import { serializeGuestCart, restoreGuestCart } from "@/lib/guest-cart-storage";
+import { getCartPhoto, replaceCartPhotoAt, type CartPhotoTarget } from "@/lib/cart-photo-selection";
 import { customerPageResources, isPartnerRoute, CUSTOMER_POLL_MS, customerPollingDue, type CustomerDataResource } from "@/lib/customer-page-data";
 
 import React, {
@@ -455,6 +456,7 @@ interface StoreContextValue {
   }) => { ok: boolean; error?: string };
 
   updateCartQty: (cartItemId: string, delta: number) => void;
+  replaceCartPhoto: (target: CartPhotoTarget, photo: UploadedCustomerPhoto) => Promise<{ok:true}|{ok:false; error:string}>;
 
   removeFromCart: (cartItemId: string) => void;
 
@@ -922,15 +924,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
 
   const commitCart=useCallback((change:(previous:CartItem[])=>CartItem[])=>{
-    if(cartCheckout.current)return;
+    if(cartCheckout.current)return Promise.resolve(false);
     const next=change(cartCurrent.current);cartCurrent.current=next;setCart(next);
     const owner=backendProfile()?.id;
     if(currentBackendRole()!=="customer"||!owner){
       // Guest persistence contains selection identifiers only, never prices or uploaded personal data.
-      writeLS(accountStorageKey(STORAGE_KEYS.CART,null),serializeGuestCart(next));return;
+      writeLS(accountStorageKey(STORAGE_KEYS.CART,null),serializeGuestCart(next));return Promise.resolve(true);
     }
     const revision=++cartRevision.current,epoch=resourceEpoch.current;cartDirty.current=true;
-    void backendSaveCart(next).then(()=>{if(resourceEpoch.current===epoch&&cartRevision.current===revision&&backendProfile()?.id===owner)cartDirty.current=false;}).catch(()=>{if(resourceEpoch.current===epoch&&cartRevision.current===revision)showToast("Cart changes not saved. Retry before leaving this page.","error");});
+    return backendSaveCart(next).then(()=>{const same=resourceEpoch.current===epoch&&backendProfile()?.id===owner;if(same&&cartRevision.current===revision)cartDirty.current=false;return same;}).catch(()=>{if(resourceEpoch.current===epoch&&cartRevision.current===revision)showToast("Cart changes not saved. Retry before leaving this page.","error");return false;});
   },[showToast]);
 
   const commitState=useCallback(async(...args: [field:"wishlist",change:(prev:string[])=>string[]] | [field:"addresses",change:(prev:SavedAddress[])=>SavedAddress[]])=>{
@@ -1743,6 +1745,27 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
 
 
+  const replaceCartPhoto = useCallback(async(target:CartPhotoTarget, photo:UploadedCustomerPhoto):Promise<{ok:true}|{ok:false;error:string}> => {
+    if(!sessionReady || !ensureCustomerCartReady())return {ok:false,error:"Your cart is not ready. Please try again."};
+    const original=getCartPhoto(cartCurrent.current,target);
+    if(!original)return {ok:false,error:"This uploaded photo is no longer in your cart."};
+    if(photo.backendPath || !/^data:image\/(jpeg|png|webp);base64,/i.test(photo.dataUrl))return {ok:false,error:"Please choose a valid JPG, PNG or WebP photo."};
+    const epoch=resourceEpoch.current,owner=currentBackendRole()==="customer"?backendProfile()?.id:null;
+    const stillCurrent=()=>resourceEpoch.current===epoch && (currentBackendRole()==="customer"?backendProfile()?.id:null)===owner;
+    let replacement=photo;
+    try {
+      if(owner) replacement={...photo,backendPath:await backendCartPhotoPath(photo)};
+      // Upload first. Never overwrite an item that changed while uploading or after a session change.
+      if(!stillCurrent() || cartCheckout.current || getCartPhoto(cartCurrent.current,target)!==original)return {ok:false,error:"Your cart changed. Please reopen the photo and try again."};
+      const saved=await commitCart(lines=>replaceCartPhotoAt(lines,target,replacement));
+      if(!saved){
+        if(stillCurrent() && !cartCheckout.current && getCartPhoto(cartCurrent.current,target)===replacement)await commitCart(lines=>replaceCartPhotoAt(lines,target,original));
+        return {ok:false,error:"Could not confirm the replacement. Please retry before checkout."};
+      }
+      showToast("Photo replaced.","success");return {ok:true};
+    }catch{return {ok:false,error:"Could not upload the replacement. Your previous photo was not changed."};}
+  },[sessionReady,ensureCustomerCartReady,commitCart,showToast]);
+
   const updateCartQty = useCallback((cartItemId: string, delta: number) => {
 
     if(!ensureCustomerCartReady())return;
@@ -2188,6 +2211,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         addComboToCart,
 
         updateCartQty,
+        replaceCartPhoto,
 
         removeFromCart,
 

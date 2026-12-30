@@ -664,6 +664,11 @@ export function backendSaveCart(lines:CartItem[]):Promise<void>{
  const pending=cartWrites.catch(()=>{}).then(run);cartWrites=pending;return pending;
 }
 export function flushBackendCart():Promise<void>{return cartWrites;}
+export async function backendCartPhotoPreview(path:string):Promise<string>{
+ const g=readGeneration,owner=read()?.user.id;
+ if(!owner||role!=="customer"||!path.startsWith(owner+"/"))throw Error("Customer photo access required.");
+ const result=await photoURL(path);assertGeneration(g);return result;
+}
 export async function backendCartPhotoPath(photo:UploadedCustomerPhoto):Promise<string>{
  const g=readGeneration,owner=read()?.user.id;
  if(!owner||role!=="customer")throw Error("Customer sign-in required.");

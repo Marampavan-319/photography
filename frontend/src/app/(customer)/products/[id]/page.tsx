@@ -3,9 +3,9 @@ import Image from "next/image";
 import { NativeMediaImage } from "@/components/shared/NativeMediaImage";
 
 
-import React, { Suspense, use, useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   Check,
@@ -24,7 +24,7 @@ import { customerPurchaseReadiness, customerPurchaseLabel } from "@/lib/customer
 import { ProductCard } from "@/components/customer/ProductCard";
 import { VariantDropdown } from "@/components/shared/VariantDropdown";
 import { productWishlistKey } from "@/lib/product-wishlist";
-import { fetchBackendProductVariantMedia } from "@/lib/backend-v2";
+import { backendInventory, fetchBackendProductVariantMedia } from "@/lib/backend-v2";
 import { productVariantMedia, selectedProductMediaIndex, stepProductMedia, type ProductVariantMediaRow } from "@/lib/product-variant-media";
 import { CustomerPhotoUpload } from "@/components/customer/CustomerPhotoUpload";
 import { GoogleDriveLinkInput } from "@/components/customer/GoogleDriveLinkInput";
@@ -34,56 +34,48 @@ import {
   validateGoogleDriveLink,
 } from "@/lib/driveLink";
 import type { Product, UploadedCustomerPhoto, UploadedPhotoGroup } from "@/types/store";
-import { isProductPaused, readProductStock, productVariantStockKey, type ProductStock } from "@/lib/portal-data";
+import { isProductPaused, productVariantStockKey, type ProductStock } from "@/lib/portal-data";
 
-export default function ProductDetailsPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+const EMPTY_INVENTORY: ReturnType<typeof backendInventory> = [];
+const serverInventory = () => EMPTY_INVENTORY;
+function subscribeInventory(callback: () => void) {
+  window.addEventListener("mp-portal-data-updated", callback);
+  window.addEventListener("storage", callback);
+  return () => {
+    window.removeEventListener("mp-portal-data-updated", callback);
+    window.removeEventListener("storage", callback);
+  };
+}
+
+export default function ProductDetailsPage() {
   return (
     <Suspense
       fallback={
-        <main className="flex-1 grid place-items-center py-16 text-sm text-on-surface-variant">
-          Checking product availability...
+        <main aria-busy="true" aria-label="Loading product details" className="flex-1 w-full max-w-[1800px] mx-auto px-3 sm:px-5 lg:px-6 xl:px-8 py-6 sm:py-8">
+          <div className="h-5 w-40 rounded bg-surface-container-high mb-6" />
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.16fr)_minmax(0,0.82fr)_minmax(0,0.91fr)] gap-6 lg:gap-4 xl:gap-6 2xl:gap-8 items-start">
+            <div className="h-72 sm:h-80 md:h-[420px] lg:h-auto lg:aspect-square rounded-xl bg-[#FAF6EE] border border-outline-variant" />
+            <div className="space-y-3"><div className="h-7 w-3/4 rounded bg-surface-container-high"/><div className="h-20 rounded bg-surface-container-high"/></div>
+            <div className="hidden lg:block aspect-square rounded-xl border border-outline-variant bg-surface-container-lowest" />
+          </div>
         </main>
       }
     >
-      <ProductDetailsResolver params={params} />
+      <ProductDetailsResolver />
     </Suspense>
   );
 }
 
-function ProductDetailsResolver({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
-  const { id } = use(params);
+function ProductDetailsResolver() {
+  const { id } = useParams<{ id: string }>();
   const searchParams = useSearchParams();
   const initialSizeParam = searchParams.get("size") || "";
   const product = getProductById(id);
-  const [paused, setPaused] = useState(false);
-  const [stockMap, setStockMap] = useState<ProductStock>({});
-  const [availabilityReady, setAvailabilityReady] = useState(false);
-
-  useEffect(() => {
-    const refreshAvailability = () => {
-      setPaused(isProductPaused(id));
-      setStockMap(readProductStock());
-    };
-    const timer = window.setTimeout(() => {
-      refreshAvailability();
-      setAvailabilityReady(true);
-    }, 0);
-    window.addEventListener("mp-portal-data-updated", refreshAvailability);
-    window.addEventListener("storage", refreshAvailability);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener("mp-portal-data-updated", refreshAvailability);
-      window.removeEventListener("storage", refreshAvailability);
-    };
-  }, [id]);
+  // The snapshot is available synchronously on client navigation; inventory
+  // readiness still gates purchases in ProductDetailsInner.
+  const inventory = useSyncExternalStore(subscribeInventory, backendInventory, serverInventory);
+  const paused = inventory.length > 0 && isProductPaused(id);
+  const stockMap: ProductStock = useMemo(() => Object.fromEntries(inventory.map(row => [row.sku, row.stock])), [inventory]);
 
   if (!product) {
     return (
@@ -105,8 +97,6 @@ function ProductDetailsResolver({
       </main>
     );
   }
-
-  if (!availabilityReady) return <main className="flex-1 grid place-items-center py-16 text-sm text-on-surface-variant">Checking product availability...</main>;
 
   if (paused) {
     return (
@@ -233,7 +223,7 @@ function ProductDetailsInner({
       delete content.dataset.scrolling;
     };
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const layout = productLayoutRef.current;
     const media = mainMediaRef.current;
     if (!layout || !media) return;
@@ -468,7 +458,7 @@ function ProductDetailsInner({
     }
 
     setPhotoError("");
-    if(buyNow){setMobileDetailsOpen(false);router.push("/checkout?mode=buy-now");return;}
+    if(buyNow){setMobileDetailsOpen(false);router.push(isLoggedIn ? "/checkout?mode=buy-now" : "/customer/auth");return;}
     setAddedJustNow(true);
     window.setTimeout(() => setAddedJustNow(false), 1800);
 
@@ -489,14 +479,7 @@ function ProductDetailsInner({
           Home
         </Link>
         <span>/</span>
-        <Link
-          href={`/products?category=${encodeURIComponent(product.category)}`}
-          className="hover:text-primary"
-        >
-          {product.category}
-        </Link>
-        <span>/</span>
-        <span className="text-primary">{product.name}</span>
+        <span className="text-primary" aria-current="page">{product.name}</span>
       </nav>
 
       {/* Three-column product layout: gallery, product details, purchase. */}

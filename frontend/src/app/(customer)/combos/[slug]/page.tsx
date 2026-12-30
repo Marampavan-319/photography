@@ -1,10 +1,11 @@
 "use client";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Check, ChevronLeft, ChevronRight, Heart, Minus, Plus, Play, ShoppingBag, X } from "lucide-react";
 import { getComboBySlug } from "@/data/combos";
+import { comboWishlistKey } from "@/lib/combo-wishlist";
 import { formatINR } from "@/data/catalogue";
 import { resolveComboSubmissionRequirements } from "@/lib/catalogue-pricing";
 import { comboRequirementUsesDriveLink, validateGoogleDriveLink } from "@/lib/driveLink";
@@ -19,20 +20,26 @@ import { NativeMediaImage } from "@/components/shared/NativeMediaImage";
 import type { UploadedCustomerPhoto, UploadedPhotoGroup } from "@/types/store";
 
 export default function ComboDetailPage() {
+  return <Suspense fallback={<main aria-busy="true" aria-label="Loading combo details" className="flex-1 w-full max-w-[1800px] mx-auto px-4 py-8"><div className="h-5 w-40 rounded bg-surface-container-high mb-6"/><div className="grid grid-cols-1 lg:grid-cols-3 gap-5"><div className="aspect-square rounded-xl bg-[#FAF6EE] border border-outline-variant"/><div className="space-y-3"><div className="h-7 w-3/4 rounded bg-surface-container-high"/><div className="h-20 rounded bg-surface-container-high"/></div></div></main>}><ComboDetailRoute /></Suspense>;
+}
+function ComboDetailRoute() {
   const { slug } = useParams<{slug:string}>();
-  return <ComboDetailInner key={slug} slug={slug} />;
+  const params = useSearchParams();
+  const initialOption = params.get("option") ?? "";
+  const initialUpgrade = params.get("upgrade") === "1";
+  return <ComboDetailInner key={`${slug}:${initialOption}:${initialUpgrade}`} slug={slug} initialOption={initialOption} initialUpgrade={initialUpgrade} />;
 }
 
-function ComboDetailInner({slug}:{slug:string}) {
+function ComboDetailInner({slug,initialOption,initialUpgrade}:{slug:string;initialOption:string;initialUpgrade:boolean}) {
   const router=useRouter();
   const combo=getComboBySlug(slug);
   const {addComboToCart,toggleWishlist,isWishlisted,hydrated,sessionReady,isLoggedIn,customerDataStatus,loadCustomerResource}=useStore();
   const purchaseReadiness=customerPurchaseReadiness(sessionReady,isLoggedIn,customerDataStatus);
   const purchaseRetry=purchaseReadiness==="inventory-error"||purchaseReadiness==="cart-error";
   const purchaseDisabled=purchaseReadiness!=="ready"&&!purchaseRetry;
-  const [selectedOptionId,setSelectedOptionId]=useState(combo?.options[0]?.id??"");
+  const [selectedOptionId,setSelectedOptionId]=useState(() => combo?.options.find(option => option.id === initialOption)?.id ?? combo?.options[0]?.id ?? "");
   const selectedOption=useMemo(()=>combo?.options.find(opt=>opt.id===selectedOptionId)??combo?.options[0],[combo,selectedOptionId]);
-  const [upgradeSelected,setUpgradeSelected]=useState(false);
+  const [upgradeSelected,setUpgradeSelected]=useState(() => Boolean(initialUpgrade && combo?.options.find(option => option.id === initialOption)?.upgradeOption));
   const [quantityInput,setQuantityInput]=useState("1");
   const [photoMap,setPhotoMap]=useState<Record<string,UploadedCustomerPhoto[]>>({});
   const [driveLinkMap,setDriveLinkMap]=useState<Record<string,string>>({});
@@ -76,7 +83,7 @@ function ComboDetailInner({slug}:{slug:string}) {
     fetchBackendProductVariantMedia(selectedOption.id,controller.signal).then(rows=>{if(!controller.signal.aborted)setMediaRows(rows)}).catch(()=>{});
     return()=>controller.abort();
   },[selectedOption?.id]);
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     const layout=layoutRef.current,frame=mediaRef.current;
     if(!layout||!frame)return;
     const sync=()=>layout.style.setProperty("--purchase-height",frame.getBoundingClientRect().height+"px");
@@ -128,7 +135,8 @@ function ComboDetailInner({slug}:{slug:string}) {
   const selectedAvailable=customerDataStatus.inventory==="ready"&&selectedStock>0&&!selectedPaused&&requirements.length>0;
   const unitPrice=selectedOption.price+(upgradeSelected&&selectedOption.upgradeOption?selectedOption.upgradeOption.extraPrice:0);
   const displayOptionTitle=selectedOption.comboTitle&&selectedOption.comboTitle!==selectedOption.tierLabel?selectedOption.tierLabel+" - "+selectedOption.comboTitle:selectedOption.tierLabel;
-  const saved=hydrated&&isWishlisted("combo:"+combo.slug);
+  const wishlistKey=comboWishlistKey(combo, selectedOption.id, upgradeSelected);
+  const saved=hydrated&&isWishlisted(wishlistKey);
   const clearField=()=>{setFieldError(null);setFormError("");setJustAdded(false);};
   function selectOption(id:string){
     if(id===selectedOptionId)return;
@@ -156,7 +164,7 @@ function ComboDetailInner({slug}:{slug:string}) {
     const res=addComboToCart({combo:combo!,option:selectedOption!,upgradeSelected,uploadedPhotos:groups,qty,buyNow});
     if(!res.ok){setFormError(res.error||"Unable to continue. Please retry.");return;}
     setFieldError(null);
-    if(buyNow){setOrderOpen(false);router.push("/checkout?mode=buy-now");return;}
+    if(buyNow){setOrderOpen(false);router.push(isLoggedIn ? "/checkout?mode=buy-now" : "/customer/auth");return;}
     setJustAdded(true);window.setTimeout(()=>setJustAdded(false),1800);
     if(!isDesktop)setOrderOpen(false);
   }
@@ -194,7 +202,7 @@ function ComboDetailInner({slug}:{slug:string}) {
               <button type="button" aria-label="Open combo image in full screen" onClick={()=>setViewerOpen(true)} className="w-full h-full cursor-zoom-in"><Image unoptimized width={800} height={800} src={currentMedia.src} alt={currentMedia.alt} className="w-full h-full object-contain"/></button>}
             </div>
             {media.length>1&&<><button type="button" aria-label="Previous combo media" onClick={()=>stepMedia(-1)} className="absolute left-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 text-primary shadow grid place-items-center"><ChevronLeft className="h-5 w-5"/></button><button type="button" aria-label="Next combo media" onClick={()=>stepMedia(1)} className="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 text-primary shadow grid place-items-center"><ChevronRight className="h-5 w-5"/></button></>}
-            <button type="button" onClick={()=>toggleWishlist("combo:"+combo.slug)} aria-label={saved?"Remove combo from favourites":"Add combo to favourites"} aria-pressed={saved} className={"absolute top-3 right-3 w-11 h-11 rounded-full bg-white/95 shadow grid place-items-center "+(saved?"text-rose-600":"text-primary")}><Heart className={"h-5 w-5 "+(saved?"fill-current":"")}/></button>
+            <button type="button" onClick={()=>toggleWishlist(wishlistKey)} disabled={!hydrated||!sessionReady} aria-label={saved?"Remove combo from favourites":"Add combo to favourites"} aria-pressed={saved} className={"absolute top-3 right-3 w-11 h-11 rounded-full bg-white/95 shadow grid place-items-center "+(saved?"text-rose-600":"text-primary")}><Heart className={"h-5 w-5 "+(saved?"fill-current":"")}/></button>
           </div>
         </div>
         {media.length>1&&<div className="lg:hidden flex flex-wrap items-center justify-center gap-2" aria-label="Combo media slides">{media.map((item,idx)=><button key={item.src} type="button" aria-label={"Go to combo "+item.kind+" "+(idx+1)} aria-current={idx===mediaIndex?"true":undefined} onClick={()=>setSelectedSrc(item.src)} className={"rounded-full grid place-items-center "+(item.kind==="video"?"h-6 w-6":"h-2.5 "+(idx===mediaIndex?"w-7":"w-2.5"))+" "+(idx===mediaIndex?"bg-primary text-white":"bg-outline-variant text-primary")}>{item.kind==="video"&&<Play className="h-3 w-3 fill-current"/>}</button>)}</div>}

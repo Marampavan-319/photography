@@ -41,7 +41,6 @@ export function Navbar() {
 
   const catRef = useRef<HTMLDivElement>(null);
   const profRef = useRef<HTMLDivElement>(null);
-  const searchRef = useRef<HTMLFormElement>(null);
   const searchToggleRef = useRef<HTMLButtonElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const searchPanelRef = useRef<HTMLDivElement>(null);
@@ -68,9 +67,17 @@ export function Navbar() {
   }, []);
 
   useEffect(() => {
-    if (searchOpen && window.matchMedia("(max-width: 639px)").matches) {
-      searchInputRef.current?.focus();
+    if (!searchOpen) return;
+    searchInputRef.current?.focus({ preventScroll: true });
+    function onEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      setSearchOpen(false);
+      setCatOpen(false);
+      searchToggleRef.current?.focus({ preventScroll: true });
     }
+    document.addEventListener("keydown", onEscape, true);
+    return () => document.removeEventListener("keydown", onEscape, true);
   }, [searchOpen]);
 
   // Manufacturer and the remaining Ambassador portal pages use their own portal headers.
@@ -82,6 +89,7 @@ export function Navbar() {
     e.preventDefault();
     const q = searchText.trim();
     setSearchOpen(false);
+    setCatOpen(false);
     router.push(q ? `/products?q=${encodeURIComponent(q)}` : "/products");
   }
 
@@ -139,8 +147,8 @@ export function Navbar() {
             }}
             aria-label={searchOpen ? "Close search" : "Open search"}
             aria-expanded={searchOpen}
-            aria-controls="customer-navbar-search"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-tertiary/70 bg-surface-container-lowest text-primary shadow-sm transition-colors hover:bg-primary-container md:hidden"
+            aria-controls="customer-navbar-search-panel"
+            className={`inline-flex h-9 w-9 items-center justify-center rounded-full border border-tertiary/70 text-primary shadow-sm transition-colors hover:bg-primary-container ${searchOpen ? "bg-primary-container" : "bg-surface-container-lowest"}`}
           >
             <Search className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -200,15 +208,16 @@ export function Navbar() {
       </div>
 
       <div
+        id="customer-navbar-search-panel"
         ref={searchPanelRef}
-        className={`${searchOpen ? "block" : "hidden"} md:block relative z-40 w-full min-w-0 border-t border-[#E8D8A8] bg-[#FFFDF7] px-3 sm:px-4 md:px-8 py-2.5 shadow-[0_5px_16px_rgba(142,105,35,0.08)] md:border-outline-variant md:bg-surface md:shadow-none`}
+        hidden={!searchOpen}
+        className="absolute inset-x-0 top-full z-40 w-full min-w-0 border-t border-[#E8D8A8] bg-[#FFFDF7] px-3 sm:px-4 md:px-8 py-2.5 shadow-[0_5px_16px_rgba(142,105,35,0.12)]"
       >
         <div className="w-full max-w-4xl mx-auto flex flex-row items-center gap-2 md:gap-3 min-w-0">
           <form
             id="customer-navbar-search"
-            ref={searchRef}
             onSubmit={handleSearchSubmit}
-            className={`${searchOpen ? "flex" : "hidden"} md:flex flex-1 min-w-0 w-auto`}
+            className="flex flex-1 min-w-0 w-auto"
           >
             <div className="relative w-full">
               <input name="product-search"
@@ -216,15 +225,11 @@ export function Navbar() {
                 type="search"
                 aria-label="Search products"
                 value={searchText}
-                onFocus={() => setSearchOpen(true)}
                 onChange={(e) => {
                   setSearchText(e.target.value);
                   setSearchOpen(true);
                 }}
-                onKeyDown={(e) => {
-                  if (e.key === "Escape") setSearchOpen(false);
-                }}
-                placeholder="Search albums, frames, cotton prints..."
+                placeholder="Search albums, frames, calendars..."
                 className="w-full min-w-0 rounded-full border border-outline-variant bg-surface-container-lowest px-4 sm:px-5 py-2.5 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
               />
               {searchOpen && searchText.trim() && (
@@ -251,7 +256,7 @@ export function Navbar() {
             </div>
           </form>
 
-          <div className={`${searchOpen ? "flex" : "hidden"} md:flex relative shrink-0 w-auto justify-end`} ref={catRef}>
+          <div className="flex relative shrink-0 w-auto justify-end" ref={catRef}>
             <button type="button" onClick={() => { setCatOpen((v) => !v); setProfOpen(false); }} aria-expanded={catOpen} aria-haspopup="true" className="inline-flex shrink-0 items-center gap-1 px-2.5 sm:px-4 py-2.5 rounded-full border border-tertiary bg-surface-container-lowest font-label text-[11px] sm:text-sm font-semibold text-primary hover:bg-primary-container transition-colors cursor-pointer shadow-sm">
               <span>Categories</span>
               <ChevronDown className={`w-4 h-4 transition-transform ${catOpen ? "rotate-180" : ""}`} aria-hidden="true" />
@@ -263,10 +268,10 @@ export function Navbar() {
               </div>
               <div className="mx-3 my-1 border-t border-gray-200" />
               {CATEGORIES.map((cat) => (
-                <Link key={cat.name} href={`/products?category=${encodeURIComponent(cat.name)}`} onClick={() => setCatOpen(false)} tabIndex={catOpen ? 0 : -1} className="block px-4 py-2.5 text-sm text-gray-700 transition-colors hover:bg-gray-100 hover:text-gray-950">{cat.name}</Link>
+                <Link key={cat.name} href={`/products?category=${encodeURIComponent(cat.name)}`} onClick={() => { setCatOpen(false); setSearchOpen(false); setSearchText(""); }} tabIndex={catOpen ? 0 : -1} className="block px-4 py-2.5 text-sm text-gray-700 transition-colors hover:bg-gray-100 hover:text-gray-950">{cat.name}</Link>
               ))}
               <div className="mx-3 my-1 border-t border-gray-200" />
-              <Link href="/products" onClick={() => setCatOpen(false)} tabIndex={catOpen ? 0 : -1} className="block px-4 py-2.5 text-sm font-semibold text-[#6b3d52] transition-colors hover:bg-gray-100">View all products</Link>
+              <Link href="/products" onClick={() => { setCatOpen(false); setSearchOpen(false); setSearchText(""); }} tabIndex={catOpen ? 0 : -1} className="block px-4 py-2.5 text-sm font-semibold text-[#6b3d52] transition-colors hover:bg-gray-100">View all products</Link>
             </div>
           </div>
 

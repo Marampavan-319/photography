@@ -12,6 +12,16 @@ function load(file) {
 }
 process.env.NEXT_PUBLIC_SUPABASE_URL = "https://test.invalid";
 const {productVariantMedia, comboVariantMedia, selectedProductMediaIndex, stepProductMedia} = load(path.join(root, "lib/product-variant-media.ts"));
+const {getProductById}=load(path.join(root,"data/catalogue.ts"));
+for(const [id,variants] of [["mp-frames-01",[["12 \u00d7 8","frame_12x8.jpg"],["12 \u00d7 18","frame_12x18.jpg"]]],["mp-calendars-01",[["3 Pages","calendar_3p.jpg"],["6 Pages","calendar_6p.jpg"]]]]) {
+  const p=getProductById(id);
+  for(const [size,filename] of variants) {
+    assert.equal(productVariantMedia(p,"not-loaded",size,[])[0].src.split("/").at(-1),filename);
+    const withoutImages={...p,sizeOptions:p.sizeOptions.map(option=>({...option,img:undefined}))};
+    const sku="product-"+id+"-Size="+encodeURIComponent(size);
+    assert.equal(productVariantMedia(withoutImages,sku,size,[])[0].src.split("/").at(-1),filename);
+  }
+}
 const product = { id: "album", name: "Album", sizeOptions: [{label:"A3", img:"/images/catalogue/album_premium.jpg"}, {label:"A4", img:"/images/catalogue/album_hardcover.jpg"}], gallery:["/images/catalogue/album_signature.jpg"] };
 const row = (id, sku, name, order, extra={}) => ({id,entity_id:"album",variant_sku:sku,bucket_name:"catalogue-images",storage_path:name,image_type:"gallery",alt_text:name,is_primary:false,is_active:true,display_order:order,...extra});
 const records = [

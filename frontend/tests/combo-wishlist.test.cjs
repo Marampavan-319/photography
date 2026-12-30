@@ -1,0 +1,18 @@
+const assert=require("node:assert/strict");
+const fs=require("node:fs"),path=require("node:path"),ts=require("typescript"),Module=require("node:module");
+const file=path.resolve(__dirname,"../src/lib/combo-wishlist.ts"),mod=new Module(file,module);
+mod._compile(ts.transpileModule(fs.readFileSync(file,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,file);
+const {comboWishlistKey,resolveComboWishlistEntry}=mod.exports;
+const combo={slug:"family-collection",name:"Family Collection",options:[{id:"family-budget",comboTitle:"Family Mini",tierLabel:"Budget Combo"},{id:"family-premium",comboTitle:"Family Memories",tierLabel:"Premium Combo",upgradeOption:{label:"Premium Album",extraPrice:600}}]};
+const base=comboWishlistKey(combo,"family-budget"),premium=comboWishlistKey(combo,"family-premium"),upgrade=comboWishlistKey(combo,"family-premium",true);
+assert.equal(base,"combo:family-collection");
+assert.equal(comboWishlistKey(combo),base);
+assert.equal(new Set([base,premium,upgrade]).size,3);
+assert.equal(resolveComboWishlistEntry(base,[combo]).option.id,"family-budget");
+assert.equal(resolveComboWishlistEntry(premium,[combo]).href,"/combos/family-collection?option=family-premium");
+assert.equal(resolveComboWishlistEntry(upgrade,[combo]).href,"/combos/family-collection?option=family-premium&upgrade=1");
+assert.equal(resolveComboWishlistEntry(upgrade,[combo]).upgrade,true);
+assert.match(resolveComboWishlistEntry(upgrade,[combo]).title,/Premium Album$/);
+assert.equal(comboWishlistKey(combo,"family-budget",true),base);
+for(const key of ["combo:missing","combo-option:family-collection:missing:base","combo-option:family-collection:family-budget:upgrade","combo-option:family-collection:%ZZ:base","combo-option:family-collection:family-budget:bad","mp-albums-01"]) assert.equal(resolveComboWishlistEntry(key,[combo]),undefined);
+console.log("PASS: combo edition, upgrade, legacy keys, URLs and invalid selections.");

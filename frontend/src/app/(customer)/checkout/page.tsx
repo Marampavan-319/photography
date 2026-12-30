@@ -38,7 +38,7 @@ function CheckoutRoute() {
       <h1 className="font-headline font-semibold text-primary">Sign in to checkout</h1>
       <p className="mt-3">{directCheckoutItem.name} · Quantity {directCheckoutItem.qty}</p>
       <p className="mt-2 text-on-surface-variant">Your Buy Now selection is ready. Sign in to continue, without changing your shopping bag.</p>
-      <Link href="/customer/auth?buyNow=1" className="mt-5 inline-flex rounded-full bg-primary text-on-primary px-6 py-3 font-semibold">Sign In</Link>
+      <Link href="/customer/auth" className="mt-5 inline-flex rounded-full bg-primary text-on-primary px-6 py-3 font-semibold">Sign In</Link>
     </main>
   );
   return <CheckoutInner key={profile.id+":"+buyNow} buyNow={buyNow} />;

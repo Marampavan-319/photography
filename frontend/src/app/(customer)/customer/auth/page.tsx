@@ -23,6 +23,7 @@ export default function CustomerAuthPage() {
   const {
     hydrated,
     isLoggedIn,
+    directCheckoutItem,
     profile,
     login,
 
@@ -93,7 +94,7 @@ export default function CustomerAuthPage() {
       // Authentication is complete; if navigation is slow, show the signed-in fallback instead of a stuck spinner.
       setLoginEmail("");setLoginPass("");
       setIsSubmittingLogin(false);
-      router.replace(new URLSearchParams(window.location.search).get("buyNow")==="1" ? "/checkout?mode=buy-now" : "/");
+      router.replace(directCheckoutItem ? "/checkout?mode=buy-now" : "/");
     } catch {
       setLoginError("Unable to sign in. Please try again.");
       setIsSubmittingLogin(false);
@@ -131,7 +132,7 @@ export default function CustomerAuthPage() {
       });
       if (!res.ok) { setRegError(res.error || "Please review your registration details."); return; }
       setRegEmail(""); setRegPass(""); setRegConfirm("");
-      router.replace(new URLSearchParams(window.location.search).get("buyNow")==="1" ? "/checkout?mode=buy-now" : "/");
+      router.replace(directCheckoutItem ? "/checkout?mode=buy-now" : "/");
     } catch { setRegError("Registration is unavailable. Please try again."); }
     finally { setIsSubmittingReg(false); }
   }
