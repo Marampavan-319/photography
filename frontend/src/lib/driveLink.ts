@@ -1,69 +1,15 @@
-import type { CategoryName, ComboPhotoRequirement, Product } from "@/types/store";
-
-export const DRIVE_LINK_CATEGORIES: readonly CategoryName[] = [
-  "Albums",
-  "Polaroids",
-  "Journal Books",
-  "Mini Albums",
-];
-
-/**
- * Only Albums, Polaroids, Journal Books, and Mini Albums accept Google Drive
- * links instead of direct file uploads.
- */
-export function requiresGoogleDriveLink(
-  category: CategoryName | "Combo Collection"
-): boolean {
-  return DRIVE_LINK_CATEGORIES.includes(category as CategoryName);
+import type { Product } from "@/types/store";
+import { resolveProductSubmissionRule, type ResolvedComboRequirement } from "@/lib/catalogue-pricing";
+// Submission behavior is determined by the database inventory SKU, not local category heuristics.
+export function requiresGoogleDriveLink(product:Product,selectedOptions:Record<string,string>):boolean {
+ return resolveProductSubmissionRule(product,selectedOptions)?.method==="drive";
 }
-
-/**
- * Resolves per-product submission type inside Combo Collections using the same
- * category rule (Albums, Polaroids, Journal Books, and Mini Albums use Google Drive Link).
- */
-export function comboRequirementUsesDriveLink(
-  requirement: Pick<ComboPhotoRequirement, "kind" | "label">
-): boolean {
-  if (
-    requirement.kind === "album" ||
-    requirement.kind === "polaroid" ||
-    requirement.kind === "journal"
-  ) {
-    return true;
-  }
-  const lower = (requirement.label || "").toLowerCase();
-  return (
-    lower.includes("mini album") ||
-    lower.includes("album") ||
-    lower.includes("polaroid") ||
-    lower.includes("journal") ||
-    lower.includes("journey book")
-  );
+export function comboRequirementUsesDriveLink(requirement:ResolvedComboRequirement):boolean {
+ return requirement.submissionMethod==="drive";
 }
-
-/**
- * Resolves how many direct upload photos an individual non-Drive product requires
- * for its currently selected options (e.g., 3-Page vs 6-Page Wall Calendar).
- */
-export function resolveProductRequiredPhotoCount(
-  product: Product,
-  selectedOptions: Record<string, string> = {}
-): number {
-  if (product.category === "Calendars") {
-    const sizeText = (selectedOptions["Size"] || product.sizeOptions[0]?.label || "").toLowerCase();
-    const match = sizeText.match(/(\d+)\s*page/);
-    if (match?.[1]) {
-      const parsed = Number(match[1]);
-      if (Number.isInteger(parsed) && parsed > 0) return parsed;
-    }
-  }
-  return 1;
+export function resolveProductRequiredPhotoCount(product:Product,selectedOptions:Record<string,string>={}):number {
+ const rule=resolveProductSubmissionRule(product,selectedOptions);return rule?.method==="upload"?rule.max:0;
 }
-
-/**
- * Validates that a customer-supplied string is a valid Google Drive URL
- * (folder or file share link) using https/http.
- */
 export function validateGoogleDriveLink(
   rawUrl: string
 ): { ok: true; url: string } | { ok: false; error: string } {

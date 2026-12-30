@@ -1,9 +1,13 @@
 "use client";
+import {useManufacturerResource} from "@/hooks/useManufacturerResource";
+import {ManufacturerLoadingState} from "@/components/manufacturer/ManufacturerLoadingState";
+import { catalogueImageSrc } from "@/lib/catalogue-image-src";
 import { backendStockUpdate } from "@/lib/backend-v2";
 import { backendPausedIds } from "@/lib/portal-data";
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useParams } from "next/navigation";
 import {
   ArrowLeft,
@@ -15,15 +19,15 @@ import {
 } from "lucide-react";
 import { getProductById, resolveProductPrice } from "@/data/catalogue";
 import {
-  PAUSED_PRODUCTS_KEY,
   readProductStock,
   productVariantStockKey,
   type ProductStock,
 } from "@/lib/portal-data";
-import { ManufacturerShell } from "@/components/ManufacturerShell";
-import { ManufacturerInventoryModal } from "@/components/ManufacturerInventoryModal";
+import { ManufacturerShell } from "@/components/manufacturer/ManufacturerShell";
+import { ManufacturerInventoryModal } from "@/components/manufacturer/ManufacturerInventoryModal";
 
 export default function ManufacturerProductDetailPage() {
+  const resource=useManufacturerResource("inventory");
   const params = useParams<{ id: string }>();
   const product = getProductById(params.id);
 
@@ -66,6 +70,7 @@ export default function ManufacturerProductDetailPage() {
     };
   }, []);
 
+  if(resource.state!=="ready")return <ManufacturerShell activeTab="products"><ManufacturerLoadingState {...resource}/></ManufacturerShell>;
   if (!product) {
     return (
       <ManufacturerShell activeTab="products">
@@ -166,8 +171,8 @@ export default function ManufacturerProductDetailPage() {
         {/* LEFT: Large Product Image + Gallery + Size Options Below */}
         <section className="space-y-4 lg:col-span-6">
           <div className="overflow-hidden rounded-xl border border-[#E5E7EB] bg-[#F8F9FA]">
-            <img
-              src={activeImage}
+            <Image unoptimized width={768} height={420} loading="eager" fetchPriority="high"
+              src={catalogueImageSrc(activeImage, product.id, undefined, selectedVariantKey)}
               alt={product.name}
               className="h-[320px] w-full object-contain sm:h-[420px]"
             />
@@ -186,8 +191,8 @@ export default function ManufacturerProductDetailPage() {
                       : "border-[#E5E7EB] hover:border-[#6B7280]/40"
                   }`}
                 >
-                  <img
-                    src={imgUrl}
+                  <Image unoptimized width={160} height={80}
+                    src={catalogueImageSrc(imgUrl, product.id, undefined, selectedVariantKey)}
                     alt={`${product.name} view ${idx + 1}`}
                     className="h-20 w-full object-contain"
                   />
