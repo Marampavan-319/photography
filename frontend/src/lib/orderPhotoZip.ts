@@ -109,7 +109,7 @@ export interface OrderDriveLinkEntry {
 
 /**
  * Extracts validated Google Drive links attached to order items OR combo
- * component groups (for Albums, Polaroids, Journal Books, and Mini Albums).
+ * component groups (for Albums, Polaroids, and Journal Books).
  */
 export function extractOrderDriveLinks(
   order: Pick<ManufacturerOrder, "items">

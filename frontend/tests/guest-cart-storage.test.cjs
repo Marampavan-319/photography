@@ -16,9 +16,15 @@ Module._resolveFilename = function(request, parent, ...args) {
 };
 try {
   const { serializeGuestCart, restoreGuestCart } = require("../src/lib/guest-cart-storage.ts");
-  const { getProductById, resolveProductPrice } = require("../src/data/catalogue.ts");
+  const { CATEGORIES, PRODUCTS, getProductById, resolveProductPrice } = require("../src/data/catalogue.ts");
   const { COMBO_COLLECTIONS } = require("../src/data/combos.ts");
   const { applyInventoryPricing, currentCartPrice, repriceCart, resolveProductSubmissionRule, resolveComboSubmissionRequirements } = require("../src/lib/catalogue-pricing.ts");
+  assert.equal(CATEGORIES.length, 5);
+  assert.equal(PRODUCTS.length, 5);
+  assert.equal(getProductById("mp-mini-01"), undefined);
+  assert.equal(getProductById("mp-mini-02"), undefined);
+  assert.equal(restoreGuestCart([{cartItemId:"removed",productId:"mp-mini-01",qty:1,options:{Size:"Budget Combo"}}]).length,0);
+  assert.equal(COMBO_COLLECTIONS.length,10);
   const frame = getProductById("mp-frames-01");
   const size = frame.sizeOptions[0].label;
   const family = COMBO_COLLECTIONS.find(c => c.options.some(o => !!o.upgradeOption));

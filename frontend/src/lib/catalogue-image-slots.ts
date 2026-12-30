@@ -302,20 +302,6 @@ export const CATALOGUE_IMAGE_SLOTS: Readonly<Record<string, readonly ImageSlot[]
       false
     ]
   ],
-  "catalogue/family_memories_mini_premium.jpg": [
-    [
-      "mp-mini-02",
-      null,
-      0,
-      true
-    ],
-    [
-      "mp-mini-02",
-      "product-mp-mini-02-Size=Premium%20Combo",
-      0,
-      true
-    ]
-  ],
   "catalogue/family_memories_premium.jpg": [
     [
       "family-premium",
@@ -332,26 +318,14 @@ export const CATALOGUE_IMAGE_SLOTS: Readonly<Record<string, readonly ImageSlot[]
   ],
   "catalogue/family_mini_budget.jpg": [
     [
-      "mp-mini-01",
-      null,
-      0,
-      true
-    ],
-    [
       "family-budget",
       null,
       0,
       true
     ],
     [
-      "category:mini-albums",
-      null,
-      0,
-      true
-    ],
-    [
-      "mp-mini-01",
-      "product-mp-mini-01-Size=Budget%20Combo",
+      "family-budget",
+      "combo-family-collection-family-budget",
       0,
       true
     ]

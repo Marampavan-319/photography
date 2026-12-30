@@ -3,7 +3,6 @@ export type CategoryName =
   | "Frames"
   | "Calendars"
   | "Polaroids"
-  | "Mini Albums"
   | "Journal Books";
 
 export interface ProductOptionGroup {

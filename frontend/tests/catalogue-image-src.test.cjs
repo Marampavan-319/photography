@@ -14,7 +14,11 @@ const a="/images/catalogue/album_premium.jpg",b="/images/catalogue/addon_mixing_
 assert.equal(variant("/api/catalogue-images/catalogue/album_premium.jpg?entity=mp-albums-01",a,b),b);
 assert.equal(variant(c,a,b),c);
 assert.equal(variant(undefined,a,b),undefined);
-assert.ok(new Set(assets).size>=59);
+assert.ok(new Set(assets).size>=58);
+assert.equal(normalize("/images/catalogue/family_memories_mini_premium.jpg"),undefined);
+assert.equal(src("","mp-mini-01"),placeholder);
+assert.equal(src("","mp-mini-02"),placeholder);
+assert.match(src("","family-budget"),/family_mini_budget\.jpg$/);
 for(const asset of assets){const url=src(asset);assert.ok(url.startsWith("https://test.invalid/storage/v1/object/public/"));assert.equal(normalize(url),asset);assert.equal(src(url),url);}
 assert.equal(normalize("https://other.invalid/storage/v1/object/public/catalogue-images/catalogue/frame_12x8.jpg"),undefined);
 console.log("PASS: missing public/private thumbnail uses safe catalogue alias or placeholder; legitimate URLs remain unchanged.");

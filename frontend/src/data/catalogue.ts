@@ -38,11 +38,6 @@ export const CATEGORIES: {
     img: catalogueAsset("polaroid_10", "category:polaroids"),
   },
   {
-    name: "Mini Albums",
-    subtitle: "Family Mini & Family Memories",
-    img: catalogueAsset("family_mini_budget", "category:mini-albums"),
-  },
-  {
     name: "Journal Books",
     subtitle: "Normal & Max Journey Books",
     img: catalogueAsset("journey_book_normal", "category:journal-books"),
@@ -213,84 +208,6 @@ export const PRODUCTS: Product[] = [
       {
         label: "Size",
         choices: ["10 Photos Package"],
-      },
-    ],
-    allowMonogram: false,
-  },
-  {
-    id: "mp-mini-01",
-    name: "Family Mini – Budget Combo",
-    category: "Mini Albums",
-    price: NaN,
-    img: catalogueAsset("family_mini_budget", "mp-mini-01"),
-    gallery: [catalogueAsset("family_mini_budget", "mp-mini-01")],
-    description: "Every Family Has a Story Worth Keeping Forever.",
-    includedItems: [
-      "1 × 12×8 Framed Family Portrait",
-      "1 Wall-Mounted 3-Page Calendar",
-      "5 Polaroid Photos",
-    ],
-    availability: "In Stock",
-    dimensionsLabel: "Available Combo",
-    materialLabel: "Edition",
-    sizeOptions: [
-      {
-        label: "Budget Combo",
-        variantName: "Family Mini – Budget Combo",
-        img: catalogueAsset("family_mini_budget", "mp-mini-01", "Budget Combo"),
-        price: NaN,
-        description: "Every Family Has a Story Worth Keeping Forever.",
-        specs: [
-          "1 × 12×8 Framed Family Portrait",
-          "1 Wall-Mounted 3-Page Calendar",
-          "5 Polaroid Photos",
-        ],
-      },
-    ],
-    optionGroups: [
-      {
-        label: "Size",
-        choices: ["Budget Combo"],
-      },
-    ],
-    allowMonogram: false,
-  },
-  {
-    id: "mp-mini-02",
-    name: "Family Memories – Premium Combo",
-    category: "Mini Albums",
-    price: NaN,
-    img: catalogueAsset("family_memories_mini_premium", "mp-mini-02"),
-    gallery: [catalogueAsset("family_memories_mini_premium", "mp-mini-02")],
-    description: "Every Family Has a Story Worth Keeping Forever.",
-    includedItems: [
-      "1 (One) 12×18 Framed Family Portrait",
-      "100-Photo A4 Album",
-      "1 Wall-Mounted 6-Page Calendar",
-      "10 Polaroid Photos",
-    ],
-    availability: "In Stock",
-    dimensionsLabel: "Available Combo",
-    materialLabel: "Edition",
-    sizeOptions: [
-      {
-        label: "Premium Combo",
-        variantName: "Family Memories – Premium Combo",
-        img: catalogueAsset("family_memories_mini_premium", "mp-mini-02", "Premium Combo"),
-        price: NaN,
-        description: "Every Family Has a Story Worth Keeping Forever.",
-        specs: [
-          "1 (One) 12×18 Framed Family Portrait",
-          "100-Photo A4 Album",
-          "1 Wall-Mounted 6-Page Calendar",
-          "10 Polaroid Photos",
-        ],
-      },
-    ],
-    optionGroups: [
-      {
-        label: "Size",
-        choices: ["Premium Combo"],
       },
     ],
     allowMonogram: false,
