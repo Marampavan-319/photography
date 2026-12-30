@@ -148,6 +148,8 @@ export function MultiPhotoUploadField({
         multiple={requiredCount > 1}
         disabled={disabled || processing || isAtMax}
         onChange={(e) => handleFiles(e.target.files)}
+        aria-invalid={Boolean(activeError)}
+        aria-describedby={activeError ? `${inputId}-error` : undefined}
         className="sr-only"
       />
 
@@ -213,7 +215,7 @@ export function MultiPhotoUploadField({
       )}
 
       {activeError && (
-        <p className="mt-2 text-xs font-medium text-error">{activeError}</p>
+        <p id={`${inputId}-error`} role="alert" className="mt-2 text-xs font-medium text-error">{activeError}</p>
       )}
     </div>
   );

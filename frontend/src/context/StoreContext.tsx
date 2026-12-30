@@ -250,6 +250,7 @@ interface StoreContextValue {
   wishlistIds: string[];
 
   cart: CartItem[];
+  directCheckoutItem: CartItem | null;
 
   addresses: SavedAddress[];
 
@@ -414,7 +415,8 @@ interface StoreContextValue {
 
     googleDriveLink?: string,
 
-    uploadedPhotos?: UploadedPhotoGroup[]
+    uploadedPhotos?: UploadedPhotoGroup[],
+    sourceWishlistKey?: string
 
   ) => { ok: boolean; error?: string };
 
@@ -432,7 +434,8 @@ interface StoreContextValue {
 
     googleDriveLink?: string,
 
-    uploadedPhotos?: UploadedPhotoGroup[]
+    uploadedPhotos?: UploadedPhotoGroup[],
+    buyNow?: boolean
 
   ) => { ok: boolean; error?: string };
 
@@ -447,6 +450,7 @@ interface StoreContextValue {
     uploadedPhotos: UploadedPhotoGroup[];
 
     qty?: number;
+    buyNow?: boolean;
 
   }) => { ok: boolean; error?: string };
 
@@ -478,7 +482,7 @@ interface StoreContextValue {
 
     paymentMethod: string;
 
-  }) => Promise<CustomerOrder | null>;
+  }, buyNow?: boolean) => Promise<CustomerOrder | null>;
 
   advanceOrderStage: (orderId: string) => void;
 
@@ -615,6 +619,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
 
   const [cart, setCart] = useState<CartItem[]>([]);
+  // Buy Now stays separate from the saved cart and in memory only.
+  const [directCheckout, setDirectCheckout] = useState<{item: CartItem; owner: string | null} | null>(null);
+  const directCheckoutItem = directCheckout && (directCheckout.owner === null || (isLoggedIn && directCheckout.owner === profile.id)) ? directCheckout.item : null;
   const cartCurrent=useRef<CartItem[]>([]);
   const cartCheckout=useRef(false);
   const cartRevision=useRef(0);
@@ -966,7 +973,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const login = useCallback(async (email: string,password: string) => {
 
-    try { const p=await backendSignIn(email,password,"customer"); setAccountEmail(p.email); loadCustomerData(p.email); setProfile(p); setOrders(backendOrders()); setIsLoggedIn(true);setSessionReady(true); return {ok:true}; }
+    try { const p=await backendSignIn(email,password,"customer"); setAccountEmail(p.email); loadCustomerData(p.email); setProfile(p); setDirectCheckout(draft=>draft && (draft.owner===null||draft.owner===p.id)?{...draft,owner:p.id}:null); setOrders(backendOrders()); setIsLoggedIn(true);setSessionReady(true); return {ok:true}; }
 
     catch(e){return {ok:false,error:(e as Error).message};}
 
@@ -974,7 +981,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const registerCustomer=useCallback(async(data:{name:string;email:string;phone:string;password:string;referralCode?:string})=>{
 
-    try { const referral=normalizeReferralCode(data.referralCode??""); const p=await backendRegister(data.email,data.password,data.name,data.phone,referral); window.localStorage.removeItem("mp_pending_referral_v1"); setAccountEmail(p.email); loadCustomerData(p.email);setProfile(p);setOrders(backendOrders());setIsLoggedIn(true);setSessionReady(true);return {ok:true};}
+    try { const referral=normalizeReferralCode(data.referralCode??""); const p=await backendRegister(data.email,data.password,data.name,data.phone,referral); window.localStorage.removeItem("mp_pending_referral_v1"); setAccountEmail(p.email); loadCustomerData(p.email);setProfile(p);setDirectCheckout(draft=>draft && (draft.owner===null||draft.owner===p.id)?{...draft,owner:p.id}:null);setOrders(backendOrders());setIsLoggedIn(true);setSessionReady(true);return {ok:true};}
 
     catch(e){return {ok:false,error:(e as Error).message};}
 
@@ -1187,7 +1194,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       googleDriveLink?: string,
 
-      uploadedPhotos?: UploadedPhotoGroup[]
+      uploadedPhotos?: UploadedPhotoGroup[],
+      buyNow = false
 
     ): { ok: boolean; error?: string } => {
 
@@ -1223,7 +1231,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       const availableStock = readProductStock()[stockKey] ?? 0;
 
-      const alreadyInCart = cart
+      const alreadyInCart = buyNow ? 0 : cart
 
         .filter((item) =>
 
@@ -1363,6 +1371,27 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
 
 
+      const newItem: CartItem = {
+        cartItemId: `${product.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        productId: product.id,
+        name: product.name,
+        category: product.category,
+        price: priceInfo.price,
+        qty,
+        img: product.img,
+        meta,
+        options: resolvedOptions,
+        monogram: cleanMonogram || undefined,
+        uploadedPhoto: usesDriveLink ? undefined : primaryPhoto,
+        uploadedPhotos: usesDriveLink ? undefined : uploadedPhotos,
+        googleDriveLink: validatedDriveLink,
+      };
+
+      if (buyNow) {
+        setDirectCheckout({item: newItem, owner: currentBackendRole() === "customer" ? backendProfile()?.id ?? null : null});
+        return { ok: true };
+      }
+
       commitCart((prev) => {
 
         const existingIndex = prev.findIndex((item) => {
@@ -1405,39 +1434,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
         } else {
 
-          const newItem: CartItem = {
-
-            cartItemId: `${product.id}-${Date.now()}-${Math.random()
-
-              .toString(36)
-
-              .slice(2, 6)}`,
-
-            productId: product.id,
-
-            name: product.name,
-
-            category: product.category,
-
-            price: priceInfo.price,
-
-            qty,
-
-            img: product.img,
-
-            meta,
-
-            options: resolvedOptions,
-
-            monogram: cleanMonogram || undefined,
-
-            uploadedPhoto: usesDriveLink ? undefined : primaryPhoto,
-
-            uploadedPhotos: usesDriveLink ? undefined : uploadedPhotos,
-
-            googleDriveLink: validatedDriveLink,
-
-          };
 
           next = [newItem, ...prev];
 
@@ -1484,6 +1480,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       uploadedPhotos,
 
       qty = 1,
+      buyNow = false,
 
     }: {
 
@@ -1496,6 +1493,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       uploadedPhotos: UploadedPhotoGroup[];
 
       qty?: number;
+      buyNow?: boolean;
 
     }): { ok: boolean; error?: string } => {
 
@@ -1516,7 +1514,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       const availableStock = readProductStock()[comboStockKey] ?? 0;
 
-      const alreadyInCart = cart.filter((item) => cartItemStockKey(item) === comboStockKey).reduce((sum, item) => sum + item.qty, 0);
+      const alreadyInCart = buyNow ? 0 : cart.filter((item) => cartItemStockKey(item) === comboStockKey).reduce((sum, item) => sum + item.qty, 0);
 
       if (availableStock <= 0 || alreadyInCart + qty > availableStock) {
 
@@ -1629,8 +1627,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
 
 
-      commitCart((prev) => {
-
         const newItem: CartItem = {
 
           cartItemId: `combo-${option.id}-${Date.now()}-${Math.random()
@@ -1681,6 +1677,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
         };
 
+
+      if(buyNow){setDirectCheckout({item:newItem,owner:currentBackendRole()==="customer" ? backendProfile()?.id ?? null : null});return {ok:true};}
+      commitCart((prev)=>{
         const next = [newItem, ...prev];
 
 
@@ -1717,7 +1716,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       googleDriveLink?: string,
 
-      uploadedPhotos?: UploadedPhotoGroup[]
+      uploadedPhotos?: UploadedPhotoGroup[],
+      sourceWishlistKey?: string
 
     ): { ok: boolean; error?: string } => {
 
@@ -1729,7 +1729,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       if (!res.ok) return res;
 
-      commitState("wishlist",(prev:string[])=>prev.filter(id=>id!==productId));
+      commitState("wishlist",(prev:string[])=>prev.filter(id=>id!==(sourceWishlistKey??productId)));
 
       showToast(`Moved ${product.name} to your Shopping Cart.`);
 
@@ -1937,7 +1937,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
 
 
-  const placeOrder = useCallback(async(params:{customerName:string;customerEmail:string;customerPhone:string;deliveryAddress:string;deliveryNotes?:string;paymentMethod:string}):Promise<CustomerOrder|null>=>{
+  const placeOrder = useCallback(async(params:{customerName:string;customerEmail:string;customerPhone:string;deliveryAddress:string;deliveryNotes?:string;paymentMethod:string},buyNow=false):Promise<CustomerOrder|null>=>{
 
     if(cartCheckout.current)return null;
     const epoch=resourceEpoch.current,owner=backendProfile()?.id;
@@ -1948,11 +1948,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if(!ensureCustomerCartReady())return null;
 
       cartCheckout.current=true;
-      const cart=cartCurrent.current;
+      if(buyNow && (!directCheckout || directCheckout.owner!==owner)) throw Error("This Buy Now selection has expired. Return to the product.");
+      const cart=buyNow && directCheckout ? [directCheckout.item] : cartCurrent.current;
       await flushBackendCart().catch(()=>{});check();
       if(!cart.length)throw Error("Your cart is empty.");
       await refreshBackendInventory(true);check();
-      if(cart.some(item=>!Number.isFinite(currentCartPrice(item)) || item.price!==currentCartPrice(item))) { cartCurrent.current=repriceCart(cart);setCart(cartCurrent.current);throw Error("Catalogue pricing changed or is unavailable. Review your cart before submitting again."); }
+      if(cart.some(item=>!Number.isFinite(currentCartPrice(item)) || item.price!==currentCartPrice(item))) {
+        const repriced=repriceCart(cart);
+        if(buyNow && directCheckout){if(repriced[0])setDirectCheckout({...directCheckout,item:repriced[0]});}
+        else{cartCurrent.current=repriced;setCart(repriced);}
+        throw Error("Catalogue pricing changed or is unavailable. Review your order before submitting again.");
+      }
       const stock=readProductStock(), totals=new Map<string,number>();
       for(const item of cart){const sku=cartItemStockKey(item);if(!Number.isInteger(item.qty)||item.qty<1||item.qty>99)throw Error("Invalid quantity for "+item.name);totals.set(sku,(totals.get(sku)||0)+item.qty);}
       for(const [sku,qty] of totals){if(isProductPaused(sku)||qty>(stock[sku]??0))throw Error("Stock changed for "+(cart.find(item=>cartItemStockKey(item)===sku)?.name||sku)+". Please update your cart.");}
@@ -1973,17 +1979,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       const order=await backendCheckout(requestId,params,lines);sessionStorage.removeItem(pendingKey);
 
-      check();setOrders(backendOrders());cartCurrent.current=[];setCart([]);
+      check();setOrders(backendOrders());
+      if(buyNow){setDirectCheckout(null);showToast("Order confirmed!");return order;}
+      cartCurrent.current=[];setCart([]);
       cartDirty.current=true;
       try{await backendSaveCart([]);check();cartDirty.current=false;}catch{if(resourceEpoch.current===epoch)showToast("Order confirmed. Cart clearance needs retry before leaving.","info");return order;}
       showToast("Order confirmed!");return order;
 
     }catch(e){if(resourceEpoch.current===epoch)showToast((e as Error).message,"error");return null;}finally{if(resourceEpoch.current===epoch)cartCheckout.current=false;}
 
-  },[showToast,profile.id,ensureCustomerCartReady]);
+  },[showToast,profile.id,ensureCustomerCartReady,directCheckout]);
 
   useEffect(()=>{
-    const clearSession=()=>{stateLocal.current=null;cartDirty.current=false;cartCurrent.current=[];cartCheckout.current=false;cartRevision.current++;resourceEpoch.current++;resourceRequests.current.clear();setCustomerDataStatus({inventory:"idle",orders:"idle",tickets:"idle",applications:"idle",avatar:"idle",cart:"idle"});setRemoteCartCount(0);cartCountOwner.current=null;cartLoadRef.current=null;setIsLoggedIn(false);setIsAmbassadorLoggedIn(false);setIsManufacturerLoggedIn(false);setAccountEmail(null);setManufacturerEmail("");setProfile(EMPTY_CUSTOMER_PROFILE);setAmbassadorProfile(DEFAULT_AMBASSADOR_PROFILE);setCustomers([]);setAmbassadors([]);setOrders([]);setTickets([]);setAmbassadorApplications([]);setCart([]);setAddresses([]);setWishlistIds([]);};
+    const clearSession=(event?: Event)=>{setDirectCheckout(draft=>(event as CustomEvent|undefined)?.detail?.reason==="login" && draft?.owner===null ? draft : null);stateLocal.current=null;cartDirty.current=false;cartCurrent.current=[];cartCheckout.current=false;cartRevision.current++;resourceEpoch.current++;resourceRequests.current.clear();setCustomerDataStatus({inventory:"idle",orders:"idle",tickets:"idle",applications:"idle",avatar:"idle",cart:"idle"});setRemoteCartCount(0);cartCountOwner.current=null;cartLoadRef.current=null;setIsLoggedIn(false);setIsAmbassadorLoggedIn(false);setIsManufacturerLoggedIn(false);setAccountEmail(null);setManufacturerEmail("");setProfile(EMPTY_CUSTOMER_PROFILE);setAmbassadorProfile(DEFAULT_AMBASSADOR_PROFILE);setCustomers([]);setAmbassadors([]);setOrders([]);setTickets([]);setAmbassadorApplications([]);setCart([]);setAddresses([]);setWishlistIds([]);};
     const revoked=()=>{clearSession();showToast("Your account access has been disabled.","error");};
     const unsubscribe=installBackendSessionSync();
     window.addEventListener("mp-session-ended",clearSession);
@@ -2110,6 +2118,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         wishlistIds,
 
         cart,
+        directCheckoutItem,
 
         addresses,
 

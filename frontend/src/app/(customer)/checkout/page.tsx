@@ -4,7 +4,8 @@ import { NativeMediaImage } from "@/components/shared/NativeMediaImage";
 
 
 import { catalogueImageSrc } from "@/lib/catalogue-image-src";
-import React, { useState } from "react";
+import React, { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -26,24 +27,38 @@ import type { CustomerOrder } from "@/types/store";
 type StepNum = 1 | 2 | 3 | 4 | 5;
 
 export default function CheckoutPage() {
-  const { hydrated,sessionReady,isLoggedIn,profile,customerDataStatus,loadCustomerResource } = useStore();
+  return <Suspense fallback={<main role="status" className="p-8 text-center">Loading checkout...</main>}><CheckoutRoute /></Suspense>;
+}
+function CheckoutRoute() {
+  const buyNow=useSearchParams().get("mode")==="buy-now";
+  const { hydrated,sessionReady,isLoggedIn,profile,customerDataStatus,loadCustomerResource,directCheckoutItem } = useStore();
   if(!hydrated||!sessionReady||(isLoggedIn&&customerDataStatus.cart!=="ready"))return <main className="flex-1 max-w-4xl w-full mx-auto px-4 py-14 text-center text-sm text-on-surface-variant" role="status">{customerDataStatus.cart==="error"?<>Could not load your shopping bag. <button type="button" className="underline" onClick={()=>void loadCustomerResource("cart").catch(()=>{})}>Retry</button></>:"Loading your shopping bag..."}</main>;
-  return <CheckoutInner key={profile.id} />;
+  if(buyNow && !isLoggedIn && directCheckoutItem) return (
+    <main className="flex-1 max-w-xl mx-auto w-full px-4 py-14 text-center">
+      <h1 className="font-headline font-semibold text-primary">Sign in to checkout</h1>
+      <p className="mt-3">{directCheckoutItem.name} · Quantity {directCheckoutItem.qty}</p>
+      <p className="mt-2 text-on-surface-variant">Your Buy Now selection is ready. Sign in to continue, without changing your shopping bag.</p>
+      <Link href="/customer/auth?buyNow=1" className="mt-5 inline-flex rounded-full bg-primary text-on-primary px-6 py-3 font-semibold">Sign In</Link>
+    </main>
+  );
+  return <CheckoutInner key={profile.id+":"+buyNow} buyNow={buyNow} />;
 }
 
-function CheckoutInner() {
+function CheckoutInner({buyNow}:{buyNow:boolean}) {
   const {
     hydrated,
     profile,
-    cart,
-    cartCount,
-    cartSubtotal,
-    cartTotal,
+    cart: savedCart,
+    directCheckoutItem,
     addresses,
     addAddress,
     placeOrder,
   } = useStore();
 
+  const cart = buyNow ? (directCheckoutItem ? [directCheckoutItem] : []) : savedCart;
+  const cartCount = cart.reduce((sum,item)=>sum+item.qty,0);
+  const cartSubtotal = cart.reduce((sum,item)=>sum+item.qty*item.price,0);
+  const cartTotal = cartSubtotal;
   const [step, setStep] = useState<StepNum>(1);
   const [chkName, setChkName] = useState(profile.name);
   const [chkEmail, setChkEmail] = useState(profile.email);
@@ -147,7 +162,7 @@ function CheckoutInner() {
         deliveryAddress: formattedAddress,
         deliveryNotes,
         paymentMethod: payMethod,
-      });
+      }, buyNow);
       if (!order) {
         setStepError("Stock changed while you were checking out. Please review your cart and try again.");
         return;
@@ -163,10 +178,10 @@ function CheckoutInner() {
         <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-10 flex flex-col items-center gap-3 shadow-sm">
           <ShoppingBag className="w-10 h-10 text-primary" aria-hidden="true" />
           <h1 className="font-headline text-3xl font-semibold text-primary">
-            Your Shopping Bag is Empty
+            {buyNow ? "Your Buy Now Selection Has Expired" : "Your Shopping Bag is Empty"}
           </h1>
           <p className="text-sm text-on-surface-variant max-w-md">
-            Add keepsakes to your cart before proceeding to studio checkout.
+            {buyNow ? "Return to the product and choose Buy Now again. Your shopping bag is unchanged." : "Add keepsakes to your cart before proceeding to studio checkout."}
           </p>
           <Link
             href="/products"
@@ -307,11 +322,11 @@ function CheckoutInner() {
               </div>
               <div className="mt-6 flex items-center justify-between">
                 <Link
-                  href="/cart"
+                  href={buyNow && directCheckoutItem ? (directCheckoutItem.isCombo ? `/combos/${directCheckoutItem.comboSlug}` : `/products/${directCheckoutItem.productId}`) : "/cart"}
                   className="inline-flex items-center gap-1.5 text-sm font-label font-semibold text-primary hover:underline"
                 >
                   <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-                  <span>Back to Cart</span>
+                  <span>{buyNow ? "Back to Product" : "Back to Cart"}</span>
                 </Link>
                 <button
                   type="button"

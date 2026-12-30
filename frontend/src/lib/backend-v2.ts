@@ -3,6 +3,7 @@ import { replaceCollegeNames } from "@/lib/college-catalogue";
 import { CUSTOMER_CACHE_MS } from "@/lib/customer-page-data";
 import type { AmbassadorApplication, CustomerOrder, CustomerProfile, SavedAddress, CartItem, UploadedCustomerPhoto, SupportTicket } from "@/types/store";
 import { ORDER_STAGES } from "@/data/catalogue";
+import type { ProductVariantMediaRow } from "@/lib/product-variant-media";
 import { applyInventoryPricing, applyCatalogueMetadata, type CatalogueMetadataRow, type InventoryPriceRow } from "@/lib/catalogue-pricing";
 type Role = "customer" | "admin" | "manufacturer" | "ambassador";
 type ExtrasRow={college?:string|null;pincode?:string|null;social_links?:unknown;bio?:string|null};
@@ -212,6 +213,25 @@ async function request(path:string,init:RequestInit={},auth?:string){
   if(!response.ok)throw new BackendRequestError(data?.message||data?.msg||data?.error_description||"Backend request failed ("+response.status+")",response.status);
   return data;
  }catch(error){if(bounded&&signal?.aborted&&signal.reason?.name==="TimeoutError")throw Error("Request timed out. Please check your connection and try again.");throw error;}
+}
+export async function fetchBackendProductVariantMedia(productId: string, signal?: AbortSignal): Promise<ProductVariantMediaRow[]> {
+  const query = new URLSearchParams({
+    select: "id,entity_id,variant_sku,bucket_name,storage_path,image_type,alt_text,is_primary,display_order,is_active",
+    entity_id: "eq." + productId,
+    variant_sku: "not.is.null",
+    is_active: "eq.true",
+    order: "is_primary.desc,display_order.asc,id.asc",
+  });
+  const media: ProductVariantMediaRow[] = [];
+  const pageSize = 200;
+  query.set("limit", String(pageSize));
+  while (true) {
+    query.set("offset", String(media.length));
+    const result = await request("/rest/v1/photo_images?" + query.toString(), { signal });
+    if (!Array.isArray(result)) throw Error("Product media unavailable");
+    media.push(...result as ProductVariantMediaRow[]);
+    if (result.length < pageSize) return media;
+  }
 }
 function fresh(s:Session){return !!s.expires_at&&s.expires_at>Date.now()/1000+45;}
 function sameSession(a:Session|null,b:Session){return !!a&&a.user.id===b.user.id&&identity(a)===identity(b);}

@@ -54,6 +54,7 @@ export function GoogleDriveLinkInput({
           }}
           placeholder="https://drive.google.com/drive/folders/..."
           aria-invalid={Boolean(displayError)}
+          aria-describedby={displayError ? `${inputId}-error` : undefined}
           className={`w-full rounded-xl border bg-surface pl-10 pr-3.5 py-2.5 text-sm text-on-surface focus:outline-none focus:ring-1 ${
             displayError
               ? "border-error focus:border-error focus:ring-error"
@@ -63,6 +64,17 @@ export function GoogleDriveLinkInput({
           }`}
         />
       </div>
+
+      {displayError && (
+        <div
+          id={`${inputId}-error`}
+          role="alert"
+          className="flex items-start gap-2 rounded-lg bg-error-container text-on-error-container px-3 py-2 text-xs font-semibold"
+        >
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+          <span>{displayError}</span>
+        </div>
+      )}
 
       {isValid && validation?.ok ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-primary-container/50 border border-outline-variant px-3 py-2 text-xs">
@@ -87,15 +99,7 @@ export function GoogleDriveLinkInput({
         </p>
       )}
 
-      {displayError && (
-        <div
-          role="alert"
-          className="flex items-start gap-2 rounded-lg bg-error-container text-on-error-container px-3 py-2 text-xs font-semibold"
-        >
-          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-          <span>{displayError}</span>
-        </div>
-      )}
+
     </div>
   );
 }

@@ -150,6 +150,8 @@ export function CustomerPhotoUpload({
         accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
         multiple={safeRequiredCount > 1}
         onChange={handleFileSelect}
+        aria-invalid={Boolean(displayError)}
+        aria-describedby={displayError ? `${inputId}-error` : undefined}
         className="sr-only"
       />
 
@@ -262,6 +264,7 @@ export function CustomerPhotoUpload({
 
       {displayError && (
         <div
+          id={`${inputId}-error`}
           role="alert"
           className="flex items-start gap-2 rounded-lg bg-error-container text-on-error-container px-3 py-2 text-xs font-semibold"
         >

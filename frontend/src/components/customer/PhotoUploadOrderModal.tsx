@@ -2,7 +2,8 @@
 import Image from "next/image";
 
 
-import { catalogueImageSrc } from "@/lib/catalogue-image-src";
+import { productVariantMedia } from "@/lib/product-variant-media";
+import { productVariantStockKey } from "@/lib/portal-data";
 import React, { useMemo, useState } from "react";
 import { ShoppingBag, X } from "lucide-react";
 import Link from "next/link";
@@ -22,6 +23,7 @@ interface PhotoUploadOrderModalProps {
   product: Product | null;
   mode?: "add" | "moveFromWishlist";
   initialSize?: string;
+  wishlistKey?: string;
   onClose: () => void;
 }
 
@@ -29,16 +31,18 @@ export function PhotoUploadOrderModal({
   product,
   mode = "add",
   initialSize,
+  wishlistKey,
   onClose,
 }: PhotoUploadOrderModalProps) {
   if (!product) return null;
 
   return (
     <PhotoUploadOrderModalInner
-      key={`${product.id}-${initialSize ?? ""}`}
+      key={wishlistKey ?? `${product.id}-${initialSize ?? ""}`}
       product={product}
       mode={mode}
       initialSize={initialSize}
+      wishlistKey={wishlistKey}
       onClose={onClose}
     />
   );
@@ -48,11 +52,13 @@ function PhotoUploadOrderModalInner({
   product,
   mode,
   initialSize,
+  wishlistKey,
   onClose,
 }: {
   product: Product;
   mode: "add" | "moveFromWishlist";
   initialSize?: string;
+  wishlistKey?: string;
   onClose: () => void;
 }) {
   const { addToCart, moveWishlistToCart, sessionReady, isLoggedIn, customerDataStatus, loadCustomerResource } = useStore();
@@ -107,7 +113,7 @@ function PhotoUploadOrderModalInner({
       }
       const res =
         mode === "moveFromWishlist"
-          ? moveWishlistToCart(product.id, selectedOptions, monogram, undefined, validation.url)
+          ? moveWishlistToCart(product.id, selectedOptions, monogram, undefined, validation.url, undefined, wishlistKey)
           : addToCart(product, 1, selectedOptions, monogram, undefined, validation.url);
       if (!res.ok) {
         setValidationError(res.error || "Please enter a valid Google Drive link.");
@@ -151,7 +157,8 @@ function PhotoUploadOrderModalInner({
             monogram,
             photosSlice[0],
             undefined,
-            photoGroups
+            photoGroups,
+            wishlistKey
           )
         : addToCart(
             product,
@@ -185,7 +192,7 @@ function PhotoUploadOrderModalInner({
         <div className="flex items-start justify-between gap-3 pb-4 border-b border-outline-variant">
           <div className="flex items-center gap-3">
             <Image unoptimized width={56} height={56} loading="eager"
-              src={catalogueImageSrc(product.img, product.id)}
+              src={productVariantMedia(product, productVariantStockKey(product.id, selectedOptions), selectedOptions["Size"] || product.sizeOptions[0]?.label || "", [])[0].src}
               alt={product.name}
               className="w-14 h-14 rounded-lg object-cover border border-outline-variant shrink-0"
             />

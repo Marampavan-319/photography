@@ -7,6 +7,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Heart, ShoppingBag } from "lucide-react";
 import type { Product } from "@/types/store";
+import { productWishlistKey } from "@/lib/product-wishlist";
 import { resolveProductPrice } from "@/data/catalogue";
 import { useStore } from "@/context/StoreContext";
 import { customerPurchaseReadiness, customerPurchaseLabel } from "@/lib/customer-page-data";
@@ -32,7 +33,6 @@ export function ProductCard({
   const purchaseReadiness = customerPurchaseReadiness(sessionReady,isLoggedIn,customerDataStatus);
   const purchaseRetry = purchaseReadiness === "inventory-error" || purchaseReadiness === "cart-error";
   const purchaseDisabled = purchaseReadiness !== "ready" && !purchaseRetry;
-  const saved = hydrated ? isWishlisted(product.id) : false;
 
   useEffect(() => {
     const refreshStock = () => {
@@ -53,6 +53,8 @@ export function ProductCard({
   }, [product.id, product.optionGroups]);
 
   const activeSizeLabel = initialSize ?? product.sizeOptions[0]?.label ?? "";
+  const favouriteKey = productWishlistKey(product, activeSizeLabel);
+  const saved = hydrated ? isWishlisted(favouriteKey) : false;
   const activeSizeOption = product.sizeOptions.find(
     (opt) => opt.label === activeSizeLabel
   );
@@ -80,7 +82,7 @@ export function ProductCard({
             </Link>
             <button
               type="button"
-              onClick={() => toggleWishlist(product.id)}
+              onClick={() => toggleWishlist(favouriteKey)}
               aria-label={saved ? "Remove from favorites" : "Add to favorites"}
               aria-pressed={saved}
               className={`absolute top-2.5 right-2.5 z-10 w-9 h-9 rounded-full bg-white/95 shadow-md inline-flex items-center justify-center transition-colors hover:bg-white ${saved ? "text-rose-600" : "text-primary"}`}
@@ -133,6 +135,7 @@ export function ProductCard({
 
       <PhotoUploadOrderModal
         product={uploadModalOpen && !outOfStock ? product : null}
+        initialSize={activeSizeLabel}
         onClose={() => setUploadModalOpen(false)}
       />
     </>
