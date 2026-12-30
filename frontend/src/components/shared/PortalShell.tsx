@@ -7,6 +7,7 @@ import { StoreProvider } from "@/context/StoreContext";
 import { Navbar } from "@/components/shared/Navbar";
 import { Footer } from "@/components/shared/Footer";
 import { ToastBanner } from "@/components/shared/ToastBanner";
+import { ChatbotWidget } from "@/components/customer/ChatbotWidget";
 
 export function PortalShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -35,6 +36,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
       <div className="flex-1 flex flex-col">{children}</div>
       {!isAdminRoute && <Footer />}
       {!isAdminRoute && <ToastBanner />}
+      {portal === "customer" && <ChatbotWidget />}
     </StoreProvider>
   );
 }

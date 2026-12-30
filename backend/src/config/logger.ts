@@ -39,6 +39,7 @@ export const REDACTED_FIELDS = [
   'supabaseServiceRoleKey',
   'SUPABASE_PUBLISHABLE_KEY',
   'SUPABASE_SERVICE_ROLE_KEY',
+  'GROQ_API_KEY',
 ];
 
 /**

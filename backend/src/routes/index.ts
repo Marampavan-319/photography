@@ -23,6 +23,7 @@ import { createUploadsRouter } from './uploads.routes';
 import { createPortalSessionRouter } from './portal-session.routes';
 import { createPortalDataRouter } from './portal-data.routes';
 import { createPavanStaffRouter } from './pavan-staff.routes';
+import { createChatbotRouter } from './chatbot.routes';
 
 export interface ApiRouterDependencies {
   config: EnvConfig;
@@ -54,6 +55,8 @@ export function createApiV1Router({
   router.use('/portal-session', createPortalSessionRouter(config));
   router.use('/portal-data', createPortalDataRouter(config, supabaseClient ?? null));
   router.use('/pavan-staff', createPavanStaffRouter(config, supabaseClient ?? null));
+  // Fail-closed chatbot routes: require X-MP-Gateway-Key, CHATBOT_ENABLED=true, and approved Pavan project URL.
+  router.use('/chatbot', createChatbotRouter({ envConfig: config, supabaseClient: supabaseClient ?? null }));
   // Integrated Pavan runtime exposes only the verified gateway contracts + health.
   // The imported Karthi routes remain available to their isolated test harness, not as a legacy production bypass.
   if (process.env.PAVAN_GATEWAY_ONLY === 'true' && process.env.NODE_ENV !== 'test') {
