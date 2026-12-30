@@ -1,7 +1,7 @@
 "use client";
 import NextImage from "next/image";
 
-import { catalogueThumbnailProps, catalogueImageSrc, CATALOGUE_IMAGE_OPTIONS, frontendCatalogueImagePath } from "@/lib/catalogue-image-src";
+import { catalogueThumbnailProps, catalogueImageSrc, CATALOGUE_IMAGE_OPTIONS, catalogueAssetPath } from "@/lib/catalogue-image-src";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Search } from "lucide-react";
 import { COMBO_COLLECTIONS } from "@/data/combos";
@@ -43,12 +43,12 @@ function Price({ value, priceOnRequest, priceLabel }: { value: number; priceOnRe
 }
 
 function AssetSelect({ label, value, onChange }: { label: string; value: unknown; onChange: (path: string) => void }) {
-  const path = frontendCatalogueImagePath(value);
+  const path = catalogueAssetPath(value);
   return <label className="flex flex-wrap items-center gap-3 rounded-lg border border-[#E5E7EB] p-2">
-    {path && <NextImage unoptimized width={96} height={72} src={path} alt={label + " preview"} className="h-16 w-24 rounded object-cover" />}
+    {path && <NextImage unoptimized width={96} height={72} src={catalogueImageSrc(path)} alt={label + " preview"} className="h-16 w-24 rounded object-cover" />}
     <span className="min-w-[180px] flex-1 text-sm font-medium text-[#111827]">{label}
       <select value={path ?? ""} onChange={event=>onChange(event.target.value)} aria-label={label} className="mt-1 block w-full rounded-md border border-[#E5E7EB] bg-white p-2 text-sm">
-        <option value="" disabled>Select frontend image</option>
+        <option value="" disabled>Select catalogue image</option>
         {CATALOGUE_IMAGE_OPTIONS.map(asset=><option key={asset} value={asset}>{asset.replace("/images/","")}</option>)}
       </select>
     </span>
@@ -61,20 +61,20 @@ function CatalogueImageEditor({draft,onChange,product}:{draft:string;onChange:(j
   const field=product?"img":"coverImg";
   const gallery=Array.isArray(item.gallery)?item.gallery:[];
   const update=(path:string)=>{
-    const previous=frontendCatalogueImagePath(item[field]);
+    const previous=catalogueAssetPath(item[field]);
     const next={...item,[field]:path};
-    if(product&&previous)next.gallery=gallery.map(image=>frontendCatalogueImagePath(image)===previous?path:image);
+    if(product&&previous)next.gallery=gallery.map(image=>catalogueAssetPath(image)===previous?path:image);
     onChange(JSON.stringify(next,null,2));
   };
   return <div className="space-y-2 rounded-lg bg-[#F8F9FA] p-3">
-    <p className="text-sm font-semibold text-[#111827]">Shared frontend images</p>
-    <p className="text-xs text-[#6B7280]">Choose a bundled image. Saved selections update all catalogue portals. New files must be added to the frontend asset folder and catalogue asset registry, then deployed, before they can be selected.</p>
+    <p className="text-sm font-semibold text-[#111827]">Shared catalogue images</p>
+    <p className="text-xs text-[#6B7280]">Choose an existing public Storage image. Saved selections update all catalogue portals. Uploading new files through Admin is a separate feature.</p>
     <AssetSelect label={product?"Main product image":"Combo cover image"} value={item[field]} onChange={update}/>
     {product&&gallery.map((image,index)=><div key={index} className="flex items-center gap-2">
       <div className="min-w-0 flex-1"><AssetSelect label={"Gallery image "+(index+1)} value={image} onChange={path=>onChange(JSON.stringify({...item,gallery:gallery.map((existing,i)=>i===index?path:existing)},null,2))}/></div>
       <button type="button" className="rounded px-2 py-1 text-xs text-red-700" onClick={()=>onChange(JSON.stringify({...item,gallery:gallery.filter((_,i)=>i!==index)},null,2))}>Remove</button>
     </div>)}
-    {product&&<button type="button" className="rounded-md border border-[#D1D5DB] bg-white px-3 py-1.5 text-xs font-semibold text-[#111827]" onClick={()=>onChange(JSON.stringify({...item,gallery:[...gallery,frontendCatalogueImagePath(item.img)??CATALOGUE_IMAGE_OPTIONS[0]]},null,2))}>Add gallery image</button>}
+    {product&&<button type="button" className="rounded-md border border-[#D1D5DB] bg-white px-3 py-1.5 text-xs font-semibold text-[#111827]" onClick={()=>onChange(JSON.stringify({...item,gallery:[...gallery,catalogueAssetPath(item.img)??CATALOGUE_IMAGE_OPTIONS[0]]},null,2))}>Add gallery image</button>}
   </div>;
 }
 
@@ -109,8 +109,8 @@ export function AdminCataloguePage() {
       const candidate=parsed as Record<string,unknown>,before=JSON.parse(JSON.stringify(original)) as Record<string,unknown>;
       for(const key of new Set([...Object.keys(candidate),...Object.keys(before)]))if(!editable.includes(key)&&JSON.stringify(candidate[key])!==JSON.stringify(before[key]))throw Error("Only catalogue presentation fields may be edited. Pricing and variants are database managed.");
       const changes=Object.fromEntries(editable.filter(key=>candidate[key]!==undefined&&JSON.stringify(candidate[key])!==JSON.stringify(before[key])).map(key=>[key,candidate[key]]));
-      for(const key of ["img","coverImg"]){if(key in changes){const path=frontendCatalogueImagePath(changes[key]);if(!path)throw Error("Select a valid bundled frontend image.");changes[key]=path;}}
-      if("gallery" in changes){if(!Array.isArray(changes.gallery)||changes.gallery.some(image=>!frontendCatalogueImagePath(image)))throw Error("Gallery must contain valid frontend images.");changes.gallery=changes.gallery.map(image=>frontendCatalogueImagePath(image));}
+      for(const key of ["img","coverImg"]){if(key in changes){const path=catalogueAssetPath(changes[key]);if(!path)throw Error("Select a valid public catalogue image.");changes[key]=path;}}
+      if("gallery" in changes){if(!Array.isArray(changes.gallery)||changes.gallery.some(image=>!catalogueAssetPath(image)))throw Error("Gallery must contain valid public catalogue images.");changes.gallery=changes.gallery.map(image=>catalogueAssetPath(image));}
       await backendSaveCatalogueMetadata(selected.type==="product"?selected.id:"collection:"+selected.id,changes);
       setEditing(false);
       setEditorError("");

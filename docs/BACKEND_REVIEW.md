@@ -94,3 +94,6 @@ See [Project requirements](PROJECT_REQUIREMENTS.md) and [root README](../README.
 
 ### Pricing policy (29 December 2026)
 New quotes and checkout orders have no additional GST. The Pavan Supabase pricing function returns a zero rate, and the customer cart, checkout and portal order screens no longer show GST/tax rows. The historical order GST fields and recorded totals remain unchanged for audit, commission and financial history integrity. Deploy the staged SQL portal_v2_gst_removed_20261229.sql after the earlier pricing scripts when initializing a new database. A live Pavan rollback-only checkout verified a subtotal and total of INR 99 with zero GST, with existing order count and stock unchanged.
+
+### Admin customer summary (29 December 2026)
+Customer Management and the dashboard count Customer-only accounts, excluding all staff and Ambassadors regardless of their application history. The later staged SQL `portal_v2_admin_role_separation_20261229.sql` supersedes the earlier overlapping customer-count migration. Existing Ambassador role records remain intact.

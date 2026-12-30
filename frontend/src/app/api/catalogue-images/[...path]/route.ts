@@ -1,4 +1,5 @@
 import { CATALOGUE_IMAGE_SLOTS } from "@/lib/catalogue-image-slots";
+import { catalogueStorageUrl } from "@/lib/catalogue-image-src";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,9 +20,11 @@ export async function GET(request: Request, { params }: RouteContext): Promise<R
   if (query.get("local") === "1") return placeholder();
 
   // Historical orders and DB catalogue metadata may retain the old API alias.
-  // Serve the bundled asset without contacting the backend or Supabase Storage.
+  // Redirect historical aliases directly to public Storage without loading its index.
+  const destination = catalogueStorageUrl("/images/" + alias);
+  if (!destination) return placeholder();
   return new Response(null, {
     status: 307,
-    headers: { Location: "/images/" + alias, "Cache-Control": "public, max-age=300" },
+    headers: { Location: destination, "Cache-Control": "public, max-age=300" },
   });
 }

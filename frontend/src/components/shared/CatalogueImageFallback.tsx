@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { CATALOGUE_IMAGE_SLOTS } from "@/lib/catalogue-image-slots";
+import { catalogueAssetPath, catalogueImageSrc } from "@/lib/catalogue-image-src";
 
 export function CatalogueImageFallback() {
   useEffect(() => {
@@ -15,20 +15,17 @@ export function CatalogueImageFallback() {
       } catch {
         return;
       }
-      if (url.origin !== window.location.origin || url.searchParams.get("local") === "1") return;
-      if (url.pathname === "/_next/image") {
+      if (url.searchParams.get("local") === "1") return;
+      if (url.origin === window.location.origin && url.pathname === "/_next/image") {
         const original = url.searchParams.get("url");
-        if (!original?.startsWith("/api/catalogue-images/")) return;
-        const alias = original.slice("/api/catalogue-images/".length).split("?")[0];
-        if (!Object.prototype.hasOwnProperty.call(CATALOGUE_IMAGE_SLOTS, alias)) return;
+        if (!original || !catalogueAssetPath(original)) return;
         target.removeAttribute("srcset");
-        target.src = original;
+        target.src = catalogueImageSrc(original);
         return;
       }
-      const prefix = ["/api/catalogue-images/", "/images/"].find((p) => url.pathname.startsWith(p));
-      if (!prefix) return;
-      const alias = url.pathname.slice(prefix.length);
-      if (!Object.prototype.hasOwnProperty.call(CATALOGUE_IMAGE_SLOTS, alias)) return;
+      const path = catalogueAssetPath(url.origin === window.location.origin ? url.pathname + url.search : url.href);
+      if (!path) return;
+      const alias = path.slice("/images/".length);
       target.removeAttribute("srcset");
       target.src = "/api/catalogue-images/" + alias + "?local=1";
     }

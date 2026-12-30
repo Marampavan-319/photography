@@ -163,7 +163,6 @@ function AdminModuleContent({ module }: { module: AdminContentModuleKey }) {
     });
     setCustomerRows(customers);
 
-    const customerIdsByEmail = new Map(customers.map((customer) => [customer.email.toLowerCase(), customer.id]));
     const orders = allOrders.map((order) => {
       const linked = order as typeof order & { manufacturerId?: string; manufacturerName?: string };
       const assignedManufacturer = manufacturerAccounts.find((account) => account.id === linked.manufacturerId || account.name.toLowerCase() === (linked.manufacturerName || "").toLowerCase());
@@ -173,7 +172,7 @@ function AdminModuleContent({ module }: { module: AdminContentModuleKey }) {
       productName: order.items.map((item) => item.name).join(", "),
       productImage: order.items[0]?.img || "",
       customer: order.customerName,
-      customerId: customerIdsByEmail.get(order.customerEmail.toLowerCase()) || "—",
+      customerId: order.customerId || "—",
       customerEmail: order.customerEmail,
       customerPhone: order.customerPhone || "",
       item: order.items.map((item) => `${item.name} × ${item.qty}`).join(", "),

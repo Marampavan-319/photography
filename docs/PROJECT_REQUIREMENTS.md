@@ -48,7 +48,7 @@ A customer's original account remains independent when an ambassador application
 - Use independent role-specific server-managed HttpOnly session cookies. Actual authentication tokens and privileged credentials remain on the server; enforce role/account checks at API/database boundaries.
 - Public Supabase URL/publishable key may be exposed only as intended. Service-role credentials and portal gateway secret are server-only, never committed or placed in NEXT_PUBLIC variables. Do not add production secrets to examples.
 - Use backend validation and database constraints/RLS for prices, stock, orders, sessions, identity, referral ownership and private records. Local browser state is for guest/UI experience or explicitly non-authoritative cache, not trusted financial/business data.
-- Private photos/profile avatars must use authorized storage access rather than public URLs; public catalogue media is bundled in the frontend, with shared image selections persisted in the database.
+- Private photos/profile avatars must use authorized storage access rather than public URLs; public catalogue media lives in Supabase Storage, with shared image selections persisted in the database and delivered through direct public URLs.
 - Use the Pavan Testing project only for the Pavan development branch. Do not modify Ganesh, main, subha or karthi without explicit authorization.
 
 ## 6. Verification and release requirements

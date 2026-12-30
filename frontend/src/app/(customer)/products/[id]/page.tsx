@@ -166,25 +166,13 @@ function ProductDetailsInner({
     return () => window.removeEventListener("keydown", handleOrderSheetKeyDown);
   }, [mobileDetailsOpen]);
 
-  useEffect(() => {
-    // Pause the automatic slideshow whenever the customer opens the image viewer.
-    if (
-      isImageViewerOpen ||
-      galleryImages.length <= 1 ||
-      window.matchMedia("(max-width: 767px)").matches
-    ) return;
-    const slideTimer = window.setInterval(() => {
-      setSelectedImageIdx((current) => (current + 1) % galleryImages.length);
-    }, 6000);
-    return () => window.clearInterval(slideTimer);
-  }, [galleryImages.length, isImageViewerOpen]);
-
   function showPreviousImage() {
     setSelectedImageIdx((current) =>
       (current - 1 + galleryImages.length) % galleryImages.length
     );
   }
-  function showNextImage() {    setSelectedImageIdx((current) => (current + 1) % galleryImages.length);
+  function showNextImage() {
+    setSelectedImageIdx((current) => (current + 1) % galleryImages.length);
   }
 
   useEffect(() => {
@@ -224,6 +212,18 @@ function ProductDetailsInner({
 
   const [selectedOptions, setSelectedOptions] =
     useState<Record<string, string>>(initialOptions);
+
+  function changeOption(label: string, nextVal: string) {
+    setSelectedOptions((prev) => ({ ...prev, [label]: nextVal }));
+    if (label === "Size") {
+      const nextOpt = product.sizeOptions.find((opt) => opt.label === nextVal);
+      if (nextOpt?.img) {
+        const nextSrc = catalogueImageSrc(nextOpt.img, product.id);
+        const idx = galleryImages.findIndex(image => catalogueImageSrc(image, product.id) === nextSrc);
+        if (idx >= 0) setSelectedImageIdx(idx);
+      }
+    }
+  }
 
   const usesDriveLink = requiresGoogleDriveLink(product,selectedOptions);
   const selectedStockKey = productVariantStockKey(product.id, selectedOptions);
@@ -371,7 +371,7 @@ function ProductDetailsInner({
   }
 
   return (
-    <main className="flex-1 w-full max-w-[1600px] mx-auto px-3 sm:px-5 lg:px-8 xl:px-10 py-6 sm:py-8">
+    <main className="flex-1 w-full max-w-[1800px] mx-auto px-3 sm:px-5 lg:px-6 xl:px-8 py-6 sm:py-8">
       {/* Breadcrumb */}
       <nav
         aria-label="Breadcrumb"
@@ -391,46 +391,41 @@ function ProductDetailsInner({
         <span className="text-primary">{product.name}</span>
       </nav>
 
-      {/* Main Product Split Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 xl:gap-10 items-start">
-        {/* Product Information Above the Image Gallery */}
-        <div className="lg:col-span-7 flex flex-col gap-4 w-full">
-          <section className="w-full max-w-[560px] px-0 pt-1 flex flex-col gap-2">
+      {/* Three-column product layout: gallery, product details, purchase. */}
+      <div data-product-layout className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.16fr)_minmax(0,0.82fr)_minmax(0,0.91fr)] gap-6 lg:gap-4 xl:gap-6 2xl:gap-8 items-start">
+        <div data-product-gallery className="min-w-0 flex flex-col gap-4 w-full">
+          <section className="lg:hidden w-full max-w-[560px] px-0 pt-1 flex flex-col gap-2">
             <h1 className="font-headline text-lg sm:text-3xl font-semibold text-primary leading-tight">
               {activeSizeOption?.variantName || product.name}
             </h1>
-            <p className="hidden lg:block text-sm xl:text-base text-on-surface-variant leading-relaxed">
-              {activeSizeOption?.description || product.description}
-            </p>
           </section>
 
-          <div className="relative w-full max-w-[560px] rounded-xl overflow-hidden border border-outline-variant bg-[#FAF6EE] shadow-sm">
-            <div className="w-full h-72 sm:h-80 md:h-[420px] overflow-hidden">
-              <div
-                className="flex h-full transition-transform duration-500 ease-in-out"
-                style={{ transform: `translateX(-${selectedImageIdx * 100}%)` }}
-              >
+          <div className={`w-full max-w-[560px] lg:max-w-none ${galleryImages.length > 1 ? "lg:grid lg:grid-cols-[54px_minmax(0,1fr)] xl:grid-cols-[66px_minmax(0,1fr)] lg:gap-3" : ""}`}>
+            {galleryImages.length > 1 && (
+              <div data-gallery-thumbnails className="hidden lg:flex min-w-0 flex-col gap-2 overflow-y-auto max-h-[65vh] py-0.5" aria-label="Select product image">
                 {galleryImages.map((imgUrl, idx) => (
-                  <div
-                    key={`${imgUrl}-${idx}`}
-                    className="w-full h-full shrink-0 flex items-center justify-center"
-                    aria-hidden={selectedImageIdx !== idx}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setIsImageViewerOpen(true)}
-                      className="w-full h-full cursor-zoom-in"
-                      aria-label={`Open product image ${idx + 1} in full-screen viewer`}
-                    >
-                      <Image unoptimized width={800} height={800} loading="eager"
-                        src={catalogueImageSrc(imgUrl, product.id, undefined, selectedStockKey)}
-                        alt={`${product.name} image ${idx + 1}`}                        className="w-full h-full object-contain"
-                      />
-                    </button>
-                  </div>
+                  <button key={`${imgUrl}-thumb-${idx}`} type="button"
+                    onClick={() => setSelectedImageIdx(idx)}
+                    aria-label={`Select product image ${idx + 1}`}
+                    aria-current={selectedImageIdx === idx ? "true" : undefined}
+                    className={`aspect-square shrink-0 rounded-lg overflow-hidden border-2 bg-surface-container-lowest p-0.5 transition-colors ${selectedImageIdx === idx ? "border-primary ring-1 ring-primary/20" : "border-outline-variant hover:border-primary"}`}>
+                    <Image unoptimized width={80} height={80} loading="lazy" decoding="async"
+                      src={catalogueImageSrc(imgUrl, product.id, undefined, selectedStockKey)} alt="" className="w-full h-full object-contain" />
+                  </button>
                 ))}
               </div>
-            </div>
+            )}
+            <div className="relative min-w-0 w-full rounded-xl overflow-hidden border border-outline-variant bg-[#FAF6EE] shadow-sm">
+              <div className="w-full h-72 sm:h-80 md:h-[420px] lg:h-auto lg:aspect-square overflow-hidden">
+                <button type="button" onClick={() => setIsImageViewerOpen(true)}
+                  className="w-full h-full cursor-zoom-in flex items-center justify-center"
+                  aria-label={`Open product image ${selectedImageIdx + 1} in full-screen viewer`}>
+                  <Image unoptimized width={800} height={800} loading="eager"
+                    src={catalogueImageSrc(galleryImages[selectedImageIdx] || galleryImages[0], product.id, undefined, selectedStockKey)}
+                    alt={`${product.name} image ${selectedImageIdx + 1}`}
+                    className="w-full h-full object-contain" />
+                </button>
+              </div>
 
             {galleryImages.length > 1 && (
               <>
@@ -461,6 +456,7 @@ function ProductDetailsInner({
             >
               <Heart className={`w-5 h-5 ${saved ? "fill-current" : ""}`} aria-hidden="true" />
             </button>
+            </div>
           </div>
 
           <div className="lg:hidden w-full max-w-[560px] flex items-start gap-1 min-w-0">
@@ -479,7 +475,7 @@ function ProductDetailsInner({
             </button>
           </div>
 
-          <div className="mt-2 lg:mt-4 w-full max-w-[560px] flex items-center justify-between gap-3">
+          <div className="mt-2 lg:hidden w-full max-w-[560px] flex items-center justify-between gap-3">
               <p className="font-headline text-xl sm:text-4xl md:text-5xl font-bold text-black tabular-nums leading-none">
                 {priceInfo.display}
               </p>
@@ -503,16 +499,7 @@ function ProductDetailsInner({
                       label={group.label}
                       value={selectedOptions[group.label] || group.choices[0]}
                       choices={group.choices}
-                      onChange={(nextVal) => {
-                        setSelectedOptions((prev) => ({ ...prev, [group.label]: nextVal }));
-                        if (group.label === "Size") {
-                          const nextOpt = product.sizeOptions.find((opt) => opt.label === nextVal);
-                          if (nextOpt?.img) {
-                            const idx = galleryImages.indexOf(nextOpt.img);
-                            if (idx >= 0) setSelectedImageIdx(idx);
-                          }
-                        }
-                      }}
+                      onChange={(nextVal) => changeOption(group.label, nextVal)}
                       buttonClassName="w-full min-w-0 px-2.5 py-2 text-[11px] sm:text-xs"
                     />
                   </label>
@@ -530,7 +517,7 @@ function ProductDetailsInner({
           </div>
 
           {galleryImages.length > 1 && (
-            <div className="w-full max-w-[560px] flex items-center justify-center gap-2" aria-label="Product image slides">
+            <div className="lg:hidden w-full max-w-[560px] flex items-center justify-center gap-2" aria-label="Product image slides">
               {galleryImages.map((_, idx) => (
                 <button
                   key={idx}
@@ -611,9 +598,36 @@ function ProductDetailsInner({
 
         </div>
 
-        {/* Product Customization & Mandatory Customer Photo Upload */}
-        <div
-          className={`${mobileDetailsOpen ? "fixed inset-0 z-[80] flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4" : "hidden"} lg:!static lg:!z-auto lg:!flex lg:!items-start lg:!justify-start lg:!bg-transparent lg:!p-0 w-full lg:col-span-5 lg:-translate-x-4`}
+        {/* Desktop product information and selectable variants */}
+        <section data-product-details className="hidden lg:flex min-w-0 flex-col gap-4 pt-1">
+          <p className="font-label text-[11px] font-semibold uppercase tracking-wider text-secondary">{product.category}</p>
+          <h1 className="font-headline text-2xl xl:text-3xl 2xl:text-4xl font-semibold leading-tight text-primary">
+            {activeSizeOption?.variantName || product.name}
+          </h1>
+          <a href="#product-reviews" className="inline-flex w-fit flex-wrap items-center gap-1.5 text-xs font-semibold text-secondary hover:underline">
+            <Star className="w-4 h-4 fill-tertiary text-tertiary" aria-hidden="true" />
+            <span className="tabular-nums">{productReviews.length ? (productReviews.reduce((sum, review) => sum + review.rating, 0) / productReviews.length).toFixed(1) : "No ratings yet"}</span>
+            <span className="text-on-surface-variant font-normal">({productReviews.length} reviews)</span>
+          </a>
+          <p className="text-sm xl:text-base text-on-surface-variant leading-relaxed break-words">
+            {activeSizeOption?.description || product.description}
+          </p>
+          {product.catalogueNote && <p className="text-xs text-on-surface-variant leading-relaxed">{product.catalogueNote}</p>}
+          <div className="border-t border-outline-variant pt-4 flex flex-col gap-3">
+            <h2 className="font-headline text-base font-semibold text-primary">Product options</h2>
+            {product.optionGroups.map(group => (
+              <label key={group.label} className="flex min-w-0 flex-col gap-1.5">
+                <span className="font-label text-xs font-semibold text-primary">{group.label}</span>
+                <VariantDropdown label={group.label} value={selectedOptions[group.label] || group.choices[0]} choices={group.choices}
+                  onChange={nextVal => changeOption(group.label, nextVal)} buttonClassName="w-full min-w-0 px-3 py-2.5 text-sm" />
+              </label>
+            ))}
+          </div>
+        </section>
+
+        {/* Right purchase panel and mobile customization sheet */}
+        <div data-product-purchase
+          className={`${mobileDetailsOpen ? "fixed inset-0 z-[80] flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4" : "hidden"} lg:!static lg:!z-auto lg:!flex lg:!items-start lg:!justify-start lg:!bg-transparent lg:!p-0 w-full min-w-0`}
           onClick={() => setMobileDetailsOpen(false)}
         >
           <div
@@ -621,7 +635,7 @@ function ProductDetailsInner({
             aria-modal="true"
             aria-label={`Order details for ${product.name}`}
             onClick={(event) => event.stopPropagation()}
-            className="relative w-full max-w-xl max-h-[92dvh] overflow-y-auto overscroll-contain bg-surface-container-lowest rounded-t-2xl sm:rounded-2xl border border-outline-variant p-4 sm:p-6 md:p-8 flex flex-col gap-4 shadow-2xl lg:max-w-none lg:max-h-none lg:overflow-visible lg:rounded-xl lg:shadow-sm"
+            className="relative w-full max-w-xl max-h-[92dvh] overflow-y-auto overscroll-contain bg-surface-container-lowest rounded-t-2xl sm:rounded-2xl border border-outline-variant p-4 sm:p-6 lg:p-4 xl:p-5 2xl:p-6 flex flex-col gap-4 shadow-2xl lg:max-w-none lg:max-h-none lg:overflow-visible lg:rounded-xl lg:shadow-sm"
           >
             <div className="flex items-center justify-between gap-3 lg:hidden">
               <div>
@@ -637,12 +651,17 @@ function ProductDetailsInner({
                 ×
               </button>
             </div>
-          {/* Customization Options */}
+            <div className="hidden lg:flex flex-col gap-2">
+              <h2 className="font-headline text-base font-semibold text-primary">Order summary</h2>
+              <p data-purchase-price className="font-headline text-3xl xl:text-4xl font-bold text-black tabular-nums leading-none">{priceInfo.display}</p>
+              <p className="text-xs text-on-surface-variant">{selectedSize}{selectedOptions["Photo Capacity"] ? ` · ${selectedOptions["Photo Capacity"]}` : ""}</p>
+            </div>
+          {/* Customization Options: desktop variants are in the middle column */}
           <div className="flex flex-col gap-3 pt-2 border-t border-outline-variant">
             {product.optionGroups.map((group) => (
               <label
                 key={group.label}
-                className={group.label === "Size" || group.label === "Photo Capacity" ? "hidden lg:flex flex-col gap-1.5" : "flex flex-col gap-1.5"}
+                className={group.label === "Size" || group.label === "Photo Capacity" ? "hidden" : "flex lg:hidden flex-col gap-1.5"}
               >
                 <span className="font-label text-[10px] sm:text-xs font-semibold text-primary">
                   {group.label}
@@ -651,16 +670,7 @@ function ProductDetailsInner({
                   label={group.label}
                   value={selectedOptions[group.label] || group.choices[0]}
                   choices={group.choices}
-                  onChange={(nextVal) => {
-                    setSelectedOptions((prev) => ({ ...prev, [group.label]: nextVal }));
-                    if (group.label === "Size") {
-                      const nextOpt = product.sizeOptions.find((opt) => opt.label === nextVal);
-                      if (nextOpt?.img) {
-                        const idx = galleryImages.indexOf(nextOpt.img);
-                        if (idx >= 0) setSelectedImageIdx(idx);
-                      }
-                    }
-                  }}
+                  onChange={(nextVal) => changeOption(group.label, nextVal)}
                   buttonClassName="w-full px-3.5 py-2.5 text-[11px] sm:text-sm"
                 />
               </label>
@@ -707,7 +717,7 @@ function ProductDetailsInner({
           </div>
 
           {/* Quantity & Add to Cart */}
-          <div className="flex flex-wrap items-center gap-3 pt-2">
+          <div className="flex flex-wrap items-center gap-3 pt-2 lg:gap-2">
             <div className="inline-flex items-center border border-outline-variant rounded-full bg-surface px-2 py-1 shrink-0">
               <button
                 type="button"
@@ -736,12 +746,12 @@ function ProductDetailsInner({
                 <Plus className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
-            <p className="text-[10px] sm:text-xs text-on-surface-variant shrink-0">{customerDataStatus.inventory === "ready" ? availableStock + " unit(s) currently available" : customerDataStatus.inventory === "error" ? "Availability unavailable" : "Checking availability..."}</p>
+            <p className="text-[10px] sm:text-xs text-on-surface-variant min-w-0">{customerDataStatus.inventory === "ready" ? availableStock + " unit(s) currently available" : customerDataStatus.inventory === "error" ? "Availability unavailable" : "Checking availability..."}</p>
 
             {priceInfo.priceOnRequest ? (
               <Link
                 href={`/support?product=${encodeURIComponent(product.name)}`}
-                className="flex-1 min-w-[160px] inline-flex items-center justify-center gap-2 py-3 px-6 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold shadow-sm hover:opacity-95 transition-opacity whitespace-nowrap"
+                className="flex-1 min-w-[160px] lg:basis-full inline-flex items-center justify-center gap-2 py-3 px-6 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold shadow-sm hover:opacity-95 transition-opacity whitespace-nowrap"
               >
                 <span>Contact Studio for Price</span>
               </Link>
@@ -751,7 +761,7 @@ function ProductDetailsInner({
                 onClick={handleAddToCart}
                 disabled={purchaseDisabled}
                 aria-busy={purchaseDisabled}
-                className="flex-1 min-w-[160px] inline-flex items-center justify-center gap-2 py-3 px-6 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold shadow-sm hover:opacity-95 transition-opacity cursor-pointer whitespace-nowrap"
+                className="flex-1 min-w-[160px] lg:basis-full inline-flex items-center justify-center gap-2 py-3 px-6 rounded-full bg-gold-shimmer text-on-tertiary font-label text-sm font-semibold shadow-sm hover:opacity-95 transition-opacity cursor-pointer whitespace-nowrap"
               >
                 {purchaseReadiness !== "ready" ? <span>{customerPurchaseLabel(purchaseReadiness)}</span> : addedJustNow ? (
                   <>
