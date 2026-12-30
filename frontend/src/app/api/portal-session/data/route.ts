@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "node:crypto";
+import { isTrustedBffOrigin } from "@/lib/bff-origin";
 export const runtime="nodejs";
 const roles=["customer","ambassador","manufacturer","admin"];
 async function gateway(request:NextRequest){
- const origin=request.headers.get("origin");
- if(origin&&origin!==request.nextUrl.origin)return NextResponse.json({message:"Origin not permitted."},{status:403});
+ if(!isTrustedBffOrigin(request.headers.get("origin"),request.nextUrl.origin))return NextResponse.json({message:"Origin not permitted."},{status:403});
  const path=request.nextUrl.searchParams.get("path"),portal=request.nextUrl.searchParams.get("portal"),authenticated=request.nextUrl.searchParams.get("auth")==="1";
  if(!path||!portal||!roles.includes(portal))return NextResponse.json({message:"Invalid data request."},{status:400});
  const endpoint=process.env.BACKEND_API_URL,gatewayKey=process.env.PORTAL_GATEWAY_KEY;

@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "node:crypto";
+import { isTrustedBffOrigin } from "@/lib/bff-origin";
 export const runtime="nodejs";
 const portals=["customer","ambassador","manufacturer","admin"] as const;
 type Portal=typeof portals[number];
 type Stored={access_token:string;refresh_token:string;expires_at:number;client_session_id:string};
 const cookieName=(p:Portal)=>"mp_secure_"+p+"_v1";
 export async function POST(request:NextRequest){
- const origin=request.headers.get("origin");
- if(origin&&origin!==request.nextUrl.origin)return NextResponse.json({error:"Origin not permitted."},{status:403});
+ if(!isTrustedBffOrigin(request.headers.get("origin"),request.nextUrl.origin))return NextResponse.json({error:"Origin not permitted."},{status:403});
  const payload=await request.json().catch(()=>null);
  if(!payload||!portals.includes(payload.portal)||!["login","register","restore","logout"].includes(payload.action))return NextResponse.json({error:"Invalid session request."},{status:400});
  const portal:Portal=payload.portal,name=cookieName(portal);

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createHash, randomBytes } from "node:crypto";
+import { isTrustedBffOrigin } from "@/lib/bff-origin";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -100,8 +101,7 @@ function buildSanitizedQuery(request: NextRequest): string {
 type RouteContext = { params: Promise<{ path: string[] }> };
 
 async function handleChatbotProxy(request: NextRequest, { params }: RouteContext): Promise<NextResponse> {
-  const origin = request.headers.get("origin");
-  if (origin && origin !== request.nextUrl.origin) {
+  if (!isTrustedBffOrigin(request.headers.get("origin"), request.nextUrl.origin)) {
     return NextResponse.json(
       { error: "Origin not permitted." },
       { status: 403, headers: { "Cache-Control": "private, no-store" } },
