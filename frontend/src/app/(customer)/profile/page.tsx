@@ -1,7 +1,7 @@
 "use client";
 
 
-import React, { Suspense, useEffect, useState } from "react";
+import React, { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -9,6 +9,11 @@ import {
   Bell,
   Check,
   CheckCircle2,
+  ChevronRight,
+  ChevronDown,
+  ShoppingBag,
+  User,
+  Wallet,
   Clock,
   Edit3,
   ExternalLink,
@@ -17,22 +22,37 @@ import {
   MapPin,
   Plus,
   Trash2,
+  X,
   XCircle,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { isIndianMobile, isIndianPin } from "@/lib/customer-contact-validation";
+import { UserAvatar } from "@/components/shared/UserAvatar";
+import { CustomerProfileInformation } from "@/components/customer/CustomerProfileInformation";
+import { CustomerPaymentHistory } from "@/components/customer/CustomerPaymentHistory";
+import { SavedUpiPanel, SavedCardsPanel } from "@/components/customer/SavedPaymentMethods";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import type { SavedAddress } from "@/types/store";
 import { CUSTOMER_POLL_MS, customerPollingDue } from "@/lib/customer-page-data";
 
-type ProfileTab = "details" | "addresses" | "ambassador";
+type ProfileTab = "details" | "addresses" | "ambassador" | "payments" | "upi" | "cards";
+const addressFaq = [
+  { question: "What happens when I edit a saved address?", answer: "Your changes are saved to your account and can be used for future checkouts. They do not automatically change the address on an order you have already placed." },
+  { question: "Why do I need to provide my recipient name, mobile number and address?", answer: "The delivery team needs these details to identify the recipient, find the delivery location and contact you about the parcel if needed." },
+  { question: "Can I save more than one delivery address?", answer: "Yes. Save separate addresses for your home, hostel, college or another delivery location. Give each address a label so you can recognize it when checking out." },
+  { question: "What is a default delivery address?", answer: "Your default address is selected first during checkout. You can set another saved address as your default or select a different address for a particular purchase." },
+  { question: "Why is the PIN code important?", answer: "A correct six-digit PIN code helps identify your delivery area. Check it along with your city, state and full street address to avoid delivery delays." },
+  { question: "Can I delete an address or change the address on an existing order?", answer: "You can remove a saved address using Delete. This removes it from your saved list, not from past orders. If you need to change the address on an order already placed, contact Customer Support as soon as possible." },
+];
+const profileGroup="px-4 py-4 text-sm font-semibold text-primary uppercase tracking-wide";
+const profileSubLink="block w-full text-left px-4 pl-12 py-2.5 text-sm text-on-surface hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary";
 
 function ProfileContent() {
   const searchParams = useSearchParams();
   const router=useRouter();
   const rawTab=searchParams.get("tab")||"details";
   const legacyOrders=["orders","tracking","history"].includes(rawTab);
-  const initialTab=(["details","addresses","ambassador"].includes(rawTab)?rawTab:"details") as ProfileTab;
+  const initialTab=(["details","addresses","ambassador","payments","upi","cards"].includes(rawTab)?rawTab:"details") as ProfileTab;
   const { hydrated, profile } = useStore();
   useEffect(()=>{if(legacyOrders)router.replace("/orders");},[legacyOrders,router]);
   if(legacyOrders)return <main role="status" className="p-8 text-center">Opening your orders...</main>;
@@ -47,10 +67,15 @@ function ProfileContent() {
 
 function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
   const activeTab = initialTab;
+  const [profileMenuOpen,setProfileMenuOpen]=useState(false);
   function setActiveTab(tab: ProfileTab) {
     const params = new URLSearchParams(window.location.search);
     params.set("tab", tab);
+    setProfileMenuOpen(false);
     window.history.replaceState(null, "", "?"+params.toString());
+  }
+  function profileLink(tab:ProfileTab,label:string){
+    return <button type="button" aria-current={activeTab===tab?"page":undefined} onClick={()=>setActiveTab(tab)} className={profileSubLink+" cursor-pointer "+(activeTab===tab?"bg-primary-container font-semibold text-primary border-l-4 border-primary pl-11":"border-l-4 border-transparent pl-11")}>{label}</button>;
   }
 
   const {
@@ -60,7 +85,6 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
     profile,
     addresses,
     customerNotifications,
-    updateProfile,
     addAddress,
     updateAddress,
     deleteAddress,
@@ -70,7 +94,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
     logout,
   } = useStore();
 
-  const activeResource=activeTab==="ambassador"?"applications":null;
+  const activeResource=activeTab==="ambassador"?"applications":activeTab==="payments"?"orders":null;
   useEffect(()=>{
     if(!sessionReady||!isLoggedIn||!activeResource)return;
     let last:number|undefined;
@@ -87,14 +111,6 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
     return ()=>{window.clearInterval(id);window.removeEventListener("focus",refresh);document.removeEventListener("visibilitychange",refresh);};
   },[activeResource,sessionReady,isLoggedIn,profile.id,loadCustomerResource]);
 
-  // Personal Details state
-  const [profName, setProfName] = useState(profile.name);
-  const profEmail = profile.email;
-  const [profPhone, setProfPhone] = useState(profile.phone);
-  const [profCity, setProfCity] = useState(profile.city);
-  const [profSaved, setProfSaved] = useState(false);
-  const [profError, setProfError] = useState("");
-
   // Address Form state (Add or Edit)
   const [addrFormOpen, setAddrFormOpen] = useState(false);
   const [editingAddrId, setEditingAddrId] = useState<string | null>(null);
@@ -107,6 +123,32 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
   const [addrPhone, setAddrPhone] = useState(profile.phone);
   const [addrDefault, setAddrDefault] = useState(false);
   const [addrError, setAddrError] = useState("");
+  const [addrBusy, setAddrBusy] = useState(false);
+  const addressSaving = useRef(false);
+  const addressDialogRef = useRef<HTMLDialogElement>(null);
+  const addressTriggerRef = useRef<HTMLElement | null>(null);
+  const addressBodyRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!addrFormOpen) return;
+    const dialog = addressDialogRef.current;
+    const trigger = addressTriggerRef.current;
+    const previousOverflow = document.body.style.overflow;
+    dialog?.showModal();
+    document.body.style.overflow = "hidden";
+    return () => {
+      if (dialog?.open) dialog.close();
+      document.body.style.overflow = previousOverflow;
+      trigger?.focus();
+    };
+  }, [addrFormOpen]);
+
+  function closeAddressForm() {
+    if (addressSaving.current) return;
+    setAddrFormOpen(false);
+    setEditingAddrId(null);
+    setAddrError("");
+  }
 
   const [pendingDeleteAddrId, setPendingDeleteAddrId] = useState<string | null>(
     null
@@ -123,30 +165,8 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
     : [];
   const unreadNotifications = myNotifications.filter((n) => !n.read);
 
-  async function handleSaveProfile(e: React.FormEvent) {
-    e.preventDefault();
-    setProfError("");
-    setProfSaved(false);
-    if (profName.trim().length < 2) {
-      setProfError("Full name must be at least 2 characters.");
-      return;
-    }
-    if (!profEmail.includes("@")) {
-      setProfError("Please provide a valid email address.");
-      return;
-    }
-    if (profPhone.trim() && !isIndianMobile(profPhone)) { setProfError("Please enter a valid Indian mobile number."); return; }
-    const result = await updateProfile({
-      name: profName.trim(),
-      email: profEmail.trim(),
-      phone: profPhone.trim(),
-      city: profCity.trim(),
-    });
-    if (!result.ok) { setProfError(result.error || "Profile could not be saved."); return; }
-    setProfSaved(true);
-  }
-
   function openNewAddressForm() {
+    addressTriggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setEditingAddrId(null);
     setAddrLabel("");
     setAddrRecipient(profile.name);
@@ -161,6 +181,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
   }
 
   function openEditAddressForm(addr: SavedAddress) {
+    addressTriggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setEditingAddrId(addr.id);
     setAddrLabel(addr.label);
     setAddrRecipient(addr.recipientName);
@@ -176,9 +197,11 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
 
   async function handleSaveAddress(e: React.FormEvent) {
     e.preventDefault();
+    if (addressSaving.current) return;
     setAddrError("");
     if (
       !addrLabel.trim() ||
+      !addrRecipient.trim() ||
       !addrStreet.trim() ||
       !addrCity.trim() ||
       !addrState.trim() ||
@@ -197,61 +220,53 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
       state: addrState.trim() || "Karnataka",
       pincode: addrPin.trim(),
       phone: addrPhone.trim() || profile.phone,
-      isDefault: addrDefault,
+      isDefault: addrDefault || addresses.length === 0,
     };
 
-    const saved=editingAddrId?await updateAddress(editingAddrId,payload):await addAddress(payload);
-    if(!saved){setAddrError("Address could not be saved. Please retry.");return;}
-    setAddrFormOpen(false);
-    setEditingAddrId(null);
+    addressSaving.current = true;
+    setAddrBusy(true);
+    try {
+      const saved = editingAddrId ? await updateAddress(editingAddrId, payload) : await addAddress(payload);
+      if (!saved) {
+        setAddrError("Address could not be saved. Please retry.");
+        addressBodyRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+      setAddrFormOpen(false);
+      setEditingAddrId(null);
+    } catch {
+      setAddrError("Address could not be saved. Please retry.");
+      addressBodyRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+    } finally {
+      addressSaving.current = false;
+      setAddrBusy(false);
+    }
   }
 
+  if(!hydrated||!sessionReady)return <main className="max-w-7xl mx-auto w-full p-8 text-sm" role="status">Loading your profile...</main>;
+  if(!isLoggedIn)return <main className="max-w-7xl mx-auto w-full p-6"><section className="bg-surface-container-lowest border border-outline-variant rounded-md p-8 text-center"><h1 className="font-headline text-2xl font-semibold text-primary">My Profile</h1><p className="text-sm text-on-surface-variant mt-2">Sign in to view your account, orders, addresses and payments.</p><Link href="/customer/auth" className="inline-flex mt-4 rounded-md px-5 py-2.5 bg-primary text-on-primary font-semibold text-sm">Sign In</Link></section></main>;
   return (
-    <main className="flex-1 max-w-7xl w-full mx-auto px-4 md:px-8 py-12">
-      {/* Header Row */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
-        <div>
-          <p className="font-label text-xs font-semibold text-secondary uppercase tracking-wider">
-            Customer Account
-          </p>
-          <h1 className="font-headline text-3xl md:text-4xl font-semibold text-primary mt-1">
-            {hydrated && isLoggedIn ? `Welcome back, ${profile.name}` : "Welcome, Guest"}
-          </h1>
-          <p className="text-sm text-on-surface-variant mt-1">
-            {hydrated && isLoggedIn
-              ? `Signed in as ${profile.email}`
-              : "Guest mode · Sign in to access your personal details, saved addresses and orders."}
-          </p>
+    <main data-profile-page className="flex-1 w-full max-w-[1600px] mx-auto px-3 sm:px-5 lg:px-8 py-5 sm:py-7 bg-[#f8f5ef]">
+      <h1 className="sr-only">My Profile</h1>
+      <div className="grid grid-cols-1 lg:grid-cols-[clamp(230px,23vw,330px)_minmax(0,1fr)] gap-4 lg:gap-5 items-start">
+      <aside data-profile-sidebar className="min-w-0 flex flex-col gap-3 lg:sticky lg:top-24">
+        <div className="bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm flex items-center gap-3 p-4">
+          <UserAvatar name={profile.name} avatarUrl={profile.avatarUrl} size="md"/>
+          <div className="min-w-0"><p className="text-xs text-on-surface-variant">Hello,</p><p className="font-semibold text-primary truncate" title={profile.name}>{profile.name||"Customer"}</p></div>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/support"
-            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full border border-outline-variant text-primary font-label text-xs font-semibold hover:bg-primary-container"
-          >
-            <Headphones className="w-4 h-4" aria-hidden="true" />
-            <span>Reviews &amp; Support</span>
-          </Link>
-          {hydrated && isLoggedIn ? (
-            <button
-              type="button"
-              onClick={() => setConfirmLogoutOpen(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full border border-outline-variant text-error font-label text-xs font-semibold hover:bg-error-container/40 cursor-pointer"
-            >
-              <LogOut className="w-4 h-4" aria-hidden="true" />
-              <span>Logout</span>
-            </button>
-          ) : (
-            <Link
-              href="/customer/auth"
-              className="px-5 py-2.5 rounded-full bg-primary text-on-primary font-label text-xs font-semibold hover:bg-secondary"
-            >
-              Sign In / Switch User
-            </Link>
-          )}
-        </div>
-      </div>
-
+        <button type="button" aria-expanded={profileMenuOpen} aria-controls="profile-section-navigation" onClick={()=>setProfileMenuOpen(v=>!v)} className="lg:hidden flex justify-between items-center px-4 py-3 bg-surface-container-lowest border border-outline-variant rounded-md text-sm font-semibold text-primary"><span>Account menu</span><ChevronDown className={"w-4 h-4 "+(profileMenuOpen?"rotate-180":"")}/></button>
+        <nav id="profile-section-navigation" aria-label="My Profile sections" className={"bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm divide-y divide-outline-variant lg:block "+(profileMenuOpen?"block":"hidden")}>
+          <Link href="/orders" className={profileGroup+" flex items-center justify-between gap-2 hover:bg-primary/5"}><span className="flex items-center gap-3"><ShoppingBag className="w-5 h-5 shrink-0 text-secondary"/>My Orders</span><ChevronRight className="w-4 h-4"/></Link>
+          <div><h2 className={profileGroup+" flex items-center gap-3"}><User className="w-5 h-5 shrink-0 text-secondary"/>Account Settings</h2>
+            <div className="pb-2">{profileLink("details","Profile Information")}{profileLink("addresses","Manage Addresses")}</div>
+          </div>
+          <div><h2 className={profileGroup+" flex items-center gap-3"}><Wallet className="w-5 h-5 shrink-0 text-secondary"/>Payments</h2><div className="pb-2">{profileLink("payments","Payment History")}{profileLink("upi","Saved UPI IDs")}{profileLink("cards","Saved Cards")}</div></div>
+          <button type="button" aria-current={activeTab==="ambassador"?"page":undefined} onClick={()=>setActiveTab("ambassador")} className={profileGroup+" flex w-full items-center justify-between gap-2 cursor-pointer text-left hover:bg-primary/5 "+(activeTab==="ambassador"?"bg-primary-container border-l-4 border-primary":"")}><span className="flex items-center gap-3"><Award className="w-5 h-5 shrink-0 text-secondary"/>Apply / Track Ambassador</span><ChevronRight className="w-4 h-4 shrink-0"/></button>
+          <div><h2 className={profileGroup+" flex items-center gap-3"}><Headphones className="w-5 h-5 shrink-0 text-secondary"/>Reviews &amp; Support</h2><div className="pb-2"><Link href="/support#reviews" className={profileSubLink}>Reviews &amp; Ratings</Link><Link href="/support#support" className={profileSubLink}>Customer Support</Link></div></div>
+          <button type="button" onClick={()=>setConfirmLogoutOpen(true)} className={profileGroup+" flex w-full items-center gap-3 text-error cursor-pointer hover:bg-error-container/40 text-left"}><LogOut className="w-5 h-5"/>Logout</button>
+        </nav>
+      </aside>
+      <div data-profile-content className="min-w-0 bg-surface-container-lowest border border-outline-variant rounded-md shadow-sm p-4 sm:p-6 lg:p-8">
       {/* Unread Notification Banner */}
       {hydrated && isLoggedIn && unreadNotifications.length > 0 && (
         <div className="mb-6 rounded-2xl border border-secondary/30 bg-primary-container/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -285,188 +300,11 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
         </div>
       )}
 
-      {/* Horizontal Sub-Navigation Tabs (NO Vertical Sidebar) */}
-      <div
-        role="tablist"
-        aria-label="Profile sections"
-        className="flex flex-wrap gap-2 border-b border-outline-variant pb-4 mb-8"
-      >
-        <Link href="/orders" className="px-5 py-2.5 rounded-full font-label text-sm font-semibold bg-surface-container-lowest border border-outline-variant text-primary hover:bg-primary-container">
-          Orders
-        </Link>
+      {activeTab==="payments"&&<CustomerPaymentHistory/>}
+      {activeTab==="upi"&&<SavedUpiPanel key={profile.id}/>}
+      {activeTab==="cards"&&<SavedCardsPanel/>}
 
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "details"}
-          onClick={() => setActiveTab("details")}
-          className={`px-5 py-2.5 rounded-full font-label text-sm font-semibold transition-colors cursor-pointer ${
-            activeTab === "details"
-              ? "bg-primary text-on-primary"
-              : "bg-surface-container-lowest border border-outline-variant text-primary hover:bg-primary-container"
-          }`}
-        >
-          Personal Details
-        </button>
-
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "addresses"}
-          onClick={() => setActiveTab("addresses")}
-          className={`px-5 py-2.5 rounded-full font-label text-sm font-semibold transition-colors cursor-pointer ${
-            activeTab === "addresses"
-              ? "bg-primary text-on-primary"
-              : "bg-surface-container-lowest border border-outline-variant text-primary hover:bg-primary-container"
-          }`}
-        >
-          Saved Addresses ({hydrated ? addresses.length : 0})
-        </button>
-
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "ambassador"}
-          onClick={() => setActiveTab("ambassador")}
-          className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-full font-label text-sm font-semibold transition-colors cursor-pointer ${
-            activeTab === "ambassador"
-              ? "bg-primary text-on-primary"
-              : "bg-surface-container-lowest border border-outline-variant text-primary hover:bg-primary-container"
-          }`}
-        >
-          <span>Ambassador Application</span>
-          {hydrated && customerDataStatus.applications==="ready" && appSummary.status !== "Not Applied" && (
-            <span
-              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                activeTab === "ambassador"
-                  ? "bg-white/20 text-white"
-                  : appSummary.status === "Approved"
-                  ? "bg-emerald-100 text-emerald-800"
-                  : appSummary.status === "Pending"
-                  ? "bg-amber-100 text-amber-800"
-                  : "bg-error-container text-error"
-              }`}
-            >
-              {appSummary.status}
-            </span>
-          )}
-        </button>
-      </div>
-
-      {/* Panel 2: Personal Details & Edit Profile */}
-      {activeTab === "details" && (
-        <section className="bg-surface-container-lowest rounded-xl border border-outline-variant p-6 md:p-8 shadow-sm max-w-3xl">
-          <h2 className="font-headline text-2xl font-semibold text-primary mb-1">
-            Personal Details
-          </h2>
-          <p className="text-sm text-on-surface-variant mb-6">
-            Update the name, phone and city stored with your customer account. Email changes require verified account recovery.
-          </p>
-
-          {profError && (
-            <div
-              role="alert"
-              className="mb-4 p-3 rounded-lg bg-error-container text-on-error-container text-xs font-semibold"
-            >
-              {profError}
-            </div>
-          )}
-
-          <form
-            onSubmit={handleSaveProfile}
-            className="grid grid-cols-1 sm:grid-cols-2 gap-4"
-          >
-            <div>
-              <label
-                htmlFor="profName"
-                className="block font-label text-xs font-semibold text-primary mb-1"
-              >
-                Full Name
-              </label>
-              <input
-                id="profName"
-                type="text"
-                value={profName}
-                onChange={(e) => {
-                  setProfName(e.target.value);
-                  setProfSaved(false);
-                }}
-                className="w-full rounded-md border border-outline-variant bg-surface px-3.5 py-2.5 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="profEmail"
-                className="block font-label text-xs font-semibold text-primary mb-1"
-              >
-                Email Address
-              </label>
-              <input
-                id="profEmail"
-                type="email"
-                value={profEmail}
-                readOnly
-                aria-readonly="true"
-                className="w-full rounded-md border border-outline-variant bg-surface px-3.5 py-2.5 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="profPhone"
-                className="block font-label text-xs font-semibold text-primary mb-1"
-              >
-                Phone Number
-              </label>
-              <input
-                id="profPhone"
-                type="tel"
-                value={profPhone}
-                onChange={(e) => {
-                  setProfPhone(e.target.value);
-                  setProfSaved(false);
-                }}
-                className="w-full rounded-md border border-outline-variant bg-surface px-3.5 py-2.5 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="profCity"
-                className="block font-label text-xs font-semibold text-primary mb-1"
-              >
-                Preferred City
-              </label>
-              <input
-                id="profCity"
-                type="text"
-                value={profCity}
-                onChange={(e) => {
-                  setProfCity(e.target.value);
-                  setProfSaved(false);
-                }}
-                className="w-full rounded-md border border-outline-variant bg-surface px-3.5 py-2.5 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-              />
-            </div>
-
-            <div className="sm:col-span-2 flex flex-wrap items-center gap-4 pt-2">
-              <button
-                type="submit"
-                className="px-6 py-2.5 rounded-full bg-primary text-on-primary font-label text-sm font-semibold hover:bg-secondary cursor-pointer"
-              >
-                Save Changes
-              </button>
-              {profSaved && (
-                <span className="inline-flex items-center gap-1.5 font-label text-xs font-semibold text-primary">
-                  <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                  <span>Profile saved to your account.</span>
-                </span>
-              )}
-            </div>
-          </form>
-        </section>
-      )}
+      {activeTab==="details"&&<CustomerProfileInformation key={profile.id}/>}
 
       {/* Panel 3: Saved Addresses (Add, Edit, Delete, Set Default) */}
       {activeTab === "addresses" && (
@@ -474,7 +312,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-headline text-2xl font-semibold text-primary">
-                Saved Delivery Addresses
+                Manage Addresses
               </h2>
               <p className="text-sm text-on-surface-variant">
                 Manage addresses for insured studio courier delivery. Addresses are saved securely to your account.
@@ -483,6 +321,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
             <button
               type="button"
               onClick={openNewAddressForm}
+              aria-haspopup="dialog"
               className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-gold-shimmer text-on-tertiary font-label text-xs font-semibold shadow-sm hover:opacity-95 cursor-pointer"
             >
               <Plus className="w-4 h-4" aria-hidden="true" />
@@ -491,13 +330,25 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
           </div>
 
           {addrFormOpen && (
-            <form
-              onSubmit={handleSaveAddress}
-              className="bg-surface-container-lowest rounded-xl border-2 border-tertiary p-6 shadow-md grid grid-cols-1 sm:grid-cols-2 gap-4"
+            <dialog
+              ref={addressDialogRef}
+              data-address-edit-dialog
+              aria-modal="true"
+              aria-labelledby="address-edit-title"
+              onCancel={(event) => { event.preventDefault(); closeAddressForm(); }}
+              onClick={(event) => { if (event.target === event.currentTarget) closeAddressForm(); }}
             >
-              <h3 className="sm:col-span-2 font-headline text-xl font-semibold text-primary">
-                {editingAddrId ? "Edit Delivery Address" : "Add New Address"}
-              </h3>
+            <form onSubmit={handleSaveAddress} className="order-customization-modal-frame flex flex-col bg-surface-container-lowest">
+              <header className="shrink-0 flex items-center justify-between gap-3 px-4 sm:px-6 py-3 border-b border-outline-variant bg-surface-container-high">
+                <h2 id="address-edit-title" className="font-headline font-semibold text-primary">
+                  {editingAddrId ? "Edit Delivery Address" : "Add New Address"}
+                </h2>
+                <button type="button" aria-label="Close address editor" disabled={addrBusy} onClick={closeAddressForm} className="w-9 h-9 shrink-0 rounded-full flex items-center justify-center text-primary hover:bg-surface-container disabled:opacity-40">
+                  <X className="w-5 h-5" aria-hidden="true" />
+                </button>
+              </header>
+              <div ref={addressBodyRef} data-address-edit-body className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6">
+              <fieldset disabled={addrBusy} className="grid grid-cols-1 sm:grid-cols-2 gap-4 min-w-0">
               {addrError && (
                 <div
                   role="alert"
@@ -514,7 +365,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
                 <input name="profile-address-label"
                   type="text"
                   required
-                  placeholder="e.g., Home · Indiranagar"
+                  placeholder="e.g., Home or Hostel"
                   value={addrLabel}
                   onChange={(e) => setAddrLabel(e.target.value)}
                   className="rounded-md border border-outline-variant bg-surface px-3 py-2 text-sm"
@@ -525,7 +376,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
                 <span className="font-label text-xs font-semibold text-primary">
                   Recipient Name
                 </span>
-                <input name="profile-address-recipient"
+                <input name="profile-address-recipient" autoComplete="name"
                   type="text"
                   required
                   value={addrRecipient}
@@ -538,7 +389,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
                 <span className="font-label text-xs font-semibold text-primary">
                   Street Address
                 </span>
-                <input name="profile-address-street"
+                <input name="profile-address-street" autoComplete="street-address"
                   type="text"
                   required
                   placeholder="House/Flat No., Street, Locality"
@@ -552,7 +403,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
                 <span className="font-label text-xs font-semibold text-primary">
                   City
                 </span>
-                <input name="profile-address-city"
+                <input name="profile-address-city" autoComplete="address-level2"
                   type="text"
                   required
                   value={addrCity}
@@ -566,7 +417,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
                   <span className="font-label text-xs font-semibold text-primary">
                     State
                   </span>
-                  <input name="profile-address-state"
+                  <input name="profile-address-state" autoComplete="address-level1"
                     type="text"
                     required
                     value={addrState}
@@ -578,7 +429,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
                   <span className="font-label text-xs font-semibold text-primary">
                     PIN Code
                   </span>
-                  <input name="profile-address-postal-code"
+                  <input name="profile-address-postal-code" autoComplete="postal-code" inputMode="numeric" maxLength={6}
                     type="text"
                     required
                     value={addrPin}
@@ -592,7 +443,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
                 <span className="font-label text-xs font-semibold text-primary">
                   Contact Phone
                 </span>
-                <input name="profile-address-phone"
+                <input name="profile-address-phone" autoComplete="tel"
                   type="tel"
                   required
                   value={addrPhone}
@@ -613,22 +464,14 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
                 </span>
               </label>
 
-              <div className="sm:col-span-2 flex justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setAddrFormOpen(false)}
-                  className="px-5 py-2 rounded-full border border-outline-variant text-primary font-label text-xs font-semibold cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-6 py-2 rounded-full bg-primary text-on-primary font-label text-xs font-semibold hover:bg-secondary cursor-pointer"
-                >
-                  {editingAddrId ? "Update Address" : "Save Address"}
-                </button>
+              </fieldset>
               </div>
+              <footer className="shrink-0 flex flex-wrap justify-end gap-3 px-4 sm:px-6 py-3 border-t border-outline-variant">
+                <button type="button" disabled={addrBusy} onClick={closeAddressForm} className="px-5 py-2.5 rounded-md border border-outline-variant text-sm font-semibold text-primary disabled:opacity-50">Cancel</button>
+                <button type="submit" disabled={addrBusy} className="px-5 py-2.5 rounded-md bg-primary text-on-primary text-sm font-semibold hover:bg-secondary disabled:opacity-50">{addrBusy ? "Saving..." : editingAddrId ? "Save Changes" : "Save Address"}</button>
+              </footer>
             </form>
+            </dialog>
           )}
 
           {addresses.length === 0 ? (
@@ -675,6 +518,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
                     <button
                       type="button"
                       onClick={() => openEditAddressForm(addr)}
+                      aria-haspopup="dialog"
                       className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full border border-outline-variant text-primary font-label text-xs font-semibold hover:bg-primary-container cursor-pointer"
                     >
                       <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -702,6 +546,17 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
               ))}
             </div>
           )}
+          <section data-address-faq className="max-w-3xl mt-2 pt-5 border-t border-outline-variant">
+            <h3 className="font-headline font-semibold text-primary mb-3">FAQs</h3>
+            <div className="divide-y divide-outline-variant">
+              {addressFaq.map((item) => (
+                <details key={item.question} className="group py-3">
+                  <summary className="list-none flex items-center justify-between gap-3 cursor-pointer text-sm font-semibold text-primary [&::-webkit-details-marker]:hidden">{item.question}<ChevronDown className="w-4 h-4 shrink-0 group-open:rotate-180 transition-transform" aria-hidden="true" /></summary>
+                  <p className="text-sm text-on-surface-variant mt-2 leading-relaxed">{item.answer}</p>
+                </details>
+              ))}
+            </div>
+          </section>
         </section>
       )}
 
@@ -715,13 +570,13 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-outline-variant">
               <div>
                 <p className="font-label text-xs font-semibold text-secondary uppercase tracking-wider">
-                  Customer → Manufacturer Review
+                  Customer → Admin Review
                 </p>
                 <h2 className="font-headline text-2xl font-semibold text-primary mt-1">
                   Ambassador Application Status
                 </h2>
                 <p className="text-sm text-on-surface-variant mt-1">
-                  Track your Mindful Photography Ambassador application reviewed directly by our Manufacturer Studio Team.
+                  Track your Mindful Photography Ambassador application reviewed directly by our Admin Team.
                 </p>
               </div>
               <span
@@ -754,7 +609,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
             {appSummary.status === "Not Applied" && (
               <div className="pt-6 space-y-4">
                 <p className="text-sm text-on-surface leading-relaxed max-w-2xl">
-                  You have not submitted an Ambassador application yet. Share how you celebrate Mindful Photography on campus or online, and submit your application directly to our Manufacturer Team.
+                  You have not submitted an Ambassador application yet. Share how you celebrate Mindful Photography on campus or online, and submit your application directly to our Admin Team.
                 </p>
                 <Link
                   href="/apply-ambassador"
@@ -813,7 +668,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
                 {appSummary.latest.reviewNotes && (
                   <div className="rounded-xl border border-tertiary/40 bg-primary-container/50 p-4">
                     <p className="font-label text-xs font-bold text-primary uppercase tracking-wider">
-                      Manufacturer Team Review Note
+                      Admin Team Review Note
                     </p>
                     <p className="text-sm text-on-surface mt-1">
                       {appSummary.latest.reviewNotes}
@@ -847,7 +702,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
                   {appSummary.status === "Pending" && (
                     <span className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-amber-50 border border-amber-200 text-amber-900 font-label text-xs font-semibold">
                       <Clock className="w-4 h-4" aria-hidden="true" />
-                      <span>Awaiting Manufacturer Team verification — Ambassador Portal access unlocks upon approval.</span>
+                      <span>Awaiting Admin Team verification — Ambassador Portal access unlocks upon approval.</span>
                     </span>
                   )}
                 </div>
@@ -877,7 +732,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
 
             {myNotifications.length === 0 ? (
               <p className="text-sm text-on-surface-variant">
-                No notifications yet. Updates from the Manufacturer Team about your Ambassador application will appear here.
+                No notifications yet. Updates from the Admin Team about your Ambassador application will appear here.
               </p>
             ) : (
               <div className="space-y-3">
@@ -940,6 +795,9 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
           )}
         </section>
       )}
+
+      </div>
+      </div>
 
       <ConfirmDialog
         open={Boolean(pendingDeleteAddrId)}

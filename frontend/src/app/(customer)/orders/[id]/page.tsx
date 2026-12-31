@@ -4,15 +4,16 @@ import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, CheckCircle2, ChevronDown, ChevronRight, Circle, MessageCircle, Package, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronRight, MessageCircle, Package, X } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
-import { formatINR, ORDER_STAGES } from "@/data/catalogue";
+import { formatINR } from "@/data/catalogue";
 import { catalogueImageSrc } from "@/lib/catalogue-image-src";
 import { cartItemStockKey } from "@/lib/portal-data";
 import { loadCustomerOrderPhotos } from "@/lib/backend-v2";
 import { CUSTOMER_POLL_MS, customerPollingDue } from "@/lib/customer-page-data";
 import { customerOrderStatus } from "@/lib/customer-order-filters";
-import { dayLabel, exactStageDate, statusDescription, productHref } from "@/lib/customer-order-display";
+import { dayLabel, productHref } from "@/lib/customer-order-display";
+import { DeliveryProgressDialog } from "@/components/customer/DeliveryProgressDialog";
 import { NativeMediaImage } from "@/components/shared/NativeMediaImage";
 import type { CustomerOrder } from "@/types/store";
 
@@ -44,7 +45,6 @@ function OrderDetailsInner({id}:{id:string}){
 }
 
 function OrderDetails({order,owner}:{order:CustomerOrder;owner:string}){
-  const [allUpdates,setAllUpdates]=useState(false);
   const [customizationOpen,setCustomizationOpen]=useState(false);
   const customizationDialogRef=useRef<HTMLDialogElement>(null);
   const customizationTriggerRef=useRef<HTMLButtonElement>(null);
@@ -70,11 +70,6 @@ function OrderDetails({order,owner}:{order:CustomerOrder;owner:string}){
     return()=>{cancelled=true;window.clearInterval(timer);window.removeEventListener("focus",refresh);};
   },[order.id,owner,customizationOpen,hasPhotos,photoKey,photoRetry]);
   const status=customerOrderStatus(order);
-  const terminal=["Cancelled","Returned","Refunded","Payment failed"].includes(status);
-  const stage=Math.max(0,Math.min(ORDER_STAGES.length-1,order.stageIndex));
-  const first=stage>=1?1:0;
-  const summary=stage>first?[first,stage]:[first];
-  const indices=allUpdates?ORDER_STAGES.map((_,i)=>i).filter(i=>!terminal||i<=stage):summary;
   const paymentLabel=order.paymentStatus==="Confirmed"?(order.paymentMethod.startsWith("Simulated:")?"Confirmed (simulated, no charge)":"Payment confirmed"):order.paymentStatus??"Not recorded";
   return <div data-order-details className="grid grid-cols-1 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-4 items-start">
     <div className="min-w-0 flex flex-col gap-3">
@@ -91,11 +86,7 @@ function OrderDetails({order,owner}:{order:CustomerOrder;owner:string}){
           </div>
           <Link href={productHref(item)} className="shrink-0 w-20 sm:w-24 aspect-square rounded-md overflow-hidden bg-[#faf6ef] border border-outline-variant"><Image unoptimized width={320} height={320} alt={item.name} src={catalogueImageSrc(item.img,item.comboOptionId||item.productId,undefined,cartItemStockKey(item))} className="w-full h-full object-contain"/></Link>
         </article>)}
-        <div data-order-timeline className="px-4 sm:px-6 py-4"><h2 className="order-section-heading font-semibold text-primary mb-3">Delivery progress</h2>
-          {terminal?<div className="flex flex-col gap-1 text-sm"><strong className="text-primary">{status}</strong><p className="orders-meta text-on-surface-variant">{statusDescription(order,status)}</p></div>:<ol className="flex flex-col">{indices.map((i,index)=>{const done=i<=stage;const date=exactStageDate(order.stageHistory?.[i]||(i===0?order.createdAt||order.date:undefined));return <li key={i} className="relative flex gap-3 items-start min-h-9 last:min-h-0">{index<indices.length-1&&<span aria-hidden="true" className={"absolute top-5 left-[9px] bottom-0 w-0.5 "+(done&&indices[index+1]<=stage?"bg-emerald-600":"bg-outline-variant")}/>}<span className={"relative shrink-0 "+(done?"text-emerald-600":"text-on-surface-variant")}>{done?<CheckCircle2 className="w-5 h-5 fill-emerald-600 text-white" aria-hidden="true"/>:<Circle className="w-5 h-5" aria-hidden="true"/>}</span><div className="min-w-0 pb-2 text-sm"><span className={done?"font-semibold text-on-surface":"text-on-surface-variant"}>{ORDER_STAGES[i]}{date?", "+date:""}</span>{i===stage&&status==="Pending"&&<p className="orders-meta mt-0.5 text-on-surface-variant">{statusDescription(order,status)}</p>}</div></li>;})}</ol>}
-          {!terminal&&<button type="button" aria-expanded={allUpdates} onClick={()=>setAllUpdates(v=>!v)} className="inline-flex items-center gap-1 font-semibold text-sm text-secondary hover:underline mt-1">{allUpdates?"Hide updates":"See all updates"}{allUpdates?<ChevronDown className="w-4 h-4"/>:<ChevronRight className="w-4 h-4"/>}</button>}
-          {order.estimatedDispatch&&order.estimatedDispatch!=="Unavailable"&&!terminal&&status!=="Delivered"&&<p className="orders-meta mt-3 text-on-surface-variant">Estimated dispatch: {order.estimatedDispatch}</p>}
-        </div>
+        <DeliveryProgressDialog order={order}/>
         <Link href="/support" className="border-t border-outline-variant/70 flex items-center justify-center gap-2 p-4 text-sm font-semibold text-primary hover:bg-primary/5"><MessageCircle className="w-5 h-5"/> Contact support</Link>
       </section>
       <section className={panel+" px-4 sm:px-6 py-3 flex flex-wrap justify-between gap-2 text-xs text-on-surface-variant"}><span>Order #{order.orderNumber}</span><span>Placed on {dayLabel(order)}</span></section>

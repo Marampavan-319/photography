@@ -35,6 +35,7 @@ const rpcs: Record<string,Access> = {
   photo_verify_portal_v3:everyone,
   photo_quote_v2:customer,
   photo_checkout_preview_v2:customer,
+  photo_update_customer_personal_details_v2:customer,
   photo_submit_review_v2:customer,
   photo_support_create_v2:customer,
   photo_support_update_v2:staff,

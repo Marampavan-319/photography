@@ -1,0 +1,4 @@
+# Customer personal details
+- GET /rest/v1/photo_customer_state?select=first_name,last_name,gender&user_id=eq.<owner> (existing customer-only gateway, owner RLS). Null name fields fall back to the existing account's display name. Gender is optional and remains private.
+- POST /rest/v1/rpc/photo_update_customer_personal_details_v2 via the authenticated Customer gateway. Body: p_first, p_last, p_phone (strings), p_gender (Male, Female, Other, Prefer not to say, or null). No customer ID, email, or role is accepted.
+- Server validates lengths, phone, gender and active Customer role. The authenticated identity controls both atomic profile and state updates. Existing addresses, wishlist, saved UPI IDs, order contact data and email remain unchanged. Returns the updated existing profile.

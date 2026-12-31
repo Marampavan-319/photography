@@ -131,7 +131,12 @@ export interface CartItem {
 
 export type AccountStatus = "Active" | "Inactive";
 
+export type CustomerGender = "Male" | "Female" | "Other" | "Prefer not to say";
+
 export interface CustomerProfile {
+  firstName?: string;
+  lastName?: string;
+  gender?: CustomerGender | null;
   id: string;
   name: string;
   email: string;
@@ -240,6 +245,13 @@ export interface OrderItemSummary {
   priceNote?: string;
 }
 
+export interface OrderStageEvent {
+  kind: "placed" | "recorded" | "advance" | "revert";
+  fromStage?: number;
+  toStage: number;
+  at: string;
+}
+
 export interface CustomerOrder {
   id: string;
   orderNumber: string;
@@ -256,6 +268,7 @@ export interface CustomerOrder {
   status: OrderStage;
   stageIndex: number; // 0 to 8
   stageHistory?: Record<number, string>;
+  stageEvents?: OrderStageEvent[];
   items: OrderItemSummary[];
   subtotal: number;
   gst: number;
@@ -267,6 +280,7 @@ export interface CustomerOrder {
   referralCode?: string;
   paymentStatus?: "Pending" | "Confirmed" | "Failed" | "Refunded";
   paymentConfirmedAt?: string;
+  paymentStatusUpdatedAt?: string;
 }
 
 export interface ProductReview {

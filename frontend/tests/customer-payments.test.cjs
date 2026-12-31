@@ -1,0 +1,18 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),ts=require("typescript"),path=require("node:path"),Module=require("node:module");
+const f=path.resolve(__dirname,"../src/lib/customer-payments.ts"),m=new Module(f,module);
+m._compile(ts.transpileModule(fs.readFileSync(f,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,f);
+const {filterPaymentOrders,paymentRecordedAt,paymentAmountSummary,normalizeUpiId,normalizeSavedUpiIds,parsePaymentDateFilter}=m.exports;
+const base={id:"1",customerId:"owner",paymentStatus:"Pending",createdAt:"2026-12-30T17:34:08Z",paymentMethod:"Payment not collected online",total:2799};
+const done={...base,id:"2",paymentStatus:"Confirmed",paymentStatusUpdatedAt:"2026-12-31T04:00:00Z",paymentMethod:"Simulated: UPI (no charge)"};
+const other={...done,id:"3",customerId:"other"},old={...base,id:"4",paymentStatus:"Confirmed"};
+assert.equal(paymentRecordedAt(base),base.createdAt);assert.equal(paymentRecordedAt(old),undefined);
+assert.deepEqual(filterPaymentOrders([base,done,other,old],"owner","all","","").map(x=>x.id),["2","1","4"]);
+assert.deepEqual(filterPaymentOrders([base,done,other,old],"owner","Confirmed","2026-12-31T09:30","2026-12-31T09:30").map(x=>x.id),["2"]);
+assert.equal(parsePaymentDateFilter("2026-12-31T09:30"),Date.parse("2026-12-31T04:00:00Z"));
+assert.deepEqual(filterPaymentOrders([base,done],"owner","all","2026-12-31T09:31","2026-12-31T09:30"),[]);
+assert.equal(paymentAmountSummary(done).amount,0);assert.equal(paymentAmountSummary(base).amount,0);
+assert.equal(paymentAmountSummary({...base,paymentStatus:"Refunded"}).amount,null);
+assert.equal(normalizeUpiId("  Student.1@OKAXIS "),"student.1@okaxis");
+assert.equal(normalizeUpiId("1234"),null);assert.equal(normalizeUpiId("some;thing@upi"),null);
+assert.deepEqual(normalizeSavedUpiIds(["A@upi","a@UPI","bad",42]),["a@upi"]);
+console.log("PASS: payment-status/date filters in IST, account isolation, no false charge, safe UPI IDs");

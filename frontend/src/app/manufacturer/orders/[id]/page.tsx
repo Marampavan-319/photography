@@ -40,6 +40,7 @@ import {
   extractOrderPhotoGroups,
   openOrderDriveLinks,
 } from "@/lib/orderPhotoZip";
+import { formatStageTimestamp, orderStageEvents, stageEventLabel, stageTimestamp } from "@/lib/order-stage-progress";
 import { ManufacturerShell } from "@/components/manufacturer/ManufacturerShell";
 
 function resolveComboComponentImage(itemName: string, size?: string): string {
@@ -595,7 +596,7 @@ export default function ManufacturerOrderDetailPage() {
                 {MANUFACTURER_ORDER_STAGES.map((stageLabel, idx) => {
                   const isCompleted = idx < order.stageIndex;
                   const isCurrent = idx === order.stageIndex;
-                  const recordedTs = order.stageHistory?.[idx];
+                  const recordedTs = (isCurrent || isCompleted) ? formatStageTimestamp(stageTimestamp(order,idx)) : "";
 
                   return (
                     <li
@@ -644,10 +645,10 @@ export default function ManufacturerOrderDetailPage() {
                       </span>
                       {recordedTs ? (
                         <p className="text-[11px] text-[#6B7280]">
-                          {new Date(recordedTs).toLocaleString("en-IN")}
+                          {recordedTs}
                         </p>
                       ) : isCompleted || isCurrent ? (
-                        <p className="text-[11px] text-[#6B7280]">Recorded on {order.date}</p>
+                        <p className="text-[11px] text-[#6B7280]">Time not recorded</p>
                       ) : (
                         <p className="text-[11px] text-[#6B7280]">Waiting</p>
                       )}
@@ -655,6 +656,10 @@ export default function ManufacturerOrderDetailPage() {
                   );
                 })}
               </ol>
+              <section data-manufacturer-stage-history className="mt-4 border-t border-[#E5E7EB] pt-4">
+                <h3 className="font-sans text-sm font-semibold text-[#111827] mb-2">Status update history</h3>
+                {orderStageEvents(order).length ? <ol className="divide-y divide-[#E5E7EB]">{[...orderStageEvents(order)].reverse().map((event,index)=><li key={event.at+":"+index} data-stage-event className="py-2 first:pt-0"><p className={`text-sm font-semibold ${event.kind==="revert"?"text-[#B45309]":"text-[#111827]"}`}>{stageEventLabel(event,MANUFACTURER_ORDER_STAGES)}</p><p className="mt-0.5 text-xs text-[#6B7280]">{formatStageTimestamp(event.at)}</p></li>)}</ol>:<p className="text-xs text-[#6B7280]">No timestamped status updates recorded.</p>}
+              </section>
               {isAtFinalStage && (
                 <p className="mt-1 text-xs font-medium text-[#1E9E63]">
                   This order has been delivered. Production-stage changes and reverts are locked.

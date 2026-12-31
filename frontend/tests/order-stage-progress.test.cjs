@@ -1,0 +1,17 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),ts=require("typescript"),path=require("node:path"),Module=require("node:module");
+const file=path.resolve(__dirname,"../src/lib/order-stage-progress.ts"),m=new Module(file,module);
+m._compile(ts.transpileModule(fs.readFileSync(file,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,file);
+const {normalizeOrderStageEvents,orderStageEvents,stageTimestamp,formatStageTimestamp,stageEventLabel}=m.exports;
+const original="2026-12-30T17:34:08Z",advance="2026-12-31T04:00:00Z",revert="2026-12-31T04:01:00Z",again="2026-12-31T04:02:00Z";
+const events=[{kind:"placed",toStage:0,at:original},{kind:"advance",fromStage:0,toStage:1,at:advance},{kind:"revert",fromStage:1,toStage:0,at:revert},{kind:"advance",fromStage:0,toStage:1,at:again}];
+const order={createdAt:original,stageHistory:{0:revert,1:again},stageEvents:events};
+assert.deepEqual(orderStageEvents(order),events);
+assert.equal(stageTimestamp(order,0),revert);
+assert.equal(stageTimestamp(order,1),again);
+assert.equal(stageTimestamp(order,2),undefined);
+assert.equal(stageEventLabel(events[2],["Order Placed","Order Confirmed"]),"Reverted from Order Confirmed to Order Placed");
+assert.match(formatStageTimestamp(original),/30 Dec 2026.*11:04:08.*IST/i);
+assert.equal(formatStageTimestamp("30/12/2026"),"");
+assert.deepEqual(orderStageEvents({createdAt:original,stageHistory:{1:advance}}),events.slice(0,2).map((e,i)=>i?{kind:"recorded",toStage:1,at:advance}:e));
+assert.deepEqual(normalizeOrderStageEvents([{kind:"revert",fromStage:0,toStage:1,at:revert},{kind:"placed",toStage:0,at:"invalid"}]),[]);
+console.log("PASS: production timestamps, repeat advances/reverts, server history fallback, IST display, no invented dates");
