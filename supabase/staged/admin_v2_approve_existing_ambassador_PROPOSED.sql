@@ -1,0 +1,1 @@
+-- Superseded: separate Ambassador account via admin_v2_separate_ambassador_username_20261224.sql. Do not apply.

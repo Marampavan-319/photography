@@ -1,14 +1,13 @@
 "use client";
+import NextImage from "next/image";
 
-import { restoreBackend, backendSignOut } from "@/lib/backend-v2";
+import { restoreBackend, backendSignOut, backendProfile, refreshBackendAvatar } from "@/lib/backend-v2";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { Boxes, CheckCircle2, ClipboardList, CreditCard, History, LayoutDashboard, LogOut, Menu, Package, Plus, Store, UserRound, UserRoundCog, Users, X } from "lucide-react";
 import { AdminPostComposerModal } from "@/components/admin/AdminPostComposerModal";
 
-const ADMIN_SESSION_KEY = "mindful_admin_authenticated";
-const ADMIN_PROFILE_KEY = "mindful_admin_profile";
 
 const navigation = [
   { href: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard, exact: true },
@@ -26,6 +25,7 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
   const router = useRouter();
   const pathname = usePathname();
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [authError,setAuthError]=useState("");const [attempt,setAttempt]=useState(0);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isPostModalOpen, setIsPostModalOpen] = useState(false);
@@ -34,26 +34,24 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
   const [adminName, setAdminName] = useState("Admin");
 
   useEffect(() => {
-    void restoreBackend().then(r=>{if(r!=="admin")router.replace("/admin/login");else setIsAuthenticated(true);}).catch(()=>router.replace("/admin/login"));
-  }, [router]);
+    let active=true;void restoreBackend().then(r=>{if(!active)return;if(r!=="admin")router.replace("/admin/login");else setIsAuthenticated(true);}).catch(error=>{if(active)setAuthError(error instanceof Error?error.message:"Unable to verify Admin session.");});
+    const revoked=(event:Event)=>{const detail=(event as CustomEvent).detail;if(detail?.reason==="login"||(detail?.portal&&detail.portal!=="admin"))return;setIsAuthenticated(false);router.replace("/admin/login");};
+    window.addEventListener("mp-account-access-revoked",revoked);
+    window.addEventListener("mp-session-ended",revoked);
+    return ()=>{active=false;window.removeEventListener("mp-account-access-revoked",revoked);window.removeEventListener("mp-session-ended",revoked);};
+  }, [router,attempt]);
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(ADMIN_PROFILE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        setProfilePhoto(parsed.photo || "");
-        setAdminName(parsed.name || "Admin");
-      }
-    } catch {
-      setProfilePhoto("");
-      setAdminName("Admin");
-    }
-  }, [pathname]);
+    const sync=()=>{const p=backendProfile();setAdminName(p?.name||"Admin");setProfilePhoto(p?.avatarUrl||"");};
+    sync();
+    if(isAuthenticated)void refreshBackendAvatar().then(sync).catch(()=>{});
+    window.addEventListener("mp-portal-data-updated",sync);
+    const timer=window.setInterval(()=>{void refreshBackendAvatar().then(sync).catch(()=>{});},45*60*1000);
+    return ()=>{window.removeEventListener("mp-portal-data-updated",sync);window.clearInterval(timer);};
+  }, [pathname,isAuthenticated]);
 
   useEffect(() => {
-    setIsSidebarOpen(false);
-    setIsProfileOpen(false);
+    const timer=window.setTimeout(()=>{setIsSidebarOpen(false);setIsProfileOpen(false);},0);return()=>window.clearTimeout(timer);
   }, [pathname]);
 
   function handleLogout() {
@@ -65,6 +63,7 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
     router.refresh();
   }
 
+  if(authError&&!isAuthenticated)return <div role="alert" className="grid min-h-screen place-content-center p-8 text-center"><p>{authError}</p><button className="mt-3 underline" onClick={()=>{setAuthError("");setAttempt(v=>v+1);}}>Retry</button><button className="mt-3 underline" onClick={()=>router.replace("/admin/login")}>Sign in</button></div>;
   if (!isAuthenticated) {
     return (
       <div className="grid min-h-screen place-items-center bg-[#FFFFFF] text-sm text-[#6B7280]">
@@ -177,7 +176,7 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
                 onClick={() => setIsProfileOpen((open) => !open)}
                 className="grid h-10 w-10 place-items-center overflow-hidden rounded-full border border-[#E5E7EB] bg-[#FFFFFF] text-[#111827] transition hover:bg-[#F8F9FA]"
               >
-                {profilePhoto ? <img src={profilePhoto} alt="Admin profile" className="h-full w-full object-cover" /> : <UserRound size={20} strokeWidth={1.7} />}
+                {profilePhoto ? <NextImage unoptimized width={400} height={300} src={profilePhoto} alt="Admin profile" className="h-full w-full object-cover" /> : <UserRound size={20} strokeWidth={1.7} />}
               </button>
 
               {isProfileOpen && (
@@ -191,7 +190,7 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
                 <div className="absolute right-0 top-full z-50 mt-2 w-56 rounded-xl border border-[#E5E7EB] bg-[#FFFFFF] p-4 text-[#111827] shadow-lg">
                   <div className="flex items-center gap-3">
                     <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-[#F8F9FA] text-[#111827]">
-                      {profilePhoto ? <img src={profilePhoto} alt="Admin profile" className="h-full w-full object-cover" /> : <UserRound size={23} strokeWidth={1.6} />}
+                      {profilePhoto ? <NextImage unoptimized width={400} height={300} src={profilePhoto} alt="Admin profile" className="h-full w-full object-cover" /> : <UserRound size={23} strokeWidth={1.6} />}
                     </span>
                     <div>
                       <p className="text-sm font-semibold text-[#111827]">Admin</p>

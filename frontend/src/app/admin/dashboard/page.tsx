@@ -1,23 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import {backendAdminDashboardStats,refreshBackendAdminDashboardStats,refreshBackendAdminRecentAudit} from "@/lib/backend-v2";
 import { useCallback, useEffect, useState } from "react";
 import {
   Package, Users, ShoppingBag, CreditCard, UserRoundCheck, Store,
   ArrowUpRight, Activity, Boxes, Clock3, Wallet,
 } from "lucide-react";
-import { PRODUCTS } from "@/data/catalogue";
-import { COMBO_COLLECTIONS } from "@/data/combos";
 import {
-  listManufacturerCustomers,
-  listManufacturerOrders,
-  readApprovedAmbassadors,
-  readManufacturerAccounts,
-  readApplications,
-  listAmbassadorPayouts,
   listPortalActivity,
-  readProductStock,
-  listStockMovements,
 } from "@/lib/portal-data";
 
 type DashboardSnapshot = {
@@ -89,49 +80,49 @@ function StatCard({ label, value, hint, href, icon: Icon, accent }: {
 
 export default function AdminDashboardPage() {
   const [snapshot, setSnapshot] = useState<DashboardSnapshot>(emptySnapshot);
+  const [hasStats,setHasStats]=useState(false);
+  const [statsError,setStatsError]=useState(false);
+  const [activityState,setActivityState]=useState<"loading"|"ready"|"error">("loading");
 
   const refresh = useCallback(() => {
-    // Exclude legacy demo identities before calculating any dependent totals.
-    const customers = listManufacturerCustomers().filter(customer => !isDemoRecord(customer));
-    const orders = listManufacturerOrders().filter(order => !isDemoRecord({ id: order.id, email: order.customerEmail }));
-    const ambassadors = readApprovedAmbassadors();
-    const ambassadorIds = new Set(ambassadors.map(account => account.id));
-    const applications = readApplications();
-    // Ignore orphaned/demo payout rows that are not tied to a current approved Ambassador.
-    const payouts = listAmbassadorPayouts().filter(item => ambassadorIds.has(item.ambassadorId));
-    const stock = readProductStock();
-    const movements = listStockMovements();
-    const activity = listPortalActivity()
+    const stats=backendAdminDashboardStats();
+    const activity = listPortalActivity(true)
       .filter(item => !isDemoRecord({ id: item.recordId }) && !item.details.toLowerCase().includes("@mindful.demo"))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-    setSnapshot({
-      customers: customers.length,
-      orders: orders.length,
-      ambassadors: ambassadors.length,
-      pendingApplications: applications.filter(item => item.status === "Pending").length,
-      products: PRODUCTS.length,
-      combos: COMBO_COLLECTIONS.length,
-      manufacturers: readManufacturerAccounts().filter(account => account.active).length,
-      confirmedRevenue: orders.filter(order => order.paymentStatus === "Confirmed").reduce((sum, order) => sum + (Number(order.total) || 0), 0),
-      pendingCustomerPayments: orders.filter(order => !order.paymentStatus || order.paymentStatus === "Pending").length,
-      pendingAmbassadorPayouts: payouts.filter(item => item.status === "Requested").length,
-      deliveredOrders: orders.filter(order => order.status === "Delivered").length,
-      stockUnits: Object.values(stock).reduce((sum, quantity) => sum + (Number(quantity) || 0), 0),
-      stockMovements: movements.length,
-      recentActivity: activity.slice(0, 8),
-    });
+    setHasStats(stats!==null);
+    setSnapshot({...emptySnapshot,...(stats??{}),recentActivity:activity.slice(0,8)});
   }, []);
 
   useEffect(() => {
-    refresh();
+    let alive=true,busy=false;
+    const load=async(force=false)=>{
+      if(!alive||busy||document.visibilityState==="hidden")return;
+      busy=true;
+      try {
+        // Overview stats and recent audit are independent; no full module hydration.
+        await Promise.allSettled([
+          refreshBackendAdminDashboardStats(force).then(()=>{if(alive){setStatsError(false);refresh();}}).catch(()=>{if(alive)setStatsError(true);}),
+          refreshBackendAdminRecentAudit(force).then(()=>{if(alive){setActivityState("ready");refresh();}}).catch(()=>{if(alive)setActivityState("error");}),
+        ]);
+      }finally{busy=false;}
+    };
+    const timer=window.setTimeout(()=>{refresh();void load();},0);
+    const statsTimer=window.setInterval(()=>void load(true),30000);
+    const focus=()=>void load();
     window.addEventListener("mp-portal-data-updated", refresh);
     window.addEventListener("mp-catalogue-updated", refresh);
     window.addEventListener("storage", refresh);
+    window.addEventListener("focus",focus);
+    document.addEventListener("visibilitychange",focus);
     return () => {
+      alive=false;
+      window.clearTimeout(timer);window.clearInterval(statsTimer);
       window.removeEventListener("mp-portal-data-updated", refresh);
       window.removeEventListener("mp-catalogue-updated", refresh);
       window.removeEventListener("storage", refresh);
+      window.removeEventListener("focus",focus);
+      document.removeEventListener("visibilitychange",focus);
     };
   }, [refresh]);
 
@@ -160,7 +151,7 @@ export default function AdminDashboardPage() {
     </header>
 
     <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-      {metrics.map(metric => <StatCard key={metric.label} {...metric}/>)}
+      {metrics.map(metric => <StatCard key={metric.label} {...metric} value={hasStats?metric.value:statsError?"Unavailable":"Loading."} hint={hasStats?metric.hint:"Awaiting dashboard summary"}/>)}
     </section>
 
     <section>
@@ -198,7 +189,7 @@ export default function AdminDashboardPage() {
           <time className="shrink-0 text-[11px] text-[#6B7280]">{new Date(item.createdAt).toLocaleString("en-IN")}</time>
         </div>)}
       </div> : <div className="mt-4 rounded-xl border border-[#E5E7EB] bg-[#F8F9FA] p-4 text-sm text-[#6B7280]">
-        <Clock3 size={16} className="mb-2"/>No activity has been recorded yet. New registrations, orders, delivery updates, stock changes and payout events will appear here when recorded.
+        <Clock3 size={16} className="mb-2"/>{activityState==="loading"?"Loading recent activity...":activityState==="error"?"Recent activity is temporarily unavailable. It will retry automatically.":"No activity has been recorded yet. New registrations, orders, delivery updates, stock changes and payout events will appear here when recorded."}
       </div>}
     </section>
   </div>;

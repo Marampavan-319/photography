@@ -1,0 +1,15 @@
+const assert = require("node:assert/strict"), fs = require("fs"), ts = require("typescript"), Module = require("module"), path = require("path");
+const file=path.resolve(__dirname,"../src/lib/legacy-browser-storage.ts");
+const m=new Module(file,module);
+m._compile(ts.transpileModule(fs.readFileSync(file,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,file);
+const {clearRetiredBrowserCaches}=m.exports;
+const retired=["mp_customers_v1","mp_ambassadors_v1","mp_customer_profile_v1","mp_customer_profile_v1:test@example.invalid","mp_ambassador_profile_v1","mp_ambassador_applications_v1","mindful_admin_profile","mp_orders_v1:test@example.invalid","mp_support_tickets_v1:test@example.invalid","mp_admin_posts_v1","mp_admin_activity_v1","mp_customer_credentials_v1","mp_local_account_cleanup_v4"];
+const preserved=["mp_cart_v1:guest","mp_cart_v1:test@example.invalid","mp_wishlist_v1:test@example.invalid","mp_addresses_v1:test@example.invalid","mp_pending_referral_v1","mp_manufacturer_active_tab_v1","mp_secure_session_signal_customer","unrelated-app-key"];
+const data=new Map([...retired.map(k=>[k,"old-profile-or-business-cache"]),...preserved.map(k=>[k,"must-not-delete"])]);
+const storage={get length(){return data.size},key(i){return [...data.keys()][i]??null},getItem(k){return data.get(k)??null},setItem(k,v){data.set(k,v)},removeItem(k){data.delete(k)}};
+clearRetiredBrowserCaches(storage);
+for(const k of retired)assert.equal(storage.getItem(k),null,k);
+for(const k of preserved)assert.equal(storage.getItem(k),"must-not-delete",k);
+assert.equal(storage.getItem("mp_local_account_cleanup_v5"),"done");
+storage.setItem("mp_customers_v1","old-tab-reintroduced-cache");clearRetiredBrowserCaches(storage);assert.equal(storage.getItem("mp_customers_v1"),null);
+console.log("PASS: obsolete profile, account, order, support, application and admin caches removed; pending owner-scoped migrations and UI preferences preserved.");
