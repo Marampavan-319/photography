@@ -5,6 +5,7 @@ import {Edit3,Plus,Trash2,Wallet,CreditCard} from "lucide-react";
 import {backendLoadSavedUpiIds,backendSaveUpiIds} from "@/lib/backend-v2";
 import {normalizeUpiId} from "@/lib/customer-payments";
 import {ConfirmDialog} from "@/components/shared/ConfirmDialog";
+import { PaymentFaqs } from "@/components/customer/PaymentFaqs";
 
 export function SavedUpiPanel(){
   const [ids,setIds]=useState<string[]>([]);
@@ -45,9 +46,10 @@ export function SavedUpiPanel(){
       {ids.length?<div className="border border-outline-variant rounded-md divide-y divide-outline-variant">{ids.map(id=><article data-upi-row key={id} className="flex flex-wrap gap-3 items-center justify-between p-4"><span className="flex items-center gap-2 min-w-0"><Wallet className="w-5 h-5 text-secondary shrink-0"/><span className="font-semibold text-sm break-all">{id}</span></span><div className="flex gap-2"><button type="button" disabled={busy} onClick={()=>open(id)} className="inline-flex items-center gap-1 rounded-md px-3 py-2 border border-outline-variant text-primary text-xs font-semibold"><Edit3 className="w-3.5 h-3.5"/>Edit</button><button type="button" disabled={busy} onClick={()=>setDeleteId(id)} className="inline-flex items-center gap-1 rounded-md px-3 py-2 border border-outline-variant text-error text-xs font-semibold"><Trash2 className="w-3.5 h-3.5"/>Remove</button></div></article>)}</div>:<div className="border border-outline-variant rounded-md p-8 text-center"><Wallet className="mx-auto w-9 h-9 text-secondary mb-2"/><p className="font-semibold text-primary">No saved UPI IDs</p><p className="text-xs text-on-surface-variant mt-1">Add a UPI address to keep it with your account.</p></div>}
     </>}
     <ConfirmDialog open={!!deleteId} title="Remove saved UPI ID?" message="This UPI address will be removed from your account." confirmLabel="Remove" onCancel={()=>setDeleteId(null)} onConfirm={()=>{const id=deleteId;setDeleteId(null);if(id)void persist(ids.filter(v=>v!==id));}}/>
+    <PaymentFaqs section="upi"/>
   </section>;
 }
 
 export function SavedCardsPanel(){
-  return <section data-saved-cards><h2 className="font-headline text-2xl font-semibold text-primary">Saved Cards</h2><p className="text-sm text-on-surface-variant mt-1 mb-5">Manage securely tokenized payment cards.</p><div className="border border-outline-variant rounded-md p-8 text-center"><CreditCard className="mx-auto w-10 h-10 text-secondary mb-3"/><h3 className="font-semibold text-primary">No saved cards</h3><p className="text-sm text-on-surface-variant mt-2">Card saving and removal will be available after a secure payment gateway is integrated. Full card numbers and CVVs are never stored in this account.</p><button type="button" disabled className="mt-4 rounded-md px-4 py-2 text-sm font-semibold bg-surface-container border border-outline-variant text-on-surface-variant opacity-70">Add card (not available yet)</button></div></section>;
+  return <section data-saved-cards><h2 className="font-headline text-2xl font-semibold text-primary">Saved Cards</h2><p className="text-sm text-on-surface-variant mt-1 mb-5">Manage securely tokenized payment cards.</p><div className="border border-outline-variant rounded-md p-8 text-center"><CreditCard className="mx-auto w-10 h-10 text-secondary mb-3"/><h3 className="font-semibold text-primary">No saved cards</h3><p className="text-sm text-on-surface-variant mt-2">Card saving and removal will be available after a secure payment gateway is integrated. Full card numbers and CVVs are never stored in this account.</p><button type="button" disabled className="mt-4 rounded-md px-4 py-2 text-sm font-semibold bg-surface-container border border-outline-variant text-on-surface-variant opacity-70">Add card (not available yet)</button></div><PaymentFaqs section="cards"/></section>;
 }

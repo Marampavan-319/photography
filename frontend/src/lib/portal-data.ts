@@ -123,6 +123,7 @@ export type AdminPostImage = {
   title: string;
 
   source?: string;
+  storagePath?: string;
 
 };
 
@@ -183,6 +184,7 @@ export type CollegePostNotification = {
   excerpt?: string;
 
   thumbnailUrl: string;
+  thumbnailPath?: string;
 
   postedAt: string;
 
@@ -774,6 +776,6 @@ export function listPublishedPostsForAmbassador(id:string):AdminPost[]{return cu
 export function getPublishedPostForAmbassador(postId:string,id:string):AdminPost|null{return listPublishedPostsForAmbassador(id).find(p=>p.id===decodeURIComponent(postId))||null;}
 export function listPostNotificationsForAmbassador(id:string):CollegePostNotification[]{
  if(currentBackendRole()!=="ambassador"||backendProfile()?.id!==id)return [];
- return backendBusinessNotifications().filter(n=>n.post_id).flatMap(n=>{const p=backendBusinessPosts().find(p=>p.id===n.post_id);return p?[{id:n.id,postId:p.id,postType:p.postType,ambassadorId:id,college:p.college,title:n.title,message:n.message,excerpt:p.caption,thumbnailUrl:p.images[0]?.url||"",postedAt:n.created_at,read:!!n.read_at}]:[];});
+ return backendBusinessNotifications().filter(n=>n.post_id).flatMap(n=>{const p=backendBusinessPosts().find(p=>p.id===n.post_id);return p?[{id:n.id,postId:p.id,postType:p.postType,ambassadorId:id,college:p.college,title:n.title,message:n.message,excerpt:p.caption,thumbnailUrl:p.images[0]?.url||"",thumbnailPath:p.images[0]?.storagePath,postedAt:n.created_at,read:!!n.read_at}]:[];});
 }
 export function markPostNotificationRead(id:string,notificationId?:string){if(currentBackendRole()==="ambassador"&&backendProfile()?.id===id)void backendMarkNotificationsRead(notificationId).catch(()=>{});}

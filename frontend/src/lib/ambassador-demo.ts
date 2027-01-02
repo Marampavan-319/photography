@@ -36,6 +36,7 @@ export type AmbassadorNotification = {
   excerpt?: string;
   college?: string;
   thumbnailUrl?: string;
+  thumbnailPath?: string;
   postedAt?: string;
 };
 
@@ -117,7 +118,7 @@ export function getAmbassadorWorkspace(ambassadorId:string,remote?:{customers:Am
  const posts=listPostNotificationsForAmbassador(ambassadorId);
  const notifications:AmbassadorNotification[]=backendBusinessNotifications().map(n=>{
   const p=posts.find(p=>p.id===n.id);
-  return {id:n.id,title:n.title,message:n.message,createdAt:n.created_at,read:!!n.read_at,kind:p?"post":"system",...(p?{postId:p.postId,postType:p.postType,excerpt:p.excerpt,college:p.college,thumbnailUrl:p.thumbnailUrl,postedAt:p.postedAt}:{})};
+  return {id:n.id,title:n.title,message:n.message,createdAt:n.created_at,read:!!n.read_at,kind:p?"post":"system",...(p?{postId:p.postId,postType:p.postType,excerpt:p.excerpt,college:p.college,thumbnailUrl:p.thumbnailUrl,thumbnailPath:p.thumbnailPath,postedAt:p.postedAt}:{})};
  });
  return {ambassadorId,profile,customers:remote?.customers??[],orders:remote?.orders??[],commissions:[],notifications};
 }

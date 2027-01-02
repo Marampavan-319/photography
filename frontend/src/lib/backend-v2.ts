@@ -1,3 +1,4 @@
+import { signedMediaRef,validPrivateMediaRef,type PrivateMediaRef } from "@/lib/private-media";
 import type {AdminPost,AdminPostImage} from "@/lib/portal-data";
 import { replaceCollegeNames } from "@/lib/college-catalogue";
 import { CUSTOMER_CACHE_MS } from "@/lib/customer-page-data";
@@ -132,13 +133,13 @@ export function refreshBackendManufacturers(force=false){return sharedRead("manu
 async function loadBackendManufacturers(){const g=readGeneration;if(role!=="admin")return;const s=await session();const r=await limitedFetch("/api/portal-session/staff?resource=manufacturers",{headers:{"X-MP-Session-Handle":s.session_handle},cache:"no-store"},"staff");try{const data=await r.json();assertGeneration(g);if(!r.ok)throw Error(data.error||"Manufacturer directory unavailable.");staffCache=data.accounts;manufacturerDirectoryReady=true;manufacturerDirectoryError="";}catch(error){if(g===readGeneration){manufacturerDirectoryReady=false;manufacturerDirectoryError=(error as Error).message;}throw error;}finally{if(g===readGeneration)notify();}}
 let role:Role|null=null;
 const signed=new Map<string,{url:string,expires:number}>();
-async function photoURL(path:string){const found=signed.get(path);if(found&&found.expires>Date.now())return found.url;return sharedRead("photo:"+path,()=>signOrderPhoto(path));}
+async function photoURL(path:string,failedUrl?:string){const found=signed.get(path);if(found&&found.expires>Date.now()&&found.url!==failedUrl)return found.url;if(found?.url===failedUrl)signed.delete(path);return sharedRead("photo:"+path,()=>signOrderPhoto(path));}
 let photoSlots=0;
 const photoQueue:Array<()=>void>=[];
 async function signOrderPhoto(path:string){
  const g=readGeneration;
  if(photoSlots>=4)await new Promise<void>(resolve=>photoQueue.push(resolve));else photoSlots++;
- try{assertGeneration(g);const s=await session();assertGeneration(g);const data=await request("/storage/v1/object/sign/photo-order-images/"+path,{method:"POST",body:JSON.stringify({expiresIn:600})},s.session_handle);assertGeneration(g);const {url}=env();const src=url+"/storage/v1"+data.signedURL;signed.set(path,{url:src,expires:Date.now()+540000});return src;}finally{const next=photoQueue.shift();if(next)next();else photoSlots--;}}
+ try{assertGeneration(g);const s=await session();assertGeneration(g);const data=await request("/storage/v1/object/sign/photo-order-images/"+path,{method:"POST",body:JSON.stringify({expiresIn:600})},s.session_handle);assertGeneration(g);if(typeof data?.signedURL!=="string"||!data.signedURL)throw Error("Photo link unavailable.");const {url}=env();const src=url+"/storage/v1"+data.signedURL;signed.set(path,{url:src,expires:Date.now()+540000});return src;}finally{const next=photoQueue.shift();if(next)next();else photoSlots--;}}
 let refreshing:Promise<Session>|null=null;
 // Coalesce concurrent reads within this browser session. Mutations are never automatically retried.
 const pendingReads=new Map<string,Promise<unknown>>();
@@ -286,12 +287,12 @@ function notify(){window.dispatchEvent(new Event("mp-portal-data-updated"));}
 export function refreshBackendOrders(force=false){return sharedRead("orders",loadBackendOrders,(role==="customer")?CUSTOMER_CACHE_MS.orders:15000,force);}
 async function loadBackendOrders(){const g=readGeneration;const owner=(await session()).user.id;assertGeneration(g);const rows=await db("photo_v2_orders?select=*&order=created_at.desc");assertGeneration(g);const eager=role==="admin";const next=await Promise.all(rows.map(async(r:DbOrderRow)=>({id:r.id,orderNumber:"MP-"+r.id.slice(0,8).toUpperCase(),customerId:r.customer_id,manufacturerId:r.manufacturer_id||undefined,customerName:r.customer_name,customerEmail:r.customer_email,customerPhone:r.customer_phone,date:new Date(r.created_at).toLocaleDateString("en-GB"),createdAt:r.created_at,photoRetentionDueAt:r.photo_retention_due_at??undefined,photoRetentionExpiredAt:r.photo_retention_expired_at??undefined,photoRetentionCount:r.photo_retention_count??0,lifecycleStatus:(r.order_status?.toLowerCase()==="cancelled"||r.order_status?.toLowerCase()==="canceled"?"Cancelled":r.order_status?.toLowerCase()==="returned"?"Returned":undefined) as CustomerOrder["lifecycleStatus"],status:ORDER_STAGES[r.stage],stageIndex:r.stage,stageHistory:r.stage_history,stageEvents:normalizeOrderStageEvents(r.stage_events),items:await Promise.all(r.items.map(async(item:DbOrderItem)=>({...item,uploadedPhotos:await Promise.all((item.submissions||[{groupId:"stored",photos:item.photos||[],googleDriveLink:item.googleDriveLink}]).map(async group=>({groupId:group.groupId,groupLabel:group.groupId,requiredCount:group.photos.length,googleDriveLink:group.googleDriveLink,photos:await Promise.all(group.photos.map(async(path:string)=>({backendPath:path,dataUrl:eager?await photoURL(path).catch(()=>""):"",fileName:path.split("/").pop()||"photo",fileSize:0,mimeType:"image/jpeg"})))})))}))),subtotal:r.subtotal,gst:r.gst,total:r.subtotal+r.gst,paymentMethod:r.test_payment_method?"Simulated: "+r.test_payment_method+" (no charge)":"Payment not collected online",paymentStatus:r.payment_status,paymentStatusUpdatedAt:r.payment_status_updated_at??undefined,deliveryAddress:r.delivery_address,deliveryNotes:r.delivery_notes,estimatedDispatch:r.estimated_dispatch??"Unavailable"})));if(g===readGeneration&&read()?.user.id===owner){cache=next;notify();}return cache;}
 // Staff download only signs a photo belonging to an accessible order.
-export async function backendStaffOrderPhotoUrl(path:string):Promise<string>{
+export async function backendStaffOrderPhotoUrl(path:string,failedUrl?:string):Promise<string>{
   if((role!=="manufacturer"&&role!=="admin")||!profile||read()?.user.id!==profile.id)throw Error("Staff sign-in required.");
   const g=readGeneration;
   const owns=cache.some(order=>order.items.some(item=>item.uploadedPhoto?.backendPath===path||item.uploadedPhotos?.some(group=>group.photos.some(photo=>photo.backendPath===path))));
   if(!owns)throw Error("Order photo unavailable.");
-  const url=await photoURL(path);assertGeneration(g);return url;
+  const url=await photoURL(path,failedUrl);assertGeneration(g);return url;
 }
 // Customer order history keeps photo metadata, but does not sign any URLs.
 export async function loadCustomerOrderPhotos(orderId:string):Promise<CustomerOrder["items"]>{
@@ -303,7 +304,7 @@ export async function loadCustomerOrderPhotos(orderId:string):Promise<CustomerOr
  const restore=async(photo:UploadedCustomerPhoto):Promise<UploadedCustomerPhoto>=>{
   assertGeneration(g);
   if(!photo.backendPath)return photo;
-  const dataUrl=await photoURL(photo.backendPath);
+  const dataUrl=await photoURL(photo.backendPath).catch(()=>"");
   assertGeneration(g);
   return {...photo,dataUrl};
  };
@@ -411,7 +412,7 @@ export function refreshBackendBusiness(force=false):Promise<void>{
    const [posts,recipients]=await Promise.all([db("photo_v2_posts?select=*&order=created_at.desc&limit=100"),db("photo_v2_post_recipients?select=post_id,ambassador_id,ambassador_name")]);assertGeneration(g);
    const mapped=await Promise.all(posts.map(async(p:DbPost)=>{
     const rs=recipients.filter((r:DbRecipient)=>r.post_id===p.id);
-    const images=await Promise.all((p.images||[]).map(async(i:DbPostImage)=>({id:i.id,title:i.title,source:i.source,url:i.storagePath?await campusImageUrl(i.storagePath,auth.session_handle).catch(()=> ""):i.url})));
+    const images=await Promise.all((p.images||[]).map(async(i:DbPostImage)=>({id:i.id,title:i.title,source:i.source,storagePath:i.storagePath,url:i.storagePath?await campusImageUrl(i.storagePath,auth.session_handle).catch(()=> ""):i.url})));
     return {id:p.id,postType:p.post_type,title:p.title,caption:p.caption,images,college:p.college,ambassadorIds:rs.map((r:DbRecipient)=>r.ambassador_id),ambassadorNames:rs.map((r:DbRecipient)=>r.ambassador_name),status:"Published" as const,createdAt:p.created_at,publishedAt:p.created_at,createdBy:"Admin"};
    }));assertGeneration(g);businessPosts=mapped;
   }
@@ -667,10 +668,19 @@ export function backendSaveCart(lines:CartItem[]):Promise<void>{
  const pending=cartWrites.catch(()=>{}).then(run);cartWrites=pending;return pending;
 }
 export function flushBackendCart():Promise<void>{return cartWrites;}
-export async function backendCartPhotoPreview(path:string):Promise<string>{
+export async function backendCartPhotoPreview(path:string,failedUrl?:string):Promise<string>{
  const g=readGeneration,owner=read()?.user.id;
  if(!owner||role!=="customer"||!path.startsWith(owner+"/"))throw Error("Customer photo access required.");
- const result=await photoURL(path);assertGeneration(g);return result;
+ const result=await photoURL(path,failedUrl);assertGeneration(g);return result;
+}
+export async function backendRecoverPrivateMedia(source:string,explicit?:PrivateMediaRef):Promise<string|null>{
+ const ref=explicit??signedMediaRef(source,process.env.NEXT_PUBLIC_SUPABASE_URL||"");if(!ref||!validPrivateMediaRef(ref))return null;
+ const g=readGeneration,owner=read()?.user.id;if(!owner||!role)throw Error("Sign in to view this photo.");
+ if(ref.bucket==="photo-order-images")return role==="customer"?backendCartPhotoPreview(ref.path,source||undefined):backendStaffOrderPhotoUrl(ref.path,source||undefined);
+ if(ref.bucket==="profile-avatars"&&!ref.path.startsWith(owner+"/"))throw Error("Avatar access denied.");
+ if(ref.bucket==="photo-campus-posts"&&role!=="admin"&&role!=="ambassador")throw Error("Post image access denied.");
+ const key=ref.bucket+":"+ref.path,found=signed.get(key);if(found&&found.expires>Date.now()&&found.url!==source)return found.url;
+ return sharedRead("private-image:"+key,async()=>{assertGeneration(g);const auth=await session();assertGeneration(g);const data=await request("/storage/v1/object/sign/"+ref.bucket+"/"+ref.path,{method:"POST",body:JSON.stringify({expiresIn:600})},auth.session_handle);assertGeneration(g);if(typeof data?.signedURL!=="string"||!data.signedURL)throw Error("Photo link unavailable.");const url=env().url+"/storage/v1"+data.signedURL;signed.set(key,{url,expires:Date.now()+540000});return url;});
 }
 export async function backendCartPhotoPath(photo:UploadedCustomerPhoto):Promise<string>{
  const g=readGeneration,owner=read()?.user.id;
@@ -681,8 +691,28 @@ export async function backendCartPhotoPath(photo:UploadedCustomerPhoto):Promise<
 
 type CustomerStoredState={wishlist:string[];addresses:SavedAddress[];saved_upi_ids?:string[]};
 let customerStateWrites:Promise<void>=Promise.resolve();
-export async function backendLoadReviews(){return await request("/rest/v1/photo_v2_reviews?select=id,product_id,author,city,rating,comment,verified,created_at&order=created_at.desc&limit=500");}
-export async function backendSubmitReview(input:{productId:string;author:string;city?:string;rating:number;comment:string}){if(role!=="customer")throw Error("Sign in as a Customer to submit a review.");return await db("rpc/photo_submit_review_v2",{method:"POST",body:JSON.stringify({p_product:input.productId,p_rating:input.rating,p_comment:input.comment,p_author:input.author,p_city:input.city||""})});}
+export async function backendLoadProductReviews(ids:readonly string[],signal?:AbortSignal):Promise<import("./purchase-reviews").PublicReview[]>{
+ if(!ids.length)return [];
+ if(ids.some(id=>!(/^[a-zA-Z0-9_-]+$/).test(id)))throw Error("Invalid product");
+ const rows:import("./purchase-reviews").PublicReview[]=[];
+ for(let offset=0;;offset+=100){
+  const page=await request("/rest/v1/photo_v2_reviews?select=id,product_id,variant,author,city,rating,title,comment,verified,created_at,updated_at&product_id=in.("+ids.join(",")+")&order=created_at.desc,id.asc&limit=100&offset="+offset,{signal});
+  if(!Array.isArray(page))throw Error("Invalid review response");
+  rows.push(...page);if(page.length<100)return rows;
+ }
+}
+export async function backendMyPurchaseReviews():Promise<import("./purchase-reviews").ReviewablePurchase[]>{
+ if(role!=="customer")throw Error("Customer access required.");
+ return await db("rpc/photo_my_purchase_reviews_v2",{method:"POST",body:"{}"});
+}
+export async function backendSavePurchaseReview(orderId:string,itemIndex:number,rating:number,comment:string|null,title:string|null){
+ if(role!=="customer")throw Error("Customer access required.");
+ return await db("rpc/photo_save_purchase_rating_review_v2",{method:"POST",body:JSON.stringify({p_order:orderId,p_item:itemIndex,p_rating:rating,p_title:title,p_comment:comment})});
+}
+export async function backendDeletePurchaseReview(id:string){
+ if(role!=="customer")throw Error("Customer access required.");
+ return await db("rpc/photo_delete_purchase_review_v2",{method:"POST",body:JSON.stringify({p_review:id})});
+}
 export async function backendLoadCustomerState():Promise<CustomerStoredState>{
  const g=readGeneration,s=await session();if(role!=="customer")throw Error("Customer access required.");assertGeneration(g);
  const rows=await db("photo_customer_state?select=wishlist,addresses&user_id=eq."+s.user.id);assertGeneration(g);

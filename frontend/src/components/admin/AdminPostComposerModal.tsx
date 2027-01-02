@@ -1,5 +1,5 @@
 "use client";
-import NextImage from "next/image";
+import { NativeMediaImage } from "@/components/shared/NativeMediaImage";
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -326,7 +326,7 @@ export function AdminPostComposerModal({
           <div className="flex min-w-0 items-start gap-3">
             <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full border border-[#E5E7EB] bg-[#18181B] text-[#FFFFFF]">
               {adminPhoto ? (
-                <NextImage unoptimized width={400} height={300}
+                <NativeMediaImage width={400} height={300}
                   src={adminPhoto}
                   alt={adminName || "Admin"}
                   className="h-full w-full object-cover"
@@ -467,7 +467,7 @@ export function AdminPostComposerModal({
                         : "aspect-[4/3]"
                     }`}
                   >
-                    <NextImage unoptimized width={400} height={300}
+                    <NativeMediaImage width={400} height={300}
                       src={img.previewUrl || img.url}
                       alt={img.title}
                       className="h-full w-full object-contain"

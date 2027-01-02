@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, ImagePlus, X } from "lucide-react";
 import { NativeMediaImage } from "@/components/shared/NativeMediaImage";
-import { backendCartPhotoPreview } from "@/lib/backend-v2";
 import { getCartPhotos, type CartPhotoTarget } from "@/lib/cart-photo-selection";
 import { processCustomerPhotoUpload } from "@/lib/photoUpload";
 import type { CartItem, UploadedCustomerPhoto } from "@/types/store";
@@ -14,7 +13,6 @@ export function CartPhotoViewer({item, target, onClose, onReplace, isLoggedIn}:{
   const [index,setIndex]=useState(Math.min(target.index,Math.max(photos.length-1,0)));
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
-  const [preview,setPreview]=useState<{path:string;url:string}|null>(null);
   const [broken,setBroken]=useState("");
   const [retry,setRetry]=useState(0);
   const fileRef=useRef<HTMLInputElement>(null);
@@ -22,8 +20,8 @@ export function CartPhotoViewer({item, target, onClose, onReplace, isLoggedIn}:{
   const photo=photos[index];
   const label=target.groupId ? item.uploadedPhotos?.find(group=>group.groupId===target.groupId)?.groupLabel : "Uploaded photo";
   const path=photo?.backendPath;
-  const src=photo?.dataUrl?.startsWith("data:") ? photo.dataUrl : path&&preview?.path===path ? preview.url : photo?.dataUrl;
-  useEffect(()=>{if(!path||!isLoggedIn)return;let active=true;backendCartPhotoPreview(path).then(url=>{if(active)setPreview({path,url});}).catch(()=>{});return()=>{active=false;};},[path,isLoggedIn,retry]);
+  const src=photo?.dataUrl;
+  const photoKey=path||src||photo?.fileName||"";
   useEffect(()=>{const before=document.activeElement as HTMLElement|null,old=document.body.style.overflow;document.body.style.overflow="hidden";closeRef.current?.focus();return()=>{document.body.style.overflow=old;before?.focus();};},[]);
   useEffect(()=>{
     const key=(event:KeyboardEvent)=>{if(busy)return;if(event.key==="Escape"){event.preventDefault();onClose();}if(event.key==="ArrowLeft"){event.preventDefault();setIndex(i=>Math.max(0,i-1));setError("");}if(event.key==="ArrowRight"){event.preventDefault();setIndex(i=>Math.min(photos.length-1,i+1));setError("");}};
@@ -49,10 +47,10 @@ export function CartPhotoViewer({item, target, onClose, onReplace, isLoggedIn}:{
         <button ref={closeRef} type="button" disabled={busy} aria-label="Close photo viewer" onClick={onClose} className="p-2 rounded-full hover:bg-primary-container disabled:opacity-50"><X className="w-5 h-5"/></button>
       </header>
       <div className="relative bg-[#FAF6EE] flex items-center justify-center min-h-[160px] h-[min(52dvh,480px)] overflow-hidden">
-        {src&&broken!==src ? <NativeMediaImage key={src} data-cart-photo-preview src={src} alt={photo.fileName} onError={()=>setBroken(src)} className="w-full h-full object-contain"/> : <div className="text-center px-8 text-sm text-on-surface-variant">Photo preview unavailable.{path&&isLoggedIn&&<button type="button" onClick={()=>{setBroken("");setRetry(r=>r+1);}} className="block mx-auto mt-2 underline text-secondary">Retry preview</button>}</div>}
+        {(src||path)&&broken!==photoKey ? <NativeMediaImage key={photoKey+":"+retry} data-cart-photo-preview src={src} privateMedia={path&&isLoggedIn?{bucket:"photo-order-images",path}:undefined} alt={photo.fileName} onUnavailable={()=>setBroken(photoKey)} className="w-full h-full object-contain"/> : <div className="text-center px-8 text-sm text-on-surface-variant">Photo preview unavailable.{path&&isLoggedIn&&<button type="button" onClick={()=>{setBroken("");setRetry(r=>r+1);}} className="block mx-auto mt-2 underline text-secondary">Retry preview</button>}</div>}
         {photos.length>1&&<><button type="button" aria-label="Previous uploaded photo" disabled={index===0||busy} onClick={()=>choose(index-1)} className="absolute left-2 top-1/2 -translate-y-1/2 bg-white/95 shadow rounded-full p-2 disabled:opacity-35"><ChevronLeft className="w-5 h-5"/></button><button type="button" aria-label="Next uploaded photo" disabled={index===photos.length-1||busy} onClick={()=>choose(index+1)} className="absolute right-2 top-1/2 -translate-y-1/2 bg-white/95 shadow rounded-full p-2 disabled:opacity-35"><ChevronRight className="w-5 h-5"/></button></>}
       </div>
-      {photos.length>1&&<div aria-label="Select uploaded photo" className="flex gap-2 overflow-x-auto p-3 border-t border-outline-variant">{photos.map((candidate,i)=><button key={i} type="button" disabled={busy} aria-label={`Select uploaded photo ${i+1}`} aria-pressed={i===index} onClick={()=>choose(i)} className={`w-12 h-12 shrink-0 rounded border-2 overflow-hidden ${i===index?"border-primary":"border-outline-variant"}`}><NativeMediaImage src={candidate.dataUrl} alt="" className="w-full h-full object-cover"/></button>)}</div>}
+      {photos.length>1&&<div aria-label="Select uploaded photo" className="flex gap-2 overflow-x-auto p-3 border-t border-outline-variant">{photos.map((candidate,i)=><button key={i} type="button" disabled={busy} aria-label={`Select uploaded photo ${i+1}`} aria-pressed={i===index} onClick={()=>choose(i)} className={`w-12 h-12 shrink-0 rounded border-2 overflow-hidden ${i===index?"border-primary":"border-outline-variant"}`}><NativeMediaImage src={candidate.dataUrl} privateMedia={candidate.backendPath&&isLoggedIn?{bucket:"photo-order-images",path:candidate.backendPath}:undefined} alt="" className="w-full h-full object-cover"/></button>)}</div>}
       <div className="p-4 flex flex-wrap items-center justify-between gap-3 border-t border-outline-variant">
         <div className="flex-1 min-w-0"><p data-cart-photo-name className="text-sm font-semibold break-all text-primary">{photo.fileName}</p><p className="text-xs text-on-surface-variant">JPG, PNG or WebP, up to 5 MB. {isLoggedIn?"Only this photo will be replaced.":"Guest uploads are kept for this session only."}</p></div>
         <input ref={fileRef} data-cart-replace-input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={busy} onChange={event=>void replace(event.target.files?.[0])}/>

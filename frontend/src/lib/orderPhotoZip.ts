@@ -177,8 +177,9 @@ async function resolvePhotoBytes(
   }
 
   try {
-    const response = await fetch(src);
-    if (!response.ok) return null;
+    let response = await fetch(src).catch(()=>null);
+    if ((!response||!response.ok) && photo.backendPath) {src=await backendStaffOrderPhotoUrl(photo.backendPath,src);response=await fetch(src);}
+    if (!response||!response.ok) return null;
     const buf = await response.arrayBuffer();
     return new Uint8Array(buf);
   } catch {

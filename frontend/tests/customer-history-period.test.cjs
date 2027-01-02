@@ -1,0 +1,17 @@
+const assert=require("node:assert/strict"),fs=require("fs"),ts=require("typescript"),Module=require("module"),path=require("path");
+const file=path.resolve(__dirname,"../src/lib/customer-history-period.ts"),m=new Module(file,module);
+m._compile(ts.transpileModule(fs.readFileSync(file,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,file);
+const {historyCutoff,matchesHistoryPeriod,HISTORY_PERIODS}=m.exports;
+const now=Date.parse("2027-01-02T12:00:00+05:30");
+assert.equal(HISTORY_PERIODS.length,7);
+assert.equal(historyCutoff("1d",now),now-86400000);
+assert.equal(historyCutoff("7d",now),now-7*86400000);
+assert.equal(historyCutoff("6m",now),Date.parse("2026-07-02T12:00:00+05:30"));
+assert.equal(historyCutoff("1y",now),Date.parse("2026-01-02T12:00:00+05:30"));
+assert.equal(historyCutoff("1m",Date.parse("2027-03-31T01:15:00+05:30")),Date.parse("2027-02-28T01:15:00+05:30"));
+assert(matchesHistoryPeriod("2027-01-02T11:30:00+05:30","1d",now));
+assert(!matchesHistoryPeriod("2026-12-31T11:30:00+05:30","1d",now));
+assert(!matchesHistoryPeriod("2027-02-02T11:30:00+05:30","1y",now));
+assert(!matchesHistoryPeriod("invalid","1y",now));
+assert(matchesHistoryPeriod("invalid","all",now));
+console.log("PASS: history period cutoffs, end-of-month clamp, and inclusion boundaries.");

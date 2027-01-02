@@ -146,7 +146,7 @@ export default function ShoppingCartPage() {
                               <div className="flex flex-wrap gap-1.5">
                                 {grp.photos.slice(0, 6).map((photo, idx) => (
                                   <button key={`${grp.groupId}-${idx}`} type="button" aria-label={`View uploaded ${grp.groupLabel} photo ${idx+1}`} onClick={()=>setPhotoTarget({cartItemId:item.cartItemId,groupId:grp.groupId,index:idx})} className="w-9 h-9 rounded overflow-hidden border border-tertiary hover:ring-2 hover:ring-primary/40 cursor-zoom-in">
-                                    <NativeMediaImage src={photo.dataUrl} alt={`${grp.groupLabel} #${idx+1}`} className="w-full h-full object-cover" />
+                                    <NativeMediaImage src={photo.dataUrl} privateMedia={photo.backendPath?{bucket:"photo-order-images",path:photo.backendPath}:undefined} alt={`${grp.groupLabel} #${idx+1}`} className="w-full h-full object-cover" />
                                   </button>
                                 ))}
                                 {grp.photos.length > 6 && (
@@ -180,7 +180,7 @@ export default function ShoppingCartPage() {
                     ) : (
                       item.uploadedPhoto && (
                         <div className="mt-2.5 inline-flex items-center gap-2.5 px-3 py-1.5 rounded-lg bg-surface border border-outline-variant/60">
-                          <button type="button" aria-label="View uploaded photo" onClick={()=>setPhotoTarget({cartItemId:item.cartItemId,index:0})} className="w-10 h-10 shrink-0 rounded overflow-hidden border border-tertiary cursor-zoom-in hover:ring-2 hover:ring-primary/40"><NativeMediaImage src={item.uploadedPhoto.dataUrl} alt={`Customer upload: ${item.uploadedPhoto.fileName}`} className="w-full h-full object-cover"/></button>
+                          <button type="button" aria-label="View uploaded photo" onClick={()=>setPhotoTarget({cartItemId:item.cartItemId,index:0})} className="w-10 h-10 shrink-0 rounded overflow-hidden border border-tertiary cursor-zoom-in hover:ring-2 hover:ring-primary/40"><NativeMediaImage src={item.uploadedPhoto.dataUrl} privateMedia={item.uploadedPhoto.backendPath?{bucket:"photo-order-images",path:item.uploadedPhoto.backendPath}:undefined} alt={`Customer upload: ${item.uploadedPhoto.fileName}`} className="w-full h-full object-cover"/></button>
                           <div className="min-w-0">
                             <span className="block font-label text-[11px] font-semibold text-primary">
                               Your Uploaded Photo

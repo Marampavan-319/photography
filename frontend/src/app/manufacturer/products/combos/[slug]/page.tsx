@@ -316,8 +316,8 @@ export default function ManufacturerComboDetailPage() {
               <h1 className="font-sans text-3xl font-semibold text-[#111827]">
                 {displayOptionTitle}
               </h1>
-              <p className="mt-1 text-sm text-[#6B7280]">
-                {combo.tagline}
+              <p className="mt-1 text-sm text-[#6B7280] whitespace-pre-line">
+                {selectedOption.description || combo.tagline}
               </p>
             </div>
 

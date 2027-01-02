@@ -5,9 +5,14 @@ import Image from "next/image";
 import { catalogueThumbnailProps, catalogueImageSrc } from "@/lib/catalogue-image-src";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { CATEGORIES, PRODUCTS } from "@/data/catalogue";
+import { CATEGORIES } from "@/data/catalogue";
+import { storefrontProducts } from "@/lib/catalogue-pricing";
+import { useStore } from "@/context/StoreContext";
 
 export function IndividualProductsSection() {
+  const {customerDataStatus,loadCustomerResource}=useStore();
+  const catalogueReady=customerDataStatus.inventory==="ready";
+  const products=catalogueReady?CATEGORIES.flatMap(cat=>storefrontProducts().filter(product=>product.category===cat.name)):[];
   const carouselRef = useRef<HTMLDivElement>(null);
   const [, setCatalogueVersion] = useState(0);
   useEffect(()=>{
@@ -54,7 +59,7 @@ export function IndividualProductsSection() {
       resizeObserver.disconnect();
       window.removeEventListener("resize", updateScrollThumb);
     };
-  }, [updateScrollThumb]);
+  }, [updateScrollThumb,products.length]);
 
   return (
     <section
@@ -68,13 +73,15 @@ export function IndividualProductsSection() {
           </h2>
         </div>
 
+        {!catalogueReady&&<p role={customerDataStatus.inventory==="error"?"alert":"status"} className="text-sm text-on-surface-variant mb-3">{customerDataStatus.inventory==="error"?<>Unable to load products. <button type="button" className="underline" onClick={()=>void loadCustomerResource("inventory").catch(()=>{})}>Retry</button></>:"Loading products..."}</p>}
+        {catalogueReady&&!products.length&&<p className="text-sm text-on-surface-variant mb-3">No products are currently available.</p>}
         <div
           ref={carouselRef}
           className="flex gap-3 md:grid md:grid-cols-3 lg:grid-cols-5 lg:gap-3 md:gap-4 overflow-x-auto md:overflow-x-visible overflow-y-hidden md:overflow-y-visible pb-3 md:pb-0 snap-x snap-mandatory md:snap-none touch-pan-x md:touch-auto overscroll-x-contain md:overscroll-x-auto scroll-smooth md:scroll-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           aria-label="Browse individual products horizontally"
           tabIndex={0}
         >
-          {CATEGORIES.flatMap((cat) => PRODUCTS.filter((product) => product.category === cat.name).map((product) => ({ cat, product }))).map(({ cat, product }) => {
+          {products.map((product) => {
             const href = `/products/${encodeURIComponent(product.id)}`;
 
             return (
@@ -85,17 +92,17 @@ export function IndividualProductsSection() {
               >
                 <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#FAF6EE] border-b border-outline-variant shrink-0 lg:aspect-[5/4]">
                   <Image unoptimized width={800} height={800}
-                    {...catalogueThumbnailProps(catalogueImageSrc(cat.img, "category:" + cat.name.toLowerCase().replace(/\s+/g, "-")))}
-                    alt={cat.name}
+                    {...catalogueThumbnailProps(catalogueImageSrc(product.img,product.id))}
+                    alt={product.name}
                     className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
                   />
                 </div>
                 <div className="p-3 md:p-4 flex-1 flex flex-col lg:p-2">
                   <h3 className="font-headline text-sm sm:text-base md:text-lg font-semibold text-primary group-hover:text-secondary transition-colors lg:text-sm lg:leading-tight">
-                    {cat.name}
+                    {product.name}
                   </h3>
-                  <p className="text-xs sm:text-sm text-on-surface-variant mt-1 line-clamp-2 lg:text-[11px] lg:leading-snug">
-                    {cat.subtitle}
+                  <p className="text-xs sm:text-sm text-on-surface-variant mt-1 line-clamp-2 whitespace-pre-line lg:text-[11px] lg:leading-snug">
+                    {product.description}
                   </p>
                   <span className="mt-3 inline-flex items-center text-xs sm:text-sm font-semibold text-secondary lg:mt-2 lg:text-[11px] lg:whitespace-nowrap">
                     View product <span className="ml-1" aria-hidden="true">→</span>

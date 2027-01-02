@@ -1,5 +1,5 @@
 "use client";
-import NextImage from "next/image";
+import { NativeMediaImage } from "@/components/shared/NativeMediaImage";
 
 import { restoreBackend, backendSignOut, backendProfile, refreshBackendAvatar } from "@/lib/backend-v2";
 import Link from "next/link";
@@ -176,7 +176,7 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
                 onClick={() => setIsProfileOpen((open) => !open)}
                 className="grid h-10 w-10 place-items-center overflow-hidden rounded-full border border-[#E5E7EB] bg-[#FFFFFF] text-[#111827] transition hover:bg-[#F8F9FA]"
               >
-                {profilePhoto ? <NextImage unoptimized width={400} height={300} src={profilePhoto} alt="Admin profile" className="h-full w-full object-cover" /> : <UserRound size={20} strokeWidth={1.7} />}
+                {profilePhoto ? <NativeMediaImage width={400} height={300} src={profilePhoto} alt="Admin profile" className="h-full w-full object-cover" /> : <UserRound size={20} strokeWidth={1.7} />}
               </button>
 
               {isProfileOpen && (
@@ -190,7 +190,7 @@ export default function AdminDashboardLayout({ children }: { children: ReactNode
                 <div className="absolute right-0 top-full z-50 mt-2 w-56 rounded-xl border border-[#E5E7EB] bg-[#FFFFFF] p-4 text-[#111827] shadow-lg">
                   <div className="flex items-center gap-3">
                     <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-[#F8F9FA] text-[#111827]">
-                      {profilePhoto ? <NextImage unoptimized width={400} height={300} src={profilePhoto} alt="Admin profile" className="h-full w-full object-cover" /> : <UserRound size={23} strokeWidth={1.6} />}
+                      {profilePhoto ? <NativeMediaImage width={400} height={300} src={profilePhoto} alt="Admin profile" className="h-full w-full object-cover" /> : <UserRound size={23} strokeWidth={1.6} />}
                     </span>
                     <div>
                       <p className="text-sm font-semibold text-[#111827]">Admin</p>

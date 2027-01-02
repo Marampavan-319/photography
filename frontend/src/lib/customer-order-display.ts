@@ -14,7 +14,7 @@ export function currentStatusText(order:CustomerOrder,status:CustomerOrderStatus
   if(status==="Delivered"){
     const date=exactStageDate(order.stageHistory?.[8]);return date?"Delivered on "+date:"Delivered";
   }
-  if(status==="Processing")return order.status||"Processing";
+  if(status==="Processing")return order.paymentStatus==="Confirmed"&&order.stageIndex<=1?"Order Confirmed":order.status||"Processing";
   if(status==="On the way")return order.status==="Delivery"?"Out for delivery":"On the way";
   if(status==="Pending")return "Pending";
   return status;
@@ -27,7 +27,7 @@ export function statusDescription(order:CustomerOrder,status:CustomerOrderStatus
     case "Payment failed":return "Payment was not completed.";
     case "Refunded":return "The order payment was refunded.";
     case "Pending":return order.paymentStatus==="Pending"?"Payment confirmation is pending.":"Your order has been placed.";
-    default:return "Current stage: "+order.status;
+    default:return order.paymentStatus==="Confirmed"&&order.stageIndex<=1?"Payment confirmed.":"Current stage: "+order.status;
   }
 }
 export function productHref(item:OrderItemSummary){

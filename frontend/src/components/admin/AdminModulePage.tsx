@@ -1,4 +1,5 @@
 "use client";
+import { NativeMediaImage } from "@/components/shared/NativeMediaImage";
 import NextImage from "next/image";
 
 import { catalogueImageSrc } from "@/lib/catalogue-image-src";
@@ -478,7 +479,7 @@ function AdminModuleContent({ module }: { module: AdminContentModuleKey }) {
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {selectedPost.images.map((img) => (
                   <div key={img.id} className="overflow-hidden rounded-xl border border-[#E5E7EB] bg-[#FFFFFF]">
-                    <div className="aspect-[4/3] bg-[#F8F9FA]"><NextImage unoptimized width={400} height={300} src={img.url} alt={img.title} className="h-full w-full object-contain" /></div>
+                    <div className="aspect-[4/3] bg-[#F8F9FA]"><NativeMediaImage width={400} height={300} src={img.url} privateMedia={img.storagePath?{bucket:"photo-campus-posts",path:img.storagePath}:undefined} alt={img.title} className="h-full w-full object-contain" /></div>
                     <p className="truncate border-t border-[#E5E7EB] px-2.5 py-1.5 text-[11px] font-medium text-[#111827]">{img.title}</p>
                   </div>
                 ))}

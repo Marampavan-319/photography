@@ -74,13 +74,13 @@ export function Footer() {
           </span>
           <span className="whitespace-nowrap text-sm text-on-primary/85">+91 80 4123 7890</span>
           <Link
-            href="/support#reviews"
+            href="/profile?tab=reviews"
             className="whitespace-nowrap text-sm text-on-primary/85 hover:text-tertiary transition-colors"
           >
-            Customer Reviews
+            My Reviews &amp; Ratings
           </Link>
           <Link
-            href="/support#support"
+            href="/profile?tab=support"
             className="whitespace-nowrap text-sm text-tertiary underline hover:opacity-90"
           >
             Contact Support &amp; FAQ

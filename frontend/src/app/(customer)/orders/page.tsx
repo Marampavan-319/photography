@@ -11,6 +11,8 @@ import { cartItemStockKey } from "@/lib/portal-data";
 import { CUSTOMER_POLL_MS, customerPollingDue } from "@/lib/customer-page-data";
 import { customerOrderStatus, filterCustomerOrders, ORDER_STATUS_FILTERS, orderTimeOptions, type CustomerOrderStatus } from "@/lib/customer-order-filters";
 import { currentStatusText, statusDescription } from "@/lib/customer-order-display";
+import { OrderCardReviewAction } from "@/components/customer/OrderCardReviewAction";
+import { orderAllowsReview } from "@/lib/purchase-reviews";
 import type { OrderItemSummary } from "@/types/store";
 
 const panel="rounded-lg border border-outline-variant bg-surface-container-lowest shadow-sm";
@@ -81,16 +83,17 @@ function OrdersInner(){
             <p className="orders-meta text-on-surface-variant px-1">{filtered.length} {filtered.length===1?"order":"orders"}</p>
             {filtered.map((order,orderIndex)=>{
               const status=customerOrderStatus(order);
-              return <article key={order.id} data-order-card data-order-status={status} className={panel+" overflow-hidden min-w-0"}>
-                <Link href={"/orders/"+encodeURIComponent(order.id)} data-order-row aria-label={"View details for order "+order.orderNumber} className="w-full text-left grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1.7fr)_minmax(85px,.55fr)_minmax(135px,1fr)_auto] gap-x-3 gap-y-2 px-3 sm:px-5 py-3 md:items-center min-w-0 cursor-pointer hover:bg-primary/5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary">
+              return <article key={order.id} data-order-card data-order-status={status} className={panel+" relative min-w-0"}>
+                <Link href={"/orders/"+encodeURIComponent(order.id)} aria-label={"View details for order "+order.orderNumber} className="absolute inset-0 rounded-lg z-[1] focus-visible:outline-2 focus-visible:outline-primary"/><div data-order-row className="w-full text-left grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1.7fr)_minmax(85px,.55fr)_minmax(135px,1fr)_auto] gap-x-3 gap-y-2 px-3 sm:px-5 py-3 md:items-center min-w-0 cursor-pointer transition-colors">
                   {order.items[0]?<OrderProductPreview item={order.items[0]} otherItems={order.items.length-1} eager={orderIndex<4}/>:<span className="orders-product-title font-semibold text-primary">Order #{order.orderNumber}</span>}
                   <span className="text-sm text-primary tabular-nums font-semibold self-center text-right md:text-left whitespace-nowrap">{formatINR(order.total)}</span>
                   <span className="min-w-0 flex flex-col gap-1 self-center">
                     <span className="flex gap-2 items-center min-w-0"><span aria-hidden="true" className={"w-2.5 h-2.5 rounded-full shrink-0 "+statusColor[status]}/><strong className="text-sm text-primary break-words">{currentStatusText(order,status)}</strong></span>
                     <span className="orders-meta text-on-surface-variant break-words">{statusDescription(order,status)}</span>
+                    {orderAllowsReview(order)&&<OrderCardReviewAction orderId={order.id}/>}
                   </span>
                   <span className="flex justify-end self-center text-on-surface-variant" aria-hidden="true"><ChevronRight className="w-4 h-4"/></span>
-                </Link>
+                </div>
               </article>;
             })}
           </>

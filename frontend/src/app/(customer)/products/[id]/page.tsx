@@ -21,6 +21,7 @@ import {
 import { PRODUCTS, getProductById, resolveProductPrice } from "@/data/catalogue";
 import { useStore } from "@/context/StoreContext";
 import { customerPurchaseReadiness, customerPurchaseLabel } from "@/lib/customer-page-data";
+import { ProductReviews, useProductReviews } from "@/components/customer/ProductReviews";
 import { ProductCard } from "@/components/customer/ProductCard";
 import { VariantDropdown } from "@/components/shared/VariantDropdown";
 import { productWishlistKey } from "@/lib/product-wishlist";
@@ -71,12 +72,14 @@ function ProductDetailsResolver() {
   const searchParams = useSearchParams();
   const initialSizeParam = searchParams.get("size") || "";
   const product = getProductById(id);
+  const {customerDataStatus,loadCustomerResource}=useStore();
   // The snapshot is available synchronously on client navigation; inventory
   // readiness still gates purchases in ProductDetailsInner.
   const inventory = useSyncExternalStore(subscribeInventory, backendInventory, serverInventory);
   const paused = inventory.length > 0 && isProductPaused(id);
   const stockMap: ProductStock = useMemo(() => Object.fromEntries(inventory.map(row => [row.sku, row.stock])), [inventory]);
 
+  if (!product&&customerDataStatus.inventory!=="ready")return <main className="flex-1 max-w-4xl mx-auto p-12 text-center" role={customerDataStatus.inventory==="error"?"alert":"status"}>{customerDataStatus.inventory==="error"?<>Unable to load the catalogue. <button type="button" className="underline" onClick={()=>void loadCustomerResource("inventory").catch(()=>{})}>Retry</button></>:"Loading product details..."}</main>;
   if (!product) {
     return (
       <main className="flex-1 max-w-4xl mx-auto px-4 py-16 text-center">
@@ -128,7 +131,7 @@ function ProductDetailsInner({
   initialSize: string;
 }) {
   const router = useRouter();
-  const { addToCart, toggleWishlist, isWishlisted, reviews, hydrated, sessionReady, isLoggedIn, customerDataStatus, loadCustomerResource } = useStore();
+  const { addToCart, toggleWishlist, isWishlisted, hydrated, sessionReady, isLoggedIn, customerDataStatus, loadCustomerResource } = useStore();
   const purchaseReadiness = customerPurchaseReadiness(sessionReady,isLoggedIn,customerDataStatus);
   const purchaseRetry = purchaseReadiness === "inventory-error" || purchaseReadiness === "cart-error";
   const purchaseDisabled = purchaseReadiness !== "ready" && !purchaseRetry;
@@ -342,7 +345,8 @@ function ProductDetailsInner({
 
   const favouriteKey = productWishlistKey(product, selectedSize);
   const saved = hydrated ? isWishlisted(favouriteKey) : false;
-  const productReviews = reviews.filter((r) => r.productId === product.id);
+  const reviewFeed = useProductReviews([product.id]);
+  const productReviews = reviewFeed.rows;
   const relatedProducts = PRODUCTS.filter(
     (p) => p.id !== product.id && p.category === product.category
   )
@@ -561,7 +565,7 @@ function ProductDetailsInner({
 
           <div className="lg:hidden w-full max-w-[560px] flex items-start gap-1 min-w-0">
             <p
-              className={`min-w-0 flex-1 text-[11px] sm:text-xs text-on-surface-variant leading-relaxed ${mobileDescriptionExpanded ? "whitespace-normal break-words" : "truncate"}`}
+              className={`min-w-0 flex-1 text-[11px] sm:text-xs text-on-surface-variant leading-relaxed ${mobileDescriptionExpanded ? "whitespace-pre-line break-words" : "line-clamp-2 whitespace-pre-line"}`}
             >
               {activeSizeOption?.description || product.description}
             </p>
@@ -708,7 +712,7 @@ function ProductDetailsInner({
             <span className="tabular-nums">{productReviews.length ? (productReviews.reduce((sum, review) => sum + review.rating, 0) / productReviews.length).toFixed(1) : "No ratings yet"}</span>
             <span className="text-on-surface-variant font-normal">({productReviews.length} reviews)</span>
           </a>
-          <p className="text-sm xl:text-base text-on-surface-variant leading-relaxed break-words">
+          <p className="text-sm xl:text-base text-on-surface-variant leading-relaxed break-words whitespace-pre-line">
             {activeSizeOption?.description || product.description}
           </p>
           {product.catalogueNote && <p className="text-xs text-on-surface-variant leading-relaxed">{product.catalogueNote}</p>}
@@ -952,77 +956,7 @@ function ProductDetailsInner({
         </div>
       </div>
 
-      {/* Product Reviews Section */}
-      <section
-        id="product-reviews"
-        className="mt-14 pt-10 border-t border-outline-variant"
-      >
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
-          <div>
-            <h2 className="font-headline text-2xl md:text-3xl font-semibold text-secondary">
-              Customer Reviews
-            </h2>
-            <p className="text-sm text-on-surface-variant mt-1">
-              Verified studio feedback for {product.name}.
-            </p>
-          </div>
-          <Link
-            href="/support#reviews"
-            className="px-5 py-2 rounded-full border border-tertiary text-primary font-label text-xs font-semibold hover:bg-primary-container self-start sm:self-auto"
-          >
-            Write a Review
-          </Link>
-        </div>
-
-        {productReviews.length === 0 ? (
-          <div className="bg-surface-container-lowest rounded-xl border border-outline-variant p-6 text-sm text-on-surface-variant">
-            No customer reviews published yet for this specific edition.{" "}
-            <Link
-              href="/support#reviews"
-              className="text-primary underline font-semibold"
-            >
-              Be the first to share your experience
-            </Link>
-            .
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {(() => {
-              const rev = productReviews[0];
-              return (
-                <article
-                  key={rev.id}
-                  className="max-w-3xl bg-surface-container-lowest rounded-xl border border-outline-variant p-5 shadow-sm"
-                >
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="font-label text-sm font-semibold text-primary">
-                      {rev.author} {rev.city ? `· ${rev.city}` : ""}
-                    </span>
-                    <span className="px-2.5 py-0.5 rounded-full bg-primary-container text-primary font-label text-xs font-semibold">
-                      {rev.rating.toFixed(1)} ★
-                    </span>
-                  </div>
-                  <p className="text-sm text-on-surface leading-relaxed">
-                    “{rev.comment}”
-                  </p>
-                  <p className="text-xs text-on-surface-variant mt-2">
-                    {rev.date} · {rev.verified ? "Verified Studio Order" : "Customer Review"}
-                  </p>
-                </article>
-              );
-            })()}
-            {productReviews.length > 1 && (
-              <Link
-                href={`/products/${product.id}/reviews`}
-                className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline"
-              >
-                See more reviews ({productReviews.length - 1} more)
-                <span aria-hidden="true">→</span>
-              </Link>
-            )}
-          </div>
-        )}
-      </section>
+      <ProductReviews feed={reviewFeed} title={product.name} />
 
       {/* Related Products */}
       <section className="mt-14 pt-10 border-t border-outline-variant">

@@ -3,12 +3,18 @@ import Image from "next/image";
 
 
 import { catalogueThumbnailProps, catalogueImageSrc } from "@/lib/catalogue-image-src";
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { COMBO_COLLECTIONS } from "@/data/combos";
+import { storefrontCombos } from "@/lib/catalogue-pricing";
+import { useStore } from "@/context/StoreContext";
 
 export function ComboCollectionSection() {
+  const {customerDataStatus,loadCustomerResource}=useStore();
+  const [,setRevision]=useState(0);
+  useEffect(()=>{const update=()=>setRevision(v=>v+1);window.addEventListener("mp-portal-data-updated",update);return()=>window.removeEventListener("mp-portal-data-updated",update);},[]);
+  const ready=customerDataStatus.inventory==="ready";
+  const combos=ready?storefrontCombos():[];
   return (
     <section
       id="combo-collection"
@@ -22,12 +28,14 @@ export function ComboCollectionSection() {
             </h2>
           </div>
           <span className="font-label text-xs font-semibold text-secondary px-3 py-1 rounded-full bg-primary-container self-start sm:self-auto">
-            {COMBO_COLLECTIONS.length} Combo Collections
+            {combos.length} Combo Collections
           </span>
         </div>
 
+        {!ready&&<p role={customerDataStatus.inventory==="error"?"alert":"status"} className="text-sm text-on-surface-variant mb-3">{customerDataStatus.inventory==="error"?<>Unable to load collections. <button type="button" className="underline" onClick={()=>void loadCustomerResource("inventory").catch(()=>{})}>Retry</button></>:"Loading collections..."}</p>}
+        {ready&&!combos.length&&<p className="text-sm text-on-surface-variant">No collections are currently available.</p>}
         <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 md:gap-4">
-          {COMBO_COLLECTIONS.map((combo) => (
+          {combos.map((combo) => (
             <article
               key={combo.slug}
               className="group relative bg-surface-container-lowest rounded-2xl border border-outline-variant overflow-hidden flex flex-col shadow-sm hover:shadow-md hover:border-tertiary transition-all"
@@ -50,7 +58,7 @@ export function ComboCollectionSection() {
                   <h3 className="font-headline text-sm sm:text-base lg:text-lg font-semibold text-primary leading-tight">
                     {combo.name}
                   </h3>
-                  <p className="hidden sm:block min-w-0 truncate text-[0.875rem]! leading-tight! text-on-surface-variant mt-1" title={combo.tagline}>
+                  <p className="hidden sm:block min-w-0 line-clamp-2 whitespace-pre-line text-[0.875rem]! leading-tight! text-on-surface-variant mt-1" title={combo.tagline}>
                     {combo.tagline}
                   </p>
                 </div>

@@ -4,7 +4,7 @@ import { refreshBackendBusiness } from "@/lib/backend-v2";
 import { useAmbassadorSession } from "@/hooks/useAmbassadorSession";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
+import { NativeMediaImage } from "@/components/shared/NativeMediaImage";
 import { useParams } from "next/navigation";
 import {
   ArrowLeft,
@@ -142,8 +142,8 @@ export default function AmbassadorPostDetailPage() {
               </div>
             </div>
             <div className="mt-3 flex max-h-[72vh] items-center justify-center overflow-hidden rounded-xl bg-[#F8F9FA]">
-              <Image unoptimized width={1000} height={700}
-                src={lightboxImage.url}
+              <NativeMediaImage width={1000} height={700}
+                src={lightboxImage.url} privateMedia={lightboxImage.storagePath?{bucket:"photo-campus-posts",path:lightboxImage.storagePath}:undefined}
                 alt={lightboxImage.title}
                 className="max-h-[70vh] w-auto object-contain"
               />
@@ -205,8 +205,8 @@ export default function AmbassadorPostDetailPage() {
                     onClick={() => setLightboxImage(img)}
                     className="group relative aspect-[4/3] w-full bg-[#F8F9FA] overflow-hidden cursor-pointer"
                   >
-                    <Image unoptimized width={400} height={300}
-                      src={img.url}
+                    <NativeMediaImage width={400} height={300}
+                      src={img.url} privateMedia={img.storagePath?{bucket:"photo-campus-posts",path:img.storagePath}:undefined}
                       alt={img.title}
                       className="h-full w-full object-contain group-hover:scale-[1.02] transition-transform"
                     />

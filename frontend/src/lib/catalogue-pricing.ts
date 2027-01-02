@@ -13,6 +13,9 @@ export type InventoryPriceRow = {
 };
 export type DatabaseSubmissionRule={id:string;method:"upload"|"drive";min:number;max:number};
 let rows: readonly InventoryPriceRow[] = [];
+let publishedProducts=new Set<string>(), publishedCombos=new Set<string>();
+export function storefrontProducts(){return PRODUCTS.filter(p=>publishedProducts.has(p.id)&&rows.some(r=>r.product_id===p.id&&r.active));}
+export function storefrontCombos(){return COMBO_COLLECTIONS.filter(c=>publishedCombos.has(c.slug)&&rows.some(r=>r.sku.startsWith("combo-"+c.slug+"-")&&r.active));}
 const normalized = (value: string) => value.replace(/×/g,"x").trim().toLowerCase();
 const validPrice = (row?: InventoryPriceRow) => typeof row?.price === "number" && Number.isFinite(row.price) && row.price >= 0 ? row.price : NaN;
 function productPrice(id: string, size: string, capacity?: string) {
@@ -30,6 +33,13 @@ export function comboPrice(slug: string, optionId: string, upgrade = false) {
 export function applyInventoryPricing(next: readonly InventoryPriceRow[]) {
   rows = next;
   for (const product of PRODUCTS) {
+    // The inventory supplies photo-capacity keys for new products and newly added variants.
+    const capacityRows=next.filter(r=>r.product_id===product.id&&r.details?.options?.["Photo Capacity"]);
+    if(capacityRows.length){
+      const capacities:Record<string,Record<string,number>>={};
+      for(const row of capacityRows){const size=product.sizeOptions.find(s=>normalized(s.label)===normalized(row.details?.options?.Size??""))?.label;const capacity=row.details?.options?.["Photo Capacity"];if(size&&capacity)(capacities[size]??={})[capacity]=NaN;}
+      product.photoCountPrices=capacities;
+    }
     for (const size of product.sizeOptions) {
       const capacities = product.photoCountPrices?.[size.label];
       if (capacities) {
@@ -60,10 +70,15 @@ const originalPrimaryImages = new Map(PRODUCTS.map(product=>[product.id,product.
 const originalCategoryImages = new Map(CATEGORIES.map(category=>[category.name,category.img]));
 export type CatalogueMetadataRow={id:string;kind:string;metadata:Record<string,unknown>};
 export function applyCatalogueMetadata(records:readonly CatalogueMetadataRow[]){
+  const productIds=new Set<string>(), comboSlugs=new Set<string>();
   for(const row of records){
     if(row.kind==="product"){
-      const product=PRODUCTS.find(p=>p.id===row.id);
-      if(product&&row.metadata.id===row.id){
+      let product=PRODUCTS.find(p=>p.id===row.id);
+      const m=row.metadata;
+      if(m.id!==row.id||typeof m.name!=="string"||typeof m.description!=="string"||typeof m.img!=="string"||!Array.isArray(m.gallery)||!Array.isArray(m.sizeOptions)||!m.sizeOptions.length||!Array.isArray(m.optionGroups)||!CATEGORIES.some(c=>c.name===m.category))continue;
+      if(!product){product={...m,price:NaN} as unknown as Product;PRODUCTS.push(product);originalPrimaryImages.set(product.id,product.img);}
+      if(product){
+        productIds.add(row.id);
         const {price: _price, photoCountPrices: _capacity, rating: _rating, reviewCount: _reviewCount, ...metadata}=row.metadata;
         const primary=catalogueAssetPath(metadata.img);
         if(primary)metadata.img=catalogueImageSrc(primary);
@@ -75,11 +90,16 @@ export function applyCatalogueMetadata(records:readonly CatalogueMetadataRow[]){
         Object.assign(product,metadata);
       }
     }else if(row.kind==="combo_collection"){
-      const combo=COMBO_COLLECTIONS.find(c=>"collection:"+c.slug===row.id);
+      let combo=COMBO_COLLECTIONS.find(c=>"collection:"+c.slug===row.id);
+      const m=row.metadata;
+      if(typeof m.slug!=="string"||row.id!=="collection:"+m.slug||typeof m.name!=="string"||typeof m.tagline!=="string"||typeof m.coverImg!=="string"||!Array.isArray(m.options)||!m.options.length)continue;
+      if(!combo){combo={...m,options:[]} as unknown as ComboCollection;COMBO_COLLECTIONS.push(combo);}
+      comboSlugs.add(combo.slug);
       if(combo&&row.metadata.slug===combo.slug){const {options,...rest}=row.metadata;const cover=catalogueAssetPath(rest.coverImg);if(cover)rest.coverImg=catalogueImageSrc(cover);if(Array.isArray(options)){const previous=combo.options;combo.options=options.map(raw=>{const option={...raw,img:catalogueAssetPath(raw.img)?catalogueImageSrc(raw.img):raw.img};const existing=previous.find(o=>o.id===raw.id);return existing?Object.assign(existing,option):option;});}Object.assign(combo,rest);}
     }
   }
-  // The customer homepage uses category thumbnails. If a category originally
+  publishedProducts=productIds;publishedCombos=comboSlugs;
+  // Category thumbnails used elsewhere can follow the product. If a category originally
   // shared a product's primary asset, follow that product's admin image choice.
   for(const category of CATEGORIES){
     const base=catalogueAssetPath(originalCategoryImages.get(category.name));

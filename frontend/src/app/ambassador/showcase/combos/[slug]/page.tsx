@@ -104,7 +104,7 @@ export default function AmbassadorShowcaseComboPage() {
       session={session}
       activeNav="showcase"
       title={combo.name}
-      subtitle={`${combo.tagline} · Combo Collection Reference`}
+      subtitle={`${selectedOption.description || combo.tagline} · Combo Collection Reference`}
     >
       <div className="space-y-8">
         <nav

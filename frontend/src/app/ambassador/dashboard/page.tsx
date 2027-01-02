@@ -3,7 +3,7 @@
 import { useAmbassadorSession } from "@/hooks/useAmbassadorSession";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
+import { NativeMediaImage } from "@/components/shared/NativeMediaImage";
 import { useRouter } from "next/navigation";
 import { getAmbassadorSession, getAmbassadorWorkspace, markAmbassadorNotificationRead, updateAmbassadorAccountProfile } from "@/lib/ambassador-demo";
 import type { AmbassadorWorkspace } from "@/lib/ambassador-demo";
@@ -589,9 +589,9 @@ export default function AmbassadorDashboardPage() {
                   >
                     <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                       <div className="flex min-w-0 flex-1 items-start gap-3.5">
-                        {notification.thumbnailUrl ? (
-                          <Image unoptimized width={96} height={80}
-                            src={notification.thumbnailUrl}
+                        {notification.thumbnailUrl||notification.thumbnailPath ? (
+                          <NativeMediaImage width={96} height={80}
+                            src={notification.thumbnailUrl} privateMedia={notification.thumbnailPath?{bucket:"photo-campus-posts",path:notification.thumbnailPath}:undefined}
                             alt={notification.title}
                             className="h-20 w-24 shrink-0 rounded-lg border border-[#E5E7EB] bg-[#F8F9FA] object-contain"
                           />
@@ -607,7 +607,7 @@ export default function AmbassadorDashboardPage() {
                             </h3>
                             {notification.kind === "post" && (
                               <span className="rounded-full border border-[#E5E7EB] bg-[#F8F9FA] px-2.5 py-0.5 text-[11px] font-semibold text-[#4F46E5]">
-                                {notification.postType === "text" || !notification.thumbnailUrl
+                                {notification.postType === "text" || !(notification.thumbnailUrl||notification.thumbnailPath)
                                   ? "Text Post"
                                   : "Gallery Post"}
                               </span>

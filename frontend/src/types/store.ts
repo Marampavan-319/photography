@@ -88,6 +88,8 @@ export interface ComboOption {
   id: string;
   tierLabel: string;
   comboTitle: string;
+  /** Edition-specific catalogue description. */
+  description?: string;
   img: string;
   /** Additional images for this specific combo option; falls back to img when empty. */
   gallery?: string[];

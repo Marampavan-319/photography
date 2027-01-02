@@ -2,7 +2,7 @@
 
 
 
-import { refreshBackendColleges, backendQuote, installBackendSessionSync, refreshAmbassadorPage, hydratePartnerPortal, backendSetAccountActive, verifyBackendAccountStatus, backendAmbassadorDirectory, backendTickets, backendCreateSupport, refreshBackendTickets, refreshCustomerAvatar, refreshBackendApplications, backendLoadCartCount, backendLoadCart, backendSaveCart, backendLoadCustomerState, backendSaveCustomerState, backendLoadReviews, backendSubmitReview, refreshBackendBusiness, backendBusinessNotifications, backendMarkNotificationsRead, flushBackendCustomerState, flushBackendCart, backendCartPhotoPath, refreshBackendInventory, backendAmbassadorCode, backendSignIn, backendSignInAmbassador, backendRegister, backendSignOut, backendProfile, backendUpdateProfile, backendAmbassadorExtras, backendUpdateAmbassadorExtras, backendApplications, backendSubmitApplication, backendSaveAvatar, backendOrders, restoreBackend, refreshBackendOrders, backendCheckout, currentBackendRole } from "@/lib/backend-v2";
+import { refreshBackendColleges, backendQuote, installBackendSessionSync, refreshAmbassadorPage, hydratePartnerPortal, backendSetAccountActive, verifyBackendAccountStatus, backendAmbassadorDirectory, backendTickets, backendCreateSupport, refreshBackendTickets, refreshCustomerAvatar, refreshBackendApplications, backendLoadCartCount, backendLoadCart, backendSaveCart, backendLoadCustomerState, backendSaveCustomerState, refreshBackendBusiness, backendBusinessNotifications, backendMarkNotificationsRead, flushBackendCustomerState, flushBackendCart, backendCartPhotoPath, refreshBackendInventory, backendAmbassadorCode, backendSignIn, backendSignInAmbassador, backendRegister, backendSignOut, backendProfile, backendUpdateProfile, backendAmbassadorExtras, backendUpdateAmbassadorExtras, backendApplications, backendSubmitApplication, backendSaveAvatar, backendOrders, restoreBackend, refreshBackendOrders, backendCheckout, currentBackendRole } from "@/lib/backend-v2";
 
 import { usePathname } from "next/navigation";
 import { repriceCart, currentCartPrice, resolveProductSubmissionRule, resolveComboSubmissionRequirements } from "@/lib/catalogue-pricing";
@@ -89,8 +89,6 @@ import type {
   CustomerProfile,
 
   Product,
-
-  ProductReview,
 
   SavedAddress,
 
@@ -258,8 +256,6 @@ interface StoreContextValue {
   addresses: SavedAddress[];
 
   orders: CustomerOrder[];
-
-  reviews: ProductReview[];
 
   tickets: SupportTicket[];
 
@@ -490,21 +486,6 @@ interface StoreContextValue {
 
   advanceOrderStage: (orderId: string) => void;
 
-  addReview: (review: {
-
-    productId: string;
-
-    productName: string;
-
-    author: string;
-
-    city?: string;
-
-    rating: number;
-
-    comment: string;
-
-  }) => Promise<void>;
 
   addSupportTicket: (ticket: {
 
@@ -644,8 +625,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [addresses, setAddresses] = useState<SavedAddress[]>([]);
 
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
-
-  const [reviews, setReviews] = useState<ProductReview[]>([]);
 
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
 
@@ -2126,16 +2105,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const advanceOrderStage=useCallback((_orderId:string)=>showToast("Only authorized staff may advance orders.","info"),[showToast]);
 
-  const refreshReviews=useCallback(async()=>{
-    const rows=await backendLoadReviews();
-    setReviews((rows||[]).map((r:{id:string;product_id:string;author:string;city:string;rating:number;comment:string;verified:boolean;created_at:string})=>({id:r.id,productId:r.product_id,productName:getProductById(r.product_id)?.name||r.product_id,author:r.author,city:r.city,rating:r.rating,comment:r.comment,verified:r.verified,date:new Date(r.created_at).toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"})})));
-  },[]);
-  useEffect(()=>{if(pathname!=="/support"&&!pathname.startsWith("/products/"))return;let active=true;queueMicrotask(()=>{if(active)void refreshReviews().catch(()=>{});});const focus=()=>{if(document.visibilityState!=="hidden")void refreshReviews().catch(()=>{});};window.addEventListener("focus",focus);return()=>{active=false;window.removeEventListener("focus",focus);};},[pathname,refreshReviews]);
-  const addReview=useCallback(async(review:{productId:string;productName:string;author:string;city?:string;rating:number;comment:string})=>{
-    if(currentBackendRole()!=="customer")throw Error("Please sign in as a Customer.");
-    const result=await backendSubmitReview({...review,author:review.author.trim()||profile.name});await refreshReviews();
-    showToast(result?.verified?"Verified-order review published.":"Review published (not a verified purchase).","success");
-  },[profile.name,refreshReviews,showToast]);
 
   const addSupportTicket=useCallback(async(ticket:{name:string;email:string;subject:string;orderId?:string;message:string}):Promise<SupportTicket>=>{
     if(currentBackendRole()!=="customer")throw Error("Sign in as a customer to submit a support request.");
@@ -2183,8 +2152,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         addresses,
 
         orders,
-
-        reviews,
 
         tickets,
 
@@ -2265,8 +2232,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         placeOrder,
 
         advanceOrderStage,
-
-        addReview,
 
         addSupportTicket,
 

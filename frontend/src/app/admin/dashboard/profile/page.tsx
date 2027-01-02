@@ -1,5 +1,5 @@
 "use client";
-import NextImage from "next/image";
+import { NativeMediaImage } from "@/components/shared/NativeMediaImage";
 
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { backendProfile, backendUpdateProfile, backendSaveAvatar, refreshBackendAvatar, backendProfileAddress } from "@/lib/backend-v2";
@@ -20,7 +20,7 @@ function Detail({ label, value }: { label: string; value: string }) {
 function ProfilePhoto({ photo, size = "h-20 w-20" }: { photo: string; size?: string }) {
   return (
     <span className={`grid ${size} shrink-0 place-items-center overflow-hidden rounded-full border border-[#E5E7EB] bg-[#F8F9FA] text-[#6B7280]`}>
-      {photo ? <NextImage unoptimized width={400} height={300} src={photo} alt="Admin profile" className="h-full w-full object-cover" /> : <UserRound size={32} strokeWidth={1.6} />}
+      {photo ? <NativeMediaImage width={400} height={300} src={photo} alt="Admin profile" className="h-full w-full object-cover" /> : <UserRound size={32} strokeWidth={1.6} />}
     </span>
   );
 }

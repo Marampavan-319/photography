@@ -13,6 +13,8 @@ import { loadCustomerOrderPhotos } from "@/lib/backend-v2";
 import { CUSTOMER_POLL_MS, customerPollingDue } from "@/lib/customer-page-data";
 import { customerOrderStatus } from "@/lib/customer-order-filters";
 import { dayLabel, productHref } from "@/lib/customer-order-display";
+import { PurchaseReviewDialog } from "@/components/customer/PurchaseReviewDialog";
+import { backendMyPurchaseReviews,orderAllowsReview,type ReviewablePurchase } from "@/lib/purchase-reviews";
 import { DeliveryProgressDialog } from "@/components/customer/DeliveryProgressDialog";
 import { NativeMediaImage } from "@/components/shared/NativeMediaImage";
 import type { CustomerOrder } from "@/types/store";
@@ -70,12 +72,17 @@ function OrderDetails({order,owner}:{order:CustomerOrder;owner:string}){
     return()=>{cancelled=true;window.clearInterval(timer);window.removeEventListener("focus",refresh);};
   },[order.id,owner,customizationOpen,hasPhotos,photoKey,photoRetry]);
   const status=customerOrderStatus(order);
+  const reviewEligible=orderAllowsReview(order);
+  const [reviewItems,setReviewItems]=useState<ReviewablePurchase[]>([]),[reviewError,setReviewError]=useState(""),[reviewReload,setReviewReload]=useState(0),[reviewEditing,setReviewEditing]=useState<ReviewablePurchase|null>(null),[reviewNotice,setReviewNotice]=useState("");
+  useEffect(()=>{if(!reviewEligible)return;let current=true;backendMyPurchaseReviews().then(rows=>{if(current){setReviewItems(rows.filter(r=>r.order_id===order.id));setReviewError("");}}).catch(()=>{if(current)setReviewError("Could not load review options.");});return()=>{current=false;};},[reviewEligible,order.id,owner,reviewReload]);
   const paymentLabel=order.paymentStatus==="Confirmed"?(order.paymentMethod.startsWith("Simulated:")?"Confirmed (simulated, no charge)":"Payment confirmed"):order.paymentStatus??"Not recorded";
   return <div data-order-details className="grid grid-cols-1 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-4 items-start">
     <div className="min-w-0 flex flex-col gap-3">
       <section className={panel+" overflow-hidden"} aria-labelledby="ordered-products-heading">
         <h1 className="sr-only">Order details</h1>
         <h2 id="ordered-products-heading" className="sr-only">Products in this order</h2>
+        {reviewNotice&&<p role="status" className="p-3 text-sm text-primary">{reviewNotice}</p>}
+        {reviewEligible&&reviewError&&<p role="alert" className="p-3 text-xs text-error">{reviewError} <button className="underline" onClick={()=>setReviewReload(n=>n+1)}>Retry</button></p>}
         {order.items.map((item,index)=><article data-order-product key={item.productId+"-"+index} className="flex gap-4 justify-between items-start px-4 sm:px-6 py-4 border-b border-outline-variant/70">
           <div className="min-w-0">
             <span className="block text-[10px] font-semibold uppercase tracking-wide text-on-surface-variant">{item.category}</span>
@@ -83,11 +90,12 @@ function OrderDetails({order,owner}:{order:CustomerOrder;owner:string}){
             <p className="orders-meta mt-1 text-on-surface-variant break-words">{item.options?.Size||item.options?.Edition||item.options?.Variant||item.meta}</p>
             <p className="orders-meta mt-1 text-on-surface-variant">Quantity: {item.qty}</p>
             <p className="order-item-price font-semibold text-primary mt-2">{formatINR(item.price*item.qty)}</p>
+            {reviewEligible&&reviewItems.filter(r=>r.item_index===index+1).map(r=><button key={r.item_index} type="button" className="mt-3 rounded-full border border-primary px-4 py-2 text-xs font-semibold text-primary" onClick={()=>{setReviewEditing(r);setReviewNotice("");}}>{r.review?"Edit Review":"Rate & Review"}</button>)}
           </div>
           <Link href={productHref(item)} className="shrink-0 w-20 sm:w-24 aspect-square rounded-md overflow-hidden bg-[#faf6ef] border border-outline-variant"><Image unoptimized width={320} height={320} alt={item.name} src={catalogueImageSrc(item.img,item.comboOptionId||item.productId,undefined,cartItemStockKey(item))} className="w-full h-full object-contain"/></Link>
         </article>)}
         <DeliveryProgressDialog order={order}/>
-        <Link href="/support" className="border-t border-outline-variant/70 flex items-center justify-center gap-2 p-4 text-sm font-semibold text-primary hover:bg-primary/5"><MessageCircle className="w-5 h-5"/> Contact support</Link>
+        <Link href="/profile?tab=support" className="border-t border-outline-variant/70 flex items-center justify-center gap-2 p-4 text-sm font-semibold text-primary hover:bg-primary/5"><MessageCircle className="w-5 h-5"/> Contact support</Link>
       </section>
       <section className={panel+" px-4 sm:px-6 py-3 flex flex-wrap justify-between gap-2 text-xs text-on-surface-variant"}><span>Order #{order.orderNumber}</span><span>Placed on {dayLabel(order)}</span></section>
       <button ref={customizationTriggerRef} type="button" data-customization-trigger aria-haspopup="dialog" aria-expanded={customizationOpen} onClick={()=>setCustomizationOpen(true)} className={panel+" w-full text-left flex items-center justify-between gap-3 px-4 sm:px-6 py-4 cursor-pointer hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"}>
@@ -115,7 +123,7 @@ function OrderDetails({order,owner}:{order:CustomerOrder;owner:string}){
               {!item.meta&&!options.length&&!item.monogram&&!item.googleDriveLink&&!item.uploadedPhotos?.length&&!item.uploadedPhoto&&<p className="orders-meta text-on-surface-variant">No additional customization recorded.</p>}
               {item.googleDriveLink&&<a href={item.googleDriveLink} target="_blank" rel="noopener noreferrer" className="inline-flex text-xs font-semibold text-secondary underline mt-2">View Drive link</a>}
               {item.uploadedPhotos?.map(group=>group.googleDriveLink||group.photos.length?<div key={group.groupId} className="orders-meta mt-2 break-words">{group.googleDriveLink?<a href={group.googleDriveLink} target="_blank" rel="noopener noreferrer" className="text-secondary font-semibold underline">View {group.groupLabel} Drive link</a>:<span className="text-on-surface-variant">{group.groupLabel}: {group.photos.length} photos</span>}</div>:null)}
-              {hasItemPhotos&&<div className="mt-3"><h5 className="text-xs font-semibold text-primary mb-1.5">Uploaded photos</h5>{!photoResult?<p className="orders-meta" role="status">Loading order photos...</p>:photoResult.error?<p className="orders-meta" role="alert">{photoResult.error} <button type="button" className="underline" onClick={()=>{setPhotoResult(null);setPhotoRetry(v=>v+1);}}>Retry</button></p>:<div className="flex flex-wrap gap-2">{photos.map((photo,photoIndex)=>photo.dataUrl?<a key={photoIndex} href={photo.dataUrl} target="_blank" rel="noopener noreferrer" className="flex flex-col gap-1 max-w-24 text-xs text-primary"><NativeMediaImage src={photo.dataUrl} alt={photo.fileName} loading="lazy" className="w-16 h-16 object-cover rounded-sm"/><span className="truncate">{photo.fileName}</span></a>:null)}</div>}</div>}
+              {hasItemPhotos&&<div className="mt-3"><h5 className="text-xs font-semibold text-primary mb-1.5">Uploaded photos</h5>{!photoResult?<p className="orders-meta" role="status">Loading order photos...</p>:photoResult.error?<p className="orders-meta" role="alert">{photoResult.error} <button type="button" className="underline" onClick={()=>{setPhotoResult(null);setPhotoRetry(v=>v+1);}}>Retry</button></p>:<div className="flex flex-wrap gap-2">{photos.map((photo,photoIndex)=>(photo.dataUrl||photo.backendPath)?<a key={photoIndex} href={photo.dataUrl||undefined} target="_blank" rel="noopener noreferrer" className="flex flex-col gap-1 max-w-24 text-xs text-primary"><NativeMediaImage src={photo.dataUrl} privateMedia={photo.backendPath?{bucket:"photo-order-images",path:photo.backendPath}:undefined} onLoad={event=>{if(event.currentTarget.currentSrc.includes("/storage/v1/object/sign/"))event.currentTarget.closest("a")?.setAttribute("href",event.currentTarget.currentSrc);}} alt={photo.fileName} loading="lazy" className="w-16 h-16 object-cover rounded-sm"/><span className="truncate">{photo.fileName}</span></a>:null)}</div>}</div>}
           </article>;
         })}
         </div>
@@ -126,6 +134,7 @@ function OrderDetails({order,owner}:{order:CustomerOrder;owner:string}){
         </div>
       </dialog>}
     </div>
+    {reviewEligible&&reviewEditing&&<PurchaseReviewDialog item={reviewEditing} onClose={()=>setReviewEditing(null)} onSaved={()=>{setReviewEditing(null);setReviewNotice("Review saved.");setReviewReload(n=>n+1)}}/>}
     <aside className={panel+" lg:sticky lg:top-24 overflow-hidden"}>
       <details className="group border-b border-outline-variant/70"><summary className="list-none cursor-pointer flex items-center justify-between gap-3 px-4 sm:px-5 py-4 [&::-webkit-details-marker]:hidden"><span className="min-w-0"><span className="block orders-heading font-headline font-semibold text-primary">Delivery details</span><span className="block orders-meta text-on-surface-variant mt-1">{status==="Delivered"?"Delivered to ":"Deliver to "}{order.customerName||"your saved address"}</span></span><ChevronDown className="w-5 h-5 shrink-0 group-open:rotate-180 transition-transform"/></summary><div className="px-4 sm:px-5 pb-4 text-sm break-words"><p>{order.deliveryAddress||"Delivery address not recorded"}</p>{order.deliveryNotes&&<p className="orders-meta mt-2 text-on-surface-variant">Instructions: {order.deliveryNotes}</p>}</div></details>
       <details className="group"><summary className="list-none cursor-pointer flex items-center justify-between gap-3 px-4 sm:px-5 py-4 [&::-webkit-details-marker]:hidden"><span className="min-w-0"><span className="block orders-heading font-headline font-semibold text-primary">Price details</span><span className="block orders-meta text-on-surface-variant mt-1">{formatINR(order.total)} · {paymentLabel}</span></span><ChevronDown className="w-5 h-5 shrink-0 group-open:rotate-180 transition-transform"/></summary><dl className="px-4 sm:px-5 pb-4 flex flex-col gap-2 text-sm"><div className="flex justify-between gap-2"><dt>Subtotal</dt><dd>{formatINR(order.subtotal)}</dd></div>{order.gst>0&&<div className="flex justify-between gap-2"><dt>Recorded tax</dt><dd>{formatINR(order.gst)}</dd></div>}<div className="flex justify-between gap-2 font-semibold border-t border-outline-variant pt-2"><dt>Total</dt><dd>{formatINR(order.total)}</dd></div><div><dt className="font-semibold">Payment method</dt><dd className="orders-meta text-on-surface-variant mt-1 break-words">{order.paymentMethod}</dd></div><div><dt className="font-semibold">Payment status</dt><dd className="orders-meta mt-1">{paymentLabel}</dd></div></dl></details>

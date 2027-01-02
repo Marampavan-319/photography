@@ -9,6 +9,7 @@ import { comboWishlistKey } from "@/lib/combo-wishlist";
 import { formatINR } from "@/data/catalogue";
 import { resolveComboSubmissionRequirements } from "@/lib/catalogue-pricing";
 import { comboRequirementUsesDriveLink, validateGoogleDriveLink } from "@/lib/driveLink";
+import { ProductReviews, useProductReviews } from "@/components/customer/ProductReviews";
 import { useStore } from "@/context/StoreContext";
 import { customerPurchaseReadiness, customerPurchaseLabel } from "@/lib/customer-page-data";
 import { comboOptionStockKey, isProductPaused, readProductStock } from "@/lib/portal-data";
@@ -27,12 +28,15 @@ function ComboDetailRoute() {
   const params = useSearchParams();
   const initialOption = params.get("option") ?? "";
   const initialUpgrade = params.get("upgrade") === "1";
+  const {customerDataStatus,loadCustomerResource}=useStore();
+  if(!getComboBySlug(slug)&&customerDataStatus.inventory!=="ready")return <main className="flex-1 max-w-4xl mx-auto p-12 text-center" role={customerDataStatus.inventory==="error"?"alert":"status"}>{customerDataStatus.inventory==="error"?<>Unable to load the catalogue. <button type="button" className="underline" onClick={()=>void loadCustomerResource("inventory").catch(()=>{})}>Retry</button></>:"Loading combo details..."}</main>;
   return <ComboDetailInner key={`${slug}:${initialOption}:${initialUpgrade}`} slug={slug} initialOption={initialOption} initialUpgrade={initialUpgrade} />;
 }
 
 function ComboDetailInner({slug,initialOption,initialUpgrade}:{slug:string;initialOption:string;initialUpgrade:boolean}) {
   const router=useRouter();
   const combo=getComboBySlug(slug);
+  const reviewFeed=useProductReviews(combo?.options.map(option=>option.id)??[]);
   const {addComboToCart,toggleWishlist,isWishlisted,hydrated,sessionReady,isLoggedIn,customerDataStatus,loadCustomerResource}=useStore();
   const purchaseReadiness=customerPurchaseReadiness(sessionReady,isLoggedIn,customerDataStatus);
   const purchaseRetry=purchaseReadiness==="inventory-error"||purchaseReadiness==="cart-error";
@@ -51,7 +55,6 @@ function ComboDetailInner({slug,initialOption,initialUpgrade}:{slug:string;initi
   const [mediaRows,setMediaRows]=useState<ProductVariantMediaRow[]>([]);
   const [selectedSrc,setSelectedSrc]=useState<string|null>(null);
   const [viewerOpen,setViewerOpen]=useState(false);
-  const [detailsOpen,setDetailsOpen]=useState(false);
   const [descriptionExpanded,setDescriptionExpanded]=useState(false);
   const [orderOpen,setOrderOpen]=useState(false);
   const [isDesktop,setIsDesktop]=useState(false);
@@ -117,16 +120,16 @@ function ComboDetailInner({slug,initialOption,initialUpgrade}:{slug:string;initi
     else if(target.top<bounds.top+4)area.scrollBy({top:target.top-bounds.top-4,behavior:"instant"});
   },[fieldError]);
   useEffect(()=>{
-    if(!(viewerOpen||detailsOpen||(orderOpen&&!isDesktop)))return;
+    if(!(viewerOpen||(orderOpen&&!isDesktop)))return;
     const previous=document.body.style.overflow;document.body.style.overflow="hidden";
     const key=(e:KeyboardEvent)=>{
-      if(e.key==="Escape"){setViewerOpen(false);setDetailsOpen(false);setOrderOpen(false);}
+      if(e.key==="Escape"){setViewerOpen(false);setOrderOpen(false);}
       if(viewerOpen&&e.key==="ArrowLeft")setSelectedSrc(current=>stepProductMedia(media,current,-1));
       if(viewerOpen&&e.key==="ArrowRight")setSelectedSrc(current=>stepProductMedia(media,current,1));
     };
     window.addEventListener("keydown",key);
     return()=>{document.body.style.overflow=previous;window.removeEventListener("keydown",key);};
-  },[viewerOpen,detailsOpen,orderOpen,isDesktop,media]);
+  },[viewerOpen,orderOpen,isDesktop,media]);
   if(!combo||!selectedOption||!currentMedia)return <main className="flex-1 max-w-3xl mx-auto p-12 text-center"><h1>Combo Collection Not Found</h1><Link href="/products">Back to Products &amp; Combos</Link></main>;
 
   const requirements=resolveComboSubmissionRequirements(combo,selectedOption,Boolean(upgradeSelected&&selectedOption.upgradeOption));
@@ -148,7 +151,7 @@ function ComboDetailInner({slug,initialOption,initialUpgrade}:{slug:string;initi
     if(purchaseReadiness!=="ready")return;
     setFormError("");
     if(!selectedAvailable||qty>selectedStock){setFormError(selectedPaused?"This combo variant is temporarily paused.":"Only "+selectedStock+" bundle(s) are available.");return;}
-    if(selectedOption!.priceOnRequest){router.push("/support");return;}
+    if(selectedOption!.priceOnRequest){router.push("/profile?tab=support");return;}
     const groups:UploadedPhotoGroup[]=[];
     for(const req of requirements){
       if(comboRequirementUsesDriveLink(req)){
@@ -183,7 +186,13 @@ function ComboDetailInner({slug,initialOption,initialUpgrade}:{slug:string;initi
       <span className="text-xs font-bold text-secondary shrink-0">+{formatINR(selectedOption.upgradeOption.extraPrice)}</span>
     </button>}
   </div>;
-  const detailsButton=<button type="button" onClick={()=>setDetailsOpen(true)} className="inline-flex w-fit items-center justify-center gap-1 rounded-full border border-primary px-4 py-2 text-xs font-semibold text-primary hover:bg-primary/5">Product Details <ChevronRight className="h-4 w-4"/></button>;
+  const includedDetails=<section data-combo-included-details aria-label="Product details" className="min-w-0 space-y-1.5">
+    <div data-combo-detail-divider aria-hidden="true" className="flex items-center gap-2 pb-2"><span className="h-px flex-1 bg-tertiary/70"/><span className="h-1.5 w-1.5 rotate-45 bg-tertiary"/><span className="h-px flex-1 bg-tertiary/70"/></div>
+    <h2 className="text-xs font-semibold text-primary">Product Details</h2>
+    <ul className="space-y-1 text-xs lg:text-sm text-on-surface-variant leading-relaxed">
+      {selectedOption.includedItems.map((item,idx)=><li key={idx} className="break-words"><span className="font-semibold text-primary">{item.qty}</span>{" · "}{item.name}{item.size&&<span>{" ("+item.size+")"}</span>}</li>)}
+    </ul>
+  </section>;
   return <main className="flex-1 w-full max-w-[1800px] mx-auto px-3 sm:px-5 lg:px-6 xl:px-8 py-6 sm:py-8">
     <nav aria-label="Breadcrumb" className="flex flex-wrap gap-2 text-xs font-semibold text-on-surface-variant mb-6"><Link href="/">Home</Link><span>/</span><Link href="/#combo-collection">Combo Collection</Link><span>/</span><span className="text-primary">{combo.name}</span></nav>
     <div ref={layoutRef} data-product-layout data-combo-layout className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.16fr)_minmax(0,0.82fr)_minmax(0,0.91fr)] gap-6 lg:gap-4 xl:gap-6 2xl:gap-8 items-start">
@@ -207,18 +216,18 @@ function ComboDetailInner({slug,initialOption,initialUpgrade}:{slug:string;initi
         </div>
         {media.length>1&&<div className="lg:hidden flex flex-wrap items-center justify-center gap-2" aria-label="Combo media slides">{media.map((item,idx)=><button key={item.src} type="button" aria-label={"Go to combo "+item.kind+" "+(idx+1)} aria-current={idx===mediaIndex?"true":undefined} onClick={()=>setSelectedSrc(item.src)} className={"rounded-full grid place-items-center "+(item.kind==="video"?"h-6 w-6":"h-2.5 "+(idx===mediaIndex?"w-7":"w-2.5"))+" "+(idx===mediaIndex?"bg-primary text-white":"bg-outline-variant text-primary")}>{item.kind==="video"&&<Play className="h-3 w-3 fill-current"/>}</button>)}</div>}
         <div className="lg:hidden flex flex-col gap-3 max-w-[560px]">
-          <div className="flex items-start gap-1"><p className={"min-w-0 flex-1 text-xs text-on-surface-variant "+(descriptionExpanded?"whitespace-normal":"truncate")}>{combo.tagline}</p><button type="button" onClick={()=>setDescriptionExpanded(v=>!v)} className="shrink-0 text-xs font-semibold text-primary">{descriptionExpanded?"...less":"...more"}</button></div>
-          {detailsButton}
+          <div className="flex items-start gap-1"><p className={"min-w-0 flex-1 text-xs text-on-surface-variant "+(descriptionExpanded?"whitespace-pre-line break-words":"line-clamp-2 whitespace-pre-line")}>{selectedOption.description || combo.tagline}</p><button type="button" onClick={()=>setDescriptionExpanded(v=>!v)} className="shrink-0 text-xs font-semibold text-primary">{descriptionExpanded?"...less":"...more"}</button></div>
+          {includedDetails}
           {options}
           <p className="font-headline text-2xl font-bold text-black">{selectedOption.priceOnRequest?"Contact for Price":formatINR(unitPrice)}</p>
-          {selectedOption.priceOnRequest?<Link href="/support" className="rounded-full bg-primary px-5 py-3 text-center text-sm text-white">Contact Studio for Price</Link>:<button type="button" onClick={()=>setOrderOpen(true)} aria-expanded={orderOpen} className="rounded-full bg-gold-shimmer px-5 py-3 text-sm font-semibold text-on-tertiary">Continue to Order</button>}
+          {selectedOption.priceOnRequest?<Link href="/profile?tab=support" className="rounded-full bg-primary px-5 py-3 text-center text-sm text-white">Contact Studio for Price</Link>:<button type="button" onClick={()=>setOrderOpen(true)} aria-expanded={orderOpen} className="rounded-full bg-gold-shimmer px-5 py-3 text-sm font-semibold text-on-tertiary">Continue to Order</button>}
         </div>
       </div>
       <section data-product-details className="hidden lg:flex min-w-0 flex-col gap-4 pt-1">
         <p className="text-xs font-label font-semibold uppercase tracking-wider text-secondary">Combo Collection</p>
         <h1 className="font-headline text-2xl xl:text-3xl font-semibold leading-tight text-primary">{combo.name}</h1>
-        <p className="text-sm text-on-surface-variant leading-relaxed">{combo.tagline}</p>
-        {detailsButton}
+        <p className="text-sm text-on-surface-variant leading-relaxed whitespace-pre-line">{selectedOption.description || combo.tagline}</p>
+        {includedDetails}
         <div className="border-t border-outline-variant pt-3">{options}</div>
         {selectedOption.extraNote&&<p className="text-xs text-on-surface-variant">{selectedOption.extraNote}</p>}
       </section>
@@ -243,7 +252,7 @@ function ComboDetailInner({slug,initialOption,initialUpgrade}:{slug:string;initi
           </div>
           <div data-purchase-footer className="flex flex-wrap items-center gap-2 pt-2 lg:gap-1.5 lg:pt-1.5 lg:shrink-0 lg:border-t lg:border-outline-variant">
             {formError&&<p role="alert" className="basis-full text-xs font-semibold text-error">{formError}</p>}
-            {selectedOption.priceOnRequest?<Link href="/support" className="w-full rounded-full bg-gold-shimmer py-2.5 px-3 text-center text-xs font-semibold">Contact Studio for Price</Link>:<>
+            {selectedOption.priceOnRequest?<Link href="/profile?tab=support" className="w-full rounded-full bg-gold-shimmer py-2.5 px-3 text-center text-xs font-semibold">Contact Studio for Price</Link>:<>
               <div className="inline-flex items-center border border-outline-variant rounded-full bg-surface px-1.5 py-0.5 shrink-0">
                 <button type="button" aria-label="Decrease combo quantity" disabled={qty<=1} onClick={()=>setQuantityInput(String(clampQuantity(qty-1)))} className="w-8 h-8 lg:w-6 lg:h-6 rounded-full text-primary hover:bg-primary-container grid place-items-center disabled:opacity-45"><Minus className="w-3.5 h-3.5"/></button>
                 <input name="product-quantity" type="number" min={1} max={Math.max(1,selectedStock)} step={1} inputMode="numeric" aria-label="Quantity" value={quantityInput} onChange={e=>{if(/^\d*$/.test(e.target.value))setQuantityInput(e.target.value)}} onFocus={e=>e.currentTarget.select()} onBlur={()=>setQuantityInput(String(clampQuantity(qty)))} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();e.currentTarget.blur()}}} className="w-10 lg:w-8 text-center bg-transparent border-0 font-label text-xs font-semibold rounded focus:ring-1 focus:ring-primary [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"/>
@@ -260,13 +269,7 @@ function ComboDetailInner({slug,initialOption,initialUpgrade}:{slug:string;initi
         </div>
       </div>
     </div>
-    {detailsOpen&&<div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 p-4" onClick={()=>setDetailsOpen(false)}>
-      <section role="dialog" aria-modal="true" aria-label="Product Details" onClick={e=>e.stopPropagation()} className="max-h-[85dvh] overflow-y-auto w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
-        <div className="flex items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase text-secondary">Included in this combo</p><h2 className="font-headline font-bold text-primary">Product Details</h2><p className="text-xs text-on-surface-variant">{displayOptionTitle}</p></div><button type="button" aria-label="Close product details" onClick={()=>setDetailsOpen(false)}><X className="h-5 w-5"/></button></div>
-        <ul className="mt-4 divide-y divide-outline-variant">{selectedOption.includedItems.map((item,idx)=><li key={idx} className="flex items-center gap-3 py-3"><span className="rounded-md bg-surface-container-low px-3 py-1.5 text-sm font-bold">{item.qty}</span><span className="flex-1 text-sm font-semibold">{item.name}{item.size&&<span className="block text-xs font-normal text-on-surface-variant">{item.size}</span>}</span></li>)}</ul>
-        <button type="button" onClick={()=>setDetailsOpen(false)} className="mt-5 w-full rounded-lg bg-primary py-2 text-white font-semibold">Close</button>
-      </section>
-    </div>}
+    <ProductReviews feed={reviewFeed} title={combo.name}/>
     {viewerOpen&&<div role="dialog" aria-modal="true" aria-label="Full-screen combo media" onClick={()=>setViewerOpen(false)} className="fixed inset-0 z-[100] flex items-center justify-center bg-black/95 p-4"
       onTouchStart={e=>{touchStart.current=e.touches[0]?.clientX??null}} onTouchEnd={e=>{if(touchStart.current===null)return;const diff=e.changedTouches[0].clientX-touchStart.current;if(Math.abs(diff)>45)stepMedia(diff<0?1:-1);touchStart.current=null;}}>
       <button type="button" aria-label="Close full-screen image viewer" className="absolute top-4 right-4 rounded-full bg-white/15 text-white p-3" onClick={()=>setViewerOpen(false)}><X className="h-6 w-6"/></button>

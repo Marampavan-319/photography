@@ -2,6 +2,7 @@
 
 import {useMemo,useState} from "react";
 import Link from "next/link";
+import { PaymentFaqs } from "@/components/customer/PaymentFaqs";
 import { ChevronRight, CreditCard } from "lucide-react";
 import {useStore} from "@/context/StoreContext";
 import {formatINR} from "@/data/catalogue";
@@ -46,5 +47,6 @@ export function CustomerPaymentHistory(){
       </div>
       <p className="text-xs text-on-surface-variant mt-3">Online payments are currently in test mode. Confirmed records are not proof of a real charge; gateway-reconciled amounts will be available after integration.</p>
     </>}
+    <PaymentFaqs section="history"/>
   </section>;
 }

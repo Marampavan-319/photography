@@ -12,7 +12,7 @@ export function customerOrderStatus(order:CustomerOrder):CustomerOrderStatus {
   if(order.paymentStatus==="Failed")return "Payment failed";
   if(order.stageIndex===8||order.status==="Delivered")return "Delivered";
   if(order.stageIndex===6||order.stageIndex===7)return "On the way";
-  if(order.stageIndex===0||order.paymentStatus==="Pending")return "Pending";
+  if(order.paymentStatus==="Pending"||(order.stageIndex===0&&order.paymentStatus!=="Confirmed"))return "Pending";
   return "Processing";
 }
 

@@ -29,13 +29,15 @@ import { useStore } from "@/context/StoreContext";
 import { isIndianMobile, isIndianPin } from "@/lib/customer-contact-validation";
 import { UserAvatar } from "@/components/shared/UserAvatar";
 import { CustomerProfileInformation } from "@/components/customer/CustomerProfileInformation";
+import { CustomerReviewsPanel } from "@/components/customer/CustomerReviewsPanel";
+import { CustomerSupportPanel } from "@/components/customer/CustomerSupportPanel";
 import { CustomerPaymentHistory } from "@/components/customer/CustomerPaymentHistory";
 import { SavedUpiPanel, SavedCardsPanel } from "@/components/customer/SavedPaymentMethods";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import type { SavedAddress } from "@/types/store";
 import { CUSTOMER_POLL_MS, customerPollingDue } from "@/lib/customer-page-data";
 
-type ProfileTab = "details" | "addresses" | "ambassador" | "payments" | "upi" | "cards";
+type ProfileTab = "details" | "addresses" | "ambassador" | "payments" | "upi" | "cards" | "reviews" | "support";
 const addressFaq = [
   { question: "What happens when I edit a saved address?", answer: "Your changes are saved to your account and can be used for future checkouts. They do not automatically change the address on an order you have already placed." },
   { question: "Why do I need to provide my recipient name, mobile number and address?", answer: "The delivery team needs these details to identify the recipient, find the delivery location and contact you about the parcel if needed." },
@@ -44,6 +46,16 @@ const addressFaq = [
   { question: "Why is the PIN code important?", answer: "A correct six-digit PIN code helps identify your delivery area. Check it along with your city, state and full street address to avoid delivery delays." },
   { question: "Can I delete an address or change the address on an existing order?", answer: "You can remove a saved address using Delete. This removes it from your saved list, not from past orders. If you need to change the address on an order already placed, contact Customer Support as soon as possible." },
 ];
+const ambassadorFaq = [
+  { question: "What is the Mindful Photography Ambassador Program?", answer: "It is a partner program for customers who want to promote Mindful Photography on campus or online. Approved ambassadors can access a separate portal with referral tools and commission information." },
+  { question: "How do I apply to become an ambassador?", answer: "Sign in to your customer account and select Apply to Become an Ambassador. Complete the application with your contact details, college, PIN code, social media links and motivation, then submit it to the Admin Team." },
+  { question: "Why are my college, PIN code and social media details required?", answer: "The Admin Team uses these details to understand your campus or local community, review your application and assess how you plan to promote the photography products." },
+  { question: "How do I track my application and what do the statuses mean?", answer: "Return to Apply / Track Ambassador in My Profile. Not Applied means you have not submitted an application, Pending means it is awaiting Admin review, Approved means your application was accepted, and Rejected means it was not accepted." },
+  { question: "How long does approval take?", answer: "Applications are reviewed by the Admin Team. There is no guaranteed review time. Check your application status, review notes and Application Notifications for updates. You cannot submit another application while one is pending." },
+  { question: "What happens after my application is approved?", answer: "Use Open Ambassador Portal to access the separate ambassador sign-in page with the credentials provided by the Admin Team. The portal contains your referral code, product showcase and commission dashboard." },
+  { question: "Can I apply again if my application is rejected?", answer: "Yes. Read the Admin Team review note if one is available, make any necessary corrections, and select Submit a New Application. Previous application records remain available in your history." },
+];
+
 const profileGroup="px-4 py-4 text-sm font-semibold text-primary uppercase tracking-wide";
 const profileSubLink="block w-full text-left px-4 pl-12 py-2.5 text-sm text-on-surface hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary";
 
@@ -52,7 +64,7 @@ function ProfileContent() {
   const router=useRouter();
   const rawTab=searchParams.get("tab")||"details";
   const legacyOrders=["orders","tracking","history"].includes(rawTab);
-  const initialTab=(["details","addresses","ambassador","payments","upi","cards"].includes(rawTab)?rawTab:"details") as ProfileTab;
+  const initialTab=(["details","addresses","ambassador","payments","upi","cards","reviews","support"].includes(rawTab)?rawTab:"details") as ProfileTab;
   const { hydrated, profile } = useStore();
   useEffect(()=>{if(legacyOrders)router.replace("/orders");},[legacyOrders,router]);
   if(legacyOrders)return <main role="status" className="p-8 text-center">Opening your orders...</main>;
@@ -94,7 +106,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
     logout,
   } = useStore();
 
-  const activeResource=activeTab==="ambassador"?"applications":activeTab==="payments"?"orders":null;
+  const activeResource=activeTab==="ambassador"?"applications":activeTab==="payments"?"orders":activeTab==="support"?"tickets":null;
   useEffect(()=>{
     if(!sessionReady||!isLoggedIn||!activeResource)return;
     let last:number|undefined;
@@ -244,6 +256,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
   }
 
   if(!hydrated||!sessionReady)return <main className="max-w-7xl mx-auto w-full p-8 text-sm" role="status">Loading your profile...</main>;
+  if(!isLoggedIn&&activeTab==="support")return <main className="max-w-7xl mx-auto w-full p-4 sm:p-8"><CustomerSupportPanel/></main>;
   if(!isLoggedIn)return <main className="max-w-7xl mx-auto w-full p-6"><section className="bg-surface-container-lowest border border-outline-variant rounded-md p-8 text-center"><h1 className="font-headline text-2xl font-semibold text-primary">My Profile</h1><p className="text-sm text-on-surface-variant mt-2">Sign in to view your account, orders, addresses and payments.</p><Link href="/customer/auth" className="inline-flex mt-4 rounded-md px-5 py-2.5 bg-primary text-on-primary font-semibold text-sm">Sign In</Link></section></main>;
   return (
     <main data-profile-page className="flex-1 w-full max-w-[1600px] mx-auto px-3 sm:px-5 lg:px-8 py-5 sm:py-7 bg-[#f8f5ef]">
@@ -262,7 +275,7 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
           </div>
           <div><h2 className={profileGroup+" flex items-center gap-3"}><Wallet className="w-5 h-5 shrink-0 text-secondary"/>Payments</h2><div className="pb-2">{profileLink("payments","Payment History")}{profileLink("upi","Saved UPI IDs")}{profileLink("cards","Saved Cards")}</div></div>
           <button type="button" aria-current={activeTab==="ambassador"?"page":undefined} onClick={()=>setActiveTab("ambassador")} className={profileGroup+" flex w-full items-center justify-between gap-2 cursor-pointer text-left hover:bg-primary/5 "+(activeTab==="ambassador"?"bg-primary-container border-l-4 border-primary":"")}><span className="flex items-center gap-3"><Award className="w-5 h-5 shrink-0 text-secondary"/>Apply / Track Ambassador</span><ChevronRight className="w-4 h-4 shrink-0"/></button>
-          <div><h2 className={profileGroup+" flex items-center gap-3"}><Headphones className="w-5 h-5 shrink-0 text-secondary"/>Reviews &amp; Support</h2><div className="pb-2"><Link href="/support#reviews" className={profileSubLink}>Reviews &amp; Ratings</Link><Link href="/support#support" className={profileSubLink}>Customer Support</Link></div></div>
+          <div><h2 className={profileGroup+" flex items-center gap-3"}><Headphones className="w-5 h-5 shrink-0 text-secondary"/>Reviews &amp; Support</h2><div className="pb-2">{profileLink("reviews","My Reviews & Ratings")}{profileLink("support","Customer Support")}</div></div>
           <button type="button" onClick={()=>setConfirmLogoutOpen(true)} className={profileGroup+" flex w-full items-center gap-3 text-error cursor-pointer hover:bg-error-container/40 text-left"}><LogOut className="w-5 h-5"/>Logout</button>
         </nav>
       </aside>
@@ -301,6 +314,8 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
       )}
 
       {activeTab==="payments"&&<CustomerPaymentHistory/>}
+      {activeTab==="reviews"&&<CustomerReviewsPanel key={profile.id}/>}
+      {activeTab==="support"&&<CustomerSupportPanel key={profile.id}/>}
       {activeTab==="upi"&&<SavedUpiPanel key={profile.id}/>}
       {activeTab==="cards"&&<SavedCardsPanel/>}
 
@@ -793,6 +808,20 @@ function ProfileInner({ initialTab }: { initialTab: ProfileTab }) {
               </div>
             </div>
           )}
+        </section>
+      )}
+
+      {activeTab === "ambassador" && (
+        <section data-ambassador-faq className="max-w-3xl mt-8 pt-5 border-t border-outline-variant">
+          <h3 className="font-headline font-semibold text-primary mb-3">FAQs</h3>
+          <div className="divide-y divide-outline-variant">
+            {ambassadorFaq.map((item) => (
+              <details key={item.question} className="group py-3">
+                <summary className="list-none flex items-center justify-between gap-3 cursor-pointer text-sm font-semibold text-primary [&::-webkit-details-marker]:hidden">{item.question}<ChevronDown className="w-4 h-4 shrink-0 group-open:rotate-180 transition-transform" aria-hidden="true" /></summary>
+                <p className="text-sm text-on-surface-variant mt-2 leading-relaxed">{item.answer}</p>
+              </details>
+            ))}
+          </div>
         </section>
       )}
 
