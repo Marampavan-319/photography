@@ -180,11 +180,13 @@ function ComboDetailInner({slug,initialOption,initialUpgrade}:{slug:string;initi
         <span className="text-sm font-bold tabular-nums">{opt.priceOnRequest?"Contact for price":formatINR(opt.price)}</span>
       </button>)}
     </div>
-    {selectedOption.upgradeOption&&<button type="button" data-combo-upgrade aria-pressed={upgradeSelected} onClick={()=>{setUpgradeSelected(v=>!v);setSelectedSrc(null);setViewerOpen(false);setQuantityInput("1");clearField();if(scrollRef.current)scrollRef.current.scrollTop=0;}}
-      className={"rounded-lg border px-3 py-2.5 flex justify-between items-center gap-2 text-left "+(upgradeSelected?"border-primary bg-primary/5 ring-1 ring-primary/25":"border-outline-variant bg-surface-container-lowest")}>
-      <span className="text-xs font-semibold text-primary">{selectedOption.upgradeOption.label}<span className="block text-[11px] font-normal text-on-surface-variant">Optional album upgrade</span></span>
+    {selectedOption.upgradeOption&&<label className={"rounded-lg border px-3 py-2.5 flex justify-between items-center gap-2 text-left cursor-pointer "+(upgradeSelected?"border-primary bg-primary/5 ring-1 ring-primary/25":"border-outline-variant bg-surface-container-lowest")}>
+      <span className="flex min-w-0 items-center gap-2.5">
+        <input type="checkbox" data-combo-upgrade aria-label={selectedOption.upgradeOption.label} checked={upgradeSelected} onChange={e=>{setUpgradeSelected(e.target.checked);setSelectedSrc(null);setViewerOpen(false);setQuantityInput("1");clearField();if(scrollRef.current)scrollRef.current.scrollTop=0;}} className="h-4 w-4 shrink-0 accent-primary cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"/>
+        <span className="min-w-0 text-xs font-semibold text-primary">{selectedOption.upgradeOption.label}<span className="block text-[11px] font-normal text-on-surface-variant">Optional album upgrade</span></span>
+      </span>
       <span className="text-xs font-bold text-secondary shrink-0">+{formatINR(selectedOption.upgradeOption.extraPrice)}</span>
-    </button>}
+    </label>}
   </div>;
   const includedDetails=<section data-combo-included-details aria-label="Product details" className="min-w-0 space-y-1.5">
     <div data-combo-detail-divider aria-hidden="true" className="flex items-center gap-2 pb-2"><span className="h-px flex-1 bg-tertiary/70"/><span className="h-1.5 w-1.5 rotate-45 bg-tertiary"/><span className="h-px flex-1 bg-tertiary/70"/></div>
