@@ -63,10 +63,15 @@ export {
 export {
   getCustomerProfile,
   getCustomerState,
+  mutateWishlistAtomic,
+  updateCustomerPersonalDetailsRpc,
   updateCustomerProfile,
+  updateCustomerStateDetailsAtomic,
   upsertCustomerState,
+  type AtomicWishlistMutateResult,
   type CustomerProfileRecord,
   type CustomerProfileUpdateInput,
+  type CustomerStateDetailsUpdateInput,
   type CustomerStateRecord,
 } from './customer.repository';
 export {
@@ -88,8 +93,14 @@ export {
   type VerifiedManufacturerIdentity,
 } from './manufacturer.repository';
 export {
+  buildTimestampedOperationKey,
   getSavedCart,
+  mutateCartItemAtomic,
+  removeCheckedOutCartLinesAtomic,
   upsertSavedCart,
+  type AtomicCartMutateInput,
+  type AtomicCartMutateResult,
+  type AtomicCartRemoveLinesResult,
   type SavedCartRecord,
 } from './cart.repository';
 export {

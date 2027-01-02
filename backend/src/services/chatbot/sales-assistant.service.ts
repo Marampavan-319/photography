@@ -47,11 +47,13 @@ function toCard(
     category: product.category,
     description: product.description,
     selectedVariant: variant?.label ?? null,
+    ...(variant?.size ? { size: variant.size } : {}),
     priceInr: variant?.price ?? null,
     priceType: variant ? 'catalogue_price' : 'unavailable',
     stockStatus,
     photoCapacity: variant?.photoCapacity ?? product.maxPhotoCapacity,
     comboContents: product.comboContents,
+    imageUrl: product.imageUrl ?? null,
     pagePath: product.pagePath,
     recommendationReason: reason,
     dataAvailabilityStatus:

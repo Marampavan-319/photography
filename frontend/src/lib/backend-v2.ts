@@ -1,7 +1,7 @@
 import type {AdminPost,AdminPostImage} from "@/lib/portal-data";
 import { replaceCollegeNames } from "@/lib/college-catalogue";
 import { CUSTOMER_CACHE_MS } from "@/lib/customer-page-data";
-import type { AmbassadorApplication, CustomerOrder, CustomerProfile, SavedAddress, CartItem, UploadedCustomerPhoto, SupportTicket } from "@/types/store";
+import type { AmbassadorApplication, CustomerOrder, CustomerProfile, SavedAddress, CartItem, UploadedCustomerPhoto, UploadedPhotoGroup, SupportTicket } from "@/types/store";
 import { ORDER_STAGES } from "@/data/catalogue";
 import { applyInventoryPricing, applyCatalogueMetadata, type CatalogueMetadataRow, type InventoryPriceRow } from "@/lib/catalogue-pricing";
 type Role = "customer" | "admin" | "manufacturer" | "ambassador";
@@ -493,7 +493,7 @@ export function installBackendSessionSync(){
  };
  window.addEventListener("storage",sync);return()=>window.removeEventListener("storage",sync);
 }
-export type CheckoutLine={sku:string;qty:number;photos:string[];googleDriveLink?:string;monogram?:string;submissions?:CheckoutSubmission[]};
+export type CheckoutLine={sku:string;qty:number;photos:string[];googleDriveLink?:string;monogram?:string;submissions?:CheckoutSubmission[];cartItemId?:string};
 export async function uploadBackendPhoto(dataUrl:string){const g=readGeneration,s=await session();assertGeneration(g);const blob=await (await fetch(dataUrl)).blob();assertGeneration(g);if(!["image/jpeg","image/png","image/webp"].includes(blob.type)||blob.size>5242880)throw Error("Photo must be JPEG, PNG or WebP under 5 MB.");const path=s.user.id+"/"+crypto.randomUUID();const r=await limitedFetch(backendDataEndpoint("/storage/v1/object/photo-order-images/"+path,true),{method:"POST",headers:{"Content-Type":blob.type,"X-MP-Session-Handle":s.session_handle},body:blob,credentials:"same-origin"},"storage");if(!r.ok)throw Error("Photo upload failed.");assertGeneration(g);return path;}
 export async function backendQuote(lines:{sku:string;qty:number}[]):Promise<{subtotal:number;gst:number;total:number;gstRate:number}>{return await db("rpc/photo_quote_v2",{method:"POST",body:JSON.stringify({p_lines:lines})});}
 export async function backendCheckout(requestId:string,p:{customerName:string;customerPhone:string;deliveryAddress:string;deliveryNotes?:string;paymentMethod?:string},lines:CheckoutLine[]){const id=await db("rpc/photo_checkout_preview_v2",{method:"POST",body:JSON.stringify({p_request:requestId,p_name:p.customerName,p_phone:p.customerPhone,p_address:p.deliveryAddress,p_notes:p.deliveryNotes||"",p_lines:lines,p_method:p.paymentMethod||"UPI / QR (GPay, PhonePe, BHIM)"})});const all=await refreshBackendOrders(true);await refreshBackendInventory(true).catch(()=>{});const order=all.find(o=>o.id===id);if(!order)throw Error("Order saved; refresh to see your order.");return order;}
@@ -588,6 +588,141 @@ export function backendSaveCustomerState(patch:Partial<CustomerStoredState>):Pro
  const pending=customerStateWrites.catch(()=>{}).then(run);customerStateWrites=pending;return pending;
 }
 export function flushBackendCustomerState(){return customerStateWrites;}
+
+// Feature gate for staged atomic cart/wishlist RPCs (must stay false until DB deployment & cutover).
+export function atomicCartWishlistRpcsEnabled():boolean{
+ return process.env.NEXT_PUBLIC_ATOMIC_CART_WISHLIST_RPCS_ENABLED==="true";
+}
+
+/**
+ * Generates a unique timestamped operation key (`<prefix>-<uniqueId>:<unix_seconds>`)
+ * matching `public.photo_cart_check_op_key_age_v1`.
+ * Two distinct operations in the exact same second never collide; reuse the returned
+ * key across retries of the same logical mutation.
+ */
+export function createOperationKey(prefix:string,existingKey?:string):string{
+ if(existingKey&&/^[A-Za-z0-9_.-]{1,116}:[0-9]{10}$/.test(existingKey)&&!existingKey.toLowerCase().startsWith("checkout-cleanup:")){
+  return existingKey;
+ }
+ const clean=(prefix||"op").trim().replace(/[^A-Za-z0-9_.-]/g,"_").slice(0,40)||"op";
+ if(clean.toLowerCase().startsWith("checkout-cleanup")){throw Error("Reserved operation key prefix.");}
+ const nonce=typeof crypto!=="undefined"&&typeof crypto.randomUUID==="function"
+  ?crypto.randomUUID().replace(/-/g,"").slice(0,16)
+  :Math.random().toString(36).slice(2,12)+Date.now().toString(36).slice(-6);
+ const epoch=String(Math.floor(Date.now()/1000));
+ return `${clean}-${nonce}:${epoch}`;
+}
+
+export function emitCustomerStateRefresh(){
+ if(typeof window!=="undefined"){window.dispatchEvent(new Event("mp-customer-state-refresh"));}
+}
+
+export type AtomicCartMutatePayload={
+ action:"add"|"update_qty"|"remove";
+ productId:string;
+ operationKey?:string;
+ sku?:string;
+ qty?:number;
+ cartItemId?:string;
+ options?:Record<string,string>;
+ monogram?:string;
+ uploadedPhoto?:UploadedCustomerPhoto;
+ uploadedPhotos?:UploadedPhotoGroup[];
+ googleDriveLink?:string;
+ isCombo?:boolean;
+ comboSlug?:string;
+ comboOptionId?:string;
+};
+
+export async function backendMutateCartItemAtomic(input:AtomicCartMutatePayload):Promise<{lines:CartItem[];lineCount:number;duplicate:boolean;resultMeta:Record<string,unknown>}>{
+ if(!atomicCartWishlistRpcsEnabled()){throw Error("Atomic cart RPCs are disabled pending database deployment and cutover.");}
+ const owner=read()?.user.id,g=readGeneration;
+ if(!owner||role!=="customer")throw Error("Customer sign-in required.");
+ const opKey=createOperationKey("cart",input.operationKey);
+ const result=await db("rpc/photo_cart_mutate_item_v1",{method:"POST",body:JSON.stringify({
+  p_action:input.action,
+  p_product_id:input.productId,
+  p_operation_key:opKey,
+  p_sku:input.sku??null,
+  p_qty:input.qty??1,
+  p_cart_item_id:input.cartItemId??null,
+  p_options:input.options??null,
+  p_monogram:input.monogram??null,
+  p_uploaded_photo:input.uploadedPhoto??null,
+  p_uploaded_photos:input.uploadedPhotos??null,
+  p_google_drive_link:input.googleDriveLink??null,
+  p_is_combo:Boolean(input.isCombo),
+  p_combo_slug:input.comboSlug??null,
+  p_combo_option_id:input.comboOptionId??null,
+ })});
+ assertGeneration(g);
+ await invalidateRead("cart-lines",g,owner);
+ emitCustomerStateRefresh();
+ return result as {lines:CartItem[];lineCount:number;duplicate:boolean;resultMeta:Record<string,unknown>};
+}
+
+export async function backendRemoveCheckedOutCartLinesAtomic(orderId:string,expectedLines:CartItem[]):Promise<{lines:CartItem[];removedCount:number;preservedCount:number;duplicate:boolean}>{
+ if(!atomicCartWishlistRpcsEnabled()){throw Error("Post-checkout cart cleanup RPC is disabled pending database deployment and cutover.");}
+ const owner=read()?.user.id,g=readGeneration;
+ if(!owner||role!=="customer")throw Error("Customer sign-in required.");
+ const result=await db("rpc/photo_cart_remove_lines_v1",{method:"POST",body:JSON.stringify({p_order_id:orderId,p_expected_lines:expectedLines})});
+ assertGeneration(g);
+ await invalidateRead("cart-lines",g,owner);
+ emitCustomerStateRefresh();
+ return result as {lines:CartItem[];removedCount:number;preservedCount:number;duplicate:boolean};
+}
+
+export async function backendMutateWishlistAtomic(action:"add"|"remove",productId:string,operationKey?:string):Promise<{wishlist:string[];duplicate:boolean;resultMeta:Record<string,unknown>}>{
+ if(!atomicCartWishlistRpcsEnabled()){throw Error("Atomic wishlist RPCs are disabled pending database deployment and cutover.");}
+ const owner=read()?.user.id,g=readGeneration;
+ if(!owner||role!=="customer")throw Error("Customer sign-in required.");
+ const opKey=createOperationKey("wishlist",operationKey);
+ const result=await db("rpc/photo_wishlist_mutate_v1",{method:"POST",body:JSON.stringify({p_action:action,p_product_id:productId,p_operation_key:opKey})});
+ assertGeneration(g);
+ emitCustomerStateRefresh();
+ return result as {wishlist:string[];duplicate:boolean;resultMeta:Record<string,unknown>};
+}
+
+export async function backendUpdateCustomerStateDetailsAtomic(patch:{
+ addresses?:SavedAddress[];
+ savedUpiIds?:string[];
+ firstName?:string|null;
+ lastName?:string|null;
+ gender?:string|null;
+}){
+ if(!atomicCartWishlistRpcsEnabled()){throw Error("Atomic customer-state details RPC is disabled pending database deployment and cutover.");}
+ const owner=read()?.user.id,g=readGeneration;
+ if(!owner||role!=="customer")throw Error("Customer sign-in required.");
+ const result=await db("rpc/photo_customer_state_update_details_v1",{method:"POST",body:JSON.stringify({
+  p_set_addresses:patch.addresses!==undefined,
+  p_addresses:patch.addresses??null,
+  p_set_saved_upi_ids:patch.savedUpiIds!==undefined,
+  p_saved_upi_ids:patch.savedUpiIds??null,
+  p_set_first_name:patch.firstName!==undefined,
+  p_first_name:patch.firstName??null,
+  p_set_last_name:patch.lastName!==undefined,
+  p_last_name:patch.lastName??null,
+  p_set_gender:patch.gender!==undefined,
+  p_gender:patch.gender??null,
+ })});
+ assertGeneration(g);
+ emitCustomerStateRefresh();
+ return result as {wishlist:string[];addresses:SavedAddress[];saved_upi_ids:string[];first_name:string|null;last_name:string|null;gender:string|null};
+}
+
+export async function backendUpdateCustomerPersonalDetails(input:{firstName:string;lastName?:string;phone?:string;gender?:string|null}){
+ const owner=read()?.user.id,g=readGeneration;
+ if(!owner||role!=="customer")throw Error("Customer sign-in required.");
+ const result=await db("rpc/photo_update_customer_personal_details_v2",{method:"POST",body:JSON.stringify({
+  p_first:input.firstName,
+  p_last:input.lastName??"",
+  p_phone:input.phone??"",
+  p_gender:input.gender??null,
+ })});
+ assertGeneration(g);
+ emitCustomerStateRefresh();
+ return result;
+}
 
 let supportCache:(SupportTicket&{customerEmail:string;customerName:string})[]=[];
 export function backendTickets(){return supportCache;}

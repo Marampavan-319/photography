@@ -2,16 +2,25 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   getCustomerProfile,
   getCustomerState,
+  mutateWishlistAtomic,
+  updateCustomerPersonalDetailsRpc,
   updateCustomerProfile,
+  updateCustomerStateDetailsAtomic,
   upsertCustomerState,
+  type AtomicWishlistMutateResult,
   type CustomerProfileRecord,
+  type CustomerStateDetailsUpdateInput,
   type CustomerStateRecord,
 } from '../repositories';
 import type {
   UpdateCustomerProfileBody,
   UpdateCustomerStateBody,
 } from '../schemas/customer.schema';
-import { NotFoundError } from '../utils/AppError';
+import { NotFoundError, ServiceUnavailableError } from '../utils/AppError';
+
+function areAtomicCustomerStateRpcsEnabled(): boolean {
+  return process.env.ATOMIC_CART_WISHLIST_RPCS_ENABLED === 'true';
+}
 
 export interface CustomerProfileResult {
   profile: CustomerProfileRecord;
@@ -89,4 +98,54 @@ export async function saveCustomerState(
     addresses: nextAddresses,
     wishlist: nextWishlist,
   });
+}
+
+/**
+ * Staged atomic wishlist mutation service (disabled until DB deployment & cutover).
+ */
+export async function mutateWishlist(
+  client: SupabaseClient,
+  input: {
+    action: 'add' | 'remove';
+    productId: string;
+    operationKey: string;
+  },
+): Promise<AtomicWishlistMutateResult> {
+  if (!areAtomicCustomerStateRpcsEnabled()) {
+    throw new ServiceUnavailableError(
+      'Atomic wishlist mutation RPCs are disabled pending database deployment and cutover.',
+    );
+  }
+  return mutateWishlistAtomic(client, input);
+}
+
+/**
+ * Staged customer state details update service (addresses, UPI IDs, name, gender).
+ */
+export async function modifyCustomerStateDetails(
+  client: SupabaseClient,
+  input: CustomerStateDetailsUpdateInput,
+): Promise<CustomerStateRecord & { savedUpiIds: string[]; firstName: string | null; lastName: string | null; gender: string | null }> {
+  if (!areAtomicCustomerStateRpcsEnabled()) {
+    throw new ServiceUnavailableError(
+      'Atomic customer state details RPC is disabled pending database deployment and cutover.',
+    );
+  }
+  return updateCustomerStateDetailsAtomic(client, input);
+}
+
+/**
+ * Updates personal details via `public.photo_update_customer_personal_details_v2`.
+ */
+export async function modifyCustomerPersonalDetails(
+  client: SupabaseClient,
+  input: {
+    firstName: string;
+    lastName?: string;
+    phone?: string;
+    gender?: string | null;
+  },
+): Promise<CustomerProfileResult> {
+  const profile = await updateCustomerPersonalDetailsRpc(client, input);
+  return { profile };
 }

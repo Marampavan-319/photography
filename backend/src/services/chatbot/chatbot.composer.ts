@@ -8,8 +8,9 @@ import { ChatbotAmbassadorService } from './ambassador.service';
 import { ChatbotCatalogueService } from './catalogue.service';
 import { ChatbotService } from './chatbot.service';
 import { ChatbotFaqService } from './faq.service';
-import { createLlmProvider } from './llm-provider';
+import { createLlmProvider, type LlmProvider } from './llm-provider';
 import { ChatbotOrderService } from './order.service';
+import type { LlmQuotaManager } from './quota.interface';
 import { ChatbotShoppingJourneyService } from './shopping-journey.service';
 import {
   SupabaseChatbotAmbassadorAdapter,
@@ -36,6 +37,17 @@ export interface ComposeChatbotDependenciesOptions {
    * Never hardcode to `true`.
    */
   contractVerified?: boolean;
+  /**
+   * Optional shared instances so per-request customer-scoped services preserve
+   * process-wide LLM concurrency limits and quota controls.
+   */
+  llmProvider?: LlmProvider;
+  quotaManager?: LlmQuotaManager;
+  /**
+   * Set `false` when `supabaseClient` is a customer JWT-scoped client so it
+   * never populates the shared public catalogue cache.
+   */
+  allowSharedCatalogueCache?: boolean;
 }
 
 /**
@@ -46,9 +58,14 @@ export function composeChatbotService({
   supabaseClient,
   persistenceClient = null,
   contractVerified = false,
+  llmProvider: sharedLlmProvider,
+  quotaManager: sharedQuotaManager,
+  allowSharedCatalogueCache = true,
 }: ComposeChatbotDependenciesOptions): {
   repository: SupabaseChatbotRepository;
   assistantWriter: SupabaseAssistantMessageWriter;
+  quotaManager: LlmQuotaManager;
+  llmProvider: LlmProvider;
   service: ChatbotService;
 } {
   const clientOptions = { client: supabaseClient, contractVerified };
@@ -68,7 +85,10 @@ export function composeChatbotService({
 
   const faqService = new ChatbotFaqService(repository);
   const catalogueService = new ChatbotCatalogueService(
-    new SupabaseChatbotCatalogueAdapter(clientOptions),
+    new SupabaseChatbotCatalogueAdapter({
+      ...clientOptions,
+      allowSharedCache: allowSharedCatalogueCache,
+    }),
   );
   const orderService = new ChatbotOrderService(
     new SupabaseChatbotOrderAdapter(clientOptions),
@@ -83,11 +103,13 @@ export function composeChatbotService({
     cartAdapter: new SupabaseChatbotCartAdapter(clientOptions),
     wishlistAdapter: new SupabaseChatbotWishlistAdapter(clientOptions),
   });
-  const quotaManager = new SupabaseLlmQuotaManager({
-    client: persistenceClient,
-    contractVerified,
-  });
-  const llmProvider = createLlmProvider(config);
+  const quotaManager =
+    sharedQuotaManager ??
+    new SupabaseLlmQuotaManager({
+      client: persistenceClient,
+      contractVerified,
+    });
+  const llmProvider = sharedLlmProvider ?? createLlmProvider(config);
 
   const service = new ChatbotService({
     config,
@@ -102,5 +124,5 @@ export function composeChatbotService({
     llmProvider,
   });
 
-  return { repository, assistantWriter, service };
+  return { repository, assistantWriter, quotaManager, llmProvider, service };
 }

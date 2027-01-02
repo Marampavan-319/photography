@@ -46,6 +46,7 @@ export type ChatbotRouteStrategy =
 
 export interface ChatbotConfig {
   enabled: boolean;
+  contractsVerified?: boolean;
   aiProvider: ChatbotAiProvider;
   groqApiKey?: string;
   groqModel: string;

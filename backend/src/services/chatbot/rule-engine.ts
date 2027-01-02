@@ -66,14 +66,13 @@ export function evaluateRuleEngine(
     };
   }
 
-  // Never create support tickets automatically without explicit customer confirmation.
+  // Customer support tickets and complaints are handled strictly on the /support page.
   if (intent === 'support_request') {
     return {
       strategy: 'deterministic',
       reply:
-        'I can help you prepare a support request, but I will not submit a ticket without your explicit confirmation. Please visit the Support page or confirm that you want to create a ticket once signed in.',
+        'For complaints or support ticket assistance, please visit the Support page at /support. I am Mindful AI Assistant for shopping, product recommendations, orders, cart, wishlist, and ambassador information.',
       fallbackUsed: false,
-      requiresConfirmation: true,
     };
   }
 

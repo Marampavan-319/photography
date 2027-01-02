@@ -19,6 +19,7 @@ const optionalNonEmptyString = z.preprocess((value) => {
 
 const chatbotEnvSchema = z.object({
   CHATBOT_ENABLED: booleanStringSchema.default(false),
+  CHATBOT_CONTRACTS_VERIFIED: booleanStringSchema.default(false),
   CHATBOT_AI_PROVIDER: z.enum(['groq']).default('groq'),
   GROQ_API_KEY: optionalNonEmptyString,
   GROQ_MODEL: z.string().trim().min(1).max(120).default(DEFAULT_GROQ_MODEL),
@@ -91,6 +92,7 @@ export function parseChatbotConfig(rawEnv: NodeJS.ProcessEnv = process.env): Cha
 
   return {
     enabled: data.CHATBOT_ENABLED,
+    contractsVerified: data.CHATBOT_CONTRACTS_VERIFIED,
     aiProvider: data.CHATBOT_AI_PROVIDER,
     groqApiKey: isLlmConfigured ? data.GROQ_API_KEY : undefined,
     groqModel: data.GROQ_MODEL,

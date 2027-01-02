@@ -66,7 +66,7 @@ export function StitchHero() {
       });
     };
     const tick = (now: number) => {
-      const elapsed=now-start, completed=Math.floor(elapsed/cycle), within=elapsed-completed*cycle;
+      const elapsed=Math.max(0,now-start), completed=Math.floor(elapsed/cycle), within=elapsed-completed*cycle;
       const nextPhase=(base+completed+(within<=hold?0:ease((within-hold)/move)))%cards.length;
       if (nextPhase !== phase) { phase=nextPhase; render(phase); }
       raf=window.requestAnimationFrame(tick);

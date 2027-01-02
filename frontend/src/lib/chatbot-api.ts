@@ -48,6 +48,11 @@ export interface ChatbotMessageItem {
   createdAt: string;
 }
 
+export interface ChatbotComboItem {
+  name: string;
+  qty: number;
+}
+
 export interface ChatbotProductCard {
   productId: string;
   productName: string;
@@ -59,8 +64,8 @@ export interface ChatbotProductCard {
   priceType: "catalogue_price" | "unavailable";
   stockStatus: "in_stock" | "out_of_stock" | "unknown";
   photoCapacity?: number;
-  comboContents?: string[];
-  customizationOptions?: string[];
+  comboContents?: Array<string | ChatbotComboItem>;
+  customizationOptions?: Array<string | { name?: string; label?: string }>;
   imageUrl?: string | null;
   pagePath: string;
   recommendationReason: string;
@@ -113,7 +118,11 @@ export interface ChatbotWishlistItem {
 
 export interface ChatbotActionPreview {
   actionType: "cart" | "wishlist";
+  confirmedActionType?: ChatbotConfirmedActionType;
   action: string;
+  confirmationId?: string;
+  payload?: Record<string, unknown>;
+  idempotencyKey?: string;
   payloadHash?: string;
   requiresExplicitConfirmation: true;
   executionEnabled: boolean;
@@ -374,4 +383,141 @@ export const chatbotApi = {
       },
       signal,
     ),
+  prepareAction: (
+    input: {
+      sessionId: string;
+      actionType: ChatbotConfirmedActionType;
+      payload: Record<string, unknown>;
+      idempotencyKey: string;
+    },
+    signal?: AbortSignal,
+  ) =>
+    requestJson<{ confirmation: ChatbotActionConfirmation }>(
+      "/actions/prepare",
+      { method: "POST", body: JSON.stringify(input) },
+      signal,
+    ),
+  confirmAction: (
+    input: {
+      confirmationId: string;
+      sessionId: string;
+      actionType: ChatbotConfirmedActionType;
+      payload: Record<string, unknown>;
+      idempotencyKey: string;
+      explicitlyConfirmed: true;
+    },
+    signal?: AbortSignal,
+  ) =>
+    requestJson<ChatbotActionExecutionResult>(
+      "/actions/confirm",
+      { method: "POST", body: JSON.stringify(input) },
+      signal,
+    ),
+  cancelAction: (
+    input: { confirmationId: string; sessionId: string },
+    signal?: AbortSignal,
+  ) =>
+    requestJson<{ cancelled: boolean }>(
+      "/actions/cancel",
+      { method: "POST", body: JSON.stringify(input) },
+      signal,
+    ),
 };
+
+export type ChatbotConfirmedActionType =
+  | "cart_add"
+  | "cart_update_qty"
+  | "wishlist_add"
+  | "wishlist_remove";
+
+export interface ChatbotActionConfirmation {
+  id: string;
+  actionType: ChatbotConfirmedActionType;
+  status: "pending" | "consumed" | "executed" | "failed" | "uncertain" | "cancelled" | "expired";
+  payloadHash: string;
+  idempotencyKey: string;
+  createdAt: string;
+  expiresAt: string;
+  executionEnabled: false;
+}
+
+export type ChatbotActionExecutionResult =
+  | {
+      executed: true;
+      actionType: ChatbotConfirmedActionType;
+      status: "executed";
+      resultRef: string;
+      summary: string;
+    }
+  | {
+      executed: false;
+      actionType?: ChatbotConfirmedActionType;
+      status: "disabled" | "rejected" | "failed" | "uncertain";
+      reason: string;
+    };
+
+/**
+ * Confirms a prepared chatbot action via the BFF gateway.
+ * Remains blocked server-side while `executionEnabled = false`.
+ * Emits `mp-customer-state-refresh` when an action actually executes.
+ */
+export async function confirmChatbotAction(input: {
+  confirmationId: string;
+  sessionId: string;
+  actionType: ChatbotConfirmedActionType;
+  payload: Record<string, unknown>;
+  idempotencyKey: string;
+}): Promise<ChatbotActionExecutionResult> {
+  const response = await fetch("/api/chatbot/actions/confirm", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "same-origin",
+    body: JSON.stringify({
+      ...input,
+      explicitlyConfirmed: true,
+    }),
+  });
+  const data = (await response.json().catch(() => ({}))) as Partial<ChatbotActionExecutionResult> & {
+    error?: string;
+    message?: string;
+  };
+  if (!response.ok) {
+    return {
+      executed: false,
+      actionType: input.actionType,
+      status: "failed",
+      reason: data.error || data.message || "Action confirmation failed.",
+    };
+  }
+  if (data.executed === true && typeof window !== "undefined") {
+    window.dispatchEvent(new Event("mp-customer-state-refresh"));
+  }
+  return data as ChatbotActionExecutionResult;
+}
+
+/**
+ * Cancels a pending chatbot action confirmation via the BFF gateway.
+ */
+export async function cancelChatbotAction(input: {
+  confirmationId: string;
+  sessionId: string;
+}): Promise<{ cancelled: boolean; reason?: string }> {
+  const response = await fetch("/api/chatbot/actions/cancel", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "same-origin",
+    body: JSON.stringify(input),
+  });
+  const data = (await response.json().catch(() => ({}))) as {
+    cancelled?: boolean;
+    error?: string;
+    message?: string;
+  };
+  if (!response.ok) {
+    return {
+      cancelled: false,
+      reason: data.error || data.message || "Action cancellation failed.",
+    };
+  }
+  return { cancelled: Boolean(data.cancelled ?? true) };
+}

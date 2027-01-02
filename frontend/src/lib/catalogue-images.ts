@@ -48,19 +48,16 @@ async function readIndex(): Promise<ImageIndex> {
   // Current catalogue fits in one read. Pagination prevents silently losing future rows.
   for (let offset = 0; offset < 10_000; offset += pageSize) {
     const query = new URLSearchParams({
-      select: "id,entity_id,variant_sku,bucket_name,storage_path,is_primary,display_order",
-      is_active: "eq.true",
-      order: "entity_id.asc,variant_sku.asc.nullsfirst,display_order.asc,id.asc",
       limit: String(pageSize),
       offset: String(offset),
     });
-    const response = await fetch(backend + "/portal-data?path=" + encodeURIComponent("/rest/v1/photo_images?" + query.toString()), {
+    const response = await fetch(backend + "/portal-data/catalogue-images?" + query.toString(), {
       headers, next: { revalidate: 300 }, signal: AbortSignal.timeout(5000),
     });
     if (!response.ok) throw new Error("Catalogue image metadata unavailable (" + response.status + ").");
     const page: unknown = await response.json();
-    if (!Array.isArray(page) || !page.every(validRow)) throw new Error("Invalid catalogue image metadata.");
-    rows.push(...page);
+    if (!Array.isArray(page)) throw new Error("Invalid catalogue image metadata.");
+    rows.push(...page.filter(validRow));
     if (page.length < pageSize) return { rows, base };
   }
   throw new Error("Catalogue image pagination limit exceeded.");

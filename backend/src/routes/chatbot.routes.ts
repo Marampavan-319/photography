@@ -20,13 +20,21 @@ import type {
   ChatbotRepository,
 } from '../repositories/chatbot.repository';
 import {
+  cancelChatbotActionBodySchema,
   chatbotFaqsQuerySchema,
   chatbotFeedbackBodySchema,
   chatbotPaginationQuerySchema,
   chatbotSessionParamsSchema,
+  confirmChatbotActionBodySchema,
   createChatbotSessionBodySchema,
+  prepareChatbotActionBodySchema,
   sendChatbotMessageBodySchema,
 } from '../schemas/chatbot.schema';
+import {
+  ChatbotActionConfirmationService,
+  SupabaseActionConfirmationStore,
+} from '../services/chatbot/action-confirmation.service';
+import { ChatbotActionExecutor } from '../services/chatbot/action-executor.service';
 import { composeChatbotService } from '../services/chatbot/chatbot.composer';
 import type { ChatbotService } from '../services/chatbot/chatbot.service';
 import {
@@ -95,7 +103,7 @@ export function createChatbotRouter(options: ChatbotRouterOptions = {}): Router 
   const router = Router();
   const config = options.config ?? parseChatbotConfig();
   const supabaseClient = options.supabaseClient ?? null;
-  const contractVerified = options.contractVerified ?? false;
+  const contractVerified = options.contractVerified ?? config.contractsVerified ?? false;
   const persistenceClient =
     options.persistenceClient !== undefined
       ? options.persistenceClient
@@ -108,6 +116,8 @@ export function createChatbotRouter(options: ChatbotRouterOptions = {}): Router 
           service: options.service,
           repository: options.repository,
           assistantWriter: options.assistantWriter,
+          quotaManager: undefined,
+          llmProvider: undefined,
         }
       : composeChatbotService({
           config,
@@ -116,10 +126,43 @@ export function createChatbotRouter(options: ChatbotRouterOptions = {}): Router 
           contractVerified,
         });
 
+  const actionConfirmationStore = new SupabaseActionConfirmationStore({
+    client: persistenceClient,
+    contractVerified,
+  });
+  const actionConfirmationService = new ChatbotActionConfirmationService(actionConfirmationStore);
+  const actionExecutor = new ChatbotActionExecutor({
+    store: actionConfirmationStore,
+    executionEnabled: false,
+  });
+
   const controller = createChatbotController(
     composed.service,
     composed.repository,
     composed.assistantWriter,
+    {
+      resolveService(res: Response) {
+        if (options.service) {
+          return options.service;
+        }
+        const scopedClient = res.locals.chatbotScopedClient as SupabaseClient | undefined;
+        if (!scopedClient || !contractVerified) {
+          return composed.service;
+        }
+        return composeChatbotService({
+          config,
+          supabaseClient: scopedClient,
+          persistenceClient,
+          contractVerified,
+          quotaManager: composed.quotaManager,
+          llmProvider: composed.llmProvider,
+          allowSharedCatalogueCache: false,
+        }).service;
+      },
+      actionConfirmationService,
+      actionConfirmationStore,
+      actionExecutor,
+    },
   );
 
   // 1. Strict server-only gateway key check (timing-safe; header only).
@@ -191,6 +234,10 @@ export function createChatbotRouter(options: ChatbotRouterOptions = {}): Router 
         }
       }
 
+      if (scoped) {
+        res.locals.chatbotScopedClient = scoped;
+      }
+
       res.locals.chatbotActor = {
         owner: { customerId: verified.data.user.id, guestTokenHash: null },
         isAuthenticated: true,
@@ -246,6 +293,15 @@ export function createChatbotRouter(options: ChatbotRouterOptions = {}): Router 
     message: { error: 'Too many feedback submissions.' },
   });
 
+  const actionLimiter = rateLimit({
+    windowMs: 60_000,
+    limit: 10,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    keyGenerator: (req, res) => actorRateLimitKey(req, res),
+    message: { error: 'Too many chatbot action requests.' },
+  });
+
   router.get('/health', asyncHandler(controller.getHealth));
   router.get(
     '/faqs',
@@ -287,6 +343,27 @@ export function createChatbotRouter(options: ChatbotRouterOptions = {}): Router 
     feedbackLimiter,
     validateRequest({ body: chatbotFeedbackBodySchema }),
     asyncHandler(controller.submitFeedback),
+  );
+  router.post(
+    '/actions/prepare',
+    resolveActor,
+    actionLimiter,
+    validateRequest({ body: prepareChatbotActionBodySchema }),
+    asyncHandler(controller.prepareAction),
+  );
+  router.post(
+    '/actions/confirm',
+    resolveActor,
+    actionLimiter,
+    validateRequest({ body: confirmChatbotActionBodySchema }),
+    asyncHandler(controller.confirmAction),
+  );
+  router.post(
+    '/actions/cancel',
+    resolveActor,
+    actionLimiter,
+    validateRequest({ body: cancelChatbotActionBodySchema }),
+    asyncHandler(controller.cancelAction),
   );
 
   router.use((_req: Request, res: Response) => {

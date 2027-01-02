@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ALLOWED_CHATBOT_ACTION_TYPES } from '../services/chatbot/action-confirmation.service';
 
 const uuidSchema = z.string().uuid();
 
@@ -82,9 +83,39 @@ export const chatbotFeedbackBodySchema = z
   })
   .strict();
 
+export const prepareChatbotActionBodySchema = z
+  .object({
+    sessionId: uuidSchema,
+    actionType: z.enum(ALLOWED_CHATBOT_ACTION_TYPES),
+    payload: z.record(z.string(), z.unknown()),
+    idempotencyKey: z.string().trim().min(8).max(128),
+  })
+  .strict();
+
+export const confirmChatbotActionBodySchema = z
+  .object({
+    confirmationId: uuidSchema,
+    sessionId: uuidSchema,
+    actionType: z.enum(ALLOWED_CHATBOT_ACTION_TYPES),
+    payload: z.record(z.string(), z.unknown()),
+    idempotencyKey: z.string().trim().min(8).max(128),
+    explicitlyConfirmed: z.literal(true),
+  })
+  .strict();
+
+export const cancelChatbotActionBodySchema = z
+  .object({
+    confirmationId: uuidSchema,
+    sessionId: uuidSchema,
+  })
+  .strict();
+
 export type ChatbotSessionParams = z.infer<typeof chatbotSessionParamsSchema>;
 export type CreateChatbotSessionBody = z.infer<typeof createChatbotSessionBodySchema>;
 export type ChatbotPaginationQuery = z.infer<typeof chatbotPaginationQuerySchema>;
 export type ChatbotFaqsQuery = z.infer<typeof chatbotFaqsQuerySchema>;
 export type SendChatbotMessageBody = z.infer<typeof sendChatbotMessageBodySchema>;
 export type ChatbotFeedbackBody = z.infer<typeof chatbotFeedbackBodySchema>;
+export type PrepareChatbotActionBody = z.infer<typeof prepareChatbotActionBodySchema>;
+export type ConfirmChatbotActionBody = z.infer<typeof confirmChatbotActionBodySchema>;
+export type CancelChatbotActionBody = z.infer<typeof cancelChatbotActionBodySchema>;

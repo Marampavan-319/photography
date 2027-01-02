@@ -1,6 +1,19 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { getSavedCart, upsertSavedCart } from '../repositories';
+import {
+  getSavedCart,
+  mutateCartItemAtomic,
+  removeCheckedOutCartLinesAtomic,
+  upsertSavedCart,
+  type AtomicCartMutateInput,
+  type AtomicCartMutateResult,
+  type AtomicCartRemoveLinesResult,
+} from '../repositories';
 import type { CartItemInput, UpdateSavedCartBody } from '../schemas/cart.schema';
+import { ServiceUnavailableError } from '../utils/AppError';
+
+function areAtomicCartRpcsEnabled(): boolean {
+  return process.env.ATOMIC_CART_WISHLIST_RPCS_ENABLED === 'true';
+}
 
 export interface SavedCartResult {
   items: CartItemInput[];
@@ -44,4 +57,35 @@ export async function saveCart(
     itemCount: countCartItems(saved.items),
     ...(saved.updatedAt ? { updatedAt: saved.updatedAt } : {}),
   };
+}
+
+/**
+ * Staged atomic cart item mutation service (disabled until DB deployment & cutover).
+ */
+export async function mutateCartItem(
+  client: SupabaseClient,
+  input: AtomicCartMutateInput,
+): Promise<AtomicCartMutateResult> {
+  if (!areAtomicCartRpcsEnabled()) {
+    throw new ServiceUnavailableError(
+      'Atomic cart mutation RPCs are disabled pending database deployment and cutover.',
+    );
+  }
+  return mutateCartItemAtomic(client, input);
+}
+
+/**
+ * Staged post-checkout selective cart cleanup service (disabled until DB deployment & cutover).
+ */
+export async function cleanupCartAfterCheckout(
+  client: SupabaseClient,
+  orderId: string,
+  expectedLines: Array<Record<string, unknown>>,
+): Promise<AtomicCartRemoveLinesResult> {
+  if (!areAtomicCartRpcsEnabled()) {
+    throw new ServiceUnavailableError(
+      'Post-checkout cart cleanup RPC is disabled pending database deployment and cutover.',
+    );
+  }
+  return removeCheckedOutCartLinesAtomic(client, orderId, expectedLines);
 }

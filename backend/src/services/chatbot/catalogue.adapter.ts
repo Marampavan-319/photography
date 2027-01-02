@@ -71,6 +71,7 @@ export const chatbotProductSchema = z.object({
   supportedPhotoCounts: z.array(z.number().int().positive()).max(12).optional(),
   minPhotoRequired: z.number().int().positive().optional(),
   maxPhotoCapacity: z.number().int().positive().optional(),
+  imageUrl: z.string().max(300).nullable().optional(),
   comboContents: z.array(chatbotComboItemSchema).max(20).optional(),
   variants: z.array(chatbotVariantSchema).max(50).default([]),
 });
@@ -110,6 +111,7 @@ export interface PublicChatbotProduct {
   supportedPhotoCounts?: number[];
   minPhotoRequired?: number;
   maxPhotoCapacity?: number;
+  imageUrl?: string | null;
   comboContents?: ChatbotComboItem[];
   variants: PublicChatbotProductVariant[];
   sizes: string[];
@@ -126,11 +128,13 @@ export interface StructuredChatbotProductCard {
   category: string;
   description?: string;
   selectedVariant: string | null;
+  size?: string;
   priceInr: number | null;
   priceType: 'catalogue_price' | 'unavailable';
   stockStatus: 'in_stock' | 'out_of_stock' | 'unknown';
   photoCapacity?: number;
   comboContents?: ChatbotComboItem[];
+  imageUrl?: string | null;
   pagePath: string;
   recommendationReason: string;
   dataAvailabilityStatus: 'verified' | 'partial' | 'unavailable';
@@ -175,9 +179,10 @@ export function sanitizePublicProduct(raw: unknown): PublicChatbotProduct | null
   ];
 
   const comboContents = parsed.data.comboContents;
+  const hasVerifiedSkuStock = activeVariants.some((variant) => typeof variant.stockCount === 'number');
   const componentAvailabilityStatus: 'verified' | 'unknown' =
     parsed.data.isCombo && comboContents && comboContents.length > 0
-      ? comboContents.every((item) => typeof item.inStock === 'boolean')
+      ? comboContents.every((item) => typeof item.inStock === 'boolean') || hasVerifiedSkuStock
         ? 'verified'
         : 'unknown'
       : 'verified';
@@ -201,6 +206,7 @@ export function sanitizePublicProduct(raw: unknown): PublicChatbotProduct | null
     supportedPhotoCounts: parsed.data.supportedPhotoCounts,
     minPhotoRequired: parsed.data.minPhotoRequired,
     maxPhotoCapacity,
+    imageUrl: parsed.data.imageUrl ?? null,
     comboContents,
     variants: activeVariants,
     sizes,

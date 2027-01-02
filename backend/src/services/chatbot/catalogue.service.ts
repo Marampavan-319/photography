@@ -133,8 +133,7 @@ export class ChatbotCatalogueService {
 
     return rows
       .map(sanitizePublicProduct)
-      .filter((product): product is PublicChatbotProduct => product !== null)
-      .slice(0, validated.limit);
+      .filter((product): product is PublicChatbotProduct => product !== null);
   }
 
   public async searchProducts(query: string, limit = CHATBOT_CATALOGUE_LIMITS.maxResults): Promise<PublicChatbotProduct[]> {
@@ -250,6 +249,25 @@ export class ChatbotCatalogueService {
       if (salesReq.invalidBudgetReason) {
         return {
           reply: `Invalid budget: ${salesReq.invalidBudgetReason} Please provide a valid non-negative INR budget.`,
+          groundedFacts: [],
+          products: [],
+          cards: [],
+          followUpRequirements: salesReq,
+          fallbackUsed: false,
+        };
+      }
+
+      // If the customer asks for products within their budget without giving an amount, ask for it.
+      if (
+        !salesReq.hasBudgetConstraint &&
+        !salesReq.category &&
+        !salesReq.occasion &&
+        !salesReq.comboPreference &&
+        /\bbudget\b/i.test(rawMessage)
+      ) {
+        return {
+          reply:
+            'Sure! What is your budget in INR? For example, you can say "under 1000", "my budget is 2000", or "between 500 and 1500".',
           groundedFacts: [],
           products: [],
           cards: [],

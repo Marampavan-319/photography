@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import {
   CheckCircle2,
@@ -19,6 +20,8 @@ import { useStore } from "@/context/StoreContext";
 import {
   chatbotApi,
   ChatbotClientError,
+  cancelChatbotAction,
+  confirmChatbotAction,
   isSafeChatbotNavPath,
   isSafePublicImageUrl,
   isSafeTrackingUrl,
@@ -68,7 +71,6 @@ const QUICK_ACTION_DEFS: QuickActionDef[] = [
   { id: "wishlist", prompt: "Show my wishlist", privateAccount: true },
   { id: "upload", prompt: "How do I upload my photos?" },
   { id: "delivery", prompt: "How does delivery work?" },
-  { id: "support", prompt: "I need customer support" },
 ];
 
 const LANGUAGE_LABELS: Record<ChatbotLanguage, string> = {
@@ -220,31 +222,86 @@ function OrderTimeline({ order, t }: { order: ChatbotOrderSummary; t: ChatbotUiS
   );
 }
 
+function formatComboContentItem(item: unknown): string | null {
+  if (typeof item === "string") {
+    const trimmed = item.trim();
+    return trimmed.length > 0 ? trimmed : null;
+  }
+  if (item && typeof item === "object" && !Array.isArray(item)) {
+    const entry = item as { name?: unknown; qty?: unknown };
+    const name = typeof entry.name === "string" ? entry.name.trim() : "";
+    if (!name) return null;
+    const qty =
+      typeof entry.qty === "number" && Number.isFinite(entry.qty) && entry.qty > 0
+        ? Math.floor(entry.qty)
+        : typeof entry.qty === "string" && /^\d+$/.test(entry.qty.trim())
+          ? Math.max(1, Number(entry.qty.trim()))
+          : null;
+    return qty !== null && qty > 1 ? `${qty} × ${name}` : name;
+  }
+  return null;
+}
+
+function formatCustomizationOption(item: unknown): string | null {
+  if (typeof item === "string") {
+    const trimmed = item.trim();
+    return trimmed.length > 0 ? trimmed : null;
+  }
+  if (item && typeof item === "object" && !Array.isArray(item)) {
+    const entry = item as { label?: unknown; name?: unknown };
+    const text =
+      typeof entry.label === "string" && entry.label.trim()
+        ? entry.label.trim()
+        : typeof entry.name === "string" && entry.name.trim()
+          ? entry.name.trim()
+          : "";
+    return text || null;
+  }
+  return null;
+}
+
 function ProductCard({ card, t }: { card: ChatbotProductCard; t: ChatbotUiStrings }) {
+  if (!card || typeof card !== "object") return null;
+  const productName = typeof card.productName === "string" ? card.productName : "";
+  if (!productName) return null;
+  const category = typeof card.category === "string" ? card.category : "";
+  const size = typeof card.size === "string" ? card.size : "";
+  const selectedVariant = typeof card.selectedVariant === "string" ? card.selectedVariant : "";
+  const comboLines = Array.isArray(card.comboContents)
+    ? card.comboContents.map(formatComboContentItem).filter((line): line is string => line !== null)
+    : [];
+  const optionLabels = Array.isArray(card.customizationOptions)
+    ? card.customizationOptions
+        .map(formatCustomizationOption)
+        .filter((opt): opt is string => opt !== null)
+    : [];
   const showImage = isSafePublicImageUrl(card.imageUrl);
   return (
     <div
       data-testid="chatbot-product-card"
-      className="rounded-xl border border-outline-variant bg-surface-container-low p-2.5 text-xs space-y-1.5 min-w-0"
+      className="w-full rounded-xl border border-outline-variant bg-surface-container-low p-3 text-xs space-y-2 min-w-0"
     >
       {showImage && (
-        <img
+        <Image
           src={card.imageUrl!}
-          alt={card.productName}
-          className="h-20 w-full rounded-lg object-cover border border-outline-variant/60"
+          alt={productName}
+          width={360}
+          height={128}
+          unoptimized
+          className="h-28 w-full rounded-lg object-cover border border-outline-variant/60"
         />
       )}
       <div className="space-y-0.5 min-w-0">
-        <p className="font-semibold text-on-surface break-words">{card.productName}</p>
-        <p className="text-[11px] text-on-surface-variant break-words">{card.category}</p>
+        <p className="font-semibold text-on-surface break-words">{productName}</p>
+        {category && <p className="text-[11px] text-on-surface-variant break-words">{category}</p>}
       </div>
       <div className="flex flex-wrap gap-1">
         <span className="rounded-full bg-surface px-1.5 py-0.5 text-[10px] border border-outline-variant/70">
           {stockBadgeLabel(card.stockStatus, t)}
         </span>
-        {card.size && (
+        {size && (
           <span className="rounded-full bg-surface px-1.5 py-0.5 text-[10px] border border-outline-variant/70">
-            {card.size}
+            {size}
           </span>
         )}
         {typeof card.photoCapacity === "number" && (
@@ -253,11 +310,11 @@ function ProductCard({ card, t }: { card: ChatbotProductCard; t: ChatbotUiString
           </span>
         )}
       </div>
-      {card.selectedVariant && (
-        <p className="text-[11px] text-on-surface-variant break-words">{card.selectedVariant}</p>
+      {selectedVariant && (
+        <p className="text-[11px] text-on-surface-variant break-words">{selectedVariant}</p>
       )}
       <p className="text-[11px] font-medium text-on-surface">
-        {card.priceInr !== null ? (
+        {typeof card.priceInr === "number" && Number.isFinite(card.priceInr) ? (
           <>
             INR {card.priceInr}{" "}
             <span className="font-normal text-on-surface-variant">{t.cataloguePriceNote}</span>
@@ -266,11 +323,11 @@ function ProductCard({ card, t }: { card: ChatbotProductCard; t: ChatbotUiString
           <span className="font-normal text-on-surface-variant">{t.priceUnavailable}</span>
         )}
       </p>
-      {card.comboContents && card.comboContents.length > 0 && (
+      {comboLines.length > 0 && (
         <div className="text-[11px] text-on-surface-variant">
           <p className="font-medium text-on-surface">{t.includesLabel}</p>
           <ul className="list-disc list-inside">
-            {card.comboContents.map((item, idx) => (
+            {comboLines.map((item, idx) => (
               <li key={`${card.productId}-combo-${idx}`} className="break-words">
                 {item}
               </li>
@@ -278,9 +335,9 @@ function ProductCard({ card, t }: { card: ChatbotProductCard; t: ChatbotUiString
           </ul>
         </div>
       )}
-      {card.customizationOptions && card.customizationOptions.length > 0 && (
+      {optionLabels.length > 0 && (
         <p className="text-[11px] text-on-surface-variant break-words">
-          {t.optionsLabel} {card.customizationOptions.join(", ")}
+          {t.optionsLabel} {optionLabels.join(", ")}
         </p>
       )}
       {isSafeChatbotNavPath(card.pagePath) && (
@@ -1026,7 +1083,9 @@ export function ChatbotWidget() {
               className={
                 msg.sender === "user"
                   ? "ml-auto max-w-[85%] rounded-2xl bg-primary text-on-primary px-3 py-2 break-words space-y-1"
-                  : "mr-auto max-w-[95%] rounded-2xl border border-outline-variant bg-surface-container-lowest px-3 py-2 break-words space-y-2"
+                  : `mr-auto max-w-[95%] rounded-2xl border border-outline-variant bg-surface-container-lowest px-3 py-2 break-words space-y-2${
+                      msg.payload?.productCards && msg.payload.productCards.length > 0 ? " w-full" : ""
+                    }`
               }
             >
               <p className="whitespace-pre-wrap text-[13px] leading-relaxed">{msg.text}</p>
@@ -1080,13 +1139,7 @@ export function ChatbotWidget() {
               )}
 
               {msg.payload?.productCards && msg.payload.productCards.length > 0 && (
-                <div
-                  className={
-                    msg.payload.productCards.length >= 2
-                      ? "grid grid-cols-1 sm:grid-cols-2 gap-2"
-                      : "space-y-2"
-                  }
-                >
+                <div className="space-y-2.5 w-full">
                   {msg.payload.productCards.map((card) => (
                     <ProductCard key={card.productId} card={card} t={t} />
                   ))}
@@ -1183,13 +1236,53 @@ export function ChatbotWidget() {
                   className="rounded-xl border border-outline-variant bg-warning-container p-2.5 text-xs space-y-1.5"
                 >
                   <p className="break-words">{msg.payload.actionPreview.summary}</p>
-                  <button
-                    type="button"
-                    disabled={!msg.payload.actionPreview.executionEnabled}
-                    className="rounded bg-primary/40 px-2 py-1 text-[11px] text-on-primary cursor-not-allowed"
-                  >
-                    {t.actionDisabledButton}
-                  </button>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      disabled={!msg.payload.actionPreview.executionEnabled}
+                      onClick={() => {
+                        const preview = msg.payload?.actionPreview;
+                        if (
+                          !preview ||
+                          !preview.executionEnabled ||
+                          !sessionId ||
+                          !preview.confirmationId ||
+                          !preview.confirmedActionType ||
+                          !preview.idempotencyKey
+                        ) {
+                          return;
+                        }
+                        void confirmChatbotAction({
+                          confirmationId: preview.confirmationId,
+                          sessionId,
+                          actionType: preview.confirmedActionType,
+                          payload: preview.payload ?? {},
+                          idempotencyKey: preview.idempotencyKey,
+                        });
+                      }}
+                      title={
+                        msg.payload.actionPreview.executionEnabled
+                          ? "Confirm action"
+                          : "Direct cart and wishlist execution is disabled pending concurrency-safe DB RPCs."
+                      }
+                      className="rounded bg-primary/40 px-2 py-1 text-[11px] text-on-primary cursor-not-allowed"
+                    >
+                      {t.actionDisabledButton}
+                    </button>
+                    {msg.payload.actionPreview.confirmationId && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const confirmationId = msg.payload?.actionPreview?.confirmationId;
+                          if (!confirmationId || !sessionId) return;
+                          void cancelChatbotAction({ confirmationId, sessionId });
+                        }}
+                        className="rounded border border-outline-variant px-2 py-1 text-[11px] text-on-surface"
+                      >
+                        Cancel
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
 

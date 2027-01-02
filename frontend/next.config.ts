@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 import { CATALOGUE_IMAGE_SLOTS } from "./src/lib/catalogue-image-slots";
 const nextConfig: NextConfig = {
+  // Allow both localhost and 127.0.0.1 during local Next.js 16 Turbopack development
+  // so HMR WebSockets succeed without stalling client hydration.
+  allowedDevOrigins: ["127.0.0.1", "localhost"],
   // Hide the Next.js development indicator and its route/bundler menu.
   devIndicators: false,
   images: {

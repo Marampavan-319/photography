@@ -5,14 +5,13 @@ import { ForbiddenError, ServiceUnavailableError, ValidationError } from '../../
 
 /**
  * Strictly allowlisted chatbot action types.
- * Checkout, payment, refunds, account deletion, and admin operations are FORBIDDEN.
+ * Support tickets, checkout, payment, refunds, account deletion, and admin operations are FORBIDDEN.
  */
 export const ALLOWED_CHATBOT_ACTION_TYPES = [
   'cart_add',
   'cart_update_qty',
   'wishlist_add',
   'wishlist_remove',
-  'support_create',
 ] as const;
 
 export type ChatbotConfirmedActionType = (typeof ALLOWED_CHATBOT_ACTION_TYPES)[number];

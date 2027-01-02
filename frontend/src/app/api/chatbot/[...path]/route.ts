@@ -15,7 +15,7 @@ const BACKEND_TIMEOUT_MS = 15_000;
 export function isAllowedChatbotRoute(
   segments: string[],
   method: string,
-): { allowed: boolean; targetPath?: string; localOnly?: boolean } {
+): { allowed: boolean; targetPath?: string; localOnly?: boolean; customerOnly?: boolean } {
   if (!segments.length || segments.some((s) => !s || s.includes("..") || s.includes("%") || s.includes("\\"))) {
     return { allowed: false };
   }
@@ -49,6 +49,14 @@ export function isAllowedChatbotRoute(
   }
   if (segments.length === 1 && segments[0] === "feedback" && m === "POST") {
     return { allowed: true, targetPath: "/feedback" };
+  }
+  if (
+    segments.length === 2 &&
+    segments[0] === "actions" &&
+    (segments[1] === "prepare" || segments[1] === "confirm" || segments[1] === "cancel") &&
+    m === "POST"
+  ) {
+    return { allowed: true, targetPath: `/actions/${segments[1]}`, customerOnly: true };
   }
   return { allowed: false };
 }
@@ -161,6 +169,13 @@ async function handleChatbotProxy(request: NextRequest, { params }: RouteContext
   if (customerAuth.invalid) {
     return NextResponse.json(
       { error: "Session expired. Please sign in again." },
+      { status: 401, headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
+
+  if (routeCheck.customerOnly && !customerAuth.token) {
+    return NextResponse.json(
+      { error: "Authenticated Customer session required." },
       { status: 401, headers: { "Cache-Control": "private, no-store" } },
     );
   }

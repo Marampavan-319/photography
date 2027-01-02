@@ -1,4 +1,5 @@
 import { chooseImageSlot, imageForSlot, isCatalogueAlias, loadCatalogueImageIndex, publicCatalogueImageUrl } from "@/lib/catalogue-images";
+import { CATALOGUE_IMAGE_SLOTS } from "@/lib/catalogue-image-slots";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,7 +21,13 @@ export async function GET(request: Request, { params }: RouteContext): Promise<R
 
   const slot = chooseImageSlot(alias, query.get("entity"), query.get("sku"), query.get("size"));
   const index = await loadCatalogueImageIndex();
-  const row = slot && index && imageForSlot(index.rows, slot);
+  const row =
+    slot &&
+    index &&
+    (imageForSlot(index.rows, slot) ??
+      CATALOGUE_IMAGE_SLOTS[alias]
+        .map((candidate) => imageForSlot(index.rows, candidate))
+        .find((found) => Boolean(found)));
   if (!row || !index) return placeholder();
 
   // The browser follows the public Storage URL; the app never transfers image bytes.

@@ -74,7 +74,7 @@ export interface ChatbotUiStrings {
 
 const EN: ChatbotUiStrings = {
   title: "Mindful AI Assistant",
-  subtitle: "Shopping & customer support",
+  subtitle: "Shopping & order assistant",
   welcome:
     "Hi! I'm your Mindful AI Assistant. Need help choosing a photo product, finding a combo or tracking your order? Just ask me!",
   openAssistant: "Open assistant",
@@ -150,7 +150,7 @@ const EN: ChatbotUiStrings = {
 
 const TA: ChatbotUiStrings = {
   ...EN,
-  subtitle: "ஷாப்பிங் & வாடிக்கையாளர் உதவி",
+  subtitle: "ஷாப்பிங் & ஆர்டர் உதவியாளர்",
   welcome:
     "வணக்கம்! நான் உங்கள் Mindful AI Assistant. புகைப்படப் பொருட்கள், காம்போக்கள் அல்லது ஆர்டர் நிலை அறிய என்னிடம் கேளுங்கள்!",
   openAssistant: "உதவியாளரைத் திற",
@@ -222,7 +222,7 @@ const TA: ChatbotUiStrings = {
 
 const TE: ChatbotUiStrings = {
   ...EN,
-  subtitle: "షాపింగ్ & కస్టమర్ సపోర్ట్",
+  subtitle: "షాపింగ్ & ఆర్డర్ అసిస్టెంట్",
   welcome:
     "నమస్కారం! నేను మీ Mindful AI Assistant. ఫోటో ఉత్పత్తులు, కాంబోలు లేదా ఆర్డర్ ట్రాకింగ్ కోసం నన్ను అడగండి!",
   openAssistant: "అసిస్టెంట్ తెరవండి",
@@ -294,7 +294,7 @@ const TE: ChatbotUiStrings = {
 
 const HI: ChatbotUiStrings = {
   ...EN,
-  subtitle: "शॉपिंग और ग्राहक सहायता",
+  subtitle: "शॉपिंग और ऑर्डर सहायक",
   welcome:
     "नमस्ते! मैं आपका Mindful AI Assistant हूँ। फोटो प्रोडक्ट, कॉम्बो या ऑर्डर ट्रैकिंग के लिए मुझसे पूछें!",
   openAssistant: "असिस्टेंट खोलें",

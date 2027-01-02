@@ -2,7 +2,7 @@
 
 
 
-import { refreshBackendColleges, backendQuote, backendGstRate, installBackendSessionSync, refreshAmbassadorPage, hydratePartnerPortal, backendSetAccountActive, verifyBackendAccountStatus, backendAmbassadorDirectory, backendTickets, backendCreateSupport, refreshBackendTickets, refreshCustomerAvatar, refreshBackendApplications, backendLoadCartCount, backendLoadCart, backendSaveCart, backendLoadCustomerState, backendSaveCustomerState, backendLoadReviews, backendSubmitReview, refreshBackendBusiness, backendBusinessNotifications, backendMarkNotificationsRead, flushBackendCustomerState, flushBackendCart, backendCartPhotoPath, refreshBackendInventory, backendAmbassadorCode, backendSignIn, backendSignInAmbassador, backendRegister, backendSignOut, backendProfile, backendUpdateProfile, backendAmbassadorExtras, backendUpdateAmbassadorExtras, backendApplications, backendSubmitApplication, backendSaveAvatar, backendOrders, restoreBackend, refreshBackendOrders, backendCheckout, currentBackendRole } from "@/lib/backend-v2";
+import { refreshBackendColleges, backendQuote, backendGstRate, installBackendSessionSync, refreshAmbassadorPage, hydratePartnerPortal, backendSetAccountActive, verifyBackendAccountStatus, backendAmbassadorDirectory, backendTickets, backendCreateSupport, refreshBackendTickets, refreshCustomerAvatar, refreshBackendApplications, backendLoadCartCount, backendLoadCart, backendSaveCart, backendLoadCustomerState, backendSaveCustomerState, atomicCartWishlistRpcsEnabled, backendMutateCartItemAtomic, backendRemoveCheckedOutCartLinesAtomic, backendMutateWishlistAtomic, backendUpdateCustomerStateDetailsAtomic, createOperationKey, backendLoadReviews, backendSubmitReview, refreshBackendBusiness, backendBusinessNotifications, backendMarkNotificationsRead, flushBackendCustomerState, flushBackendCart, backendCartPhotoPath, refreshBackendInventory, backendAmbassadorCode, backendSignIn, backendSignInAmbassador, backendRegister, backendSignOut, backendProfile, backendUpdateProfile, backendAmbassadorExtras, backendUpdateAmbassadorExtras, backendApplications, backendSubmitApplication, backendSaveAvatar, backendOrders, restoreBackend, refreshBackendOrders, backendCheckout, currentBackendRole } from "@/lib/backend-v2";
 
 import { usePathname } from "next/navigation";
 import { repriceCart, currentCartPrice, resolveProductSubmissionRule, resolveComboSubmissionRequirements } from "@/lib/catalogue-pricing";
@@ -918,15 +918,77 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const commitCart=useCallback((change:(previous:CartItem[])=>CartItem[])=>{
     if(cartCheckout.current)return;
-    const next=change(cartCurrent.current);cartCurrent.current=next;setCart(next);
+    const previous=cartCurrent.current;
+    const next=change(previous);cartCurrent.current=next;setCart(next);
     const owner=backendProfile()?.id;
     if(currentBackendRole()!=="customer"||!owner){
       // Guest persistence contains selection identifiers only, never prices or uploaded personal data.
       writeLS(accountStorageKey(STORAGE_KEYS.CART,null),serializeGuestCart(next));return;
     }
     const revision=++cartRevision.current,epoch=resourceEpoch.current;cartDirty.current=true;
-    void backendSaveCart(next).then(()=>{if(resourceEpoch.current===epoch&&cartRevision.current===revision&&backendProfile()?.id===owner)cartDirty.current=false;}).catch(()=>{if(resourceEpoch.current===epoch&&cartRevision.current===revision)showToast("Cart changes not saved. Retry before leaving this page.","error");});
-  },[showToast]);
+    const onDone=()=>{if(resourceEpoch.current===epoch&&cartRevision.current===revision&&backendProfile()?.id===owner)cartDirty.current=false;};
+    const onFail=()=>{if(resourceEpoch.current===epoch&&cartRevision.current===revision){cartCurrent.current=previous;setCart(previous);showToast("Cart changes not saved. Retry before leaving this page.","error");}};
+
+    if(atomicCartWishlistRpcsEnabled()){
+      // Atomic mode: never fall back to legacy full-row backendSaveCart writes.
+      const prevById=new Map(previous.map(item=>[item.cartItemId,item]));
+      const nextById=new Map(next.map(item=>[item.cartItemId,item]));
+      const added=next.filter(item=>!prevById.has(item.cartItemId));
+      const removed=previous.filter(item=>!nextById.has(item.cartItemId));
+      const updated=next.filter(item=>{const p=prevById.get(item.cartItemId);return p&&p.qty!==item.qty;});
+      const opKey=createOperationKey("cart-op");
+      const runAtomic=async()=>{
+        if(added.length===1&&removed.length===0&&updated.length===0){
+          const item=added[0]!;
+          await backendMutateCartItemAtomic({
+            action:"add",
+            productId:item.productId,
+            operationKey:opKey,
+            qty:item.qty,
+            cartItemId:item.cartItemId,
+            options:item.options,
+            monogram:item.monogram,
+            uploadedPhoto:item.uploadedPhoto,
+            uploadedPhotos:item.uploadedPhotos,
+            googleDriveLink:item.googleDriveLink,
+            isCombo:item.isCombo,
+            comboSlug:item.comboSlug,
+            comboOptionId:item.comboOptionId,
+          });
+        }else if(removed.length===1&&added.length===0&&updated.length===0){
+          const item=removed[0]!;
+          await backendMutateCartItemAtomic({
+            action:"remove",
+            productId:item.productId,
+            operationKey:opKey,
+            qty:0,
+            cartItemId:item.cartItemId,
+          });
+        }else if(updated.length===1&&added.length===0&&removed.length===0){
+          const item=updated[0]!;
+          await backendMutateCartItemAtomic({
+            action:"update_qty",
+            productId:item.productId,
+            operationKey:opKey,
+            qty:item.qty,
+            cartItemId:item.cartItemId,
+          });
+        }else{
+          throw Error("Multiple cart mutations require individual atomic operations.");
+        }
+      };
+      void runAtomic().then(onDone).catch(()=>{
+        if(resourceEpoch.current===epoch&&cartRevision.current===revision){
+          // Refresh authoritative DB cart instead of blindly overwriting concurrent/partial state.
+          void loadCustomerResource("cart").catch(()=>{});
+          showToast("Cart changes not saved. Refreshed latest cart state.","error");
+        }
+      });
+      return;
+    }
+
+    void backendSaveCart(next).then(onDone).catch(()=>{if(resourceEpoch.current===epoch&&cartRevision.current===revision)showToast("Cart changes not saved. Retry before leaving this page.","error");});
+  },[showToast,loadCustomerResource]);
 
   const commitState=useCallback(async(...args: [field:"wishlist",change:(prev:string[])=>string[]] | [field:"addresses",change:(prev:SavedAddress[])=>SavedAddress[]])=>{
     const [field,change]=args;
@@ -941,14 +1003,40 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if(field==="wishlist"){
       const previous=state.wishlist,next=change(previous);
       state.wishlist=next;setWishlistIds(next);
-      try{await backendSaveCustomerState({wishlist:next});return true;}catch{
-        if(stateLocal.current===state&&state.revision===revision){state.wishlist=previous;setWishlistIds(previous);showToast("Could not save your changes. Please retry.","error");}
+      try{
+        if(atomicCartWishlistRpcsEnabled()){
+          // Atomic mode: never fall back to legacy full-row backendSaveCustomerState writes.
+          const added=next.filter(id=>!previous.includes(id));
+          const removed=previous.filter(id=>!next.includes(id));
+          for(const id of added){await backendMutateWishlistAtomic("add",id,createOperationKey("wishlist-add"));}
+          for(const id of removed){await backendMutateWishlistAtomic("remove",id,createOperationKey("wishlist-rem"));}
+        }else{
+          await backendSaveCustomerState({wishlist:next});
+        }
+        return true;
+      }catch{
+        if(stateLocal.current===state&&state.revision===revision){
+          if(atomicCartWishlistRpcsEnabled()){
+            // Refresh authoritative DB wishlist so partially succeeded multi-line ops are not reverted blindly.
+            void loadCustomerState(owner,email).catch(()=>{});
+          }else{
+            state.wishlist=previous;setWishlistIds(previous);
+          }
+          showToast("Could not save your changes. Please retry.","error");
+        }
         return false;
       }
     }
     const previous=state.addresses,next=change(previous);
     state.addresses=next;setAddresses(next);
-    try{await backendSaveCustomerState({addresses:next});return true;}catch{
+    try{
+      if(atomicCartWishlistRpcsEnabled()){
+        await backendUpdateCustomerStateDetailsAtomic({addresses:next});
+      }else{
+        await backendSaveCustomerState({addresses:next});
+      }
+      return true;
+    }catch{
       if(stateLocal.current===state&&state.revision===revision){state.addresses=previous;setAddresses(previous);showToast("Could not save your changes. Please retry.","error");}
       return false;
     }
@@ -1968,7 +2056,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
         const uniquePaths=async(photos:UploadedCustomerPhoto[])=>[...new Set(await Promise.all(photos.map(photo=>backendCartPhotoPath(photo))))];
         const submissions=item.isCombo?await Promise.all((item.uploadedPhotos||[]).map(async group=>({groupId:group.groupId,photos:await uniquePaths(group.photos),googleDriveLink:group.googleDriveLink}))):[{groupId:"product",photos:await uniquePaths([...(item.uploadedPhoto?[item.uploadedPhoto]:[]),...(item.uploadedPhotos||[]).flatMap(group=>group.photos)]),googleDriveLink:item.googleDriveLink||(item.uploadedPhotos||[]).find(group=>group.googleDriveLink)?.googleDriveLink}];
-        return {sku:cartItemStockKey(item),qty:item.qty,photos:[...new Set(submissions.flatMap(group=>group.photos))],googleDriveLink:submissions.find(group=>group.googleDriveLink)?.googleDriveLink,submissions,monogram:item.monogram};
+        return {sku:cartItemStockKey(item),qty:item.qty,photos:[...new Set(submissions.flatMap(group=>group.photos))],googleDriveLink:submissions.find(group=>group.googleDriveLink)?.googleDriveLink,submissions,monogram:item.monogram,cartItemId:item.cartItemId};
       }));
 
       check();
@@ -1978,9 +2066,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       const order=await backendCheckout(requestId,params,lines);sessionStorage.removeItem(pendingKey);
 
-      check();setOrders(backendOrders());cartCurrent.current=[];setCart([]);
+      check();setOrders(backendOrders());
       cartDirty.current=true;
-      try{await backendSaveCart([]);check();cartDirty.current=false;}catch{if(resourceEpoch.current===epoch)showToast("Order confirmed. Cart clearance needs retry before leaving.","info");return order;}
+      try{
+        if(atomicCartWishlistRpcsEnabled()){
+          // Authoritative selective cleanup: never falls back to legacy backendSaveCart([]).
+          const cleaned=await backendRemoveCheckedOutCartLinesAtomic(order.id,cart);
+          check();
+          cartCurrent.current=cleaned.lines;setCart(cleaned.lines);
+        }else{
+          cartCurrent.current=[];setCart([]);
+          await backendSaveCart([]);check();
+        }
+        cartDirty.current=false;
+      }catch{if(resourceEpoch.current===epoch)showToast("Order confirmed. Cart clearance needs retry before leaving.","info");return order;}
       showToast("Order confirmed!");return order;
 
     }catch(e){if(resourceEpoch.current===epoch)showToast((e as Error).message,"error");return null;}finally{if(resourceEpoch.current===epoch)cartCheckout.current=false;}
@@ -1995,11 +2094,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const changed=()=>window.location.reload();
     window.addEventListener("mp-session-changed",changed);
     const verify=()=>{void verifyBackendAccountStatus().catch(()=>{});};
+    const refreshCustomerData=()=>{
+      if(currentBackendRole()!=="customer")return;
+      const owner=backendProfile()?.id,email=backendProfile()?.email.toLowerCase();
+      if(!owner||!email)return;
+      void loadCustomerResource("cart").catch(()=>{});
+      void loadCustomerState(owner,email).catch(()=>{});
+    };
     window.addEventListener("mp-account-access-revoked",revoked);
+    window.addEventListener("mp-customer-state-refresh",refreshCustomerData);
     window.addEventListener("focus",verify);
     const timer=window.setInterval(verify,60000);
-    return ()=>{unsubscribe();window.removeEventListener("mp-session-ended",clearSession);window.removeEventListener("mp-session-changed",changed);window.clearInterval(timer);window.removeEventListener("focus",verify);window.removeEventListener("mp-account-access-revoked",revoked);};
-  },[showToast]);
+    return ()=>{unsubscribe();window.removeEventListener("mp-session-ended",clearSession);window.removeEventListener("mp-session-changed",changed);window.clearInterval(timer);window.removeEventListener("focus",verify);window.removeEventListener("mp-account-access-revoked",revoked);window.removeEventListener("mp-customer-state-refresh",refreshCustomerData);};
+  },[showToast,loadCustomerResource,loadCustomerState]);
 
   useEffect(()=>{
     if(!sessionReady)return;

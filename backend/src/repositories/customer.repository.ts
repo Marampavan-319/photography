@@ -176,3 +176,144 @@ export async function upsertCustomerState(
     throw new ServiceUnavailableError('Customer state service is temporarily unavailable');
   }
 }
+
+export interface AtomicWishlistMutateResult {
+  wishlist: string[];
+  duplicate: boolean;
+  resultMeta: Record<string, unknown>;
+}
+
+/**
+ * Calls `public.photo_wishlist_mutate_v1` under the authenticated customer JWT.
+ */
+export async function mutateWishlistAtomic(
+  client: SupabaseClient,
+  input: {
+    action: 'add' | 'remove';
+    productId: string;
+    operationKey: string;
+  },
+): Promise<AtomicWishlistMutateResult> {
+  try {
+    const { data, error } = await client.rpc('photo_wishlist_mutate_v1', {
+      p_action: input.action,
+      p_product_id: input.productId,
+      p_operation_key: input.operationKey,
+    });
+
+    if (error) {
+      throw mapSupabaseDatabaseError(error);
+    }
+
+    const row = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
+    const wishlist = Array.isArray(row.wishlist)
+      ? row.wishlist.filter((entry): entry is string => typeof entry === 'string')
+      : [];
+    return {
+      wishlist,
+      duplicate: Boolean(row.duplicate),
+      resultMeta:
+        row.resultMeta && typeof row.resultMeta === 'object' && !Array.isArray(row.resultMeta)
+          ? (row.resultMeta as Record<string, unknown>)
+          : {},
+    };
+  } catch (err) {
+    if (err instanceof Error && 'statusCode' in err) {
+      throw err;
+    }
+    throw new ServiceUnavailableError('Atomic wishlist mutation service is temporarily unavailable');
+  }
+}
+
+export interface CustomerStateDetailsUpdateInput {
+  addresses?: SavedAddressInput[];
+  savedUpiIds?: string[];
+  firstName?: string | null;
+  lastName?: string | null;
+  gender?: string | null;
+}
+
+/**
+ * Calls `public.photo_customer_state_update_details_v1` using explicit `p_set_*` flags
+ * so omitted fields are never overwritten by stale values while explicit null clears fields.
+ */
+export async function updateCustomerStateDetailsAtomic(
+  client: SupabaseClient,
+  input: CustomerStateDetailsUpdateInput,
+): Promise<CustomerStateRecord & { savedUpiIds: string[]; firstName: string | null; lastName: string | null; gender: string | null }> {
+  try {
+    const { data, error } = await client.rpc('photo_customer_state_update_details_v1', {
+      p_set_addresses: input.addresses !== undefined,
+      p_addresses: input.addresses ?? null,
+      p_set_saved_upi_ids: input.savedUpiIds !== undefined,
+      p_saved_upi_ids: input.savedUpiIds ?? null,
+      p_set_first_name: input.firstName !== undefined,
+      p_first_name: input.firstName ?? null,
+      p_set_last_name: input.lastName !== undefined,
+      p_last_name: input.lastName ?? null,
+      p_set_gender: input.gender !== undefined,
+      p_gender: input.gender ?? null,
+    });
+
+    if (error) {
+      throw mapSupabaseDatabaseError(error);
+    }
+
+    const row = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
+    return {
+      addresses: Array.isArray(row.addresses) ? (row.addresses as SavedAddressInput[]) : [],
+      wishlist: Array.isArray(row.wishlist)
+        ? row.wishlist.filter((entry): entry is string => typeof entry === 'string')
+        : [],
+      savedUpiIds: Array.isArray(row.saved_upi_ids)
+        ? row.saved_upi_ids.filter((entry): entry is string => typeof entry === 'string')
+        : [],
+      firstName: typeof row.first_name === 'string' ? row.first_name : null,
+      lastName: typeof row.last_name === 'string' ? row.last_name : null,
+      gender: typeof row.gender === 'string' ? row.gender : null,
+    };
+  } catch (err) {
+    if (err instanceof Error && 'statusCode' in err) {
+      throw err;
+    }
+    throw new ServiceUnavailableError('Customer details update service is temporarily unavailable');
+  }
+}
+
+/**
+ * Calls the secured public wrapper `public.photo_update_customer_personal_details_v2`
+ * preserving profile name, Indian mobile validation, gender allowlist, and response shape.
+ */
+export async function updateCustomerPersonalDetailsRpc(
+  client: SupabaseClient,
+  input: {
+    firstName: string;
+    lastName?: string;
+    phone?: string;
+    gender?: string | null;
+  },
+): Promise<CustomerProfileRecord> {
+  try {
+    const { data, error } = await client.rpc('photo_update_customer_personal_details_v2', {
+      p_first: input.firstName,
+      p_last: input.lastName ?? '',
+      p_phone: input.phone ?? '',
+      p_gender: input.gender ?? null,
+    });
+
+    if (error) {
+      throw mapSupabaseDatabaseError(error);
+    }
+
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      throw new ServiceUnavailableError('Unexpected response from personal details RPC');
+    }
+
+    return data as CustomerProfileRecord;
+  } catch (err) {
+    if (err instanceof Error && 'statusCode' in err) {
+      throw err;
+    }
+    throw new ServiceUnavailableError('Customer personal details service is temporarily unavailable');
+  }
+}
